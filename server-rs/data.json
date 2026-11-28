@@ -1045,13 +1045,13 @@
   {
    "id": "m3",
    "mode": "multi",
-   "diff": 1.85,
+   "diff": 2.2,
    "xp": 2,
    "secs": 600,
    "shrines": 3,
    "pace": 0.9,
-   "spawn": 1.2,
-   "hit": 1.5,
+   "spawn": 1.4,
+   "hit": 2,
    "raid": false,
    "stages": "team",
    "roster": [
@@ -1084,7 +1084,7 @@
    "elite": "ogre",
    "boss": {
     "arch": "ogre",
-    "hp": 5800,
+    "hp": 13500,
     "scale": 2.8,
     "moves": [
      [
@@ -1120,14 +1120,19 @@
       [
        "slam",
        {
-        "r": 49,
-        "cd": 5,
+        "r": 55,
+        "fuse": 1,
+        "cd": 4,
+        "f": 1.6,
         "col": 1
        }
       ],
       [
        "gapring",
        {
+        "n": 26,
+        "cd": 5,
+        "f": 0.9,
         "col": 4
        }
       ]
@@ -1235,13 +1240,13 @@
   {
    "id": "r1",
    "mode": "multi",
-   "diff": 3.05,
+   "diff": 3.3,
    "xp": 4,
    "secs": 600,
    "shrines": 4,
    "pace": 1,
    "spawn": 1.45,
-   "hit": 2,
+   "hit": 2.3,
    "raid": true,
    "stages": "team",
    "roster": [
@@ -1279,7 +1284,7 @@
    "elite": "ogre",
    "boss": {
     "arch": "ogre",
-    "hp": 10000,
+    "hp": 29000,
     "scale": 3.4,
     "moves": [
      [
@@ -1292,6 +1297,7 @@
       [
        "rain",
        {
+        "f": 1.5,
         "col": 1
        }
       ]
@@ -1309,6 +1315,7 @@
         "n": 10,
         "cd": 4,
         "arc": 0.7,
+        "f": 0.9,
         "col": 0
        }
       ]
@@ -1317,24 +1324,29 @@
       [
        "leap",
        {
-        "r": 28,
-        "cd": 8,
+        "r": 32,
+        "cd": 6,
+        "f": 1.8,
         "col": 0
        }
       ],
       [
        "rain",
        {
-        "n": 9,
-        "cd": 6,
+        "n": 12,
+        "r": 16,
+        "spread": 90,
+        "cd": 4,
+        "f": 1.5,
         "col": 1
        }
       ],
       [
        "gapring",
        {
-        "n": 25,
-        "cd": 4,
+        "n": 30,
+        "cd": 3,
+        "f": 0.9,
         "col": 4
        }
       ]
