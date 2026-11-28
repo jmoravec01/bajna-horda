@@ -263,13 +263,16 @@ export function render(ctx, W, H, sc, now, lastDir) {
     ctx.drawImage(s, -(s.width >> 1), -(s.height >> 1));
     ctx.restore();
   }
-  // enemy bullets
+  // enemy bullets: voxel draws the cached bevelled cube, classic the flat cross with a hot centre
   for (const b of c.b) if (vis(b[1], b[2])) {
-    const col = BULLET_COL[b[3] || 0];
-    ctx.fillStyle = col;
-    ctx.fillRect(sx(b[1]) - 1, sy(b[2]) - 1, 3, 3);
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(sx(b[1]), sy(b[2]), 1, 1);
+    const col = BULLET_COL[b[3] || 0], px = sx(b[1]), py = sy(b[2]);
+    if (STYLE === 'voxel') { const s = bulletSprite(col); ctx.drawImage(s, px - (s.width >> 1), py - (s.height >> 1)); }
+    else {
+      ctx.fillStyle = col;
+      ctx.fillRect(px - 1, py - 1, 3, 3);
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(px, py, 1, 1);
+    }
   }
   // hazards (hz): aoe (kind 0) = red disc, outline, pulsing faster as fuse -> 0; zone (kind 1) = dim purple disc
   for (const h of c.hz || []) if (vis(h[1], h[2])) {
