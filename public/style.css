@@ -1,5 +1,5 @@
 @font-face { font-family: Jersey; src: url(fonts/Jersey15.woff2) format('woff2'); font-weight: 400; font-display: swap; }
-:root { --bg: #1a1426; --panel: #2b2140; --edge: #0b0814; --text: #f3eefc; --dim: #a99cc4; --gold: #ffd23f; --blue: #4aa8e8; --red: #e04a4a; --green: #66e07a; }
+:root { --bg: #1a1426; --panel: #2b2140; --edge: #0b0814; --text: #f3eefc; --dim: #a99cc4; --gold: #ffd23f; --blue: #4aa8e8; --red: #e04a4a; --green: #66e07a; --edge-light: #ffffff40; --edge-dark: #060410; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: Jersey, 'Courier New', monospace; font-synthesis: none; font-size: 17px; overscroll-behavior: none; }
 body { overflow: hidden; }
@@ -139,3 +139,34 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
   .duns:not(.row3) { display: grid; grid-template-columns: 1fr 1fr; } .tiles { grid-template-columns: repeat(4, 1fr); } .picker { grid-template-columns: repeat(6, 1fr); }
 }
 .linkbox { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 8px; font: inherit; text-align: center; background: var(--panel); color: inherit; border: 0; }
+
+/* ---------- voxel UI (body.voxel, added by main.js when STYLE === 'voxel') ---------- */
+/* Blocky frames (VOXEL-PLAN.md, UI): a hard 3px bottom+right shadow in a darker tone and a
+   1px light top+left edge, pressed state 2px down with the shadow gone. No rounded corners
+   over 2px, no blur. Classic rules above stay untouched for the classic style. */
+body.voxel .btn, body.voxel .icon-btn, body.voxel .card, body.voxel .tile, body.voxel .dun, body.voxel .slot, body.voxel .face, body.voxel .eq, body.voxel .irow, body.voxel .mem, body.voxel .atile, body.voxel .faces-join {
+  box-shadow: inset 1px 1px 0 var(--edge-light), 3px 3px 0 var(--edge-dark);
+}
+body.voxel .btn:active:not(:disabled), body.voxel .card.tap:active, body.voxel .lvlup button.card:active {
+  transform: translateY(2px); box-shadow: inset 1px 1px 0 var(--edge-light);
+}
+body.voxel .tile.sel, body.voxel .dun.sel { box-shadow: inset 1px 1px 0 var(--edge-light), 3px 3px 0 var(--edge-dark), 0 0 0 2px var(--gold); }
+body.voxel .dun.raid { box-shadow: inset 1px 1px 0 var(--edge-light), 3px 3px 0 var(--edge-dark), 0 0 0 2px #b020f0; }
+body.voxel input, body.voxel select { box-shadow: inset 1px 1px 0 var(--edge-light), 3px 3px 0 var(--edge-dark); }
+body.voxel .stick, body.voxel .knob { border-radius: 0; }
+
+/* HUD bars as segmented blocks of 4px */
+body.voxel .xpbar, body.voxel .hpbar, body.voxel .bossbar, body.voxel .prog {
+  background: repeating-linear-gradient(90deg, #ffffff14 0 4px, #0000 4px 5px), #000a;
+}
+body.voxel .xpbar i { background: repeating-linear-gradient(90deg, #4fc3f7 0 4px, #0000 4px 5px); }
+body.voxel .hpbar i { background: repeating-linear-gradient(90deg, #e44 0 4px, #0000 4px 5px); }
+body.voxel .prog i { background: repeating-linear-gradient(90deg, #7ee05a 0 4px, #0000 4px 5px); }
+body.voxel .bossbar i { background: repeating-linear-gradient(90deg, #c0392b 0 4px, #0000 4px 5px); }
+body.voxel .bossbar.shield i { background: repeating-linear-gradient(90deg, #3a8ac8 0 4px, #0000 4px 5px); }
+
+/* menu background: the voxel ground tile of the first dungeon, slowly scrolling */
+#menubg { position: fixed; inset: 0; display: none; background-repeat: repeat; }
+body.voxel #menubg { display: block; opacity: .45; animation: menubg 80s linear infinite; }
+@keyframes menubg { from { background-position: 0 0; } to { background-position: -128px -128px; } }
+body.voxel:has(.play) #menubg { display: none; }
