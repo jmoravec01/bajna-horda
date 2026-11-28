@@ -209,23 +209,42 @@ test('gems and coins that land together fuse into one pickup with the same total
 
 // ---------- boss moves (the Rust port is in server-rs/src/sim.rs) ----------
 const moveSet = (...ids) => ids.map((id) => [id, { ...BOSS_MOVES[id] }]);
+const ALL_MOVES = Object.keys(BOSS_MOVES);
 // a sim whose first boss carries `moves`, with one standing player that is kept alive, `secs` of game time
 function bossMoveRun(moves, secs = 20, seed = 7) {
   const sim = new Sim({ seed, dungeonId: 's1', players: [ch('bohatyr')] });
   sim.tick = 20 * 61; sim.step();                                  // the first boss spawns at 1:00
   const boss = sim.enemies.find((e) => e.boss); assert.ok(boss, 'the boss spawned');
   boss.mlist = moves; boss.mt = moves.map(() => 4); boss.mhold = 0; boss.mv = null;
-  const hz = new Set(), bul = new Set(), kinds = new Set();
-  let maxHz = 0;
+  const hz = new Set(), bul = new Set(), kinds = new Set(), zones = new Set(), visual = new Set();
+  let maxHz = 0, bossJump = 0, bossPath = 0, playerPath = 0, minGap = Infinity, maxGapStep = 0, hurt = false;
+  let bx = boss.x, by = boss.y, px = sim.players[0].x, py = sim.players[0].y, gap = Math.hypot(bx - px, by - py);   // the previous tick
   for (let i = 0; i < 20 * secs; i++) {
     sim.setInput(1, 0, 0); sim.players[0].hp = sim.players[0].maxHp;   // standing, kept alive
     sim.step();
-    for (const h of sim.hazards) { hz.add(h.id); kinds.add(h.kind); assert.ok(Number.isFinite(h.x + h.y + h.r + h.fuse), 'hazard ' + JSON.stringify(h)); }
-    for (const b of sim.ebul) { bul.add(b.id); assert.ok(Number.isFinite(b.x + b.y + b.vx + b.vy), 'bullet ' + JSON.stringify(b)); }
-    assert.ok(Number.isFinite(sim.players[0].x + sim.players[0].y), 'the player stayed finite');
+    const p = sim.players[0];
+    if (p.hp < p.maxHp - 1e-9) hurt = true;                            // the player took a hit this tick
+    const b = sim.enemies.find((e) => e.boss && e.stage === 0);
+    if (b) {
+      const step = Math.hypot(b.x - bx, b.y - by);
+      bossJump = Math.max(bossJump, step); bossPath += step; bx = b.x; by = b.y;
+      const g = Math.hypot(b.x - p.x, b.y - p.y);
+      minGap = Math.min(minGap, g); maxGapStep = Math.max(maxGapStep, Math.abs(g - gap)); gap = g;
+      assert.ok(Math.hypot(b.x, b.y) <= 900, 'the boss stayed inside the arena');
+    }
+    playerPath += Math.hypot(p.x - px, p.y - py); px = p.x; py = p.y;
+    assert.ok(Math.hypot(p.x, p.y) <= 900, 'the player stayed inside the arena');
+    for (const h of sim.hazards) {
+      hz.add(h.id); kinds.add(h.kind);
+      if (h.kind === 'zone') zones.add(h.id);
+      if (h.kind === 'aoe' && h.dmg === 0) visual.add(h.id);            // a telegraph circle: no damage
+      assert.ok(Number.isFinite(h.x + h.y + h.r + h.fuse), 'hazard ' + JSON.stringify(h));
+    }
+    for (const b2 of sim.ebul) { bul.add(b2.id); assert.ok(Number.isFinite(b2.x + b2.y + b2.vx + b2.vy), 'bullet ' + JSON.stringify(b2)); }
+    assert.ok(Number.isFinite(p.x + p.y), 'the player stayed finite');
     maxHz = Math.max(maxHz, sim.snapshot(1).hz.length);
   }
-  return { sim, hz, bul, kinds, maxHz };
+  return { sim, hz, bul, kinds, zones, visual, bossJump, bossPath, playerPath, minGap, maxGapStep, maxHz, hurt };
 }
 
 test('every dungeon boss has a move table for its three stages', () => {
@@ -238,14 +257,67 @@ test('every dungeon boss has a move table for its three stages', () => {
   }
 });
 
-test('every boss move of the first set fires, and nothing goes NaN', () => {
+test('every boss move fires, and nothing goes NaN', () => {
   const none = bossMoveRun([]);
-  for (const id of ['fan', 'spiral', 'gapring', 'slam', 'rain', 'mines']) {
+  assert.equal(ALL_MOVES.length, 11);
+  for (const id of ALL_MOVES) {
     const r = bossMoveRun(moveSet(id));
-    assert.ok(r.hz.size + (r.bul.size - none.bul.size) > 0, id + ' produced neither a hazard nor a bullet batch');
+    assert.ok(r.hz.size > none.hz.size || r.bul.size > none.bul.size, id + ' produced neither a hazard nor a bullet batch');
     for (const k of r.kinds) assert.ok(k === 'aoe' || k === 'zone', id + ' kind ' + k);
     assert.ok(r.sim.over === null, id + ' ended the run early');
   }
+});
+
+test('the movement moves move the boss and pull the player', () => {
+  const charge = bossMoveRun(moveSet('charge'));        // telegraph circle, then a straight run of `dist` units
+  assert.ok(charge.visual.size >= 2, 'the windup circle appeared, ' + charge.visual.size);
+  assert.ok(charge.bossPath > 100, 'the boss ran its distance, path ' + charge.bossPath.toFixed(1));
+  assert.ok(charge.bossJump > 1.5, 'the charge is faster than the chase, ' + charge.bossJump.toFixed(1));
+  assert.ok(charge.hurt, 'the contact damage of the charge hurt the standing player');
+  assert.equal(charge.playerPath, 0, 'the player was not dragged by the charge');
+
+  const leap = bossMoveRun(moveSet('leap'));            // a circle on the player, the boss lands there
+  assert.ok(leap.bossJump > 20, 'the boss jumped, ' + leap.bossJump.toFixed(1));
+  assert.ok(leap.maxGapStep > 20, 'the distance to the player jumped with it, ' + leap.maxGapStep.toFixed(1));
+  assert.ok(leap.minGap < 26, 'the boss landed on the player, gap ' + leap.minGap.toFixed(1));
+  assert.ok(leap.hurt, 'the landing circle hurt the player');
+
+  const blink = bossMoveRun(moveSet('blink'));          // appears `dist` away and fires a fan
+  assert.ok(blink.visual.size >= 2, 'the marked point showed a circle, ' + blink.visual.size);
+  assert.ok(blink.bossJump > 40, 'the boss blinked away, ' + blink.bossJump.toFixed(1));
+  assert.ok(blink.maxGapStep > 40, 'the jump to the marked point widened the gap by that much, ' + blink.maxGapStep.toFixed(1));
+
+  const vortex = bossMoveRun(moveSet('vortex'));        // pulls the player in, then slams
+  assert.ok(vortex.playerPath > 1, 'the pull moved the standing player, ' + vortex.playerPath.toFixed(1));
+  assert.ok(vortex.bossJump < 1.5, 'the boss stood still while casting, ' + vortex.bossJump.toFixed(1));
+  assert.ok(vortex.hz.size >= 2, 'the slam hazard appeared');
+
+  const trail = bossMoveRun(moveSet('trail'));          // zones under itself while it keeps chasing
+  assert.ok(trail.zones.size >= 3, 'zones were dropped, ' + trail.zones.size);
+  assert.ok(trail.bossPath > 20, 'the boss kept chasing, so it left a trail');
+});
+
+test('all eleven moves run together on one boss for 60 s', () => {
+  const moves = ALL_MOVES.map((id) => [id, { ...BOSS_MOVES[id] }]);
+  const sim = new Sim({ seed: 13, dungeonId: 's1', players: [ch('bohatyr')] });
+  sim.tick = 20 * 61; sim.step();                                  // the first boss spawns at 1:00
+  const boss = sim.enemies.find((e) => e.boss); assert.ok(boss);
+  sim.players[0].weapons = [];                                     // nobody shoots the boss, so all 11 moves get their turns
+  boss.mlist = moves; boss.mt = moves.map(() => 4); boss.mhold = 0; boss.mv = null;
+  const hz = new Set(), bul = new Set();
+  for (let i = 0; i < 20 * 60; i++) {
+    sim.setInput(1, 0, 0); sim.players[0].hp = sim.players[0].maxHp;   // standing, kept alive
+    sim.step();
+    const b = sim.enemies.find((e) => e.boss && e.stage === 0);
+    if (b) assert.ok(Number.isFinite(b.x + b.y) && Math.hypot(b.x, b.y) <= 900, 'the boss stayed finite and inside');
+    else assert.ok(sim.over === null, 'the run did not end early');
+    assert.ok(Number.isFinite(sim.players[0].x + sim.players[0].y), 'the player stayed finite');
+    for (const h of sim.hazards) hz.add(h.id);
+    for (const b2 of sim.ebul) bul.add(b2.id);
+  }
+  assert.ok(sim.enemies.some((e) => e.boss && e.stage === 0), 'the boss survived the whole minute');
+  assert.ok(hz.size > 10, 'hazards were made, ' + hz.size);
+  assert.ok(bul.size > 200, 'bullets were fired, ' + bul.size);
 });
 
 test('hazards hurt only players: an aoe hits once, a zone keeps ticking', () => {
@@ -331,9 +403,4 @@ test('boss moves fire on their own timer: 4 s after the spawn, a second move wai
   assert.ok(clusters[3][0] >= clusters[1][0] + 199 && clusters[3][0] <= clusters[1][0] + 203 && clusters[3][1] === 5, 'mines again 10 s later');
 });
 
-test('every move id in the catalog is safe on a boss (the five later ones are not built yet)', () => {
-  for (const id of Object.keys(BOSS_MOVES)) {
-    const r = bossMoveRun(moveSet(id), 5);
-    assert.ok(Number.isFinite(r.sim.players[0].x + r.sim.players[0].y), id);
-  }
-});
+

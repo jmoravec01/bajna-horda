@@ -7,6 +7,7 @@ export const CULL = 270;            // entities farther than this from a player 
 const BASE_SPEED = 52, BASE_HP = 100, PICKUP_R = 26, TOUCH_R = 10, CELL = 24;
 const PERSONAL = new Set(['L', 'u', 'x', 'g', '$', '+', 'M', 'C', 'm', 'v']);   // events only the owner needs
 const HARD_END = 480;               // seconds; the last boss has three minutes, then the run fails
+const ARENA_R = 900;                // the play area is a ring this wide: the vortex pull and the leap / blink landings use it
 
 export function mulberry32(a) {
   return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -98,6 +99,11 @@ export class Sim {
       const a = this.grid.get((cx + 4096) * 8192 + cy + 4096);
       if (a) for (const e of a) if (!e.dead) { const dx = e.x - x, dy = e.y - y, rr = r + e.r; if (dx * dx + dy * dy <= rr * rr) fn(e); }
     }
+  }
+  // the movement moves never leave the ring: same clamp for the pulled players and for the boss landings
+  arena(x, y) {
+    const d = Math.sqrt(x * x + y * y);
+    return d > ARENA_R ? [x / d * ARENA_R, y / d * ARENA_R] : [x, y];
   }
   nearest(x, y, maxR, k, skip) {
     const out = [];
@@ -300,6 +306,7 @@ export class Sim {
           break;
         case 'boss': this.bossAI(e, T, tp, ux, uy, dist); sp = e.spd * (e.slowUntil > T ? 1 - e.slowF * 0.4 : 1); break;
       }
+      if (e.mv && e.mv.drive) { mx = e.mv.dx; my = e.mv.dy; }   // charge / leap / vortex / blink steer the boss themselves
       e.x += mx * sp * DT; e.y += my * sp * DT;
       // light separation (half of the enemies each step)
       if ((e.id & 1) === odd && !e.boss) {
@@ -332,6 +339,7 @@ export class Sim {
       e.bs = st.every / enrage;
       for (let i = 0; i < st.minions; i++) { const m = this.spawn([tp], Math.min(1, this.dun.roster.length - 1), false); m.x = e.x + Math.cos(i) * 20; m.y = e.y + Math.sin(i) * 20; }
     }
+    if (e.mv && e.mv.drive) return;                          // a movement move keeps the speed and direction it set
     if (dist < 12) e.spd = 0; else e.spd = ARCH[this.dun.boss.arch].spd * 0.8;
   }
 
@@ -380,17 +388,90 @@ export class Sim {
         for (let i = 0; i < n; i++) { const a = off + i / n * 6.283; this.hazard(e.x + Math.cos(a) * 30, e.y + Math.sin(a) * 30, m.r, m.fuse, f, 'aoe'); }
         break;
       }
+      case 'charge': {       // the telegraph circle on itself, then a straight run of `dist` units
+        this.hazard(e.x, e.y, 14, m.windup, 0, 'aoe');                                  // visual only (dmg 0)
+        e.mv = { id, m, dx: 0, dy: 0, drive: true, t: m.windup, left: m.dist, tx: tp.x, ty: tp.y, ang: Math.atan2(tp.y - e.y, tp.x - e.x) };
+        break;
+      }
+      case 'leap': {         // a circle on the player, the boss lands there when it fires
+        this.hazard(tp.x, tp.y, m.r, m.fuse, f, 'aoe');
+        e.mv = { id, m, dx: 0, dy: 0, drive: true, t: m.fuse, tx: tp.x, ty: tp.y };
+        break;
+      }
+      case 'vortex':         // pulls the players in, then a slam: no hazard yet
+        e.mv = { id, m, dx: 0, dy: 0, drive: true, t: m.dur };
+        break;
+      case 'trail':          // drops zones under itself every tick s; the boss keeps chasing, so it leaves a trail
+        e.mv = { id, m, t: m.dur, acc: 0 };
+        break;
+      case 'blink': {        // a circle `dist` behind the player, the boss appears there and fires a fan
+        const a = Math.atan2(tp.y - e.y, tp.x - e.x);
+        const [bx, by] = this.arena(tp.x + Math.cos(a) * m.dist, tp.y + Math.sin(a) * m.dist);
+        this.hazard(bx, by, 14, m.fuse, 0, 'aoe');                                    // visual only (dmg 0)
+        e.mv = { id, m, dx: 0, dy: 0, drive: true, t: m.fuse, tx: bx, ty: by, px: tp.x, py: tp.y };
+        break;
+      }
     }
   }
   moveTick(e, mv, T) {
-    if (mv.id !== 'spiral') return;
-    const m = mv.m, f = e.dmg * (m.f || 0);
-    mv.left -= DT; mv.acc += DT;
-    while (mv.acc >= 0.08 && mv.left > 0) {
-      mv.acc -= 0.08; mv.ang += 0.35;
-      for (let i = 0; i < m.arms; i++) this.eb(e.x, e.y, mv.ang + i / m.arms * 6.283, m.speed, f, m.col);
+    if (mv.done) { e.mv = null; return; }                 // a move steers its last tick, then clears itself
+    const m = mv.m;
+    switch (mv.id) {
+      case 'spiral': {         // arms fire every 0.08 s, the base angle turns 0.35 rad per shot
+        const f = e.dmg * (m.f || 0);
+        mv.left -= DT; mv.acc += DT;
+        while (mv.acc >= 0.08 && mv.left > 0) {
+          mv.acc -= 0.08; mv.ang += 0.35;
+          for (let i = 0; i < m.arms; i++) this.eb(e.x, e.y, mv.ang + i / m.arms * 6.283, m.speed, f, m.col);
+        }
+        if (mv.left <= 0) mv.done = true;
+        return;
+      }
+      case 'charge': {         // stands still for the windup, then runs dist units at spd x the normal boss speed
+        mv.t -= DT;
+        mv.dx = Math.cos(mv.ang); mv.dy = Math.sin(mv.ang);
+        if (mv.t > 0) { e.spd = 0; return; }
+        if (mv.left <= 0) { mv.done = true; e.spd = 0; return; }
+        const sp = m.spd * ARCH[this.dun.boss.arch].spd * 0.8;
+        e.spd = sp; mv.left -= sp * DT;
+        return;
+      }
+      case 'leap': {           // a circle on the player, then the boss stands there
+        mv.t -= DT; mv.dx = 0; mv.dy = 0; e.spd = 0;
+        if (mv.t > 0) return;
+        [e.x, e.y] = this.arena(mv.tx, mv.ty); mv.done = true;
+        return;
+      }
+      case 'vortex': {         // pulls every living player inside r toward the boss, then an immediate slam
+        mv.t -= DT; mv.dx = 0; mv.dy = 0; e.spd = 0;
+        for (const p of this.players) {
+          if (p.dead) continue;
+          const dx = e.x - p.x, dy = e.y - p.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+          if (d > m.r) continue;
+          [p.x, p.y] = this.arena(p.x + dx / d * m.pull * DT, p.y + dy / d * m.pull * DT);
+        }
+        if (mv.t > 0) return;
+        const s = BOSS_MOVES.slam;                                          // the slam with its default params
+        this.hazard(e.x, e.y, s.r, s.fuse, e.dmg * s.f, 'aoe', { ring: s.ring, bx: e.x, by: e.y, bdmg: e.dmg * 0.6, bcol: m.col });
+        mv.done = true;
+        return;
+      }
+      case 'trail': {          // a zone under itself every tick s
+        mv.t -= DT; mv.acc += DT;
+        while (mv.acc >= m.tick) { mv.acc -= m.tick; this.hazard(e.x, e.y, m.r, 0, e.dmg * m.f, 'zone', { life: m.life, every: m.tick }); }
+        if (mv.t <= 0) mv.done = true;
+        return;
+      }
+      case 'blink': {          // the boss appears on the marked point and fires a fan at the player
+        mv.t -= DT; mv.dx = 0; mv.dy = 0; e.spd = 0;
+        if (mv.t > 0) return;
+        [e.x, e.y] = this.arena(mv.tx, mv.ty);
+        const fan = BOSS_MOVES.fan, n = fan.n | 0, base = Math.atan2(mv.py - e.y, mv.px - e.x), f = e.dmg * (fan.f || 0);
+        for (let i = 0; i < n; i++) this.eb(e.x, e.y, base + (n > 1 ? i / (n - 1) - 0.5 : 0) * fan.arc, fan.speed, f, m.col);
+        mv.done = true;
+        return;
+      }
     }
-    if (mv.left <= 0) e.mv = null;
   }
   updateHazards(T, alive) {
     if (!this.hazards.length) return;
@@ -398,7 +479,7 @@ export class Sim {
     for (const h of this.hazards) {
       if (h.kind === 'aoe') {
         if ((h.fuse -= DT) > 0) { keep.push(h); continue; }
-        for (const p of alive) if ((p.x - h.x) ** 2 + (p.y - h.y) ** 2 < h.r * h.r) this.hurtPlayer(p, h.dmg, h.x, h.y);
+        if (h.dmg) for (const p of alive) if ((p.x - h.x) ** 2 + (p.y - h.y) ** 2 < h.r * h.r) this.hurtPlayer(p, h.dmg, h.x, h.y);   // dmg 0 = a telegraph circle only
         if (h.ring) { const off = this.rnd() * 6.283; for (let i = 0; i < h.ring; i++) this.eb(h.bx, h.by, off + i / h.ring * 6.283, 45, h.bdmg, h.bcol); }
         continue;
       }

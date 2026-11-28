@@ -14,6 +14,7 @@ const HARD_GRACE: f64 = 180.0;    // seconds the last boss has, then the run fai
 const AOE: u8 = 0;                // hazard kinds: telegraph then one hit / hurts every tick for its life
 const ZONE: u8 = 1;
 const MINE_RING: f64 = 30.0;      // mines sit on a ring this far from the boss
+const ARENA_R: f64 = 900.0;       // the play area is a ring this wide: the vortex pull and the leap / blink landings use it
 const MOVE_HOLD: f64 = 1.5;       // two moves of one boss never start in the same tick
 const FIRST_MOVE: f64 = 4.0;      // a move is first used this many seconds after the spawn
 const SHRINE_R: f64 = 26.0;       // a shrine is captured by standing in this circle
@@ -32,6 +33,11 @@ impl Rng {
 }
 
 fn r1(v: f64) -> f64 { js_round(v * 10.0) / 10.0 }
+/// The movement moves never leave the ring: same clamp for the pulled players and for the boss landings.
+fn arena(x: f64, y: f64) -> (f64, f64) {
+    let d = (x * x + y * y).sqrt();
+    if d > ARENA_R { (x / d * ARENA_R, y / d * ARENA_R) } else { (x, y) }
+}
 fn lvl_need(l: u32) -> f64 { js_round(7.0 + 5.0 * ((l - 1) as f64).powf(1.15)) }
 fn dist2(ax: f64, ay: f64, bx: f64, by: f64) -> f64 { (ax - bx) * (ax - bx) + (ay - by) * (ay - by) }
 
@@ -87,9 +93,12 @@ pub struct Enemy {
     mlist: Vec<(String, MoveParams)>, mt: Vec<f64>, mhold: f64, mv: Option<MvState>,
 }
 
-/// The state of a move that keeps running after it started (spiral arms turning).
+/// The state of a move that keeps running after it started (spiral arms turning, charge run, ...).
+/// `t` is the fuse of the move, `left` the distance the charge still has to cover, `tx`/`ty` the point it aims at,
+/// `dx`/`dy` the direction it moves the boss this tick (only when `drive`), `px`/`py` what a blink's fan aims at,
+/// `done` marks the last tick: it still steers, then the state is dropped.
 #[derive(Clone, Default)]
-struct MvState { id: String, m: MoveParams, left: f64, acc: f64, ang: f64 }
+struct MvState { id: String, m: MoveParams, left: f64, acc: f64, ang: f64, t: f64, tx: f64, ty: f64, px: f64, py: f64, dx: f64, dy: f64, drive: bool, done: bool }
 
 /// aoe: fuse counts down, then one hit and it is gone. zone: lives, hurts every tick. Neither hurts enemies.
 #[derive(Clone)]
@@ -590,6 +599,7 @@ impl Sim {
                 }
                 _ => {}
             }
+            if let Some(mv) = &self.enemies[i].mv { if mv.drive { mx = mv.dx; my = mv.dy; } }   // charge / leap / vortex / blink steer the boss themselves
             { let e = &mut self.enemies[i]; e.x += mx * sp * dt; e.y += my * sp * dt; }
             // light separation (half of the enemies each step)
             if (self.enemies[i].id & 1) == odd && !self.enemies[i].boss {
@@ -655,6 +665,7 @@ impl Sim {
                 self.enemies[m].x = bx + (k as f64).cos() * 20.0; self.enemies[m].y = by + (k as f64).sin() * 20.0;
             }
         }
+        if self.enemies[i].mv.as_ref().is_some_and(|m| m.drive) { return; }          // a movement move keeps the speed and direction it set
         self.enemies[i].spd = if dist < 12.0 { 0.0 } else { self.enemies[i].arch_spd * 0.8 };
     }
 
@@ -696,7 +707,7 @@ impl Sim {
             }
             "spiral" => {                                                 // arms fire every 0.08 s, the base angle turns 0.35 rad per shot
                 let ang = self.rnd.next() * 6.283;
-                self.enemies[i].mv = Some(MvState { id: id.to_string(), m, left: m.dur, acc: 0.0, ang });
+                self.enemies[i].mv = Some(MvState { id: id.to_string(), m, left: m.dur, acc: 0.0, ang, ..Default::default() });
             }
             "gapring" => {                                                // full ring with one gap, the gap points somewhere random
                 let n = m.n as usize;
@@ -717,24 +728,98 @@ impl Sim {
                 let off = self.rnd.next() * 6.283;
                 for k in 0..n { let a = off + k as f64 / n as f64 * 6.283; self.hazard(bx + a.cos() * MINE_RING, by + a.sin() * MINE_RING, m.r, m.fuse, f, AOE, HazardExtra::default()); }
             }
+            "charge" => {                                                // the telegraph circle on itself, then a straight run of `dist` units
+                self.hazard(bx, by, 14.0, m.windup, 0.0, AOE, HazardExtra::default());          // visual only (dmg 0)
+                self.enemies[i].mv = Some(MvState { id: id.to_string(), m, drive: true, t: m.windup, left: m.dist, tx: tpx, ty: tpy, ang: (tpy - by).atan2(tpx - bx), ..Default::default() });
+            }
+            "leap" => {                                                  // a circle on the player, the boss lands there when it fires
+                self.hazard(tpx, tpy, m.r, m.fuse, f, AOE, HazardExtra::default());
+                self.enemies[i].mv = Some(MvState { id: id.to_string(), m, drive: true, t: m.fuse, tx: tpx, ty: tpy, ..Default::default() });
+            }
+            "vortex" => self.enemies[i].mv = Some(MvState { id: id.to_string(), m, drive: true, t: m.dur, ..Default::default() }),   // pulls the players in, then a slam: no hazard yet
+            "trail" => self.enemies[i].mv = Some(MvState { id: id.to_string(), m, t: m.dur, ..Default::default() }),               // zones under itself every tick s; the boss keeps chasing, so it leaves a trail
+            "blink" => {                                                  // a circle `dist` behind the player, the boss appears there and fires a fan
+                let a = (tpy - by).atan2(tpx - bx);
+                let (bxl, byl) = arena(tpx + a.cos() * m.dist, tpy + a.sin() * m.dist);
+                self.hazard(bxl, byl, 14.0, m.fuse, 0.0, AOE, HazardExtra::default());        // visual only (dmg 0)
+                self.enemies[i].mv = Some(MvState { id: id.to_string(), m, drive: true, t: m.fuse, tx: bxl, ty: byl, px: tpx, py: tpy, ..Default::default() });
+            }
             _ => {}
         }
     }
     fn move_tick(&mut self, i: usize, _t: f64) {
         let dt = data().consts.dt;
-        let mv = match self.enemies[i].mv.clone() { Some(m) => m, None => return };
-        if mv.id != "spiral" { return; }
+        let mut mv = match self.enemies[i].mv.clone() { Some(m) => m, None => return };
+        if mv.done { self.enemies[i].mv = None; return; }                 // a move steers its last tick, then clears itself
         let m = mv.m;
-        let f = self.enemies[i].dmg * m.f;
-        let (bx, by) = (self.enemies[i].x, self.enemies[i].y);
-        let (left, mut acc, mut ang) = (mv.left - dt, mv.acc + dt, mv.ang);
-        let arms = m.arms as usize;
-        while acc >= 0.08 && left > 0.0 {
-            acc -= 0.08; ang += 0.35;
-            for k in 0..arms { let a = ang + k as f64 / m.arms * 6.283; self.eb(bx, by, a, m.speed, f, m.col as i64); }
+        let (bx, by, bdmg) = { let e = &self.enemies[i]; (e.x, e.y, e.dmg) };
+        let mut clear = false;
+        match mv.id.as_str() {
+            "spiral" => {                                                 // arms fire every 0.08 s, the base angle turns 0.35 rad per shot
+                let f = bdmg * m.f;
+                let (left, mut acc, mut ang) = (mv.left - dt, mv.acc + dt, mv.ang);
+                let arms = m.arms as usize;
+                while acc >= 0.08 && left > 0.0 {
+                    acc -= 0.08; ang += 0.35;
+                    for k in 0..arms { let a = ang + k as f64 / m.arms * 6.283; self.eb(bx, by, a, m.speed, f, m.col as i64); }
+                }
+                clear = left <= 0.0;
+                mv.left = left; mv.acc = acc; mv.ang = ang;
+            }
+            "charge" => {                                                 // stands still for the windup, then runs dist units at spd x the normal boss speed
+                mv.t -= dt;
+                mv.dx = mv.ang.cos(); mv.dy = mv.ang.sin();
+                if mv.t > 0.0 { self.enemies[i].spd = 0.0; }
+                else if mv.left <= 0.0 { mv.done = true; self.enemies[i].spd = 0.0; }
+                else {
+                    let sp = m.spd * self.enemies[i].arch_spd * 0.8;
+                    self.enemies[i].spd = sp; mv.left -= sp * dt;
+                }
+            }
+            "leap" => {                                                   // a circle on the player, then the boss stands there
+                mv.t -= dt; mv.dx = 0.0; mv.dy = 0.0;
+                self.enemies[i].spd = 0.0;
+                if mv.t <= 0.0 { let (x, y) = arena(mv.tx, mv.ty); self.enemies[i].x = x; self.enemies[i].y = y; mv.done = true; }
+            }
+            "vortex" => {                                                 // pulls every living player inside r toward the boss, then an immediate slam
+                mv.t -= dt; mv.dx = 0.0; mv.dy = 0.0;
+                self.enemies[i].spd = 0.0;
+                for pi in 0..self.players.len() {
+                    if self.players[pi].dead { continue; }
+                    let (dx, dy) = (bx - self.players[pi].x, by - self.players[pi].y);
+                    let d = (dx * dx + dy * dy).sqrt();
+                    if d == 0.0 || d > m.r { continue; }
+                    let (x, y) = arena(self.players[pi].x + dx / d * m.pull * dt, self.players[pi].y + dy / d * m.pull * dt);
+                    self.players[pi].x = x; self.players[pi].y = y;
+                }
+                if mv.t <= 0.0 {
+                    let s = move_params("slam", &serde_json::json!({}));  // the slam with its default params
+                    self.hazard(bx, by, s.r, s.fuse, bdmg * s.f, AOE, HazardExtra { ring: s.ring as usize, bx, by, bdmg: bdmg * 0.6, bcol: m.col as i64, ..Default::default() });
+                    mv.done = true;
+                }
+            }
+            "trail" => {                                                  // a zone under itself every tick s
+                mv.t -= dt; mv.acc += dt;
+                while mv.acc >= m.tick { mv.acc -= m.tick; self.hazard(bx, by, m.r, 0.0, bdmg * m.f, ZONE, HazardExtra { life: m.life, every: m.tick, ..Default::default() }); }
+                if mv.t <= 0.0 { clear = true; }
+            }
+            "blink" => {                                                  // the boss appears on the marked point and fires a fan at the player
+                mv.t -= dt; mv.dx = 0.0; mv.dy = 0.0;
+                self.enemies[i].spd = 0.0;
+                if mv.t <= 0.0 {
+                    let (x, y) = arena(mv.tx, mv.ty);
+                    self.enemies[i].x = x; self.enemies[i].y = y;
+                    let fan = move_params("fan", &serde_json::json!({}));
+                    let n = fan.n as usize;
+                    let base = (mv.py - y).atan2(mv.px - x);
+                    let f = bdmg * fan.f;
+                    for k in 0..n { let a = base + if n > 1 { k as f64 / (n - 1) as f64 - 0.5 } else { 0.0 } * fan.arc; self.eb(x, y, a, fan.speed, f, m.col as i64); }
+                    mv.done = true;
+                }
+            }
+            _ => {}
         }
-        if left <= 0.0 { self.enemies[i].mv = None; }
-        else if let Some(mv) = &mut self.enemies[i].mv { mv.left = left; mv.acc = acc; mv.ang = ang; }
+        if clear { self.enemies[i].mv = None; } else { self.enemies[i].mv = Some(mv); }
     }
     fn update_hazards(&mut self, _t: f64, alive: &[usize]) {
         if self.hazards.is_empty() { return; }
@@ -748,7 +833,7 @@ impl Sim {
             };
             if h.kind == AOE {
                 if h.fuse - dt > 0.0 { keep.push(Hazard { fuse: h.fuse - dt, ..h }); continue; }
-                hurt(self, hx, hy, hr, hdmg);
+                if hdmg > 0.0 { hurt(self, hx, hy, hr, hdmg); }              // dmg 0 = a telegraph circle only
                 if h.ring > 0 {
                     let off = self.rnd.next() * 6.283;
                     for k in 0..h.ring { let a = off + k as f64 / h.ring as f64 * 6.283; self.eb(h.bx, h.by, a, 45.0, h.bdmg, h.bcol); }
@@ -1300,34 +1385,109 @@ mod tests {
     }
 
     // ---------- boss moves (port of the JS tests in test/sim.test.js) ----------
+    /// What one run of a boss with `moves` produced: hazard/bullet ids, and how far the boss and the player moved.
+    struct MoveRun { sim: Sim, hz: HashSet<i64>, bul: HashSet<i64>, zones: HashSet<i64>, visual: HashSet<i64>,
+        boss_jump: f64, boss_path: f64, player_path: f64, min_gap: f64, max_gap_step: f64 }
     /// A boss of s1 with the given moves, one standing player kept alive, `secs` of game time.
-    /// Returns the sim plus the hazard ids and bullet ids that appeared.
-    fn boss_move_run(moves: &[(&str, Value)], secs: u32, seed: u32) -> (Sim, HashSet<i64>, HashSet<i64>) {
+    fn boss_move_run(moves: &[(&str, Value)], secs: u32, seed: u32) -> MoveRun {
         let mut sim = Sim::new(seed, "s1", vec![input("bohatyr", 1)]);
         sim.tick = 20 * 61; sim.step();                                  // the first boss spawns at 1:00
         let bi = sim.enemies.iter().position(|e| e.boss).expect("boss spawned");
         let list: Vec<(String, MoveParams)> = moves.iter().map(|(id, ov)| (id.to_string(), move_params(id, ov))).collect();
         { let e = &mut sim.enemies[bi]; e.mt = vec![FIRST_MOVE; list.len()]; e.mhold = 0.0; e.mv = None; e.mlist = list; }
-        let (mut hz, mut bul) = (HashSet::new(), HashSet::new());
+        let (mut hz, mut bul, mut zones, mut visual) = (HashSet::new(), HashSet::new(), HashSet::new(), HashSet::new());
+        let (mut boss_jump, mut boss_path, mut player_path, mut min_gap, mut max_gap_step): (f64, f64, f64, f64, f64) = (0.0, 0.0, 0.0, f64::INFINITY, 0.0);
+        let (mut bx, mut by) = (sim.enemies[bi].x, sim.enemies[bi].y);
+        let (mut qx, mut qy) = (sim.players[0].x, sim.players[0].y);
+        let mut gap = dist2(bx, by, qx, qy).sqrt();
         for _ in 0..(20 * secs) {
             sim.players[0].hp = sim.players[0].max_hp;                    // standing and kept alive
             sim.step();
-            for h in &sim.hazards { hz.insert(h.id); assert!(h.x.is_finite() && h.y.is_finite() && h.r.is_finite() && h.fuse.is_finite(), "hazard not finite"); }
+            let (px, py) = { let p = &sim.players[0]; (p.x, p.y) };
+            if let Some(b) = sim.enemies.iter().find(|e| e.boss && e.stage == 0) {
+                let step = dist2(b.x, b.y, bx, by).sqrt();
+                boss_jump = boss_jump.max(step); boss_path += step; bx = b.x; by = b.y;
+                let g = dist2(b.x, b.y, px, py).sqrt();
+                min_gap = min_gap.min(g); max_gap_step = max_gap_step.max((g - gap).abs()); gap = g;
+                assert!(dist2(bx, by, 0.0, 0.0).sqrt() <= ARENA_R, "the boss stayed inside the arena");
+            }
+            player_path += dist2(px, py, qx, qy).sqrt(); qx = px; qy = py;
+            assert!(dist2(px, py, 0.0, 0.0).sqrt() <= ARENA_R, "the player stayed inside the arena");
+            for h in &sim.hazards {
+                hz.insert(h.id);
+                if h.kind == ZONE { zones.insert(h.id); }
+                if h.kind == AOE && h.dmg == 0.0 { visual.insert(h.id); }   // a telegraph circle: no damage
+                assert!(h.x.is_finite() && h.y.is_finite() && h.r.is_finite() && h.fuse.is_finite(), "hazard not finite");
+            }
             for b in &sim.ebul { bul.insert(b.id); assert!(b.x.is_finite() && b.y.is_finite() && b.vx.is_finite() && b.vy.is_finite(), "bullet not finite"); }
-            assert!(sim.players[0].x.is_finite() && sim.players[0].y.is_finite(), "player not finite");
+            assert!(px.is_finite() && py.is_finite(), "player not finite");
         }
-        (sim, hz, bul)
+        MoveRun { sim, hz, bul, zones, visual, boss_jump, boss_path, player_path, min_gap, max_gap_step }
     }
     fn mv(id: &'static str) -> (&'static str, Value) { (id, serde_json::json!({})) }
 
     #[test]
-    fn every_boss_move_of_the_first_set_fires() {
-        let (_, _, plain) = boss_move_run(&[], 20, 7);
-        for id in ["fan", "spiral", "gapring", "slam", "rain", "mines"] {
-            let (sim, hz, bul) = boss_move_run(&[mv(id)], 20, 7);
-            assert!(hz.len() + (bul.len() - plain.len()) > 0, "{id} produced nothing");
-            assert!(sim.over.is_none() || sim.over.as_ref().unwrap().cleared, "{id} killed the run");
+    fn every_boss_move_fires() {
+        let none = boss_move_run(&[], 20, 7);
+        let keys: Vec<String> = data().boss_moves.keys().cloned().collect();
+        assert_eq!(keys.len(), 11);
+        for id in &keys {
+            let r = boss_move_run(&[(id.as_str(), json!({}))], 20, 7);
+            assert!(r.hz.len() > none.hz.len() || r.bul.len() > none.bul.len(), "{id} produced nothing");
+            assert!(r.sim.over.is_none() || r.sim.over.as_ref().unwrap().cleared, "{id} killed the run");
         }
+    }
+
+    #[test]
+    fn the_movement_moves_move_the_boss_and_pull_the_player() {
+        let charge = boss_move_run(&[mv("charge")], 20, 7);                // telegraph circle, then a straight run of `dist` units
+        assert!(charge.visual.len() >= 2, "the windup circle appeared, {}", charge.visual.len());
+        assert!(charge.boss_path > 100.0, "the boss ran its distance, path {}", charge.boss_path);
+        assert!(charge.boss_jump > 1.5, "the charge is faster than the chase, {}", charge.boss_jump);
+        assert_eq!(charge.player_path, 0.0, "the player was not dragged by the charge");
+        let leap = boss_move_run(&[mv("leap")], 20, 7);                    // a circle on the player, the boss lands there
+        assert!(leap.boss_jump > 20.0, "the boss jumped, {}", leap.boss_jump);
+        assert!(leap.max_gap_step > 20.0, "the distance to the player jumped with it, {}", leap.max_gap_step);
+        assert!(leap.min_gap < 26.0, "the boss landed on the player, gap {}", leap.min_gap);
+        let blink = boss_move_run(&[mv("blink")], 20, 7);                  // appears `dist` away and fires a fan
+        assert!(blink.visual.len() >= 2, "the marked point showed a circle, {}", blink.visual.len());
+        assert!(blink.boss_jump > 40.0, "the boss blinked away, {}", blink.boss_jump);
+        assert!(blink.max_gap_step > 40.0, "the jump widened the gap by that much, {}", blink.max_gap_step);
+        let vortex = boss_move_run(&[mv("vortex")], 20, 7);                // pulls the player in, then slams
+        assert!(vortex.player_path > 1.0, "the pull moved the standing player, {}", vortex.player_path);
+        assert!(vortex.boss_jump < 1.5, "the boss stood still while casting, {}", vortex.boss_jump);
+        assert!(vortex.hz.len() >= 2, "the slam hazard appeared");
+        let trail = boss_move_run(&[mv("trail")], 20, 7);                  // zones under itself while it keeps chasing
+        assert!(trail.zones.len() >= 3, "zones were dropped, {}", trail.zones.len());
+        assert!(trail.boss_path > 20.0, "the boss kept chasing, so it left a trail");
+    }
+
+    /// All eleven moves on one boss, 60 s, nothing may panic or go NaN.
+    #[test]
+    fn all_eleven_moves_on_one_boss_for_60s() {
+        let moves: Vec<(String, Value)> = data().boss_moves.keys().map(|id| (id.clone(), json!({}))).collect();
+        let mut sim = Sim::new(13, "s1", vec![input("bohatyr", 1)]);
+        sim.tick = 20 * 61; sim.step();                                  // the first boss spawns at 1:00
+        let bi = sim.enemies.iter().position(|e| e.boss).expect("boss spawned");
+        sim.players[0].weapons.clear();                                  // nobody shoots the boss, so all 11 moves get their turns
+        { let e = &mut sim.enemies[bi];
+          e.mlist = moves.iter().map(|(id, _)| (id.clone(), move_params(id, &json!({})))).collect();
+          e.mt = vec![FIRST_MOVE; moves.len()]; e.mhold = 0.0; e.mv = None; }
+        let (mut hz, mut bul) = (HashSet::new(), HashSet::new());
+        for _ in 0..(20 * 60) {
+            sim.players[0].hp = sim.players[0].max_hp;                    // standing and kept alive
+            sim.step();
+            let (px, py) = { let p = &sim.players[0]; (p.x, p.y) };
+            assert!(px.is_finite() && py.is_finite(), "player not finite");
+            if let Some(b) = sim.enemies.iter().find(|e| e.boss && e.stage == 0) {
+                assert!(b.x.is_finite() && b.y.is_finite() && dist2(b.x, b.y, 0.0, 0.0).sqrt() <= ARENA_R, "the boss stayed finite and inside");
+            }
+            for h in &sim.hazards { hz.insert(h.id); assert!(h.x.is_finite() && h.y.is_finite() && h.r.is_finite(), "hazard not finite"); }
+            for b in &sim.ebul { bul.insert(b.id); assert!(b.x.is_finite() && b.y.is_finite() && b.vx.is_finite() && b.vy.is_finite(), "bullet not finite"); }
+        }
+        assert!(sim.enemies.iter().any(|e| e.boss && e.stage == 0), "the boss survived the whole minute");
+        assert!(hz.len() > 10, "hazards were made, {}", hz.len());
+        assert!(bul.len() > 200, "bullets were fired, {}", bul.len());
     }
 
     #[test]
@@ -1357,7 +1517,7 @@ mod tests {
 
     #[test]
     fn snapshots_carry_hazards() {
-        let (sim, _, _) = boss_move_run(&[mv("rain")], 20, 7);
+        let sim = boss_move_run(&[mv("rain")], 20, 7).sim;
         let s = sim.snapshot(1, None);
         let hz = s["hz"].as_array().expect("hz is a list");
         assert!(hz.iter().all(|h| h.as_array().unwrap().len() == 6), "id, x, y, r, fuse, kind");
@@ -1370,7 +1530,7 @@ mod tests {
     /// The Rust side of the JS/Rust parity check for `rain`: same seed, same setup, same number of hazards.
     #[test]
     fn rain_makes_the_same_hazards_as_js() {
-        let (_, hz, _) = boss_move_run(&[mv("rain")], 10, 7);
+        let hz = boss_move_run(&[mv("rain")], 10, 7).hz;
         assert_eq!(hz.len(), 6, "test/sim.test.js holds RAIN_HAZARDS_10S");
     }
 
@@ -1398,8 +1558,9 @@ mod tests {
         fp_num(h, me["boss"].as_f64().unwrap());
         fp_flat(h, me["w"].as_array().unwrap());
     }
-    /// The same run as the JS side: seed 7, s1, one bohatyr, a boss with `rain`, a standing player, checksums at 4.25 s, 5 s and 5.6 s.
-    fn sim_fingerprint() -> i64 {
+    /// The same run as the JS side: seed 7, s1, one bohatyr holding staff1, a boss with `rain`, a standing player.
+    #[test]
+    fn the_same_snapshot_checksum_as_the_js_sim() {
         let mut sim = Sim::new(7, "s1", vec![input("bohatyr", 1)]);
         sim.tick = 20 * 61; sim.step();
         let bi = sim.enemies.iter().position(|e| e.boss).expect("boss");
@@ -1409,16 +1570,9 @@ mod tests {
         for _ in 0..(20 * 12) {
             sim.players[0].hp = sim.players[0].max_hp;
             sim.step();
-            let mark = sim.tick - spawn;
-            if mark == 85 || mark == 100 || mark == 112 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
+            if [85, 100, 112].contains(&(sim.tick - spawn)) { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
-        h
-    }
-
-    /// The two sims must stay identical: the same snapshot checksum as test/sim.test.js for the same seed, moves and ticks.
-    #[test]
-    fn the_same_snapshot_checksum_as_the_js_sim() {
-        assert_eq!(sim_fingerprint(), 637_185_961);
+        assert_eq!(h, 637_185_961);
     }
 
     #[test]
