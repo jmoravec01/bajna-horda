@@ -25,7 +25,7 @@ const VOX_CREATURE = { thickness: 1, shadow: true };  // voxel opts for heroes, 
 //   bullets:      +0 px (no voxel pass - they are 3x3 and stay classic)
 // Render.js uses s.width>>1 centring which stays correct because we keep the logical
 // sprite size unchanged; the extra padding is transparent border.
-function voxelize(src, opts = {}) {
+export function voxelize(src, opts = {}) {
   const { thickness = 1, shadow = false, quantise = true } = opts;
   const sw = src.width, sh = src.height;
   const tw = sw + thickness * 2, th = sh + thickness * 2 + (shadow ? 4 : 0);
@@ -69,6 +69,7 @@ function voxelize(src, opts = {}) {
       if (!sd[o + 3]) continue;
       const r = sd[o], g = sd[o + 1], b = sd[o + 2];
       const [tr, tg, tb] = thicken(r, g, b);
+      const qr = quantise ? quant(tr) : tr, qg = quantise ? quant(tg) : tg, qb = quantise ? quant(tb) : tb;
       for (let dy = 1; dy <= thickness; dy++) {
         for (let dx = 1; dx <= thickness; dx++) {
           const tj = j + thickness + dy, ti = i + thickness + dx;
@@ -76,7 +77,7 @@ function voxelize(src, opts = {}) {
           const to = (tj * tw + ti) * 4;
           // Only paint where destination is transparent (behind the sprite)
           if (!dd[to + 3]) {
-            dd[to] = tr; dd[to + 1] = tg; dd[to + 2] = tb; dd[to + 3] = 255;
+            dd[to] = qr; dd[to + 1] = qg; dd[to + 2] = qb; dd[to + 3] = 255;
           }
         }
       }
@@ -331,7 +332,7 @@ const O = {
   10: () => make(5, 5, (x) => rects(x, [[2, 0, 1, 5, '#cff'], [1, 1, 3, 3, '#8de'], [2, 2, 1, 1, '#fff']]), false, VOX),   // ice shard
   11: () => make(14, 13, (x) => rects(x, [[1, 0, 12, 2, '#a0522d'], [2, 2, 10, 6, '#c9a05a'], [4, 3, 2, 2, '#fd0'], [8, 3, 2, 2, '#fd0'], [6, 6, 2, 2, '#5a3a1a'], [3, 8, 1, 4, '#e8c030'], [10, 8, 1, 4, '#e8c030'], [2, 12, 3, 1, '#e8c030'], [9, 12, 3, 1, '#e8c030']]), false, VOX), // hut
   // the six new in-run weapons (12..17): the thrown / placed object, drawn pointing up (the renderer turns it toward the flight)
-  12: () => fromArt(['....bbbb...', '..eeeeeeee.', '.bb....bbb.', '.b......bb.', 'hhb......bb', 'hh.........', 'hh.........', 'hh.........', 'kk...........'],
+  12: () => fromArt(['....bbbb...', '..eeeeeeee.', '.bb....bbb.', '.b......bb.', 'hhb......bb', 'hh.........', 'hh.........', 'hh.........', 'kk.........'],
     { b: '#b8c4d0', e: '#eaf2fa', h: '#8a5a2a', k: '#3a2a1a' }, VOX),                                                                                            // kosa: a curved blade on a shaft
   13: () => fromArt(['..e..', '.eee.', '..s..', '..s..', '..s..', 'f.s.f', '.f.f.'], { e: '#eaf2fa', s: '#8a5a2a', f: '#c0392b' }, VOX),                            // luk: an arrow
   14: () => fromArt(['..aaa..', '.abbba.', 'aabbbaa', 'abwwwba', 'aabbbaa', '.abbba.', '..aaa..'], { a: '#4a8ad0', b: '#cfe8ff', w: '#ffffff' }, VOX),              // duch: a glowing wisp
