@@ -99,36 +99,56 @@ export const ARCH = {
 // ---- dungeons ----
 // roster: [arch, palette[main, dark, accent], appears-at-seconds, weight]; the last two entries are the elite and the boss
 // team dungeons (mode 'multi') get 10-minute runs, shrines to hold and a pace of their own; single ones keep the 5-minute defaults
+// placeholder boss.moves until every dungeon gets its real table: one move per stage
+function stubMoves() { return [[['fan', {}]], [['slam', {}]], [['gapring', {}]]]; }
 const dun = (o) => (o.mode === 'multi' ? { secs: TEAM_SECONDS, stages: TEAM_STAGES, shrines: 3, pace: 0.9, spawn: 1.2, hit: 1.5, ...o } : { secs: RUN_SECONDS, stages: BOSS_STAGES, shrines: 0, pace: PACE, spawn: 1.25, hit: 1.5, ...o });
 export const DUNGEONS = {
   single: [
     dun({ id: 's1', mode: 'single', cs: 'Louka', en: 'Meadow', diff: 1.3, xp: 1, bg: ['#3d7a3a', '#356d33', '#4f8f45', '#2d5e2b'], deco: 'grass',
       roster: [['slime', ['#6fd45a', '#2c7a22', '#fff'], 0, 6], ['bat', ['#8b5a3c', '#4a2c18', '#e33'], 40, 3], ['wolf', ['#8a8f99', '#4a4f59', '#ee5'], 100, 3], ['boar', ['#7a4a2a', '#3a2010', '#fff'], 190, 2], ['ogre', ['#6a9a5a', '#2d4a24', '#ee5'], 280, 1]],
-      elite: ['ogre', ['#c05a3a', '#5a2a1a', '#ff0']], boss: { arch: 'ogre', pal: ['#d4a017', '#6b4a05', '#f33'], names: ['Bořivoj', 'Spytihněv', 'Vratislav'], designs: ['fox', 'boar', 'tur'], hp: 1800 } }),
+      elite: ['ogre', ['#c05a3a', '#5a2a1a', '#ff0']], boss: { arch: 'ogre', pal: ['#d4a017', '#6b4a05', '#f33'], names: ['Bořivoj', 'Spytihněv', 'Vratislav'], designs: ['fox', 'boar', 'tur'], hp: 1800, moves: stubMoves() } }),
     dun({ id: 's2', mode: 'single', cs: 'Krypta', en: 'Crypt', diff: 1.5, xp: 1.3, bg: ['#3a3548', '#322d40', '#46405a', '#2a2636'], deco: 'bones',
       roster: [['skel', ['#e8e4d0', '#8a8670', '#e33'], 0, 6], ['bat', ['#5a4a7a', '#2a2040', '#8ef'], 30, 3], ['ghost', ['#b8d8f0', '#5a7a9a', '#fff'], 90, 3], ['spider', ['#4a3a4a', '#1a101a', '#e3e'], 170, 2], ['ogre', ['#8a7a9a', '#3a2a4a', '#8ef'], 270, 1]],
-      elite: ['ogre', ['#6a6a8a', '#2a2a4a', '#ff0']], boss: { arch: 'skel', pal: ['#c8b8f0', '#4a3a7a', '#f3f'], names: ['Soběslav', 'Ctibor', 'Vladislav'], designs: ['havran', 'zmije', 'kun'], hp: 2300, scale: 3 } }),
+      elite: ['ogre', ['#6a6a8a', '#2a2a4a', '#ff0']], boss: { arch: 'skel', pal: ['#c8b8f0', '#4a3a7a', '#f3f'], names: ['Soběslav', 'Ctibor', 'Vladislav'], designs: ['havran', 'zmije', 'kun'], hp: 2300, scale: 3, moves: stubMoves() } }),
     dun({ id: 's3', mode: 'single', cs: 'Sopka', en: 'Volcano', diff: 1.65, xp: 1.7, bg: ['#4a2a22', '#3e2019', '#5c3328', '#2e1812'], deco: 'lava',
       roster: [['imp', ['#e8502a', '#7a1a0a', '#ff0'], 0, 6], ['bat', ['#8a2a1a', '#3a0a05', '#fa0'], 30, 3], ['wolf', ['#3a2a2a', '#150a0a', '#f80'], 90, 3], ['boar', ['#b03a1a', '#4a1008', '#fd0'], 170, 2], ['ogre', ['#5a3a3a', '#1a0f0f', '#f60'], 260, 1]],
-      elite: ['ogre', ['#e8502a', '#5a1005', '#ff0']], boss: { arch: 'ogre', pal: ['#f0a020', '#7a2005', '#fff'], names: ['Bohuslav', 'Václav', 'Jindřich'], designs: ['mlok', 'kohout', 'zarptak'], hp: 3100, scale: 2.6 } }),
+      elite: ['ogre', ['#e8502a', '#5a1005', '#ff0']], boss: { arch: 'ogre', pal: ['#f0a020', '#7a2005', '#fff'], names: ['Bohuslav', 'Václav', 'Jindřich'], designs: ['mlok', 'kohout', 'zarptak'], hp: 3100, scale: 2.6, moves: stubMoves() } }),
   ],
   multi: [
     dun({ id: 'm1', mode: 'multi', cs: 'Jeskyně', en: 'Cave', diff: 1.2, xp: 1.2, bg: ['#4a4038', '#3e362f', '#574c42', '#2f2a25'], deco: 'rocks',
       roster: [['slime', ['#c8a050', '#6a4a1a', '#fff'], 0, 6], ['bat', ['#6a5a7a', '#2a2038', '#f66'], 20, 4], ['spider', ['#3a3a3a', '#111', '#f33'], 70, 3], ['wolf', ['#7a6a5a', '#3a2f26', '#ee5'], 140, 3], ['ogre', ['#8a7a6a', '#3a2a1a', '#ee5'], 240, 1.5]],
-      elite: ['ogre', ['#7a5a3a', '#2a1a0a', '#ff0']], boss: { arch: 'spider', pal: ['#7a6a8a', '#2a1a3a', '#f33'], names: ['Vojtěch', 'Jaroslav', 'Josef'], designs: ['netopyr', 'rys', 'medved'], hp: 3200, scale: 3.4 } }),
+      elite: ['ogre', ['#7a5a3a', '#2a1a0a', '#ff0']], boss: { arch: 'spider', pal: ['#7a6a8a', '#2a1a3a', '#f33'], names: ['Vojtěch', 'Jaroslav', 'Josef'], designs: ['netopyr', 'rys', 'medved'], hp: 3200, scale: 3.4, moves: stubMoves() } }),
     dun({ id: 'm2', mode: 'multi', cs: 'Bažina', en: 'Swamp', diff: 1.5, xp: 1.5, bg: ['#3a4a2e', '#324027', '#465a37', '#2a3820'], deco: 'reeds',
       roster: [['slime', ['#7a9a3a', '#2a4a10', '#ff0'], 0, 6], ['ghost', ['#a0e0a0', '#4a8a5a', '#fff'], 30, 3], ['spider', ['#4a6a3a', '#1a2a10', '#ee3'], 80, 3], ['boar', ['#5a6a3a', '#2a3a1a', '#fff'], 150, 2.5], ['ogre', ['#4a6a4a', '#1a2a1a', '#ee5'], 250, 1.5]],
-      elite: ['ogre', ['#3a8a6a', '#0a3a2a', '#ff0']], boss: { arch: 'slime', pal: ['#5ad07a', '#106a2a', '#f33'], names: ['František', 'Antonín', 'Karel'], designs: ['zaba', 'vydra', 'stika'], hp: 4200, scale: 3.6 } }),
+      elite: ['ogre', ['#3a8a6a', '#0a3a2a', '#ff0']], boss: { arch: 'slime', pal: ['#5ad07a', '#106a2a', '#f33'], names: ['František', 'Antonín', 'Karel'], designs: ['zaba', 'vydra', 'stika'], hp: 4200, scale: 3.6, moves: stubMoves() } }),
     dun({ id: 'm3', mode: 'multi', cs: 'Ledovec', en: 'Glacier', diff: 1.7, xp: 2, bg: ['#a8c8d8', '#9abccc', '#b8d6e4', '#88aabb'], deco: 'ice',
       roster: [['imp', ['#6ac8f0', '#1a5a8a', '#fff'], 0, 6], ['wolf', ['#e8f0f8', '#8aa0b0', '#38f'], 25, 4], ['ghost', ['#d0e8ff', '#7a9ac0', '#fff'], 80, 3], ['boar', ['#b8d0e0', '#5a7a90', '#fff'], 150, 2.5], ['ogre', ['#9ac0d8', '#3a5a78', '#fff'], 240, 1.5]],
-      elite: ['ogre', ['#6aa0d8', '#1a3a6a', '#ff0']], boss: { arch: 'ogre', pal: ['#ffffff', '#5a8ab0', '#38f'], names: ['Emil', 'Jiří', 'Pavel'], designs: ['hranostaj', 'vlk', 'mamut'], hp: 4700, scale: 2.8 } }),
+      elite: ['ogre', ['#6aa0d8', '#1a3a6a', '#ff0']], boss: { arch: 'ogre', pal: ['#ffffff', '#5a8ab0', '#38f'], names: ['Emil', 'Jiří', 'Pavel'], designs: ['hranostaj', 'vlk', 'mamut'], hp: 4700, scale: 2.8, moves: stubMoves() } }),
     // the raid: shaped like a multiplayer dungeon, several times harder (stronger enemies, faster waves, four shrines); open once Glacier is cleared
     dun({ id: 'r1', mode: 'multi', raid: true, cs: 'Navia', en: 'Navia', diff: 2.9, xp: 4, spawn: 1.45, hit: 2, pace: 1.0, shrines: 4, bg: ['#2a1f3a', '#241a32', '#34274a', '#1a1226'], deco: 'bones',
       roster: [['ghost', ['#c8a8ff', '#5a3a8a', '#fff'], 0, 5], ['imp', ['#9a3ad8', '#3a0a5a', '#ff0'], 0, 4], ['wolf', ['#3a2a4a', '#0e0816', '#f3f'], 40, 3], ['spider', ['#5a2a6a', '#1a0a22', '#f6f'], 90, 3], ['boar', ['#4a2a5a', '#160a1e', '#fff'], 150, 2.5], ['ogre', ['#6a3a8a', '#1e0a2e', '#fd0'], 220, 1.5]],
-      elite: ['ogre', ['#8a3ac8', '#2a0a44', '#ff0']], boss: { arch: 'ogre', pal: ['#b020f0', '#2a0640', '#ff3'], names: ['Martin', 'Tomáš', 'Jakub'], designs: ['kocour', 'sova', 'drak'], hp: 8100, scale: 3.4 } }),
+      elite: ['ogre', ['#8a3ac8', '#2a0a44', '#ff0']], boss: { arch: 'ogre', pal: ['#b020f0', '#2a0640', '#ff3'], names: ['Martin', 'Tomáš', 'Jakub'], designs: ['kocour', 'sova', 'drak'], hp: 8100, scale: 3.4, moves: stubMoves() } }),
   ],
 };
 export const DUNGEON = Object.fromEntries([...DUNGEONS.single, ...DUNGEONS.multi].map((d) => [d.id, d]));
+
+// ---- boss moves ----
+// catalog id -> default params; a dungeon's boss.moves holds [id, {param overrides}] per stage.
+// f = damage as a factor of the boss dmg, col = bullet colour id (0 normal, 1 fire, 2 ice, 3 poison, 4 gold)
+export const BOSS_MOVES = {
+  fan:     { n: 7, arc: 0.9, speed: 55, cd: 5, f: 0.6, col: 0 },
+  spiral:  { arms: 2, dur: 3, speed: 40, cd: 9, f: 0.6, col: 1 },
+  charge:  { windup: 0.9, dist: 110, spd: 3.2, cd: 8, f: 0, col: 1 },
+  slam:    { r: 38, fuse: 1.0, ring: 10, cd: 7, f: 1.2, col: 0 },
+  rain:    { n: 6, r: 14, fuse: 1.0, spread: 70, cd: 8, f: 1.0, col: 0 },
+  leap:    { r: 22, fuse: 1.1, cd: 10, f: 1.2, col: 0 },
+  vortex:  { pull: 28, dur: 1.6, r: 120, cd: 12, f: 1.2, col: 2 },
+  trail:   { dur: 5, r: 9, life: 4, tick: 0.5, cd: 12, f: 0.5, col: 3 },
+  blink:   { fuse: 0.6, dist: 55, cd: 9, f: 0.6, col: 0 },
+  mines:   { n: 5, r: 10, fuse: 2.5, cd: 10, f: 1.0, col: 3 },
+  gapring: { n: 22, gap: 0.55, speed: 42, cd: 6, f: 0.6, col: 4 },
+};
+
 
 // ---- equipment ----
 export const SLOTS = ['armor', 'ring', 'boots'];      // the weapon slot is the armory below
