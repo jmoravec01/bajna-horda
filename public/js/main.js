@@ -10,7 +10,7 @@ import { sfx, music, setMuted, isMuted } from './audio.js';
 
 const $app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const REC = { s1: 100, s2: 190, s3: 300, m1: 130, m2: 230, m3: 340, r1: 600 };      // recommended power
+const REC = { s1: 100, s2: 190, s3: 300, s4: 450, s5: 700, m1: 130, m2: 230, m3: 340, m4: 520, r1: 600 };      // recommended power
 const S = { screen: 'title', run: null, net: null, room: null, pick: 'bohatyr', msg: '', chest: null, wantDun: null };
 const perkText = (w, pl) => { const v = w.perkVal * (1 + pl / MAX_PLUS), k = { hp: 1, spd: 0.5, cd: 1, magnet: 3 }[w.perk]; return w.perk ? `+${(v * k * 100).toFixed(1).replace('.0', '')} % ${t('perk_' + w.perk)}` : t('perk_none'); };
 const wTile = (id, plus = 0) => `<div class="atile t${ARM[id].tier}">${armCv(id, plus, 3)}<small>${esc(nm(ARM[id]))}</small></div>`;      // a weapon icon with its name

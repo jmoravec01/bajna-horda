@@ -26,6 +26,16 @@ export const SCORES = {
   m3: { bpm: 132, bar: 12, u: 1, harm: 12, chorus: 5, w: { lead: 'triangle', harm: 'sine', bass: 'triangle', arp: 'sine', pad: 'sine' }, bass: 2, pad: true, arp: { p: [0, 1, 2, 3, 2, 1], e: 2 },
     drums: 'k.....h.....', chords: 'Am E Am Am Am E Am Am',
     lead: 'e5 d#5 e5 d#5 e5 b4 d5 c5 a4:2 -:2  c4 e4 a4 b4:3 e4 g#4 b4 c5:3  e5 d#5 e5 d#5 e5 b4 d5 c5 a4:2 -:2  c4 e4 a4 b4:3 e4 c5 b4 a4:3  e5 d#5 e5 d#5 e5 b4 d5 c5 a4:2 -:2  c4 e4 a4 b4:3 e4 g#4 b4 c5:3  e5 d#5 e5 d#5 e5 b4 d5 c5 a4:2 -:2  c4 e4 a4 b4:3 e4 c5 b4 a4:3' },
+  // Černý les / Black Forest (single): Dvořák, New World Symphony (Largo)
+  s4: { bpm: 60, u: 4, w: { lead: 'sine', bass: 'triangle' }, bass: 2, chords: 'Db Gb Db Ab Db Gb Ab Db',
+    lead: 'f4:8 ab4:4 f4:4  eb4:8 f4:4 ab4:4  f4:8 ab4:4 f4:4  eb4:8 f4:4 ab4:4  f4:8 ab4:4 f4:4  eb4:8 f4:4 ab4:4  f4:8 ab4:4 f4:4  eb4:8 f4:4 ab4:4' },
+  // Hradiště / Hill Fort (single): Smetana, Vltava (main theme)
+  s5: { bpm: 120, u: 4, w: { lead: 'square', bass: 'triangle' }, bass: 4, drums: 'k...h...k...h...', chords: 'E A E B7 E A B7 E',
+    lead: 'e4:8 a4:4 e4:4  b4:8 e4:4 a4:4  e4:8 a4:4 e4:4  b4:8 e4:4 a4:4  e4:8 a4:4 e4:4  b4:8 e4:4 a4:4  e4:8 a4:4 e4:4  b4:8 e4:4 a4:4' },
+  // Důl / Mine (team): Grieg, In the Hall of the Mountain King (variation)
+  m4: { bpm: 110, u: 2, bar: 12, harm: -12, chorus: 6, w: { lead: 'sawtooth', harm: 'square', bass: 'triangle', arp: 'sawtooth', pad: 'triangle' }, bass: 8, pad: true, arp: { p: [0, 1, 2, 1], e: 2 },
+    drums: 'k.hh.s.h.khk', chords: 'Em D Em D Em D Em D',
+    lead: 'e4:6 b4:6  e4:6 b4:6  e4:6 b4:6  e4:6 b4:6  e4:6 b4:6  e4:6 b4:6  e4:6 b4:6  e4:6 b4:6' },
   // Navia / the raid (team): Bach, Toccata and Fugue in D minor
   r1: { bpm: 104, u: 2, lo: -12, harm: -12, chorus: 9, w: { lead: 'square', harm: 'sawtooth', bass: 'sawtooth', arp: 'square', pad: 'sawtooth' }, bass: 4, pad: true, arp: { p: [0, 1, 2, 1, 2, 1, 0, 1], e: 2 },
     drums: 'k.hhs.hkk.hks.hh', chords: 'Dm Dm Dm Dm Dm A7',
