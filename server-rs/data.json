@@ -620,6 +620,186 @@
    }
   },
   {
+   "id": "s4",
+   "mode": "single",
+   "diff": 2.1,
+   "xp": 2.2,
+   "secs": 300,
+   "shrines": 0,
+   "pace": 1.1,
+   "spawn": 1.25,
+   "hit": 1.5,
+   "raid": false,
+   "stages": "single",
+   "roster": [
+    {
+     "arch": "wolf",
+     "at": 0,
+     "weight": 5
+    },
+    {
+     "arch": "spider",
+     "at": 40,
+     "weight": 3
+    },
+    {
+     "arch": "ghost",
+     "at": 90,
+     "weight": 3
+    },
+    {
+     "arch": "boar",
+     "at": 170,
+     "weight": 2
+    },
+    {
+     "arch": "ogre",
+     "at": 260,
+     "weight": 1.5
+    }
+   ],
+   "elite": "ogre",
+   "boss": {
+    "arch": "ogre",
+    "hp": 4000,
+    "scale": 2.8,
+    "moves": [
+     [
+      [
+       "charge",
+       {
+        "col": 0
+       }
+      ]
+     ],
+     [
+      [
+       "trail",
+       {
+        "col": 3
+       }
+      ],
+      [
+       "fan",
+       {
+        "col": 0
+       }
+      ]
+     ],
+     [
+      [
+       "leap",
+       {
+        "col": 0
+       }
+      ],
+      [
+       "mines",
+       {
+        "col": 3
+       }
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s5",
+   "mode": "single",
+   "diff": 2.6,
+   "xp": 2.7,
+   "secs": 300,
+   "shrines": 0,
+   "pace": 1.1,
+   "spawn": 1.25,
+   "hit": 1.5,
+   "raid": false,
+   "stages": "single",
+   "roster": [
+    {
+     "arch": "skel",
+     "at": 0,
+     "weight": 5
+    },
+    {
+     "arch": "imp",
+     "at": 30,
+     "weight": 3
+    },
+    {
+     "arch": "ghost",
+     "at": 80,
+     "weight": 3
+    },
+    {
+     "arch": "wolf",
+     "at": 160,
+     "weight": 2.5
+    },
+    {
+     "arch": "ogre",
+     "at": 250,
+     "weight": 1.5
+    }
+   ],
+   "elite": "ogre",
+   "boss": {
+    "arch": "ogre",
+    "hp": 5200,
+    "scale": 3,
+    "moves": [
+     [
+      [
+       "fan",
+       {
+        "n": 10,
+        "cd": 4,
+        "col": 0
+       }
+      ],
+      [
+       "blink",
+       {
+        "col": 2
+       }
+      ]
+     ],
+     [
+      [
+       "charge",
+       {
+        "dist": 143,
+        "cd": 6,
+        "col": 1
+       }
+      ],
+      [
+       "gapring",
+       {
+        "col": 4
+       }
+      ]
+     ],
+     [
+      [
+       "vortex",
+       {
+        "col": 2
+       }
+      ],
+      [
+       "rain",
+       {
+        "n": 9,
+        "cd": 6,
+        "col": 1
+       }
+      ]
+     ]
+    ]
+   }
+  },
+  {
    "id": "m1",
    "mode": "multi",
    "diff": 1.2,
@@ -869,6 +1049,103 @@
        "gapring",
        {
         "col": 4
+       }
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "id": "m4",
+   "mode": "multi",
+   "diff": 2.3,
+   "xp": 2.4,
+   "secs": 600,
+   "shrines": 3,
+   "pace": 0.9,
+   "spawn": 1.2,
+   "hit": 1.5,
+   "raid": false,
+   "stages": "team",
+   "roster": [
+    {
+     "arch": "spider",
+     "at": 0,
+     "weight": 5
+    },
+    {
+     "arch": "bat",
+     "at": 25,
+     "weight": 4
+    },
+    {
+     "arch": "slime",
+     "at": 70,
+     "weight": 3
+    },
+    {
+     "arch": "boar",
+     "at": 150,
+     "weight": 2.5
+    },
+    {
+     "arch": "ogre",
+     "at": 240,
+     "weight": 1.5
+    }
+   ],
+   "elite": "ogre",
+   "boss": {
+    "arch": "ogre",
+    "hp": 6200,
+    "scale": 3.2,
+    "moves": [
+     [
+      [
+       "mines",
+       {
+        "col": 3
+       }
+      ]
+     ],
+     [
+      [
+       "trail",
+       {
+        "dur": 6,
+        "r": 11,
+        "cd": 9,
+        "col": 3
+       }
+      ],
+      [
+       "blink",
+       {
+        "col": 2
+       }
+      ]
+     ],
+     [
+      [
+       "slam",
+       {
+        "r": 49,
+        "cd": 5,
+        "col": 1
+       }
+      ],
+      [
+       "rain",
+       {
+        "n": 9,
+        "cd": 6,
+        "col": 1
+       }
+      ],
+      [
+       "vortex",
+       {
+        "col": 2
        }
       ]
      ]
@@ -1143,6 +1420,9 @@
   "m1": "spear5",
   "m2": "wand5",
   "m3": "bow5",
+  "s4": "axe5",
+  "s5": "flail5",
+  "m4": "dagger5",
   "r1": "scythe5"
  },
  "slots": [
@@ -1690,6 +1970,36 @@
    "need": 1,
    "price": 10000,
    "legend": "m3"
+  },
+  {
+   "id": "axe5",
+   "tier": 5,
+   "dmg": 2.4,
+   "perk": null,
+   "perk_val": 0.11,
+   "need": 1,
+   "price": 10500,
+   "legend": "s4"
+  },
+  {
+   "id": "flail5",
+   "tier": 5,
+   "dmg": 2.45,
+   "perk": "spd",
+   "perk_val": 0.11,
+   "need": 1,
+   "price": 11000,
+   "legend": "s5"
+  },
+  {
+   "id": "dagger5",
+   "tier": 5,
+   "dmg": 2.5,
+   "perk": "spd",
+   "perk_val": 0.12,
+   "need": 1,
+   "price": 11500,
+   "legend": "m4"
   },
   {
    "id": "scythe5",
