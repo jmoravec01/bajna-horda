@@ -84,6 +84,7 @@ pub struct Weapon {
     pub dur: f64,
     pub pierce: f64,
     pub knock: f64,
+    pub stun: f64,
     pub slow: f64,
     pub burn: f64,
     pub tick: f64,

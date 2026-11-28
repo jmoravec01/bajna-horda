@@ -286,6 +286,86 @@
     "count",
     "dur"
    ]
+  },
+  {
+   "id": "kosa",
+   "kind": "sweep",
+   "dmg": 12,
+   "cd": 1.4,
+   "area": 30,
+   "knock": 6,
+   "grow": [
+    "area"
+   ]
+  },
+  {
+   "id": "luk",
+   "kind": "proj",
+   "dmg": 10,
+   "cd": 1.1,
+   "count": 1,
+   "speed": 190,
+   "dur": 1.2,
+   "pierce": 3,
+   "area": 3,
+   "grow": [
+    "count",
+    "pierce"
+   ]
+  },
+  {
+   "id": "duch",
+   "kind": "homing",
+   "dmg": 6,
+   "cd": 2,
+   "count": 2,
+   "speed": 70,
+   "dur": 3,
+   "pierce": 0,
+   "area": 5,
+   "grow": [
+    "count"
+   ]
+  },
+  {
+   "id": "kopi",
+   "kind": "proj",
+   "dmg": 14,
+   "cd": 1.6,
+   "count": 1,
+   "speed": 170,
+   "dur": 0.8,
+   "pierce": 99,
+   "area": 3,
+   "grow": [
+    "count"
+   ]
+  },
+  {
+   "id": "zvon",
+   "kind": "pulse",
+   "dmg": 6,
+   "cd": 2.8,
+   "area": 46,
+   "knock": 0,
+   "stun": 0.6,
+   "grow": [
+    "area"
+   ]
+  },
+  {
+   "id": "prak",
+   "kind": "proj",
+   "dmg": 5,
+   "cd": 0.7,
+   "count": 3,
+   "speed": 150,
+   "dur": 1,
+   "pierce": 0,
+   "area": 3,
+   "grow": [
+    "count"
+   ]
   }
  ],
  "passives": [
