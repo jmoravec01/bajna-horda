@@ -1,5 +1,6 @@
 // Game data shared with the browser: loaded from data.json (generated from shared/data.js by tools/gen-data.mjs).
 use serde::Deserialize;
+use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
@@ -113,6 +114,17 @@ pub struct BossDef {
     pub arch: String,
     pub hp: f64,
     pub scale: f64,
+    pub moves: Vec<Vec<(String, Value)>>,   // [stage][ [move id, param overrides] ]
+}
+
+/// Boss move params (BOSS_MOVES in shared/data.js). Every field is optional: a missing one is 0.
+#[derive(Deserialize, Debug, Default, Clone, Copy)]
+#[serde(default)]
+pub struct MoveParams {
+    pub n: f64, pub arc: f64, pub speed: f64, pub cd: f64, pub f: f64, pub col: f64,
+    pub arms: f64, pub dur: f64, pub windup: f64, pub dist: f64, pub spd: f64,
+    pub r: f64, pub fuse: f64, pub ring: f64, pub spread: f64, pub pull: f64,
+    pub life: f64, pub tick: f64, pub gap: f64,
 }
 
 #[derive(Deserialize, Debug)]
@@ -141,6 +153,7 @@ pub struct Data {
     pub passives: Vec<String>,
     pub arch: HashMap<String, Arch>,
     pub dungeons: Vec<Dungeon>,
+    pub boss_moves: HashMap<String, Value>,   // move id -> default params
     pub slots: Vec<String>,
     pub boss_stages: HashMap<String, Vec<BossStage>>,
     pub legend_of: HashMap<String, String>,
@@ -178,4 +191,10 @@ impl Dungeon {
 }
 pub fn or1(x: f64) -> f64 {
     if x == 0.0 { 1.0 } else { x }
+}
+/// The params of a boss move: the catalog defaults with the dungeon's overrides on top.
+pub fn move_params(id: &str, ov: &Value) -> MoveParams {
+    let mut merged = data().boss_moves.get(id).cloned().unwrap_or(Value::Object(Default::default()));
+    if let (Value::Object(base), Value::Object(o)) = (&mut merged, ov) { for (k, v) in o { base.insert(k.clone(), v.clone()); } }
+    serde_json::from_value(merged).unwrap_or_default()
 }

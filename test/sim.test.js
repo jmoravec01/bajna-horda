@@ -1,9 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Sim } from '../shared/sim.js';
-import { LEGEND_OF, CLASSES, DUNGEON, DUNGEONS, WEAPONS, ARCH, DT, BOSS_STAGES, ARMS, ARM, ARM_TIERS, MAX_PLUS, starterOf } from '../shared/data.js';
+import { LEGEND_OF, CLASSES, DUNGEON, DUNGEONS, WEAPONS, ARCH, DT, BOSS_STAGES, ARMS, ARM, ARM_TIERS, MAX_PLUS, starterOf, BOSS_MOVES } from '../shared/data.js';
 import { newChar, power, charStats, applyRun, upgradeEquip, armError, armSell, armOf, armDmg, armUpCost, fixArms, createChar, newProfile, xpNeed, runReward, validName, unlocked } from '../shared/meta.js';
 import { runBot } from '../tools/bot.js';
+
+// how many hazards the `rain` move creates in 10 s on a boss of s1 (seed 7, one standing player): the Rust test in
+// server-rs/src/sim.rs asserts the same number, so the two sims stay identical
+const RAIN_HAZARDS_10S = 6;
 
 const ch = (cls, level = 1) => ({ ...newChar(1, 't', cls), level });
 
@@ -201,4 +205,135 @@ test('gems and coins that land together fuse into one pickup with the same total
   assert.equal(sim.picks.length, 4);
   assert.equal(sim.picks[0].v, 3); assert.equal(sim.picks[0].tier, 1);
   assert.equal(sim.picks.reduce((n, g) => n + (g.tier <= 2 ? g.v : 0), 0), 4);
+});
+
+// ---------- boss moves (the Rust port is in server-rs/src/sim.rs) ----------
+const moveSet = (...ids) => ids.map((id) => [id, { ...BOSS_MOVES[id] }]);
+// a sim whose first boss carries `moves`, with one standing player that is kept alive, `secs` of game time
+function bossMoveRun(moves, secs = 20, seed = 7) {
+  const sim = new Sim({ seed, dungeonId: 's1', players: [ch('bohatyr')] });
+  sim.tick = 20 * 61; sim.step();                                  // the first boss spawns at 1:00
+  const boss = sim.enemies.find((e) => e.boss); assert.ok(boss, 'the boss spawned');
+  boss.mlist = moves; boss.mt = moves.map(() => 4); boss.mhold = 0; boss.mv = null;
+  const hz = new Set(), bul = new Set(), kinds = new Set();
+  let maxHz = 0;
+  for (let i = 0; i < 20 * secs; i++) {
+    sim.setInput(1, 0, 0); sim.players[0].hp = sim.players[0].maxHp;   // standing, kept alive
+    sim.step();
+    for (const h of sim.hazards) { hz.add(h.id); kinds.add(h.kind); assert.ok(Number.isFinite(h.x + h.y + h.r + h.fuse), 'hazard ' + JSON.stringify(h)); }
+    for (const b of sim.ebul) { bul.add(b.id); assert.ok(Number.isFinite(b.x + b.y + b.vx + b.vy), 'bullet ' + JSON.stringify(b)); }
+    assert.ok(Number.isFinite(sim.players[0].x + sim.players[0].y), 'the player stayed finite');
+    maxHz = Math.max(maxHz, sim.snapshot(1).hz.length);
+  }
+  return { sim, hz, bul, kinds, maxHz };
+}
+
+test('every dungeon boss has a move table for its three stages', () => {
+  for (const d of Object.values(DUNGEON)) {
+    assert.equal(d.boss.moves.length, 3, d.id);
+    for (const stage of d.boss.moves) for (const [id, ov] of stage) {
+      assert.ok(BOSS_MOVES[id], d.id + ' has no move ' + id);
+      assert.equal(typeof ov, 'object');
+    }
+  }
+});
+
+test('every boss move of the first set fires, and nothing goes NaN', () => {
+  const none = bossMoveRun([]);
+  for (const id of ['fan', 'spiral', 'gapring', 'slam', 'rain', 'mines']) {
+    const r = bossMoveRun(moveSet(id));
+    assert.ok(r.hz.size + (r.bul.size - none.bul.size) > 0, id + ' produced neither a hazard nor a bullet batch');
+    for (const k of r.kinds) assert.ok(k === 'aoe' || k === 'zone', id + ' kind ' + k);
+    assert.ok(r.sim.over === null, id + ' ended the run early');
+  }
+});
+
+test('hazards hurt only players: an aoe hits once, a zone keeps ticking', () => {
+  const sim = new Sim({ seed: 3, dungeonId: 's1', players: [ch('golem', 30)] });
+  const p = sim.players[0]; p.weapons = [];
+  sim.hazard(p.x, p.y, 20, 0.05, 30, 'aoe');
+  const hp0 = p.hp; sim.step();
+  assert.ok(Math.abs(p.hp - (hp0 - 30 * (p.cl.armor || 1))) < 1e-9, 'the aoe hit through the normal player-hurt function');
+  assert.ok(p.inv > 0 && sim.hazards.length === 0, 'one hit, then it is gone');
+  const z = new Sim({ seed: 3, dungeonId: 's1', players: [ch('golem', 30)] });
+  const q = z.players[0]; q.weapons = [];
+  const e = z.spawn([q], 0, false); e.x = q.x + 40; e.y = q.y; e.hp = 500; e.spd = 0; e.freezeUntil = 1e9;
+  const qhp = q.hp, ehp = e.hp;
+  z.hazard(q.x, q.y, 50, 0, 7, 'zone', { life: 1, every: 0.5 });
+  for (let i = 0; i < 40; i++) { z.enemies = z.enemies.filter((x) => x === e); z.step(); }
+  assert.ok(Math.abs(q.hp - (qhp - 7 * (q.cl.armor || 1))) < 1e-9, 'the zone hurt the player once (inv frames ate the rest)');
+  assert.equal(e.hp, ehp, 'the zone left the enemy alone');
+  assert.equal(z.hazards.length, 0, 'the zone ran out of life');
+});
+
+test('snapshots carry hazards and the bullet colour', () => {
+  const plain = new Sim({ seed: 3, dungeonId: 's1', players: [ch('bohatyr')] });
+  for (let i = 0; i < 20 * 5; i++) plain.step();
+  const s = plain.snapshot(1);
+  assert.ok(Array.isArray(s.hz) && s.hz.length === 0, 'hz is an empty list when there are no hazards');
+  for (const b of s.b) assert.equal(b.length, 4, 'id, x, y, col');
+  const r = bossMoveRun(moveSet('rain'));
+  assert.ok(r.maxHz > 0, 'the snapshot showed the hazards while they were alive');
+});
+
+test('both sims make the same rain hazards (server-rs/src/sim.rs holds the same number)', () => {
+  assert.equal(bossMoveRun(moveSet('rain'), 10).hz.size, RAIN_HAZARDS_10S);
+});
+
+// the same run and the same snapshot checksum as the Rust test `the_same_snapshot_checksum_as_the_js_sim`:
+// seed 7, s1, a bohatyr holding staff1, the first boss with `rain`, a standing player, checksums at 4.25 s, 5 s and 5.6 s
+const SNAPSHOT_CHECKSUM = 637185961;
+test('the two sims produce the same snapshot for the same seed, moves and ticks', () => {
+  const sim = new Sim({ seed: 7, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
+  sim.tick = 20 * 61; sim.step();
+  const boss = sim.enemies.find((e) => e.boss);
+  boss.mlist = moveSet('rain'); boss.mt = [4]; boss.mhold = 0; boss.mv = null;
+  const spawn = sim.tick;
+  let h = 0;
+  const push = (v) => { h = (h * 31 + v) % 1000000007; };
+  const R = (v) => Math.round(v * 100);
+  const num = (v) => (typeof v === 'number' ? R(v) : v);
+  const flat = (a) => { for (const x of a) { if (Array.isArray(x)) flat(x); else if (typeof x === 'string') { for (const c of x) push(c.codePointAt(0)); } else if (typeof x === 'boolean') push(x ? 1 : 0); else push(num(x)); } };
+  const fold = (s) => {
+    push(num(s.k)); push(num(s.T));
+    for (const k of ['p', 'e', 'o', 'b', 'g', 'hz']) flat(s[k]);
+    for (const v of s.v) flat([v]);
+    for (const k of ['xp', 'need', 'level', 'coins', 'kills', 'spd', 'pend']) push(num(s.me[k]));
+    push(s.me.dead ? 1 : 0); push(num(s.me.boss)); flat(s.me.w);
+  };
+  for (let i = 0; i < 20 * 12; i++) {
+    sim.setInput(1, 0, 0); sim.players[0].hp = sim.players[0].maxHp;
+    sim.step();
+    const mark = sim.tick - spawn;
+    if (mark === 85 || mark === 100 || mark === 112) fold(sim.snapshot(1));
+  }
+  assert.equal(h, SNAPSHOT_CHECKSUM);
+});
+
+test('boss moves fire on their own timer: 4 s after the spawn, a second move waits 1.5 s', () => {
+  const sim = new Sim({ seed: 7, dungeonId: 's1', players: [ch('bohatyr')] });
+  sim.tick = 20 * 61; sim.step();
+  const spawn = sim.tick;
+  const boss = sim.enemies.find((e) => e.boss);
+  boss.mlist = moveSet('rain', 'mines'); boss.mt = [4, 4]; boss.mhold = 0; boss.mv = null;
+  const clusters = [], seen = new Set();
+  for (let i = 0; i < 20 * 20; i++) {
+    sim.players[0].hp = sim.players[0].maxHp;
+    sim.step();
+    const fresh = sim.hazards.filter((h) => !seen.has(h.id)).map((h) => { seen.add(h.id); return h.id; });
+    if (fresh.length) clusters.push([sim.tick, fresh.length]);
+  }
+  assert.equal(clusters[0][1], 6, 'rain is the first move');
+  assert.ok(clusters[0][0] >= spawn + 79 && clusters[0][0] <= spawn + 82, 'first use 4 s after the spawn, was ' + (clusters[0][0] - spawn) + ' ticks');
+  assert.ok(clusters[1][0] >= clusters[0][0] + 30, 'a second move waits 1.5 s instead of the same tick');
+  assert.equal(clusters[1][1], 5, 'then mines');
+  assert.ok(clusters[2][0] >= clusters[0][0] + 159 && clusters[2][0] <= clusters[0][0] + 163 && clusters[2][1] === 6, 'rain again 8 s later');
+  assert.ok(clusters[3][0] >= clusters[1][0] + 199 && clusters[3][0] <= clusters[1][0] + 203 && clusters[3][1] === 5, 'mines again 10 s later');
+});
+
+test('every move id in the catalog is safe on a boss (the five later ones are not built yet)', () => {
+  for (const id of Object.keys(BOSS_MOVES)) {
+    const r = bossMoveRun(moveSet(id), 5);
+    assert.ok(Number.isFinite(r.sim.players[0].x + r.sim.players[0].y), id);
+  }
 });

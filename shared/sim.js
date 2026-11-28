@@ -1,6 +1,6 @@
 // Deterministic game simulation. One Sim = one run (1..6 players). The same file runs in the browser (single player)
 // and on the server (co-op). Everything random goes through this.rnd(), never Math.random().
-import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_WEAPONS, MAX_PASSIVES, MAX_ITEM_LVL, BOSS_STAGES, PACE } from './data.js';
+import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_WEAPONS, MAX_PASSIVES, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES } from './data.js';
 import { charStats, power } from './meta.js';
 
 export const CULL = 270;            // entities farther than this from a player are not sent to him
@@ -33,7 +33,7 @@ export class Sim {
     this.rnd = mulberry32(seed);
     this.dun = DUNGEON[dungeonId];
     this.tick = 0; this.nid = 1;
-    this.players = []; this.enemies = []; this.objs = []; this.ebul = []; this.picks = [];
+    this.players = []; this.enemies = []; this.objs = []; this.ebul = []; this.picks = []; this.hazards = [];
     this.ev = []; this.over = null; this.spawnAcc = 0; this.eliteDone = 0; this.bossN = 0;
     this.grid = new Map();
     for (const [i, c] of players.entries()) this.players.push(this.makePlayer(i + 1, c));
@@ -214,6 +214,7 @@ export class Sim {
     this.director(T, alive);
     this.gridBuild();
     this.updateEnemies(T, alive);
+    this.updateHazards(T, alive);
     for (const p of this.players) if (!p.dead) this.fire(p, T);
     this.updateObjs(T);
     this.updatePicks(alive);
@@ -263,7 +264,11 @@ export class Sim {
     const e = { id: this.nid++, type: idx, arch, beh: arch.beh, x: target.x + Math.cos(a) * dist, y: target.y + Math.sin(a) * dist,
       hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12), r: arch.r * scale, xp: arch.xp * (elite ? 6 : 1),
       kx: 0, ky: 0, t: this.rnd() * 3, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss, elite, big: arch.r * scale >= 8, st: 0, dashX: 0, dashY: 0 };
-    if (boss) { e.beh = 'boss'; e.bt = 3; e.bs = bst.every; e.xp = 0; e.stage = idx - 6; }
+    if (boss) {
+      e.beh = 'boss'; e.bt = 3; e.bs = bst.every; e.xp = 0; e.stage = idx - 6;
+      e.mlist = (d.boss.moves?.[e.stage] || []).map(([id, ov]) => [id, { ...BOSS_MOVES[id], ...ov }]);   // the moves of this stage, defaults filled in
+      e.mt = e.mlist.map(() => 4); e.mhold = 0; e.mv = null;                                            // first use 4 s after the spawn
+    }
     this.enemies.push(e);
     return e;
   }
@@ -288,7 +293,7 @@ export class Sim {
       switch (e.beh) {
         case 'zig': { const w = Math.sin(e.t * 5) * 0.8; mx = ux - uy * w; my = uy + ux * w; break; }
         case 'shoot':
-          if (dist < 75) { sp = 0; if ((e.st -= DT) <= 0) { e.st = 2.2; this.ebul.push({ id: this.nid++, x: e.x, y: e.y, vx: ux * 52, vy: uy * 52, dmg: e.dmg, life: 4 }); } } break;
+          if (dist < 75) { sp = 0; if ((e.st -= DT) <= 0) { e.st = 2.2; this.ebul.push({ id: this.nid++, x: e.x, y: e.y, vx: ux * 52, vy: uy * 52, dmg: e.dmg, life: 4, col: 0 }); } } break;
         case 'dash':
           if (e.st > 0) { e.st -= DT; if (e.st > 0.6) sp = 0; else { mx = e.dashX; my = e.dashY; sp *= 3.2; } }
           else if (dist < 90 && e.t % 4 < DT) { e.st = 1.1; e.dashX = ux; e.dashY = uy; }
@@ -318,15 +323,90 @@ export class Sim {
 
   bossAI(e, T, tp, ux, uy, dist) {
     const st = BOSS_STAGES[e.stage], enrage = e.stage === BOSS_STAGES.length - 1 && T > st.at + 60 ? 1.5 : 1;   // the last boss gets angry after a minute
+    this.bossMoves(e, T, tp, enrage);
     if ((e.bt -= DT) <= 0) {            // ring of bullets
       e.bt = 3 / enrage; const n = st.ring, off = this.rnd() * 6.283;
-      for (let i = 0; i < n; i++) { const a = off + i / n * 6.283; this.ebul.push({ id: this.nid++, x: e.x, y: e.y, vx: Math.cos(a) * 45, vy: Math.sin(a) * 45, dmg: e.dmg * 0.6, life: 5 }); }
+      for (let i = 0; i < n; i++) { const a = off + i / n * 6.283; this.ebul.push({ id: this.nid++, x: e.x, y: e.y, vx: Math.cos(a) * 45, vy: Math.sin(a) * 45, dmg: e.dmg * 0.6, life: 5, col: 0 }); }
     }
     if ((e.bs -= DT) <= 0) {            // minions
       e.bs = st.every / enrage;
       for (let i = 0; i < st.minions; i++) { const m = this.spawn([tp], Math.min(1, this.dun.roster.length - 1), false); m.x = e.x + Math.cos(i) * 20; m.y = e.y + Math.sin(i) * 20; }
     }
     if (dist < 12) e.spd = 0; else e.spd = ARCH[this.dun.boss.arch].spd * 0.8;
+  }
+
+  // ---------- boss moves ----------
+  eb(x, y, a, spd, dmg, col) { const id = this.nid++; this.ebul.push({ id, x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, dmg, life: 5, col }); }
+  // aoe = telegraph then one hit; zone = hurts every tick for its life. Both only ever hurt players.
+  hazard(x, y, r, fuse, dmg, kind, extra) {
+    const h = { id: this.nid++, x, y, r, fuse, dmg, kind, life: 0, tick: 0, tc: 0, ring: 0, bx: 0, by: 0, bdmg: 0, bcol: 0, ...extra };
+    if (kind === 'zone') { h.life = extra.life; h.tick = h.tc = extra.every; }   // extra: {life, every}
+    this.hazards.push(h);
+  }
+  // one timer per move: first use 4 s after the spawn, then every cd / enrage; a second move waits 1.5 s so two never start in one tick
+  bossMoves(e, T, tp, enrage) {
+    e.mhold = Math.max(0, (e.mhold || 0) - DT);
+    for (let i = 0; i < e.mt.length; i++) {
+      if ((e.mt[i] -= DT) > 0 || e.mhold > 0) continue;
+      const [id, m] = e.mlist[i];
+      e.mt[i] = m.cd / enrage; e.mhold = 1.5;
+      this.startMove(e, id, m, T, tp);
+    }
+    if (e.mv) this.moveTick(e, e.mv, T);
+  }
+  startMove(e, id, m, T, tp) {
+    const f = e.dmg * (m.f || 0);
+    switch (id) {
+      case 'fan': {          // aimed volley at the nearest player
+        const n = m.n | 0, base = Math.atan2(tp.y - e.y, tp.x - e.x);
+        for (let i = 0; i < n; i++) this.eb(e.x, e.y, base + (n > 1 ? i / (n - 1) - 0.5 : 0) * m.arc, m.speed, f, m.col);
+        break;
+      }
+      case 'spiral': e.mv = { id, m, left: m.dur, acc: 0, ang: this.rnd() * 6.283 }; break;   // arms fire every 0.08 s, the base angle turns 0.35 rad per shot
+      case 'gapring': {      // full ring with one gap, the gap points somewhere random
+        const n = m.n | 0, off = this.rnd() * 6.283, span = 6.283 - m.gap;
+        for (let i = 0; i < n; i++) this.eb(e.x, e.y, off + i / n * span, m.speed, f, m.col);
+        break;
+      }
+      case 'slam':           // aoe on the boss; when it fires a ring of bullets comes with it
+        this.hazard(e.x, e.y, m.r, m.fuse, f, 'aoe', { ring: m.ring | 0, bx: e.x, by: e.y, bdmg: e.dmg * 0.6, bcol: m.col });
+        break;
+      case 'rain': {         // n aoe hazards around the nearest player, fuses 0.12 s apart
+        for (let i = 0; i < m.n; i++) this.hazard(tp.x + (this.rnd() * 2 - 1) * m.spread, tp.y + (this.rnd() * 2 - 1) * m.spread, m.r, m.fuse + i * 0.12, f, 'aoe');
+        break;
+      }
+      case 'mines': {        // a ring of aoe hazards around the boss
+        const n = m.n | 0, off = this.rnd() * 6.283;
+        for (let i = 0; i < n; i++) { const a = off + i / n * 6.283; this.hazard(e.x + Math.cos(a) * 30, e.y + Math.sin(a) * 30, m.r, m.fuse, f, 'aoe'); }
+        break;
+      }
+    }
+  }
+  moveTick(e, mv, T) {
+    if (mv.id !== 'spiral') return;
+    const m = mv.m, f = e.dmg * (m.f || 0);
+    mv.left -= DT; mv.acc += DT;
+    while (mv.acc >= 0.08 && mv.left > 0) {
+      mv.acc -= 0.08; mv.ang += 0.35;
+      for (let i = 0; i < m.arms; i++) this.eb(e.x, e.y, mv.ang + i / m.arms * 6.283, m.speed, f, m.col);
+    }
+    if (mv.left <= 0) e.mv = null;
+  }
+  updateHazards(T, alive) {
+    if (!this.hazards.length) return;
+    const keep = [];
+    for (const h of this.hazards) {
+      if (h.kind === 'aoe') {
+        if ((h.fuse -= DT) > 0) { keep.push(h); continue; }
+        for (const p of alive) if ((p.x - h.x) ** 2 + (p.y - h.y) ** 2 < h.r * h.r) this.hurtPlayer(p, h.dmg, h.x, h.y);
+        if (h.ring) { const off = this.rnd() * 6.283; for (let i = 0; i < h.ring; i++) this.eb(h.bx, h.by, off + i / h.ring * 6.283, 45, h.bdmg, h.bcol); }
+        continue;
+      }
+      h.life -= DT; h.tc -= DT;
+      if (h.tc <= 0) { h.tc += h.tick; for (const p of alive) if ((p.x - h.x) ** 2 + (p.y - h.y) ** 2 < h.r * h.r) this.hurtPlayer(p, h.dmg, h.x, h.y); }
+      if (h.life > 0) keep.push(h);
+    }
+    this.hazards = keep;
   }
 
   // ---------- weapons ----------
@@ -544,11 +624,12 @@ export class Sim {
     const s = {
       k: this.tick, T: r1(this.tick * DT),
       p: this.players.map((p) => [p.id, r1(p.x), r1(p.y), Math.ceil(p.hp), p.maxHp, p.dead ? 1 : 0, p.face, p.inv > 0 ? 1 : 0, r1(p.rev)]),
-      e: [], o: [], b: [], g: [], v: evs.filter((v) => PERSONAL.has(v[0]) ? v[1] === pid : v[0] === 'B' ? true : v[0] === 'c' ? near(v[1][0], v[1][1]) : near(v[1], v[2])),
+      e: [], o: [], b: [], g: [], hz: [], v: evs.filter((v) => PERSONAL.has(v[0]) ? v[1] === pid : v[0] === 'B' ? true : v[0] === 'c' ? near(v[1][0], v[1][1]) : near(v[1], v[2])),
     };
     for (const e of this.enemies) if (!e.dead && near(e.x, e.y)) s.e.push([e.id, e.type, r1(e.x), r1(e.y), e.maxHp ? Math.max(1, Math.round(e.hp / e.maxHp * 100)) : 100, (e.flash ? 1 : 0) | (e.freezeUntil > this.tick * DT ? 2 : 0) | (e.burnUntil > this.tick * DT ? 4 : 0) | (e.slowUntil > this.tick * DT ? 8 : 0)]);
     for (const o of this.objs) if (near(o.x, o.y)) s.o.push([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang || 0), r1(o.r), o.kind === 'z' ? Math.round(o.life * 10) / 10 : 0]);
-    for (const b of this.ebul) if (near(b.x, b.y)) s.b.push([b.id, r1(b.x), r1(b.y)]);
+    for (const b of this.ebul) if (near(b.x, b.y)) s.b.push([b.id, r1(b.x), r1(b.y), b.col || 0]);
+    for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.kind === 'aoe' ? 0 : 1]);
     for (const g of this.picks) if (near(g.x, g.y)) s.g.push([g.id, g.tier, r1(g.x), r1(g.y)]);
     s.me = { xp: Math.floor(me.xp), need: lvlNeed(me.level), level: me.level, coins: Math.floor(me.coins), kills: me.kills, spd: r1(me.spd), pend: me.pending.length, ch: me.pending[0] || null,
       w: me.weapons.map((w) => [WEAPON_IDX[w.id], w.lvl]), ps: me.passives, dead: me.dead, boss: ((b) => (b ? Math.max(1, Math.round(b.hp / b.maxHp * 100)) : 0))(this.enemies.find((e) => e.boss && !e.dead)) };

@@ -1,5 +1,5 @@
 // Deterministic game simulation (port of shared/sim.js). One Sim = one run with 1..6 players, stepped at 20 Hz.
-use crate::data::{class, data, dungeon, or1, weapon_idx, Class, Dungeon};
+use crate::data::{class, data, dungeon, move_params, or1, weapon_idx, Class, Dungeon, MoveParams};
 use crate::meta::{char_stats, js_round, power, Char, Stats};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -11,6 +11,11 @@ const PICKUP_R: f64 = 26.0;
 const TOUCH_R: f64 = 10.0;      // hearts, magnets and chests are not pulled in: walk over them
 const CELL: f64 = 24.0;
 const HARD_GRACE: f64 = 180.0;    // seconds the last boss has, then the run fails
+const AOE: u8 = 0;                // hazard kinds: telegraph then one hit / hurts every tick for its life
+const ZONE: u8 = 1;
+const MINE_RING: f64 = 30.0;      // mines sit on a ring this far from the boss
+const MOVE_HOLD: f64 = 1.5;       // two moves of one boss never start in the same tick
+const FIRST_MOVE: f64 = 4.0;      // a move is first used this many seconds after the spawn
 const SHRINE_R: f64 = 26.0;       // a shrine is captured by standing in this circle
 const SHRINE_DIST: f64 = 125.0;   // shrines sit on a ring this far from the start
 
@@ -79,7 +84,19 @@ pub struct Enemy {
     kx: f64, ky: f64, t: f64, dead: bool, flash: i32, slow_until: f64, slow_f: f64, freeze_until: f64,
     burn_until: f64, burn_dps: f64, burn_owner: Option<usize>, hm: HashMap<i64, f64>,
     boss: bool, stage: usize, elite: bool, big: bool, st: f64, dash_x: f64, dash_y: f64, bt: f64, bs: f64, arch_spd: f64,
+    mlist: Vec<(String, MoveParams)>, mt: Vec<f64>, mhold: f64, mv: Option<MvState>,
 }
+
+/// The state of a move that keeps running after it started (spiral arms turning).
+#[derive(Clone, Default)]
+struct MvState { id: String, m: MoveParams, left: f64, acc: f64, ang: f64 }
+
+/// aoe: fuse counts down, then one hit and it is gone. zone: lives, hurts every tick. Neither hurts enemies.
+#[derive(Clone)]
+struct Hazard { id: i64, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, life: f64, tick: f64, tc: f64, ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64 }
+
+#[derive(Default, Clone, Copy)]
+struct HazardExtra { ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, life: f64, every: f64 }
 
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
 enum OK { #[default] P, B, X, Z, T, O }
@@ -91,7 +108,7 @@ struct Obj {
     tick: f64, every: f64, cd: f64, rate: f64, speed: f64, louze: bool, dummy: bool,
 }
 
-struct EBul { id: i64, x: f64, y: f64, vx: f64, vy: f64, dmg: f64, life: f64 }
+struct EBul { id: i64, x: f64, y: f64, vx: f64, vy: f64, dmg: f64, life: f64, col: i64 }
 struct Pick { id: i64, tier: u8, x: f64, y: f64, v: f64, mag: bool }
 
 #[derive(Clone)]
@@ -114,6 +131,7 @@ pub struct Sim {
     enemies: Vec<Enemy>,
     objs: Vec<Obj>,
     ebul: Vec<EBul>,
+    hazards: Vec<Hazard>,
     picks: Vec<Pick>,
     ev: Vec<Ev>,
     pub over: Option<Over>,
@@ -136,7 +154,7 @@ impl Sim {
     pub fn new(seed: u32, dungeon_id: &str, players: Vec<SimPlayerIn>) -> Sim {
         let dun = dungeon(dungeon_id).expect("dungeon");
         let mut sim = Sim {
-            rnd: Rng::new(seed), dun, tick: 0, nid: 1, players: vec![], enemies: vec![], objs: vec![], ebul: vec![], picks: vec![], ev: vec![], over: None,
+            rnd: Rng::new(seed), dun, tick: 0, nid: 1, players: vec![], enemies: vec![], objs: vec![], ebul: vec![], hazards: vec![], picks: vec![], ev: vec![], over: None,
             spawn_acc: 0.0, elite_done: 0, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0,
         };
         for (i, c) in players.into_iter().enumerate() { let p = sim.make_player(i as u32 + 1, c); sim.players.push(p); }
@@ -401,6 +419,7 @@ impl Sim {
         self.update_shrines(&alive);
         self.grid_build();
         self.update_enemies(t, &alive);
+        self.update_hazards(t, &alive);
         for pi in 0..self.players.len() { if !self.players[pi].dead { self.fire(pi, t); } }
         self.update_objs(t);
         self.update_picks(&alive);
@@ -502,7 +521,11 @@ impl Sim {
         let mut e = Enemy { id, typ: idx, beh: arch.beh.clone(), x: tx + a.cos() * dist, y: ty + a.sin() * dist, hp, max_hp: hp,
             dmg: arch.dmg * if boss { 1.3 * bst.map_or(1.0, |b| b.dmg) } else { 1.0 } * ts_dmg * self.d_mul * d.diff.sqrt() * d.hit, spd, r: arch.r * scale, xp: arch.xp * if elite { 6.0 } else { 1.0 },
             t: self.rnd.next() * 3.0, boss, elite, big: arch.r * scale >= 8.0, arch_spd: arch.spd, ..Default::default() };
-        if boss { e.beh = "boss".to_string(); e.bt = 3.0; e.bs = bst.map_or(8.0, |b| b.every); e.xp = 0.0; e.stage = idx - 6; }
+        if boss {
+            e.beh = "boss".to_string(); e.bt = 3.0; e.bs = bst.map_or(8.0, |b| b.every); e.xp = 0.0; e.stage = idx - 6;
+            e.mlist = d.boss.moves.get(e.stage).map(|l| l.iter().map(|(id, ov)| (id.clone(), move_params(id, ov))).collect()).unwrap_or_default();
+            e.mt = vec![FIRST_MOVE; e.mlist.len()]; e.mhold = 0.0;
+        }
         self.enemies.push(e);
         id
     }
@@ -549,7 +572,7 @@ impl Sim {
                             self.enemies[i].st = 2.2;
                             let id = self.nid; self.nid += 1;
                             let (x, y, dmg) = { let e = &self.enemies[i]; (e.x, e.y, e.dmg) };
-                            self.ebul.push(EBul { id, x, y, vx: ux * 52.0, vy: uy * 52.0, dmg, life: 4.0 });
+                            self.ebul.push(EBul { id, x, y, vx: ux * 52.0, vy: uy * 52.0, dmg, life: 4.0, col: 0 });
                         }
                     }
                 }
@@ -609,6 +632,7 @@ impl Sim {
         let stages = self.dun.stages();
         let st = &stages[self.enemies[i].stage];
         let enrage = if self.enemies[i].stage + 1 == stages.len() && t > st.at + 60.0 { 1.5 } else { 1.0 };   // the last boss gets angry after a minute
+        self.boss_moves(i, t, tp, enrage);
         self.enemies[i].bt -= dt;
         if self.enemies[i].bt <= 0.0 {
             self.enemies[i].bt = 3.0 / enrage;
@@ -617,7 +641,7 @@ impl Sim {
             for k in 0..n {
                 let a = off + k as f64 / n as f64 * 6.283;
                 let id = self.nid; self.nid += 1;
-                self.ebul.push(EBul { id, x, y, vx: a.cos() * 45.0, vy: a.sin() * 45.0, dmg: dmg * 0.6, life: 5.0 });
+                self.ebul.push(EBul { id, x, y, vx: a.cos() * 45.0, vy: a.sin() * 45.0, dmg: dmg * 0.6, life: 5.0, col: 0 });
             }
         }
         self.enemies[i].bs -= dt;
@@ -632,6 +656,111 @@ impl Sim {
             }
         }
         self.enemies[i].spd = if dist < 12.0 { 0.0 } else { self.enemies[i].arch_spd * 0.8 };
+    }
+
+    // ---------- boss moves ----------
+    fn eb(&mut self, x: f64, y: f64, a: f64, spd: f64, dmg: f64, col: i64) {
+        let id = self.nid; self.nid += 1;
+        self.ebul.push(EBul { id, x, y, vx: a.cos() * spd, vy: a.sin() * spd, dmg, life: 5.0, col });
+    }
+    fn hazard(&mut self, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, ex: HazardExtra) {
+        let id = self.nid; self.nid += 1;
+        let mut h = Hazard { id, x, y, r, fuse, dmg, kind, life: 0.0, tick: 0.0, tc: 0.0, ring: 0, bx: 0.0, by: 0.0, bdmg: 0.0, bcol: 0 };
+        if kind == ZONE { h.life = ex.life; h.tick = ex.every; h.tc = ex.every; }
+        if ex.ring > 0 { h.ring = ex.ring; h.bx = ex.bx; h.by = ex.by; h.bdmg = ex.bdmg; h.bcol = ex.bcol; }
+        self.hazards.push(h);
+    }
+    /// One timer per move: first use 4 s after the spawn, then every cd / enrage; a second move waits 1.5 s so two never start in one tick.
+    fn boss_moves(&mut self, i: usize, t: f64, tp: usize, enrage: f64) {
+        let dt = data().consts.dt;
+        { let e = &mut self.enemies[i]; e.mhold = (e.mhold - dt).max(0.0); }
+        for k in 0..self.enemies[i].mt.len() {
+            let fire = { let e = &mut self.enemies[i]; e.mt[k] -= dt; e.mt[k] <= 0.0 && e.mhold <= 0.0 };
+            if !fire { continue; }
+            let (id, m) = { let e = &self.enemies[i]; (e.mlist[k].0.clone(), e.mlist[k].1) };
+            { let e = &mut self.enemies[i]; e.mt[k] = m.cd / enrage; e.mhold = MOVE_HOLD; }
+            self.start_move(i, &id, m, t, tp);
+        }
+        if self.enemies[i].mv.is_some() { self.move_tick(i, t); }
+    }
+    fn start_move(&mut self, i: usize, id: &str, m: MoveParams, _t: f64, tp: usize) {
+        let (bx, by, bdmg) = { let e = &self.enemies[i]; (e.x, e.y, e.dmg) };
+        let f = bdmg * m.f;
+        let col = m.col as i64;
+        let (tpx, tpy) = (self.players[tp].x, self.players[tp].y);
+        match id {
+            "fan" => {                                                    // aimed volley at the nearest player
+                let n = m.n as usize;
+                let base = (tpy - by).atan2(tpx - bx);
+                for k in 0..n { let a = base + if n > 1 { k as f64 / (n - 1) as f64 - 0.5 } else { 0.0 } * m.arc; self.eb(bx, by, a, m.speed, f, col); }
+            }
+            "spiral" => {                                                 // arms fire every 0.08 s, the base angle turns 0.35 rad per shot
+                let ang = self.rnd.next() * 6.283;
+                self.enemies[i].mv = Some(MvState { id: id.to_string(), m, left: m.dur, acc: 0.0, ang });
+            }
+            "gapring" => {                                                // full ring with one gap, the gap points somewhere random
+                let n = m.n as usize;
+                let off = self.rnd.next() * 6.283;
+                let span = 6.283 - m.gap;
+                for k in 0..n { self.eb(bx, by, off + k as f64 / n as f64 * span, m.speed, f, col); }
+            }
+            "slam" => self.hazard(bx, by, m.r, m.fuse, f, AOE, HazardExtra { ring: m.ring as usize, bx, by, bdmg: bdmg * 0.6, bcol: col, ..Default::default() }),
+            "rain" => {                                                   // n aoe hazards around the nearest player, fuses 0.12 s apart
+                for k in 0..m.n as usize {
+                    let x = tpx + (self.rnd.next() * 2.0 - 1.0) * m.spread;
+                    let y = tpy + (self.rnd.next() * 2.0 - 1.0) * m.spread;
+                    self.hazard(x, y, m.r, m.fuse + k as f64 * 0.12, f, AOE, HazardExtra::default());
+                }
+            }
+            "mines" => {                                                  // a ring of aoe hazards around the boss
+                let n = m.n as usize;
+                let off = self.rnd.next() * 6.283;
+                for k in 0..n { let a = off + k as f64 / n as f64 * 6.283; self.hazard(bx + a.cos() * MINE_RING, by + a.sin() * MINE_RING, m.r, m.fuse, f, AOE, HazardExtra::default()); }
+            }
+            _ => {}
+        }
+    }
+    fn move_tick(&mut self, i: usize, _t: f64) {
+        let dt = data().consts.dt;
+        let mv = match self.enemies[i].mv.clone() { Some(m) => m, None => return };
+        if mv.id != "spiral" { return; }
+        let m = mv.m;
+        let f = self.enemies[i].dmg * m.f;
+        let (bx, by) = (self.enemies[i].x, self.enemies[i].y);
+        let (left, mut acc, mut ang) = (mv.left - dt, mv.acc + dt, mv.ang);
+        let arms = m.arms as usize;
+        while acc >= 0.08 && left > 0.0 {
+            acc -= 0.08; ang += 0.35;
+            for k in 0..arms { let a = ang + k as f64 / m.arms * 6.283; self.eb(bx, by, a, m.speed, f, m.col as i64); }
+        }
+        if left <= 0.0 { self.enemies[i].mv = None; }
+        else if let Some(mv) = &mut self.enemies[i].mv { mv.left = left; mv.acc = acc; mv.ang = ang; }
+    }
+    fn update_hazards(&mut self, _t: f64, alive: &[usize]) {
+        if self.hazards.is_empty() { return; }
+        let dt = data().consts.dt;
+        let mut keep: Vec<Hazard> = Vec::with_capacity(self.hazards.len());
+        for h in std::mem::take(&mut self.hazards) {
+            let (hx, hy, hr, hdmg) = (h.x, h.y, h.r, h.dmg);
+            let hurt = |sim: &mut Sim, x: f64, y: f64, r: f64, dmg: f64| for &pi in alive {
+                let (px, py) = { let p = &sim.players[pi]; (p.x, p.y) };
+                if dist2(px, py, x, y) < r * r { sim.hurt_player(pi, dmg, x, y); }
+            };
+            if h.kind == AOE {
+                if h.fuse - dt > 0.0 { keep.push(Hazard { fuse: h.fuse - dt, ..h }); continue; }
+                hurt(self, hx, hy, hr, hdmg);
+                if h.ring > 0 {
+                    let off = self.rnd.next() * 6.283;
+                    for k in 0..h.ring { let a = off + k as f64 / h.ring as f64 * 6.283; self.eb(h.bx, h.by, a, 45.0, h.bdmg, h.bcol); }
+                }
+                continue;
+            }
+            let life = h.life - dt;
+            let mut tc = h.tc - dt;
+            if tc <= 0.0 { tc += h.tick; hurt(self, hx, hy, hr, hdmg); }
+            if life > 0.0 { keep.push(Hazard { life, tc, ..h }); }
+        }
+        self.hazards = keep;
     }
 
     // ---------- weapons ----------
@@ -976,14 +1105,15 @@ impl Sim {
             es.push(json!([e.id, e.typ, r1(e.x), r1(e.y), hpq, flags]));
         }
         let os: Vec<Value> = self.objs.iter().filter(|o| near(o.x, o.y)).map(|o| json!([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang), r1(o.r), if o.kind == OK::Z { js_round(o.life * 10.0) / 10.0 } else { 0.0 }])).collect();
-        let bs: Vec<Value> = self.ebul.iter().filter(|b| near(b.x, b.y)).map(|b| json!([b.id, r1(b.x), r1(b.y)])).collect();
+        let bs: Vec<Value> = self.ebul.iter().filter(|b| near(b.x, b.y)).map(|b| json!([b.id, r1(b.x), r1(b.y), b.col])).collect();
+        let hs: Vec<Value> = self.hazards.iter().filter(|h| near(h.x, h.y)).map(|h| json!([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), if h.kind == AOE { 0 } else { 1 }])).collect();
         let gs: Vec<Value> = self.picks.iter().filter(|g| near(g.x, g.y)).map(|g| json!([g.id, g.tier, r1(g.x), r1(g.y)])).collect();
         let mut ps = serde_json::Map::new();
         for &(k, l) in &me.passives { ps.insert(data().passives[k].clone(), json!(l)); }
         let boss_pct = match self.enemies.iter().find(|e| e.boss && !e.dead) { Some(b) => js_round(b.hp / b.max_hp * 100.0).max(1.0), None => 0.0 };
         let ch = me.pending.first().map(|c| c.iter().map(|Choice(k, id, l)| json!([k.to_string(), id, l])).collect::<Vec<_>>());
         let mut s = json!({
-            "k": self.tick, "T": r1(now), "p": players, "e": es, "o": os, "b": bs, "g": gs, "v": v,
+            "k": self.tick, "T": r1(now), "p": players, "e": es, "o": os, "b": bs, "g": gs, "hz": hs, "v": v,
             "me": { "xp": me.xp.floor(), "need": lvl_need(me.level), "level": me.level, "coins": me.coins.floor(), "kills": me.kills, "spd": r1(me.spd), "pend": me.pending.len(),
                     "ch": ch, "w": me.weapons.iter().map(|w| json!([w.wix, w.lvl])).collect::<Vec<_>>(), "ps": ps, "dead": me.dead, "boss": boss_pct, "shield": self.enemies.iter().any(|e| e.boss && !e.dead && self.shielded(e.stage)) },
         });
@@ -1006,7 +1136,9 @@ impl Sim {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::data::move_params;
     use crate::meta::{new_char, Equip};
+    use std::collections::HashSet;
 
     fn input(cls: &str, level: u32) -> SimPlayerIn {
         let mut e = Equip::new();
@@ -1028,7 +1160,8 @@ mod tests {
             let d2 = dx * dx + dy * dy; let r = 60.0 + e.r;
             if d2 < r * r && d2 > 0.01 { let d = d2.sqrt(); let w = (r - d) / r; let k = if e.boss { 2.0 } else { 1.0 }; fx += dx / d * w * w * k; fy += dy / d * w * w * k; }
         }
-        for b in &sim.ebul { let (dx, dy) = (px - b.x, py - b.y); let d2 = dx * dx + dy * dy; if d2 < 900.0 && d2 > 0.01 { let d = d2.sqrt(); fx += dx / d * 0.8; fy += dy / d * 0.8; } }
+        for b in &sim.ebul { let (dx, dy) = (px - b.x, py - b.y); let d2 = dx * dx + dy * dy; if d2 < 900.0 && d2 > 0.01 { let d = d2.sqrt(); let w = (30.0 - d) / 30.0; fx += dx / d * w * w * 2.0; fy += dy / d * w * w * 2.0; } }
+        for h in &sim.hazards { let (dx, dy) = (px - h.x, py - h.y); let d2 = dx * dx + dy * dy; let r = h.r + 8.0; if d2 < r * r && d2 > 0.01 { let d = d2.sqrt(); let w = (r - d) / r; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; } }
         let mut best: Option<(f64, f64)> = None; let mut bd = 1e9;
         for g in &sim.picks { let d = dist2(g.x, g.y, px, py); if d < bd && d < 90.0 * 90.0 { bd = d; best = Some((g.x, g.y)); } }
         if fx.hypot(fy) < 0.6 {            // team dungeons: go and hold the shrines together (everyone heads for the same one)
@@ -1164,6 +1297,154 @@ mod tests {
     fn bot_clears_the_first_dungeon() {
         let wins = (1..=4).filter(|&seed| run_bot("s1", vec![input("bohatyr", 1)], seed).over.unwrap().cleared).count();
         assert!(wins >= 2, "wins {wins}");
+    }
+
+    // ---------- boss moves (port of the JS tests in test/sim.test.js) ----------
+    /// A boss of s1 with the given moves, one standing player kept alive, `secs` of game time.
+    /// Returns the sim plus the hazard ids and bullet ids that appeared.
+    fn boss_move_run(moves: &[(&str, Value)], secs: u32, seed: u32) -> (Sim, HashSet<i64>, HashSet<i64>) {
+        let mut sim = Sim::new(seed, "s1", vec![input("bohatyr", 1)]);
+        sim.tick = 20 * 61; sim.step();                                  // the first boss spawns at 1:00
+        let bi = sim.enemies.iter().position(|e| e.boss).expect("boss spawned");
+        let list: Vec<(String, MoveParams)> = moves.iter().map(|(id, ov)| (id.to_string(), move_params(id, ov))).collect();
+        { let e = &mut sim.enemies[bi]; e.mt = vec![FIRST_MOVE; list.len()]; e.mhold = 0.0; e.mv = None; e.mlist = list; }
+        let (mut hz, mut bul) = (HashSet::new(), HashSet::new());
+        for _ in 0..(20 * secs) {
+            sim.players[0].hp = sim.players[0].max_hp;                    // standing and kept alive
+            sim.step();
+            for h in &sim.hazards { hz.insert(h.id); assert!(h.x.is_finite() && h.y.is_finite() && h.r.is_finite() && h.fuse.is_finite(), "hazard not finite"); }
+            for b in &sim.ebul { bul.insert(b.id); assert!(b.x.is_finite() && b.y.is_finite() && b.vx.is_finite() && b.vy.is_finite(), "bullet not finite"); }
+            assert!(sim.players[0].x.is_finite() && sim.players[0].y.is_finite(), "player not finite");
+        }
+        (sim, hz, bul)
+    }
+    fn mv(id: &'static str) -> (&'static str, Value) { (id, serde_json::json!({})) }
+
+    #[test]
+    fn every_boss_move_of_the_first_set_fires() {
+        let (_, _, plain) = boss_move_run(&[], 20, 7);
+        for id in ["fan", "spiral", "gapring", "slam", "rain", "mines"] {
+            let (sim, hz, bul) = boss_move_run(&[mv(id)], 20, 7);
+            assert!(hz.len() + (bul.len() - plain.len()) > 0, "{id} produced nothing");
+            assert!(sim.over.is_none() || sim.over.as_ref().unwrap().cleared, "{id} killed the run");
+        }
+    }
+
+    #[test]
+    fn hazards_hurt_only_players() {
+        // an aoe hits a player inside its circle once, then it is gone
+        let mut s = Sim::new(3, "s1", vec![input("golem", 30)]);
+        let p = &s.players[0];
+        s.hazard(p.x, p.y, 20.0, 0.05, 30.0, AOE, HazardExtra::default());
+        let hp0 = s.players[0].hp;
+        s.step();
+        assert!((s.players[0].hp - (hp0 - 30.0 * or1(s.players[0].cl.armor))).abs() < 1e-9, "the aoe hit through the normal player-hurt function");
+        assert!(s.players[0].inv > 0.0 && s.hazards.is_empty(), "one hit and gone");
+        // a zone keeps hurting every tick and never touches an enemy standing in it
+        let mut z = Sim::new(3, "s1", vec![input("golem", 30)]);
+        z.players[0].weapons.clear();
+        let e = z.spawn(&[0], 0);
+        let ei = z.enemies.iter().position(|x| x.id == e).unwrap();
+        { let q = &mut z.enemies[ei]; q.x = z.players[0].x + 40.0; q.y = z.players[0].y; q.hp = 500.0; q.max_hp = 500.0; q.spd = 0.0; q.freeze_until = 1e9; }
+        let (px, py) = (z.players[0].x, z.players[0].y);
+        z.hazard(px, py, 50.0, 0.0, 7.0, ZONE, HazardExtra { life: 1.0, every: 0.5, ..Default::default() });
+        let (hp, ehp) = (z.players[0].hp, z.enemies[ei].hp);
+        for _ in 0..40 { z.step(); }
+        assert!(z.players[0].hp < hp, "the zone hurt the player");
+        assert_eq!(z.enemies[ei].hp, ehp, "the zone left the enemy alone");
+        assert!(z.hazards.is_empty(), "the zone ran out of life");
+    }
+
+    #[test]
+    fn snapshots_carry_hazards() {
+        let (sim, _, _) = boss_move_run(&[mv("rain")], 20, 7);
+        let s = sim.snapshot(1, None);
+        let hz = s["hz"].as_array().expect("hz is a list");
+        assert!(hz.iter().all(|h| h.as_array().unwrap().len() == 6), "id, x, y, r, fuse, kind");
+        let mut plain = Sim::new(3, "s1", vec![input("bohatyr", 1)]);
+        for _ in 0..20 * 5 { plain.step(); }
+        assert_eq!(plain.snapshot(1, None)["hz"].as_array().unwrap().len(), 0, "empty when there are none");
+        for b in plain.snapshot(1, None)["b"].as_array().unwrap() { assert_eq!(b.as_array().unwrap().len(), 4, "id, x, y, col"); }
+    }
+
+    /// The Rust side of the JS/Rust parity check for `rain`: same seed, same setup, same number of hazards.
+    #[test]
+    fn rain_makes_the_same_hazards_as_js() {
+        let (_, hz, _) = boss_move_run(&[mv("rain")], 10, 7);
+        assert_eq!(hz.len(), 6, "test/sim.test.js holds RAIN_HAZARDS_10S");
+    }
+
+    /// A rolling checksum over the numbers of a snapshot (every number scaled by 100), so the two sims can be compared.
+    fn fp_push(h: &mut i64, v: i64) { *h = (*h * 31 + v) % 1000000007; }
+    fn fp_num(h: &mut i64, v: f64) { fp_push(h, (v * 100.0 + 0.5).floor() as i64); }
+    fn fp_flat(h: &mut i64, a: &[Value]) {
+        for x in a {
+            match x {
+                Value::Number(n) => fp_num(h, n.as_f64().unwrap()),
+                Value::String(s) => { for c in s.chars() { fp_push(h, c as i64); } }
+                Value::Bool(b) => fp_push(h, if *b { 1 } else { 0 }),
+                Value::Array(a) => fp_flat(h, a),
+                _ => {}
+            }
+        }
+    }
+    fn fp_snapshot(h: &mut i64, s: &Value) {
+        fp_num(h, s["k"].as_f64().unwrap()); fp_num(h, s["T"].as_f64().unwrap());
+        for k in ["p", "e", "o", "b", "g", "hz"] { fp_flat(h, s[k].as_array().unwrap()); }
+        for v in s["v"].as_array().unwrap() { fp_flat(h, v.as_array().unwrap()); }
+        let me = &s["me"];
+        for k in ["xp", "need", "level", "coins", "kills", "spd", "pend"] { fp_num(h, me[k].as_f64().unwrap()); }
+        fp_push(h, if me["dead"].as_bool().unwrap() { 1 } else { 0 });
+        fp_num(h, me["boss"].as_f64().unwrap());
+        fp_flat(h, me["w"].as_array().unwrap());
+    }
+    /// The same run as the JS side: seed 7, s1, one bohatyr, a boss with `rain`, a standing player, checksums at 4.25 s, 5 s and 5.6 s.
+    fn sim_fingerprint() -> i64 {
+        let mut sim = Sim::new(7, "s1", vec![input("bohatyr", 1)]);
+        sim.tick = 20 * 61; sim.step();
+        let bi = sim.enemies.iter().position(|e| e.boss).expect("boss");
+        { let e = &mut sim.enemies[bi]; e.mlist = vec![("rain".into(), move_params("rain", &json!({})))]; e.mt = vec![FIRST_MOVE]; e.mhold = 0.0; e.mv = None; }
+        let spawn = sim.tick;
+        let mut h = 0i64;
+        for _ in 0..(20 * 12) {
+            sim.players[0].hp = sim.players[0].max_hp;
+            sim.step();
+            let mark = sim.tick - spawn;
+            if mark == 85 || mark == 100 || mark == 112 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
+        }
+        h
+    }
+
+    /// The two sims must stay identical: the same snapshot checksum as test/sim.test.js for the same seed, moves and ticks.
+    #[test]
+    fn the_same_snapshot_checksum_as_the_js_sim() {
+        assert_eq!(sim_fingerprint(), 637_185_961);
+    }
+
+    #[test]
+    fn boss_moves_fire_on_their_own_timer() {
+        // rain (6 hazards) and mines (5 hazards) on one boss: the first fires 4 s after the spawn, the second waits 1.5 s
+        let mut sim = Sim::new(7, "s1", vec![input("bohatyr", 1)]);
+        sim.tick = 20 * 61; sim.step();
+        let spawn = sim.tick;
+        let bi = sim.enemies.iter().position(|e| e.boss).expect("boss");
+        { let e = &mut sim.enemies[bi];
+          e.mlist = vec![("rain".into(), move_params("rain", &json!({}))), ("mines".into(), move_params("mines", &json!({})))];
+          e.mt = vec![FIRST_MOVE, FIRST_MOVE]; e.mhold = 0.0; e.mv = None; }
+        let mut clusters: Vec<(u64, usize)> = vec![];
+        let mut seen: HashSet<i64> = HashSet::new();
+        for _ in 0..20 * 20 {
+            sim.players[0].hp = sim.players[0].max_hp;
+            sim.step();
+            let fresh: Vec<i64> = sim.hazards.iter().map(|h| h.id).filter(|id| seen.insert(*id)).collect();
+            if !fresh.is_empty() { clusters.push((sim.tick, fresh.len())); }
+        }
+        assert_eq!(clusters[0].1, 6, "rain is the first move");
+        assert!(clusters[0].0 >= spawn + 79 && clusters[0].0 <= spawn + 82, "first use 4 s after the spawn, was {} ticks", clusters[0].0 - spawn);
+        assert!(clusters[1].0 >= clusters[0].0 + 30, "a second move waits 1.5 s, not the same tick");
+        assert_eq!(clusters[1].1, 5, "then mines");
+        assert!(clusters[2].0 >= clusters[0].0 + 159 && clusters[2].0 <= clusters[0].0 + 163 && clusters[2].1 == 6, "rain again 8 s later");
+        assert!(clusters[3].0 >= clusters[1].0 + 199 && clusters[3].0 <= clusters[1].0 + 203 && clusters[3].1 == 5, "mines again 10 s later");
     }
 
     /// cargo test --release cost -- --ignored --nocapture : server CPU per second of play
