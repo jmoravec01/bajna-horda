@@ -8,6 +8,8 @@ import { installCanvasStub, painted } from '../tools/canvas-stub.mjs';
 const mk = installCanvasStub();
 const { voxelize, heroSprite, enemySprite, armSprite, objSprite, pickSprite, passiveSprite } = await import('../public/js/sprites.js');
 const { bossSprite } = await import('../public/js/bosses.js');
+const { BULLET_COL } = await import('../public/js/render.js');
+const { DUNGEON } = await import('../shared/data.js');
 
 // ---------- voxelize() on a 4x4 test image: exact expected pixels ----------
 // A 2x2 block of #808080 at (1,1): three pixels get the LIGHT rim (upper or left neighbour is
@@ -136,4 +138,27 @@ test('render.js centres sprites with the real sprite width (s.width>>1), which s
   const a = armSprite('sword3');
   const gx = Math.round(a.px), gy = Math.round(a.py);
   assert.ok(px(a, gx, gy)[3] > 0, 'the grip point lands on painted pixels of the handle');
+});
+
+// ---------- bullet readability on every dungeon ground ----------
+// Metric decided on kanban t_b91f8d77 (see docs/VOXEL-PLAN.md): max per-channel RGB
+// difference between the bullet colour and the dungeon ground average must be >= 0.25.
+// A luminance-only rule was rejected: #ff5a3a on the s1 Meadow average is only 0.17 luma
+// but 0.77 max-channel (red on green is readable by hue, not luminance).
+const hex01 = (h) => {
+  const s = h.length === 4 ? [...h.slice(1)].map((c) => c + c).join('') : h.slice(1);
+  return s.match(/../g).map((x) => parseInt(x, 16) / 255);
+};
+const maxChDiff = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+
+test('every bullet colour differs from every dungeon ground average by >= 0.25 in some channel', () => {
+  const cols = [...BULLET_COL, '#fff'];        // BULLET_COL + the white core pixel of a bullet
+  assert.equal(cols.length, 6);
+  for (const d of Object.values(DUNGEON)) {
+    const avg = d.bg.map(hex01).reduce((s, c) => [s[0] + c[0] / 4, s[1] + c[1] / 4, s[2] + c[2] / 4], [0, 0, 0]);
+    for (const col of cols) {
+      const m = maxChDiff(hex01(col), avg);
+      assert.ok(m >= 0.25, `${col} on ${d.id} (${d.en}) ground average: max channel diff ${m.toFixed(3)} < 0.25`);
+    }
+  }
 });

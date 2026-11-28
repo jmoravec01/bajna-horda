@@ -141,7 +141,7 @@ function atkFx(x, kind, wix, hx, hy, ang, t, skin, sleeve, held, now) {
 const ARM_IN_HAND = new Set(['pulse', 'chain', 'zone', 'turret', 'orbit', 'sweep', 'homing']);   // attacks where the hand (and the weapon in it) moves
 const RING_COL = { 4: '#f5a142', 7: '#ffe060', 8: '#cfcfcf', 5: '#f0a', 6: '#aee', 12: '#b8c4d0', 16: '#ffd23f' };   // 12 kosa, 16 zvon
 // bullet colours: 0 normal, 1 fire orange, 2 ice cyan, 3 poison green, 4 gold
-const BULLET_COL = ['#ff5a3a', '#ff8a2a', '#4aa8e8', '#6ad04a', '#ffd23f'];
+export const BULLET_COL = ['#ff5a3a', '#ff8a2a', '#4aa8e8', '#6ad04a', '#ffd23f'];
 
 export function render(ctx, W, H, sc, now, lastDir) {
   const c = sc.cur;
