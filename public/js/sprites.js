@@ -182,6 +182,15 @@ const O = {
   9: () => make(6, 5, (x) => rects(x, [[1, 1, 4, 3, '#c0392b'], [0, 4, 6, 1, '#7a1a10'], [2, 0, 2, 1, '#c0392b']])), // cap
   10: () => make(5, 5, (x) => rects(x, [[2, 0, 1, 5, '#cff'], [1, 1, 3, 3, '#8de'], [2, 2, 1, 1, '#fff']])),   // ice shard
   11: () => make(14, 13, (x) => rects(x, [[1, 0, 12, 2, '#a0522d'], [2, 2, 10, 6, '#c9a05a'], [4, 3, 2, 2, '#fd0'], [8, 3, 2, 2, '#fd0'], [6, 6, 2, 2, '#5a3a1a'], [3, 8, 1, 4, '#e8c030'], [10, 8, 1, 4, '#e8c030'], [2, 12, 3, 1, '#e8c030'], [9, 12, 3, 1, '#e8c030']])), // hut
+  // the six new in-run weapons (12..17): the thrown / placed object, drawn pointing up (the renderer turns it toward the flight)
+  12: () => fromArt(['....bbbb...', '..eeeeeeee.', '.bb....bbb.', '.b......bb.', 'hhb......bb', 'hh.........', 'hh.........', 'hh.........', 'kk.........'],
+    { b: '#b8c4d0', e: '#eaf2fa', h: '#8a5a2a', k: '#3a2a1a' }),                                                                                            // kosa: a curved blade on a shaft
+  13: () => fromArt(['..e..', '.eee.', '..s..', '..s..', '..s..', 'f.s.f', '.f.f.'], { e: '#eaf2fa', s: '#8a5a2a', f: '#c0392b' }),                            // luk: an arrow
+  14: () => fromArt(['..aaa..', '.abbba.', 'aabbbaa', 'abwwwba', 'aabbbaa', '.abbba.', '..aaa..'], { a: '#4a8ad0', b: '#cfe8ff', w: '#ffffff' }),              // duch: a glowing wisp
+  15: () => fromArt(['..ee..', '.ebbe.', 'ebbbbe', '.ebbe.', '.gggg.', '..ss..', '..ss..', '..ss..', '..ss..', '..ss..', '..kk..'],
+    { e: '#eaf2fa', b: '#b8c4d0', g: '#8d949a', s: '#8a5a2a', k: '#3a2a1a' }),                                                                             // kopi: a long spear tip
+  16: () => fromArt(['...c...', '..ccc..', '.ccccc..', '.ccccccc.', '.ccccc..', '.ccccc..', 'gccccccg', 'ggggggggg', '...c...'], { c: '#ffd23f', g: '#c98a1a' }), // zvon: a golden bell
+  17: () => fromArt(['.www.', 'wwwwg', 'wwwwg', 'gwwgg', '.ggg.'], { w: '#a8a89c', g: '#7a7a72' }),                                                        // prak: a small stone
 };
 export function objSprite(wix) {
   let s = objCache.get(wix);

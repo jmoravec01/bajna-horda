@@ -23,7 +23,7 @@ export class Scene {
     if (k === 'h') this.fx.push({ k, x: v[1], y: v[2], t: now, d: 110 });
     else if (k === 'k') this.fx.push({ k, x: v[1], y: v[2], t: now, d: 260 });
     else if (k === 'd') this.fx.push({ k, x: v[1], y: v[2], t: now, d: v[3] ? 600 : 300, big: v[3] });
-    else if (k === 'r') this.fx.push({ k, x: v[1], y: v[2], r: v[3], w: v[4], t: now, d: 260 });
+    else if (k === 'r') { const e = { k, x: v[1], y: v[2], r: v[3], w: v[4], t: now, d: 260 }; if (v.length > 5) e.ang = v[5]; this.fx.push(e); }
     else if (k === 'b') this.fx.push({ k, x: v[1], y: v[2], r: v[3], t: now, d: 320 });
     else if (k === 'c') this.fx.push({ k, pts: v[1], t: now, d: 160 });
     else if (k === 'a') this.atk.set(v[3], { t: now, w: v[4] });
@@ -51,6 +51,14 @@ function ring(x, cx, cy, r, col, alpha = 1) {
   x.fillStyle = col; x.globalAlpha = alpha;
   const n = Math.max(12, Math.round(r * 5));
   for (let i = 0; i < n; i++) { const a = i / n * 6.2832; x.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 1, 1); }
+  x.globalAlpha = 1;
+}
+// a translucent crescent: a band of pixels along an arc (the kosa sweep)
+function crescent(x, cx, cy, r, col, alpha, a0, a1, thick = 1) {
+  x.fillStyle = col; x.globalAlpha = alpha;
+  const n = Math.max(10, Math.round(Math.abs(a1 - a0) * r * 1.6));
+  for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n;
+    for (let k = 0; k < thick; k++) x.fillRect(Math.round(cx + Math.cos(a) * (r - k)), Math.round(cy + Math.sin(a) * (r - k)), 1, 1); }
   x.globalAlpha = 1;
 }
 function line(x, x0, y0, x1, y1, col) {
@@ -83,12 +91,29 @@ function atkFx(x, kind, wix, hx, hy, ang, t, skin, sleeve, held, now) {
     case 'pulse':
       if (wix === 7) {                                                    // noon ring: both arms up, the sun flares
         hand(hx - 4, hy - 3 - 5 * e); hand(hx + 4, hy - 3 - 5 * e, true); disc(x, hx, R(hy - 10 - 2 * e), 2, '#ffe060', 1 - t);
+      } else if (wix === 16) {                                           // zvon: the bell is lifted and rings, a golden pulse runs out
+        hand(hx - 4, hy - 3 - 4 * e); hand(hx + 4, hy - 3 - 4 * e, true);
+        ring(x, hx, hy, 3 + 13 * t, '#ffd23f', 1 - t);
+        spark(hx, hy - 6, ['#ffe060', '#fff'], 4, 4);
       } else {                                                            // club / fist: a wide overhead swing with a trail
         const a = ang - 1.4 + 2.8 * Math.min(1, t * 1.5), r = 8, ex = hx + Math.cos(a) * r, ey = hy + Math.sin(a) * r;
         hand(ex, ey, true); if (!held) obj(ex + Math.cos(a) * 4, ey + Math.sin(a) * 4, a);
         if (t < 0.8) for (let i = 1; i <= 5; i++) { const b = a - i * 0.3; x.globalAlpha = (1 - i / 6) * (1 - t); x.fillStyle = '#fff'; x.fillRect(R(hx + Math.cos(b) * 13), R(hy + Math.sin(b) * 13), 1, 1); x.globalAlpha = 1; }
       }
       break;
+    case 'sweep': {                                                       // kosa: the blade swings across the arc in front of the hero
+      const u = Math.min(1, t * 1.4), a = ang - 0.87 + 1.745 * u, r = 9, ex = hx + Math.cos(a) * r, ey = hy + Math.sin(a) * r;
+      hand(ex, ey, true);
+      if (t < 0.7) obj(ex + Math.cos(a) * 4, ey + Math.sin(a) * 4, a);
+      break;
+    }
+    case 'homing': {                                                      // duch: both hands rise and the orbs leave
+      const ex = hx + ca * 3, ey = hy - 5 - 3 * e;
+      hand(ex, ey, true); hand(hx - 4, hy - 4 - 3 * e);
+      for (let i = 0; i < 3; i++) { const a = ang + (i - 1) * 0.3, d = 3 + t * 15; x.globalAlpha = Math.max(0, 1 - t); x.fillStyle = i === 1 ? '#fff' : '#aee8ff'; x.fillRect(R(ex + Math.cos(a) * d), R(ey + Math.sin(a) * d), 2, 2); }
+      x.globalAlpha = 1;
+      break;
+    }
     case 'proj': case 'boomerang': {                                      // wind up, then throw
       const d = t < 0.25 ? -3 * (t / 0.25) : -3 + 11 * Math.min(1, (t - 0.25) / 0.3), ex = hx + ca * (4 + d), ey = hy + sa * (4 + d) - (t < 0.25 ? 2 : 0);
       hand(ex, ey); if (t < 0.55) obj(ex + ca * 3, ey + sa * 3, ang);
