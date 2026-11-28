@@ -1,5 +1,6 @@
 // Scene: interpolates between two snapshots. Renderer: draws one frame onto the small pixel canvas.
 import { DUNGEON, ARCH, CLASS, WEAPONS } from '../shared/data.js';
+import { SWEEP_ARC } from '../shared/sim.js';
 import { bossSprite } from './bosses.js';
 import { armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth } from './sprites.js';
 
@@ -23,7 +24,7 @@ export class Scene {
     if (k === 'h') this.fx.push({ k, x: v[1], y: v[2], t: now, d: 110 });
     else if (k === 'k') this.fx.push({ k, x: v[1], y: v[2], t: now, d: 260 });
     else if (k === 'd') this.fx.push({ k, x: v[1], y: v[2], t: now, d: v[3] ? 600 : 300, big: v[3] });
-    else if (k === 'r') { const e = { k, x: v[1], y: v[2], r: v[3], w: v[4], t: now, d: 260 }; if (v.length > 5) e.ang = v[5]; this.fx.push(e); }
+    else if (k === 'r') { const arc = v.length > 5; const e = { k, x: v[1], y: v[2], r: v[3], w: v[4], t: now, d: arc ? 200 : 260 }; if (arc) e.ang = v[5]; this.fx.push(e); }
     else if (k === 'b') this.fx.push({ k, x: v[1], y: v[2], r: v[3], t: now, d: 320 });
     else if (k === 'c') this.fx.push({ k, pts: v[1], t: now, d: 160 });
     else if (k === 'a') this.atk.set(v[3], { t: now, w: v[4] });
@@ -93,6 +94,7 @@ function atkFx(x, kind, wix, hx, hy, ang, t, skin, sleeve, held, now) {
         hand(hx - 4, hy - 3 - 5 * e); hand(hx + 4, hy - 3 - 5 * e, true); disc(x, hx, R(hy - 10 - 2 * e), 2, '#ffe060', 1 - t);
       } else if (wix === 16) {                                           // zvon: the bell is lifted and rings, a golden pulse runs out
         hand(hx - 4, hy - 3 - 4 * e); hand(hx + 4, hy - 3 - 4 * e, true);
+        if (!held) obj(hx + 4, hy - 10 - 4 * e, -Math.PI / 2);        // the bell in the raised hand, upright (-PI/2 cancels the flight rotation)
         ring(x, hx, hy, 3 + 13 * t, '#ffd23f', 1 - t);
         spark(hx, hy - 6, ['#ffe060', '#fff'], 4, 4);
       } else {                                                            // club / fist: a wide overhead swing with a trail
@@ -101,16 +103,16 @@ function atkFx(x, kind, wix, hx, hy, ang, t, skin, sleeve, held, now) {
         if (t < 0.8) for (let i = 1; i <= 5; i++) { const b = a - i * 0.3; x.globalAlpha = (1 - i / 6) * (1 - t); x.fillStyle = '#fff'; x.fillRect(R(hx + Math.cos(b) * 13), R(hy + Math.sin(b) * 13), 1, 1); x.globalAlpha = 1; }
       }
       break;
-    case 'sweep': {                                                       // kosa: the blade swings across the arc in front of the hero
-      const u = Math.min(1, t * 1.4), a = ang - 0.87 + 1.745 * u, r = 9, ex = hx + Math.cos(a) * r, ey = hy + Math.sin(a) * r;
+    case 'sweep': {                                                       // kosa: the blade swings across the same arc the sim hits
+      const u = Math.min(1, t * 1.4), a = ang - SWEEP_ARC / 2 + SWEEP_ARC * u, r = 9, ex = hx + Math.cos(a) * r, ey = hy + Math.sin(a) * r;
       hand(ex, ey, true);
       if (t < 0.7) obj(ex + Math.cos(a) * 4, ey + Math.sin(a) * 4, a);
       break;
     }
     case 'homing': {                                                      // duch: both hands rise and the orbs leave
-      const ex = hx + ca * 3, ey = hy - 5 - 3 * e;
+      const ex = hx + ca * 3, ey = hy - 5 - 3 * e, n = Math.min(4, WEAPONS[wix].count || 1);
       hand(ex, ey, true); hand(hx - 4, hy - 4 - 3 * e);
-      for (let i = 0; i < 3; i++) { const a = ang + (i - 1) * 0.3, d = 3 + t * 15; x.globalAlpha = Math.max(0, 1 - t); x.fillStyle = i === 1 ? '#fff' : '#aee8ff'; x.fillRect(R(ex + Math.cos(a) * d), R(ey + Math.sin(a) * d), 2, 2); }
+      for (let i = 0; i < n; i++) { const a = ang + (i - (n - 1) / 2) * 0.3, d = 3 + t * 15; x.globalAlpha = Math.max(0, 1 - t); x.fillStyle = i % 2 ? '#aee8ff' : '#eaf6ff'; x.fillRect(R(ex + Math.cos(a) * d), R(ey + Math.sin(a) * d), 2, 2); }
       x.globalAlpha = 1;
       break;
     }
@@ -136,8 +138,8 @@ function atkFx(x, kind, wix, hx, hy, ang, t, skin, sleeve, held, now) {
     case 'orbit': hand(hx - 5, hy - 4 - 2 * e); hand(hx + 5, hy - 4 - 2 * e, true); ring(x, hx, hy + 1, 9, '#c9a05a', 0.8 * (1 - t)); break;
   }
 }
-const ARM_IN_HAND = new Set(['pulse', 'chain', 'zone', 'turret', 'orbit']);   // attacks where the hand (and the weapon in it) moves
-const RING_COL = { 4: '#f5a142', 7: '#ffe060', 8: '#cfcfcf', 5: '#f0a', 6: '#aee' };
+const ARM_IN_HAND = new Set(['pulse', 'chain', 'zone', 'turret', 'orbit', 'sweep', 'homing']);   // attacks where the hand (and the weapon in it) moves
+const RING_COL = { 4: '#f5a142', 7: '#ffe060', 8: '#cfcfcf', 5: '#f0a', 6: '#aee', 12: '#b8c4d0', 16: '#ffd23f' };   // 12 kosa, 16 zvon
 
 export function render(ctx, W, H, sc, now, lastDir) {
   const c = sc.cur;
@@ -271,7 +273,12 @@ export function render(ctx, W, H, sc, now, lastDir) {
       case 'h': { const x = sx(f.x), y = sy(f.y); ctx.fillStyle = '#fff'; ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); break; }
       case 'k': { const x = sx(f.x), y = sy(f.y - t * 8); ctx.fillStyle = '#ffd23f'; ctx.fillRect(x - 2, y, 5, 1); ctx.fillRect(x, y - 2, 1, 5); break; }
       case 'd': { const x = sx(f.x), y = sy(f.y), n = f.big ? 12 : 4; ctx.fillStyle = f.big ? '#ffd23f' : '#ddd'; ctx.globalAlpha = 1 - t; for (let i = 0; i < n; i++) { const an = i / n * 6.28 + 0.5, r = t * (f.big ? 26 : 9); ctx.fillRect(Math.round(x + Math.cos(an) * r), Math.round(y + Math.sin(an) * r), 2, 2); } ctx.globalAlpha = 1; break; }
-      case 'r': ring(ctx, sx(f.x), sy(f.y), Math.round(f.r * Math.min(1, t * 2.2)), RING_COL[f.w] || '#fff', 1 - t); break;
+      case 'r': {
+        const rr = Math.round(f.r * Math.min(1, t * 2.2)), col = RING_COL[f.w] || '#fff';
+        if (f.ang !== undefined) crescent(ctx, sx(f.x), sy(f.y), rr, col, 0.85 * (1 - t), f.ang - SWEEP_ARC / 2, f.ang + SWEEP_ARC / 2, 2);   // the kosa sweep: an arc, not a full ring
+        else ring(ctx, sx(f.x), sy(f.y), rr, col, 1 - t);
+        break;
+      }
       case 'b': { const r = Math.round(f.r * (0.4 + t * 0.6)); disc(ctx, sx(f.x), sy(f.y), r, t < 0.4 ? '#ffe08a' : '#ff6a1a', 0.75 * (1 - t)); ring(ctx, sx(f.x), sy(f.y), r, '#ff3a10', 1 - t); break; }
       case 'c': { const p = f.pts; for (let i = 2; i < p.length; i += 2) { const mx = (p[i - 2] + p[i]) / 2 + ((i * 7) % 5 - 2), my = (p[i - 1] + p[i + 1]) / 2 + ((i * 3) % 5 - 2); line(ctx, sx(p[i - 2]), sy(p[i - 1]), sx(mx), sy(my), '#fff6a0'); line(ctx, sx(mx), sy(my), sx(p[i]), sy(p[i + 1]), '#8ad0ff'); } break; }
     }

@@ -33,6 +33,7 @@ function weaponGain(id, lvl) {
 function weaponNow(id, lvl) {
   const s = weaponStats(id, lvl), out = [`${t('st_dmg')} ${Math.round(s.dmg)}`];
   if (s.cd > 0) out.push(`${t('st_cd')} ${s.cd.toFixed(1)} s`);
+  if (s.stun > 0) out.push(`${t('st_stun')} ${s.stun.toFixed(1)} s`);
   if (s.count > 1) out.push(`${t('st_count')} ${s.count}`);
   if (s.area > 0) out.push(`${t('st_area')} ${Math.round(s.area)}`);
   if (s.pierce > 0) out.push(`${t('st_pierce')} ${s.pierce}`);

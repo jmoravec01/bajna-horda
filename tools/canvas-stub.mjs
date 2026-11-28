@@ -57,6 +57,7 @@ class Ctx {
     this.buf[o + 3] = Math.min(255, this.buf[o + 3] + a);
   }
   fillRect(x, y, w, h) {
+    if (typeof this.fillStyle !== 'string') return;   // shortcut: pattern fills (the ground) paint nothing here, so pixel counts stay about the sprites and effects
     const [r, g, b, a0] = hex(this.fillStyle), a = Math.round(a0 * this.globalAlpha);
     const x1 = Math.round(px(this.m, x, y)[0]), y1 = Math.round(px(this.m, x, y)[1]);
     const x2 = Math.round(px(this.m, x + w - 1, y + h - 1)[0]), y2 = Math.round(px(this.m, x + w - 1, y + h - 1)[1]);

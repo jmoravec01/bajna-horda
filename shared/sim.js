@@ -14,7 +14,7 @@ export function mulberry32(a) {
 const r1 = (v) => Math.round(v * 10) / 10;
 const r2 = (v) => Math.round(v * 100) / 100;      // radians, two decimals
 const lvlNeed = (l) => Math.round(7 + 5 * Math.pow(l - 1, 1.15));
-const SWEEP_ARC = 1.745329;                       // the kosa sweep: 100 degrees wide, so half of it on each side
+export const SWEEP_ARC = 1.745329;               // the kosa sweep: 100 degrees wide, so half of it on each side (the renderer draws the same arc)
 const HOMING_TURN = 4;                            // rad/s a homing orb may turn
 const HOMING_RANGE = 250;                         // how far an orb still sees a target; with none it flies straight
 
