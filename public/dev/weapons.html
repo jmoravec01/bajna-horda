@@ -16,19 +16,24 @@
   .cell u { display: block; color: var(--gold); font-size: 11px; text-decoration: none; letter-spacing: .5px; }
   .new { box-shadow: 0 -2px 0 var(--gold), 0 2px 0 var(--gold), -2px 0 0 var(--gold), 2px 0 0 var(--gold); }
   #dev > p { margin: 4px 0 12px; }
+  #dev > h3 { margin: 18px 0 8px; }
 </style>
 </head>
 <body>
 <div id="dev">
   <h2>Zbraně v běhu <span id="n"></span></h2>
-  <p class="sub">Ikona objektu (<code>objSprite</code>) osmiřádková; zlatým rámem ty, co přibyly naposledy. Zbrojnice (held sprites) sem přibude se svou kartou.</p>
+  <p class="sub">Ikona objektu (<code>objSprite</code>) osmiřádková; zlatým rámem ty, co přibyly naposledy.</p>
   <div class="grid" id="g"></div>
+  <h3>Zbrojnice <span id="na"></span></h3>
+  <p class="sub">Zbraň v ruce (<code>armSprite</code>), čep je v ruce hrdiny: ostupek 1 až 4. Zlatým rámem čtyři nové typy (šavle, halapartna, gusle, bič), u nichž je řezák jiný pro každý ostupek. Legendární zbraň je typ5 s vlastní paletou.</p>
+  <div class="grid" id="a"></div>
 </div>
 <script type="module">
-import { WEAPONS, WEAPON_IDX } from '../shared/data.js';
-import { objSprite } from '../js/sprites.js';
-import { nm, dd, setLang } from '../js/i18n.js';
+import { WEAPONS, WEAPON_IDX, ARMS } from '../shared/data.js';
+import { objSprite, armSprite } from '../js/sprites.js';
+import { nm, dd, setLang, t } from '../js/i18n.js';
 setLang('cs');                                  // the labels are Czech, as on the cards
+const ty = (id) => t('type_' + id);
 
 const g = document.getElementById('g');
 document.getElementById('n').textContent = `(${WEAPONS.length})`;
@@ -43,6 +48,23 @@ for (const w of WEAPONS) {
   cell.innerHTML = `<b>${nm(w)}</b><u>${w.kind}</u><small>${dd(w)}</small>`;
   cell.prepend(c);
   g.append(cell);
+}
+
+// the armory: every type, tier 1..4, then the legendary tier 5 (its own palette)
+const NEW_TYPES = ['sabre', 'halberd', 'gusle', 'whip'];
+const ag = document.getElementById('a');
+document.getElementById('na').textContent = `(${ARMS.length})`;
+for (const w of ARMS) {
+  const s = armSprite(w.id), t = w.tier === 5 ? 'legendární' : 'ostupek ' + w.tier;
+  const c = document.createElement('canvas');
+  c.width = 16; c.height = 16; c.style.setProperty('--s', 2);
+  c.title = `${w.id} ${s.width - 2}x${s.height - 2} px, grip ${s.px},${s.py}`;
+  c.getContext('2d').drawImage(s, 8 - Math.round(s.width / 2), 8 - Math.round(s.height / 2));
+  const cell = document.createElement('div');
+  cell.className = 'cell' + (NEW_TYPES.includes(w.type) ? ' new' : '');
+  cell.innerHTML = `<b>${nm(w)}</b><u>${ty(w.type)} · ${t}</u><small>×${w.dmg.toFixed(2)}${w.perk ? ' · ' + w.perk : ''} · ${w.price} ◆</small>`;
+  cell.prepend(c);
+  ag.append(cell);
 }
 </script>
 </body>

@@ -5,9 +5,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installCanvasStub, painted } from '../tools/canvas-stub.mjs';
 const mk = installCanvasStub();
-const { objSprite } = await import('../public/js/sprites.js');
+const { objSprite, armSprite } = await import('../public/js/sprites.js');
 const { Scene, render } = await import('../public/js/render.js');
-const { WEAPONS, WEAPON_IDX, DUNGEON } = await import('../shared/data.js');
+const { WEAPONS, WEAPON_IDX, DUNGEON, ARMS, ARM_TYPES } = await import('../shared/data.js');
 const { SWEEP_ARC } = await import('../shared/sim.js');
 const { Run } = await import('../public/js/game.js');
 const { t, setLang } = await import('../public/js/i18n.js');
@@ -94,4 +94,54 @@ test('the stun stat has a cs and an en label', () => {
   setLang('cs'); assert.equal(t('st_stun'), 'Omráčení');
   setLang('en'); assert.equal(t('st_stun'), 'Stun');
   setLang('cs');
+});
+
+// ---- the armory (held weapons): every item has a sprite, and a higher tier looks better ----
+const NEW_ARM_TYPES = ['sabre', 'halberd', 'gusle', 'whip'];
+const art = (cv) => cv.ascii().split('\n').slice(0, -1).join('\n');          // the picture without the colour legend
+const colourSet = (cv) => new Set(cv.ascii().split('\n').pop().split(' ').map((e) => e.split('=')[1]));
+
+test('every held weapon of the armory has a sprite that paints', () => {
+  for (const w of ARMS) {
+    const s = armSprite(w.id);
+    assert.ok(s, `armSprite(${w.id}) is missing`);
+    assert.ok(painted(s) > 12, `${w.id} (${w.cs}) paints only ${painted(s)} px`);
+    assert.ok(s.px > 0 && s.py > 0 && s.py <= s.height, `${w.id} has no grip point in the art`);
+    assert.ok(s.width <= 16 && s.height <= 16, `${w.id} does not fit the 16x16 armory tile`);
+    for (const l of ['cs', 'en']) { setLang(l); assert.ok(!t('type_' + w.type).startsWith('type_'), `${w.type} has no ${l} type label`); }
+    setLang('cs');
+  }
+  assert.equal(armSprite('nope1'), null);
+  assert.equal(armSprite('sword'), null);
+});
+
+test('the four tiers of a type look different (own pixel colours per tier)', () => {
+  for (const type of Object.keys(ARM_TYPES)) {
+    const sets = [1, 2, 3, 4].map((t) => colourSet(armSprite(type + t)));
+    for (let i = 1; i < 4; i++) {
+      const diff = [...sets[i]].filter((c) => !sets[0].has(c)).length + [...sets[0]].filter((c) => !sets[i].has(c)).length;
+      assert.ok(diff > 0, `${type}: tier ${i + 1} paints the same colours as tier 1`);
+    }
+  }
+});
+
+test('the four new held weapon types grow with the tier: plain, better material, decorated, gem', () => {
+  for (const type of NEW_ARM_TYPES) {
+    const pivots = new Set([1, 2, 3, 4].map((t) => armSprite(type + t).px + ':' + armSprite(type + t).py));
+    assert.equal(pivots.size, 1, `${type}: every tier is gripped at the same point`);
+    const arts = [1, 2, 3, 4].map((t) => art(armSprite(type + t)));
+    assert.equal(new Set(arts).size, 4, `${type}: the four tiers must not share one shape`);
+    const gem = '#ff5adf';                                       // the `j` letter of the tier 4 palettes, metal and wood alike
+    assert.ok(colourSet(armSprite(type + 4)).has(gem), `${type}4 has no gem`);
+    for (const t of [1, 2, 3]) assert.ok(!colourSet(armSprite(type + t)).has(gem), `${type}${t} carves the gem already`);
+    assert.ok(painted(armSprite(type + 4)) > 16, `${type}4 is too small`);
+  }
+});
+
+test('the legendary tier 5 still renders with the legendary palette of both materials', () => {
+  for (const type of Object.keys(ARM_TYPES)) {
+    const s = armSprite(type + 5), low = armSprite(type + 3);
+    assert.ok(s && painted(s) > 12, `${type}5 does not render`);
+    assert.ok([...colourSet(s)].some((c) => !colourSet(low).has(c)), `${type}5 uses the ordinary tier palette`);
+  }
 });
