@@ -286,6 +286,86 @@
     "count",
     "dur"
    ]
+  },
+  {
+   "id": "kosa",
+   "kind": "sweep",
+   "dmg": 12,
+   "cd": 1.4,
+   "area": 30,
+   "knock": 6,
+   "grow": [
+    "area"
+   ]
+  },
+  {
+   "id": "luk",
+   "kind": "proj",
+   "dmg": 10,
+   "cd": 1.1,
+   "count": 1,
+   "speed": 190,
+   "dur": 1.2,
+   "pierce": 3,
+   "area": 3,
+   "grow": [
+    "count",
+    "pierce"
+   ]
+  },
+  {
+   "id": "duch",
+   "kind": "homing",
+   "dmg": 6,
+   "cd": 2,
+   "count": 2,
+   "speed": 70,
+   "dur": 3,
+   "pierce": 0,
+   "area": 5,
+   "grow": [
+    "count"
+   ]
+  },
+  {
+   "id": "kopi",
+   "kind": "proj",
+   "dmg": 14,
+   "cd": 1.6,
+   "count": 1,
+   "speed": 170,
+   "dur": 0.8,
+   "pierce": 99,
+   "area": 3,
+   "grow": [
+    "count"
+   ]
+  },
+  {
+   "id": "zvon",
+   "kind": "pulse",
+   "dmg": 6,
+   "cd": 2.8,
+   "area": 46,
+   "knock": 0,
+   "stun": 0.6,
+   "grow": [
+    "area"
+   ]
+  },
+  {
+   "id": "prak",
+   "kind": "proj",
+   "dmg": 5,
+   "cd": 0.7,
+   "count": 3,
+   "speed": 150,
+   "dur": 1,
+   "pierce": 0,
+   "area": 3,
+   "grow": [
+    "count"
+   ]
   }
  ],
  "passives": [
@@ -1906,6 +1986,166 @@
    "tier": 4,
    "dmg": 1.82,
    "perk": "spd",
+   "perk_val": 0.07,
+   "need": 40,
+   "price": 6000,
+   "legend": null
+  },
+  {
+   "id": "sabre1",
+   "tier": 1,
+   "dmg": 1.07,
+   "perk": "spd",
+   "perk_val": 0.02,
+   "need": 1,
+   "price": 120,
+   "legend": null
+  },
+  {
+   "id": "sabre2",
+   "tier": 2,
+   "dmg": 1.284,
+   "perk": "spd",
+   "perk_val": 0.035,
+   "need": 8,
+   "price": 600,
+   "legend": null
+  },
+  {
+   "id": "sabre3",
+   "tier": 3,
+   "dmg": 1.5515,
+   "perk": "spd",
+   "perk_val": 0.05,
+   "need": 20,
+   "price": 2200,
+   "legend": null
+  },
+  {
+   "id": "sabre4",
+   "tier": 4,
+   "dmg": 1.8725,
+   "perk": "spd",
+   "perk_val": 0.07,
+   "need": 40,
+   "price": 6000,
+   "legend": null
+  },
+  {
+   "id": "halberd1",
+   "tier": 1,
+   "dmg": 1.12,
+   "perk": "hp",
+   "perk_val": 0.02,
+   "need": 1,
+   "price": 120,
+   "legend": null
+  },
+  {
+   "id": "halberd2",
+   "tier": 2,
+   "dmg": 1.344,
+   "perk": "hp",
+   "perk_val": 0.035,
+   "need": 8,
+   "price": 600,
+   "legend": null
+  },
+  {
+   "id": "halberd3",
+   "tier": 3,
+   "dmg": 1.624,
+   "perk": "hp",
+   "perk_val": 0.05,
+   "need": 20,
+   "price": 2200,
+   "legend": null
+  },
+  {
+   "id": "halberd4",
+   "tier": 4,
+   "dmg": 1.9600000000000002,
+   "perk": "hp",
+   "perk_val": 0.07,
+   "need": 40,
+   "price": 6000,
+   "legend": null
+  },
+  {
+   "id": "gusle1",
+   "tier": 1,
+   "dmg": 1,
+   "perk": "cd",
+   "perk_val": 0.02,
+   "need": 1,
+   "price": 120,
+   "legend": null
+  },
+  {
+   "id": "gusle2",
+   "tier": 2,
+   "dmg": 1.2,
+   "perk": "cd",
+   "perk_val": 0.035,
+   "need": 8,
+   "price": 600,
+   "legend": null
+  },
+  {
+   "id": "gusle3",
+   "tier": 3,
+   "dmg": 1.45,
+   "perk": "cd",
+   "perk_val": 0.05,
+   "need": 20,
+   "price": 2200,
+   "legend": null
+  },
+  {
+   "id": "gusle4",
+   "tier": 4,
+   "dmg": 1.75,
+   "perk": "cd",
+   "perk_val": 0.07,
+   "need": 40,
+   "price": 6000,
+   "legend": null
+  },
+  {
+   "id": "whip1",
+   "tier": 1,
+   "dmg": 1.03,
+   "perk": "magnet",
+   "perk_val": 0.02,
+   "need": 1,
+   "price": 120,
+   "legend": null
+  },
+  {
+   "id": "whip2",
+   "tier": 2,
+   "dmg": 1.236,
+   "perk": "magnet",
+   "perk_val": 0.035,
+   "need": 8,
+   "price": 600,
+   "legend": null
+  },
+  {
+   "id": "whip3",
+   "tier": 3,
+   "dmg": 1.4935,
+   "perk": "magnet",
+   "perk_val": 0.05,
+   "need": 20,
+   "price": 2200,
+   "legend": null
+  },
+  {
+   "id": "whip4",
+   "tier": 4,
+   "dmg": 1.8025,
+   "perk": "magnet",
    "perk_val": 0.07,
    "need": 40,
    "price": 6000,

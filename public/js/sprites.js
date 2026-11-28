@@ -106,8 +106,10 @@ export function heroSprite(cls, frame) {
   return s;
 }
 
-// ---------- held weapons: 12 kinds x 4 tiers (blade up, pivot = the grip) ----------
-// art letters: b blade/head, e edge/highlight, g guard/fitting, h handle, k grip end, j gem (a fitting on tiers 1-2)
+// ---------- held weapons: 16 kinds x 4 tiers (blade up, pivot = the grip) ----------
+// art letters: b blade/head, e edge/highlight, g guard/fitting, h handle, k grip end, j gem
+// art is either one grid (the same shape for every tier) or four grids, tier 1..4, so a higher tier
+// can grow a wider guard, a gem and more fittings on top of the better material colours.
 const ARM_ART = {
   sword: { pv: [2.5, 9.5], art: ['..e..', '..e..', '.ebb.', '.ebb.', '.ebb.', '.ebb.', '.ebb.', '.ebb.', 'ggjgg', '..h..', '..h..', '..k..'] },
   dagger: { pv: [2.5, 5.5], art: ['..e..', '.ebb.', '.ebb.', '.ebb.', 'ggjgg', '..h..', '..k..'] },
@@ -121,6 +123,30 @@ const ARM_ART = {
   club: { pv: [2.5, 7.5], art: ['.bbb.', 'bbebb', 'bgegb', 'bbebb', '.bbb.', '..h..', '..h..', '..h..', '..h..', '..h..', '..k..'] },
   bow: { pv: [0.5, 4.5], art: ['..hhe', '.h..e', 'h...e', 'h...e', 'g...e', 'h...e', 'h...e', '.h..e', '..hhe'] },
   flail: { pv: [2.5, 11.5], art: ['..g..', '.gbg.', 'gbjbg', '.gbg.', '..g..', '..e..', '.e...', '..e..', '.e...', '..e..', '..h..', '..h..', '..h..', '..k..'] },
+  sabre: { pv: [2.5, 9.5], art: [
+    ['...bb..', '..bbb..', '..bbb..', '..bbb..', '.bbb...', '.bbb...', '.bbb...', '..bgg..', '..h....', '..h....', '..k....'],
+    ['..ebb..', '.ebbb..', '.ebbb..', '.ebbb..', '.ebbb..', '.ebbb..', '.ebbb..', '.ebb...', 'ggggg..', '..hh...', '..hh...', '..kk...'],
+    ['..ebb..', '.ebbb..', '.ebbb..', '.ebbb..', '.ebbb..', '.ebbb..', '.ebbb..', '.ebb...', 'ggjgg..', '..hh...', '..hh...', '..kk...'],
+    ['...e...', '.ebbb..', '.ebbb..', '.ebbb..', '.ebbb..', '.ebbb..', '.ebbb..', '.ebbb..', '.gjjg..', '.ggggg.', '..hhh..', '..hjh..', '..kkk..'],
+  ] },
+  halberd: { pv: [3, 10.5], art: [
+    ['..e....', '..bbb..', '..bbb..', '..bbb..', '..bbbb.', '..bbbbb', '...bbbb', '....bb.', '...h...', '...h...', '...h...', '...h...', '...h...', '...k...'],
+    ['..e....', '.ebbb..', '.ebbb..', '.ebbb..', '.ebbbb.', '.ebbbbb', '..ebbbb', '...ebb.', '...g...', '...hh..', '...hh..', '...hh..', '...hh..', '...kk..'],
+    ['..ej...', '.ebbb..', '.ebbb..', '.ebbb..', '.ebbbb.', '.ebbbbb', '..ebbbb', '...ebbj', '..jjj..', '...hh..', '...hh..', '...hh..', '...hh..', '...kk..'],
+    ['..ej...', '.ebbb..', '.ebbbb.', '.ebbbbb', 'ebbbbbb', '.ebbbbb', '..ebbbb', '..ebbj.', '.jjjj..', '..j.j..', '...hh..', '...hh..', '...hh..', '...kk..'],
+  ] },
+  gusle: { pv: [2, 3.5], art: [
+    ['...g...', '...h...', '...h...', '..ggg..', '.bbbbb.', '.bbeeb.', '.bbebb.', '.bbbbb.', '..b.k..', '...k...'],
+    ['...g...', '...h...', '...h...', '..ggg..', '.bbbbb.', '.bbeebh', '.bbebbh', '.bbebb.', '..bkk..', '...k...'],
+    ['...j...', '...hh..', '...hh..', '.ggjgg.', '.bbbbb.', '.bbeeb.', '.bbebbh', '.bbebb.', '..bkk..', '...j...'],
+    ['.jj....', '...j...', '...h...', '..ggg..', '.gbbbg.', '.bbeebh', '.bbebbh', '.gbbbg.', '.jjbkkj', '...k...'],
+  ] },
+  whip: { pv: [1.5, 8.5], art: [
+    ['....k..', '...h...', '..h....', '.h.....', '..h....', '...h...', '...h...', '....h..', '.hhgh..', '.kk....'],
+    ['....k..', '...e...', '..e....', '.e.....', '..e....', '...e...', '...e...', '....e..', '.hhgh..', '.hkkh..'],
+    ['....jk.', '...e...', '..e....', '.e.....', '..e....', '...e...', '...e...', '....e..', '.hgjgh.', '.kjkkj.'],
+    ['...jjj.', '...e...', '..e....', '.e.....', '..e....', '...e...', '...e...', '....e..', '.jgjgj.', 'jkkkkkj'],
+  ] },
 };
 const ARM_METAL = [
   { b: '#8d949a', e: '#cfd5da', g: '#6b4a2a', h: '#8a5a2a', k: '#3a2a1a', j: '#6b4a2a' },
@@ -143,7 +169,8 @@ export function armSprite(id) {                 // id like 'sword3' = type + tie
   const type = id.slice(0, -1), tier = +id.slice(-1), a = ARM_ART[type];
   if (!a) return null;
   const mat = ARM_TYPES[type].mat === 'wood' ? ARM_WOOD : ARM_METAL;
-  s = fromArt(a.art, mat[tier - 1]);
+  const art = Array.isArray(a.art[0]) ? a.art[Math.min(tier, a.art.length) - 1] || a.art[a.art.length - 1] : a.art;
+  s = fromArt(art, mat[tier - 1]);
   s.px = a.pv[0] + 1; s.py = a.pv[1] + 1;      // +1: the outline pad
   armCache.set(id, s);
   return s;
@@ -182,6 +209,15 @@ const O = {
   9: () => make(6, 5, (x) => rects(x, [[1, 1, 4, 3, '#c0392b'], [0, 4, 6, 1, '#7a1a10'], [2, 0, 2, 1, '#c0392b']])), // cap
   10: () => make(5, 5, (x) => rects(x, [[2, 0, 1, 5, '#cff'], [1, 1, 3, 3, '#8de'], [2, 2, 1, 1, '#fff']])),   // ice shard
   11: () => make(14, 13, (x) => rects(x, [[1, 0, 12, 2, '#a0522d'], [2, 2, 10, 6, '#c9a05a'], [4, 3, 2, 2, '#fd0'], [8, 3, 2, 2, '#fd0'], [6, 6, 2, 2, '#5a3a1a'], [3, 8, 1, 4, '#e8c030'], [10, 8, 1, 4, '#e8c030'], [2, 12, 3, 1, '#e8c030'], [9, 12, 3, 1, '#e8c030']])), // hut
+  // the six new in-run weapons (12..17): the thrown / placed object, drawn pointing up (the renderer turns it toward the flight)
+  12: () => fromArt(['....bbbb...', '..eeeeeeee.', '.bb....bbb.', '.b......bb.', 'hhb......bb', 'hh.........', 'hh.........', 'hh.........', 'kk.........'],
+    { b: '#b8c4d0', e: '#eaf2fa', h: '#8a5a2a', k: '#3a2a1a' }),                                                                                            // kosa: a curved blade on a shaft
+  13: () => fromArt(['..e..', '.eee.', '..s..', '..s..', '..s..', 'f.s.f', '.f.f.'], { e: '#eaf2fa', s: '#8a5a2a', f: '#c0392b' }),                            // luk: an arrow
+  14: () => fromArt(['..aaa..', '.abbba.', 'aabbbaa', 'abwwwba', 'aabbbaa', '.abbba.', '..aaa..'], { a: '#4a8ad0', b: '#cfe8ff', w: '#ffffff' }),              // duch: a glowing wisp
+  15: () => fromArt(['..ee..', '.ebbe.', 'ebbbbe', '.ebbe.', '.gggg.', '..ss..', '..ss..', '..ss..', '..ss..', '..ss..', '..kk..'],
+    { e: '#eaf2fa', b: '#b8c4d0', g: '#8d949a', s: '#8a5a2a', k: '#3a2a1a' }),                                                                             // kopi: a long spear tip
+  16: () => fromArt(['...c...', '..ccc..', '.ccccc..', '.ccccccc.', '.ccccc..', '.ccccc..', 'gccccccg', 'ggggggggg', '...c...'], { c: '#ffd23f', g: '#c98a1a' }), // zvon: a golden bell
+  17: () => fromArt(['.www.', 'wwwwg', 'wwwwg', 'gwwgg', '.ggg.'], { w: '#a8a89c', g: '#7a7a72' }),                                                        // prak: a small stone
 };
 export function objSprite(wix) {
   let s = objCache.get(wix);

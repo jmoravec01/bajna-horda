@@ -53,7 +53,7 @@ export const CLASSES = [
 export const CLASS = Object.fromEntries(CLASSES.map((c) => [c.id, c]));
 
 // ---- weapons ----
-// kind: proj | orbit | pulse | chain | boomerang | bomb | zone | turret
+// kind: proj | orbit | pulse | chain | boomerang | bomb | zone | turret | sweep | homing
 // dmg/cd/count/area/speed/dur are level-1 values; see weaponStats() for the per-level scaling
 export const WEAPONS = [
   { id: 'hul', kind: 'orbit', cs: 'Hůl', en: 'Staff', dmg: 7, cd: 0, count: 2, area: 24, speed: 2.6, grow: ['count'], d_cs: 'Rotující hůl kolem tebe.', d_en: 'A staff spinning around you.' },
@@ -68,6 +68,13 @@ export const WEAPONS = [
   { id: 'cepice', kind: 'boomerang', cs: 'Kouzelná čepice', en: 'Magic cap', dmg: 8, cd: 1.6, count: 1, speed: 95, dur: 1.6, area: 6, grow: ['count'], d_cs: 'Čepice letí a vrací se.', d_en: 'A cap that flies out and comes back.' },
   { id: 'led', kind: 'proj', cs: 'Ledová tříšť', en: 'Ice shards', dmg: 6, cd: 1.0, count: 2, speed: 110, dur: 1.2, pierce: 0, area: 4, slow: 0.5, grow: ['count'], d_cs: 'Střepy ledu zpomalují.', d_en: 'Ice shards that slow enemies.' },
   { id: 'chaloupka', kind: 'turret', cs: 'Chaloupka', en: 'Hut', dmg: 8, cd: 6, count: 1, speed: 100, dur: 10, rate: 1.3, area: 8, grow: ['count', 'dur'], d_cs: 'Chaloupka na kuřích nožkách střílí na nepřátele.', d_en: 'A hut on chicken legs shooting enemies.' },
+  // indices 12..17: the six new in-run weapons (kosa = the new sweep kind, duch = homing, zvon = pulse + stun, luk/kopi/prak = proj)
+  { id: 'kosa', kind: 'sweep', cs: 'Kosa', en: 'Scythe', dmg: 12, cd: 1.4, area: 30, knock: 6, grow: ['area'], d_cs: 'Zášleh v půlkruhu před tebou, co odhodí nepřátele.', d_en: 'A sweeping slash in a half-circle in front of you that knocks enemies back.' },
+  { id: 'luk', kind: 'proj', cs: 'Luk', en: 'Bow', dmg: 10, cd: 1.1, count: 1, speed: 190, dur: 1.2, pierce: 3, area: 3, grow: ['count', 'pierce'], d_cs: 'Šíp proletí až tři nepřátele.', d_en: 'An arrow that pierces up to three enemies.' },
+  { id: 'duch', kind: 'homing', cs: 'Duch', en: 'Spirit', dmg: 6, cd: 2.0, count: 2, speed: 70, dur: 3, pierce: 0, area: 5, grow: ['count'], d_cs: 'Ohnivé duše, co pronásledují nejbližší nepřátele.', d_en: 'Wisps of spirit that home in on the nearest enemies.' },
+  { id: 'kopi', kind: 'proj', cs: 'Kopí', en: 'Spear', dmg: 14, cd: 1.6, count: 1, speed: 170, dur: 0.8, pierce: 99, area: 3, grow: ['count'], d_cs: 'Dlouhé kopí probodne několik nepřátel v řadě.', d_en: 'A long spear that punches through everything in a line.' },
+  { id: 'zvon', kind: 'pulse', cs: 'Zvon', en: 'Bell', dmg: 6, cd: 2.8, area: 46, knock: 0, stun: 0.6, grow: ['area'], d_cs: 'Zazvonění zmrazí nepřátele v okolí.', d_en: 'A peal of the bell freezes the enemies around you.' },
+  { id: 'prak', kind: 'proj', cs: 'Prak', en: 'Sling', dmg: 5, cd: 0.7, count: 3, speed: 150, dur: 1.0, pierce: 0, area: 3, grow: ['count'], d_cs: 'Tři kameny letí na nejbližší nepřátele.', d_en: 'Three stones fly at the nearest enemies.' },
 ];
 export const WEAPON = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
 export const WEAPON_IDX = Object.fromEntries(WEAPONS.map((w, i) => [w.id, i]));
@@ -162,7 +169,7 @@ export const BOSS_MOVES = {
 export const SLOTS = ['armor', 'ring', 'boots'];      // the weapon slot is the armory below
 export const MAX_EQUIP = 20;
 
-// ---- held weapons (the armory): 12 kinds x 4 tiers = 48. Each character owns some, holds one, and upgrades each to +9 ----
+// ---- held weapons (the armory): 16 kinds x 4 tiers = 64. Each character owns some, holds one, and upgrades each to +9 ----
 export const MAX_PLUS = 9;
 // type: dmg factor, perk stat (hp | spd | cd | magnet | null), mat = what the blade is made of (sprite palette)
 export const ARM_TYPES = {
@@ -172,6 +179,8 @@ export const ARM_TYPES = {
   staff:  { dmg: 1.00, perk: 'cd',     mat: 'wood' },   wand:   { dmg: 1.00, perk: 'cd',     mat: 'wood' },
   scythe: { dmg: 1.08, perk: 'magnet', mat: 'metal' },  club:   { dmg: 1.06, perk: 'hp',     mat: 'wood' },
   bow:    { dmg: 1.02, perk: 'spd',    mat: 'wood' },   flail:  { dmg: 1.04, perk: 'spd',    mat: 'metal' },
+  sabre:  { dmg: 1.07, perk: 'spd',    mat: 'metal' },  halberd:{ dmg: 1.12, perk: 'hp',     mat: 'metal' },
+  gusle:  { dmg: 1.00, perk: 'cd',     mat: 'wood' },   whip:   { dmg: 1.03, perk: 'magnet', mat: 'wood' },
 };
 // tier: base damage, character level needed, price (coins), perk strength
 export const ARM_TIERS = [
@@ -193,6 +202,10 @@ const ARM_NAMES = {      // [cs, en] for tiers 1..4
   club:   [['Dřevěný kyj', 'Wooden Cudgel'], ['Okovaný kyj', 'Studded Cudgel'], ['Dubový kyj', 'Oak Cudgel'], ['Obrův kyj', "Giant's Club"]],
   bow:    [['Jednoduchý luk', 'Simple Bow'], ['Lovecký luk', 'Hunting Bow'], ['Tisový luk', 'Yew Bow'], ['Zlatý luk', 'Golden Bow']],
   flail:  [['Hrubý cep', "Thresher's Flail"], ['Bojový cep', 'War Flail'], ['Husitský řemdih', 'Hussite Flail'], ['Hromový cep', 'Thunder Flail']],
+  sabre:  [['Sedlácká šavle', 'Peasant Sabre'], ['Husitská šavle', 'Hussite Sabre'], ['Knížecí šavle', 'Princely Sabre'], ['Perunova šavle', "Perun's Sabre"]],
+  halberd: [['Selská halapartna', 'Village Halberd'], ['Válečnická halapartna', "Warrior's Halberd"], ['Družinná halapartna', 'Druzhina Halberd'], ['Svarožičova halapartna', "Svarozic's Halberd"]],
+  gusle:  [['Jednostruná gusle', 'One-String Gusle'], ['Poutníkovy gusle', "Pilgrim's Gusle"], ['Rapsodovy gusle', "Rhapsode's Gusle"], ['Velesovy gusle', "Veles' Gusle"]],
+  whip:   [['Kožený bič', 'Leather Whip'], ['Pastýřský bič', "Shepherd's Whip"], ['Bohatýrský bič', "Hero's Whip"], ['Moranin bič', "Morana's Whip"]],
 };
 export const ARMS = Object.entries(ARM_NAMES).flatMap(([type, names]) => names.map(([cs, en], i) => {
   const T = ARM_TIERS[i], Y = ARM_TYPES[type];

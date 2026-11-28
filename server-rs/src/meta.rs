@@ -291,6 +291,18 @@ mod tests {
         let c = p.coins; assert_eq!(arm_error(&mut p, 1, "sell", "axe2"), None); assert_eq!(p.coins, c + paid);
         let st = starter_of(&p.chars[0].cls); assert_eq!(arm_error(&mut p, 1, "sell", &st), Some("held"));
         assert_eq!(arm_error(&mut p, 1, "buy", "spear5"), Some("bad"));
+        // the four new armory types (16 items) are in the shop as well: tier, need, price, buy, upgrade, sell
+        for (id, tier, need, price) in [("sabre1", 1, 1, 120), ("sabre4", 4, 40, 6000), ("halberd2", 2, 8, 600), ("halberd3", 3, 20, 2200),
+            ("gusle1", 1, 1, 120), ("gusle4", 4, 40, 6000), ("whip2", 2, 8, 600), ("whip3", 3, 20, 2200)] {
+            let a = arm(id).unwrap_or_else(|| panic!("{} is not in the armory", id));
+            assert_eq!((a.tier, a.need, a.price), (tier, need, price), "{}", id);
+            assert!(a.legend.is_none() && a.perk.is_some(), "{}", id);
+        }
+        assert_eq!(arm_error(&mut p, 1, "buy", "sabre1"), None); assert_eq!(arm_error(&mut p, 1, "up", "sabre1"), None);
+        let paid_new = arm_sell(arm("sabre1").unwrap(), 1);
+        assert!(paid_new > 0 && paid_new < arm("sabre1").unwrap().price / 2);
+        let c2 = p.coins; assert_eq!(arm_error(&mut p, 1, "sell", "sabre1"), None); assert_eq!(p.coins, c2 + paid_new);
+        assert!(!p.chars[0].arms.contains_key("sabre1"));
     }
     #[test]
     fn class_starters_and_old_staff_migration() {

@@ -13,7 +13,11 @@ export function mulberry32(a) {
   return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 const r1 = (v) => Math.round(v * 10) / 10;
+const r2 = (v) => Math.round(v * 100) / 100;      // radians, two decimals
 const lvlNeed = (l) => Math.round(7 + 5 * Math.pow(l - 1, 1.15));
+export const SWEEP_ARC = 1.745329;               // the kosa sweep: 100 degrees wide, so half of it on each side (the renderer draws the same arc)
+const HOMING_TURN = 4;                            // rad/s a homing orb may turn
+const HOMING_RANGE = 250;                         // how far an orb still sees a target; with none it flies straight
 
 // per-level weapon numbers (level 1..8)
 export function weaponStats(id, L, extra = 0) {
@@ -25,7 +29,7 @@ export function weaponStats(id, L, extra = 0) {
     area: (d.area || 0) * (g('area') || d.kind === 'orbit' ? 1 + 0.08 * k : 1),
     pierce: (d.pierce || 0) + (g('pierce') ? Math.floor(k / 3) : 0),
     dur: (d.dur || 0) * (g('dur') ? 1 + 0.1 * k : 1),
-    speed: d.speed || 0, knock: d.knock || 0, slow: d.slow || 0, burn: d.burn || 0, tick: d.tick || 0, rate: d.rate || 0,
+    speed: d.speed || 0, knock: d.knock || 0, slow: d.slow || 0, burn: d.burn || 0, tick: d.tick || 0, rate: d.rate || 0, stun: d.stun || 0,
   };
 }
 
@@ -518,12 +522,38 @@ export class Sim {
           }
           w.cd = cd; break;
         }
+        case 'homing': {                                      // duch: orbs that turn toward the nearest enemy
+          const ts = this.nearest(p.x, p.y, 140, st.count);
+          if (!ts.length) { w.cd = 0; break; }
+          for (let i = 0; i < st.count; i++) {
+            const t = ts[i % ts.length], a = Math.atan2(t.y - p.y, t.x - p.x) + (i >= ts.length ? (i - ts.length + 1) * 0.25 : 0);
+            this.objs.push({ id: this.nid++, kind: 'h', wid: w.id, wix, x: p.x, y: p.y, vx: Math.cos(a) * st.speed, vy: Math.sin(a) * st.speed, ang: a, r: st.area, dmg, pierce: st.pierce, life: st.dur, owner: p, hit: [] });
+          }
+          w.cd = cd; break;
+        }
         case 'pulse': {
           let any = false;
           this.near(p.x, p.y, st.area + 6, (e) => { any = true; });
           if (!any) { w.cd = 0; break; }
-          this.near(p.x, p.y, st.area, (e) => { this.hurtEnemy(e, dmg, p); this.knock(e, p.x, p.y, st.knock * (p.cl.knock || 1)); });
+          const stun = st.stun;
+          this.near(p.x, p.y, st.area, (e) => {
+            this.hurtEnemy(e, dmg, p); this.knock(e, p.x, p.y, st.knock * (p.cl.knock || 1));
+            if (stun) e.freezeUntil = T + (e.boss ? 0.3 : stun);      // the bell: frozen where it hits
+          });
           this.emit('r', r1(p.x), r1(p.y), r1(st.area), wix);
+          w.cd = cd; break;
+        }
+        case 'sweep': {                                       // kosa: one half-circle arc toward the nearest enemy, each enemy once
+          const t = this.nearest(p.x, p.y, st.area + 6, 1)[0];
+          if (!t) { w.cd = 0; break; }
+          const a = Math.atan2(t.y - p.y, t.x - p.x);
+          this.near(p.x, p.y, st.area, (e) => {
+            const d = Math.atan2(e.y - p.y, e.x - p.x) - a;
+            if (Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) > SWEEP_ARC / 2) return;
+            this.hurtEnemy(e, dmg, p); this.knock(e, p.x, p.y, st.knock * (p.cl.knock || 1));
+          });
+          // a Ring event the client draws as an arc: the 6th value is the direction of the arc centre (centiradians rounded)
+          this.emit('r', r1(p.x), r1(p.y), r1(st.area), wix, r2(a));
           w.cd = cd; break;
         }
         case 'chain': {
@@ -598,6 +628,24 @@ export class Sim {
             if (o.pierce-- <= 0) live = false;
           });
           if (o.life <= 0) live = false; break;
+        case 'h': {                                     // homing orb: turns toward the nearest target, never faster than HOMING_TURN
+          o.life -= DT;
+          const t = this.nearest(o.x, o.y, HOMING_RANGE, 1)[0];
+          if (t) {
+            const sp = Math.hypot(o.vx, o.vy), have = Math.atan2(o.vy, o.vx), want = Math.atan2(t.y - o.y, t.x - o.x);
+            const turn = Math.max(-HOMING_TURN * DT, Math.min(HOMING_TURN * DT, Math.atan2(Math.sin(want - have), Math.cos(want - have))));
+            const a = have + turn;
+            o.vx = Math.cos(a) * sp; o.vy = Math.sin(a) * sp; o.ang = a;
+          }
+          o.x += o.vx * DT; o.y += o.vy * DT;
+          this.near(o.x, o.y, o.r, (e) => {
+            if (!live || o.hit.includes(e)) return;
+            o.hit.push(e); this.hurtEnemy(e, o.dmg, o.owner);
+            if (o.pierce-- <= 0) live = false;
+          });
+          if (o.life <= 0) live = false;
+          break;
+        }
         case 'b': {
           o.life -= DT;
           const back = o.life < o.max / 2;
