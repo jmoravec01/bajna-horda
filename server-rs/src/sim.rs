@@ -1150,6 +1150,10 @@ mod tests {
         let Some(Ev::Sweep(x, y, r, w, a)) = sim.events().iter().find(|e| matches!(e, Ev::Sweep(..))) else { panic!("no sweep event") };
         assert_eq!(*r, 30.0); assert_eq!(*w, weapon_idx("kosa")); assert!(a.abs() <= 0.01, "the arc points at the enemy it aimed at");
         assert_eq!(*x, r1(sim.players[0].x)); assert_eq!(*y, r1(sim.players[0].y));
+        let snap = sim.snapshot(1, None);
+        let ring = snap["v"].as_array().unwrap().iter().find(|e| e[0] == "r").expect("a ring event in the snapshot");
+        assert_eq!(ring.as_array().unwrap().len(), 6);                // the same event the JS sim sends, the 6th value is the arc direction
+        assert_eq!(ring[4], 12); assert!(ring[5].as_f64().unwrap().abs() <= 0.01);
     }
 
     #[test]

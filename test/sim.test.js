@@ -85,6 +85,8 @@ test('kosa: the sweep hits only what is inside the 100 degree arc, once, and ann
   assert.equal(ring[1], sim.players[0].x); assert.equal(ring[3], 30);
   assert.ok(ring[5] >= -0.01 && ring[5] <= 0.01, 'the arc direction points at the enemy it aimed at: ' + ring[5]);
   assert.equal(sim.objs.filter((o) => o.kind === 'h').length, 0);    // no projectile is spawned
+  const ev = sim.snapshot(1).v.find((v) => v[0] === 'r');
+  assert.ok(ev && ev.length === 6 && ev[4] === 12 && Math.abs(ev[5]) <= 0.01, 'the snapshot carries the arc direction: ' + JSON.stringify(ev));
 });
 
 test('duch: orbs turn at most 4 rad/s toward their target and fly straight without one', () => {
