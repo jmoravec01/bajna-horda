@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zbraně v běhu – Bájná horda</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+  body { overflow: auto; }
+  #dev { padding: 12px 14px 28px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+  .cell { background: var(--panel); box-shadow: 0 -2px 0 var(--edge), 0 2px 0 var(--edge), -2px 0 0 var(--edge), 2px 0 0 var(--edge); padding: 8px 6px 6px; text-align: center; }
+  .cell canvas { display: block; margin: 0 auto 6px; width: calc(var(--s) * 8px); height: calc(var(--s) * 8px); background: #0006; image-rendering: pixelated; }
+  .cell b { display: block; font-size: 15px; }
+  .cell small { display: block; color: var(--dim); font-size: 12px; line-height: 1.25; margin-top: 3px; }
+  .cell u { display: block; color: var(--gold); font-size: 11px; text-decoration: none; letter-spacing: .5px; }
+  .new { box-shadow: 0 -2px 0 var(--gold), 0 2px 0 var(--gold), -2px 0 0 var(--gold), 2px 0 0 var(--gold); }
+  #dev > p { margin: 4px 0 12px; }
+</style>
+</head>
+<body>
+<div id="dev">
+  <h2>Zbraně v běhu <span id="n"></span></h2>
+  <p class="sub">Ikona objektu (<code>objSprite</code>) osmiřádková; zlatým rámem ty, co přibyly naposledy. Zbrojnice (held sprites) sem přibude se svou kartou.</p>
+  <div class="grid" id="g"></div>
+</div>
+<script type="module">
+import { WEAPONS, WEAPON_IDX } from '../shared/data.js';
+import { objSprite } from '../js/sprites.js';
+import { nm, dd, setLang } from '../js/i18n.js';
+setLang('cs');                                  // the labels are Czech, as on the cards
+
+const g = document.getElementById('g');
+document.getElementById('n').textContent = `(${WEAPONS.length})`;
+for (const w of WEAPONS) {
+  const s = objSprite(WEAPON_IDX[w.id]);
+  const c = document.createElement('canvas');
+  c.width = s.width; c.height = s.height; c.style.setProperty('--s', s.width);
+  c.title = `${w.id} ${s.width - 2}x${s.height - 2} px`;
+  c.getContext('2d').drawImage(s, 0, 0);
+  const cell = document.createElement('div');
+  cell.className = 'cell' + (WEAPON_IDX[w.id] >= 12 ? ' new' : '');
+  cell.innerHTML = `<b>${nm(w)}</b><u>${w.kind}</u><small>${dd(w)}</small>`;
+  cell.prepend(c);
+  g.append(cell);
+}
+</script>
+</body>
+</html>
