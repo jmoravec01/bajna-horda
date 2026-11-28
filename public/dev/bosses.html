@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bájná horda - Boss Sprite Preview</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, sans-serif;
+      background: #1a1a2e;
+      color: #e8e8e8;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    h1 { text-align: center; margin-bottom: 20px; color: #ffd23f; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 20px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .boss-card {
+      background: #2a2a4a;
+      border-radius: 8px;
+      padding: 16px;
+      text-align: center;
+      border: 2px solid #3a3a5a;
+    }
+    .boss-card:hover { border-color: #ffd23f; }
+    .boss-canvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      width: 192px;
+      height: 156px;
+      background: #1a1a2e;
+      border: 1px solid #3a3a5a;
+      border-radius: 4px;
+      margin: 0 auto 8px;
+      display: block;
+    }
+    .boss-id {
+      font-family: monospace;
+      font-size: 14px;
+      color: #ffd23f;
+      text-transform: capitalize;
+    }
+    .dungeon-label {
+      font-size: 11px;
+      color: #888;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Boss Sprite Preview (30 bosses)</h1>
+  <div class="grid" id="grid"></div>
+
+  <script type="module">
+    import { ART, BOSS_DESIGNS, bossSprite } from '../js/bosses.js';
+
+    // Dungeon mapping for labels
+    const dungeonOf = {
+      fox: 's1', boar: 's1', tur: 's1',
+      havran: 's2', zmije: 's2', kun: 's2',
+      mlok: 's3', kohout: 's3', zarptak: 's3',
+      netopyr: 'm1', rys: 'm1', medved: 'm1',
+      zaba: 'm2', vydra: 'm2', stika: 'm2',
+      hranostaj: 'm3', vlk: 'm3', mamut: 'm3',
+      kocour: 'r1', sova: 'r1', drak: 'r1',
+      jelen: 's4', rosomak: 's4', zubr: 's4',
+      orel: 's5', pes: 's5', bazilisek: 's5',
+      jezevec: 'm4', krysa: 'm4', krtek: 'm4',
+    };
+
+    const dungeonNames = {
+      s1: 'Louka', s2: 'Krypta', s3: 'Sopka',
+      s4: 'Černý les', s5: 'Hradiště',
+      m1: 'Jeskyně', m2: 'Bažina', m3: 'Ledovec', m4: 'Důl',
+      r1: 'Navia',
+    };
+
+    const grid = document.getElementById('grid');
+    const scale = 6; // 32x26 * 6 = 192x156
+
+    for (const id of BOSS_DESIGNS) {
+      const card = document.createElement('div');
+      card.className = 'boss-card';
+
+      const canvas = document.createElement('canvas');
+      canvas.className = 'boss-canvas';
+      canvas.width = 32 * scale;
+      canvas.height = 26 * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+
+      // Get the first frame (no bob)
+      const [frame0] = bossSprite(id);
+      ctx.drawImage(frame0, 0, 0, canvas.width, canvas.height);
+
+      const label = document.createElement('div');
+      label.className = 'boss-id';
+      label.textContent = id;
+
+      const dungeonLabel = document.createElement('div');
+      dungeonLabel.className = 'dungeon-label';
+      dungeonLabel.textContent = dungeonNames[dungeonOf[id]] || '?';
+
+      card.appendChild(canvas);
+      card.appendChild(label);
+      card.appendChild(dungeonLabel);
+      grid.appendChild(card);
+    }
+  </script>
+</body>
+</html>
