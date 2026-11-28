@@ -1344,6 +1344,30 @@ mod tests {
         s.hurt_enemy(t, 1e9, Some(0), false); assert!(s.over.as_ref().unwrap().cleared);
     }
 
+    /// Comprehensive test: every dungeon × every class × 3 seeds × 60s, no panic, finite state.
+    #[test]
+    fn all_dungeons_all_classes_multiple_seeds_finite() {
+        for d in &data().dungeons {
+            for c in &data().classes {
+                for seed in [1u32, 2, 3] {
+                    let mut sim = Sim::new(seed, &d.id, vec![input(&c.id, 1)]);
+                    for _ in 0..20 * 60 {
+                        if sim.over.is_some() { break; }
+                        sim.set_input(1, 0.0, 0.0);
+                        while !sim.players[0].pending.is_empty() { sim.choose(1, 0); }
+                        sim.step();
+                        // Assert finite state
+                        assert!(sim.players[0].x.is_finite() && sim.players[0].y.is_finite(), "player pos not finite: {} {} seed {}", d.id, c.id, seed);
+                        assert!(sim.players[0].hp.is_finite() && sim.players[0].max_hp.is_finite(), "player hp not finite: {} {} seed {}", d.id, c.id, seed);
+                        for e in &sim.enemies { assert!(e.x.is_finite() && e.y.is_finite() && e.hp.is_finite(), "enemy not finite: {} {} seed {}", d.id, c.id, seed); }
+                        for h in &sim.hazards { assert!(h.x.is_finite() && h.y.is_finite() && h.r.is_finite() && h.fuse.is_finite(), "hazard not finite: {} {} seed {}", d.id, c.id, seed); }
+                        for b in &sim.ebul { assert!(b.x.is_finite() && b.y.is_finite() && b.vx.is_finite() && b.vy.is_finite(), "bullet not finite: {} {} seed {}", d.id, c.id, seed); }
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn team_runs_last_ten_minutes_and_shrines_gate_the_boss() {
         assert_eq!(Sim::new(1, "s1", vec![input("golem", 30)]).hard_end(), 480.0);
@@ -1681,7 +1705,7 @@ mod tests {
     }
 
     #[test]
-    fn all_21_bosses_have_pairwise_different_move_sets() {
+    fn all_30_bosses_have_pairwise_different_move_sets() {
         use std::collections::HashSet;
         let mut seen = HashSet::new();
         let mut count = 0;
@@ -1692,6 +1716,6 @@ mod tests {
                 assert!(seen.insert(key), "duplicate move set in dungeon {}", d.id);
             }
         }
-        assert_eq!(count, 21, "should have 21 boss stages");
+        assert_eq!(count, 30, "should have 30 boss stages");
     }
 }

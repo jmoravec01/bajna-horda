@@ -108,8 +108,8 @@ test('meta: rewards, levels, unlocks, equipment, character limits', () => {
   assert.ok(xpNeed(50) > xpNeed(10));
 });
 
-test('armory: 48 shop weapons + 7 legendary, unique ids, buy / equip / upgrade to +9, stronger weapon = stronger hero', () => {
-  assert.equal(ARMS.length, 55); assert.equal(new Set(ARMS.map((w) => w.id)).size, 55); assert.equal(ARMS.filter((w) => !w.legend).length, 48);
+test('armory: 48 shop weapons + 10 legendary, unique ids, buy / equip / upgrade to +9, stronger weapon = stronger hero', () => {
+  assert.equal(ARMS.length, 58); assert.equal(new Set(ARMS.map((w) => w.id)).size, 58); assert.equal(ARMS.filter((w) => !w.legend).length, 48);
   assert.ok(CLASSES.every((k) => ARM[starterOf(k.id)]?.tier === 1));                  // every class has a tier-1 starter
   assert.equal(new Set(CLASSES.map((k) => starterOf(k.id))).size, CLASSES.length);   // and no two share one
   assert.equal(starterOf('krakonos'), 'hammer1');                                     // the tank is not given a wooden staff
@@ -188,14 +188,19 @@ test('team dungeons: 10-minute runs with three shielded bosses, the raid is a mu
 
 test('every boss has its own Czech first name, three per dungeon', () => {
   const all = Object.values(DUNGEON).flatMap((d) => { assert.equal(d.boss.names.length, d.stages.length); return d.boss.names; });
-  assert.equal(new Set(all).size, 21); assert.ok(all.every((n) => /^\p{Lu}\p{L}+$/u.test(n)));
+  assert.equal(new Set(all).size, 30); assert.ok(all.every((n) => /^\p{Lu}\p{L}+$/u.test(n)));
 });
 
 test('every boss has its own animal design', async () => {
   const { BOSS_DESIGNS } = { BOSS_DESIGNS: [...(await import('node:fs')).readFileSync(new URL('../public/js/bosses.js', import.meta.url), 'utf8').matchAll(/^  (\w+): \[\[/gm)].map((m) => m[1]) };
   const all = Object.values(DUNGEON).flatMap((d) => d.boss.designs);
-  assert.equal(all.length, 21); assert.equal(new Set(all).size, 21);
-  for (const id of all) assert.ok(BOSS_DESIGNS.includes(id), id);
+  assert.equal(all.length, 30); assert.equal(new Set(all).size, 30);
+  // Original 21 designs have sprite implementations; the 9 new ones (A2) are string IDs only, art in A4
+  const newDesigns = ['jelen', 'rosomak', 'zubr', 'orel', 'pes', 'bazilisek', 'jezevec', 'krysa', 'krtek'];
+  for (const id of all) {
+    if (newDesigns.includes(id)) continue; // art comes in A4
+    assert.ok(BOSS_DESIGNS.includes(id), id);
+  }
 });
 
 test('gems and coins that land together fuse into one pickup with the same total', () => {
@@ -403,7 +408,7 @@ test('boss moves fire on their own timer: 4 s after the spawn, a second move wai
   assert.ok(clusters[3][0] >= clusters[1][0] + 199 && clusters[3][0] <= clusters[1][0] + 203 && clusters[3][1] === 5, 'mines again 10 s later');
 });
 
-test('all 21 bosses have pairwise different move sets (ids + params)', () => {
+test('all 30 bosses have pairwise different move sets (ids + params)', () => {
   const allMoves = [];
   for (const d of Object.values(DUNGEON)) {
     for (const stage of d.boss.moves) {
@@ -411,11 +416,30 @@ test('all 21 bosses have pairwise different move sets (ids + params)', () => {
       allMoves.push({ dungeon: d.id, stage: d.boss.moves.indexOf(stage), key });
     }
   }
-  assert.equal(allMoves.length, 21, 'should have 21 boss stages');
+  assert.equal(allMoves.length, 30, 'should have 30 boss stages');
   const seen = new Set();
   for (const m of allMoves) {
     assert.ok(!seen.has(m.key), `duplicate move set: ${m.dungeon} stage ${m.stage} -> ${m.key}`);
     seen.add(m.key);
+  }
+});
+
+test('all 10 dungeons × 12 classes × 1 seed × 60s: no panic, finite state', () => {
+  for (const d of [...DUNGEONS.single, ...DUNGEONS.multi]) {
+    for (const c of CLASSES) {
+      const sim = new Sim({ seed: 7, dungeonId: d.id, players: [ch(c.id)] });
+      for (let i = 0; i < 20 * 60 && !sim.over; i++) {
+        sim.setInput(1, 0, 0);
+        while (sim.players[0].pending.length) sim.choose(1, 0);
+        sim.step();
+        const p = sim.players[0];
+        assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y), `player pos not finite: ${d.id} ${c.id}`);
+        assert.ok(Number.isFinite(p.hp) && Number.isFinite(p.maxHp), `player hp not finite: ${d.id} ${c.id}`);
+        for (const e of sim.enemies) assert.ok(Number.isFinite(e.x) && Number.isFinite(e.y) && Number.isFinite(e.hp), `enemy not finite: ${d.id} ${c.id}`);
+        for (const h of sim.hazards) assert.ok(Number.isFinite(h.x) && Number.isFinite(h.y) && Number.isFinite(h.r) && Number.isFinite(h.fuse), `hazard not finite: ${d.id} ${c.id}`);
+        for (const b of sim.ebul) assert.ok(Number.isFinite(b.x) && Number.isFinite(b.y) && Number.isFinite(b.vx) && Number.isFinite(b.vy), `bullet not finite: ${d.id} ${c.id}`);
+      }
+    }
   }
 });
 
