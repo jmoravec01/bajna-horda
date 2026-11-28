@@ -20,7 +20,11 @@ export function botStep(sim, p) {
     if (d2 < R * R && d2 > 0.01) { const d = Math.sqrt(d2), w = (R - d) / R; fx += dx / d * w * w * (e.boss ? 2 : 1); fy += dy / d * w * w * (e.boss ? 2 : 1); }
   }
   for (const b of sim.ebul) { const dx = p.x - b.x, dy = p.y - b.y, d2 = dx * dx + dy * dy; if (d2 < 900 && d2 > 0.01) { const d = Math.sqrt(d2), w = (30 - d) / 30; fx += dx / d * w * w * 2; fy += dy / d * w * w * 2; } }
-  for (const h of sim.hazards) { const dx = p.x - h.x, dy = p.y - h.y, d2 = dx * dx + dy * dy, R = h.r + 8; if (d2 < R * R && d2 > 0.01) { const d = Math.sqrt(d2), w = (R - d) / R; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; } }
+  for (const h of sim.hazards) {
+    const dx = p.x - h.x, dy = p.y - h.y, d2 = dx * dx + dy * dy, R = h.r + 8;
+    if (h.kind === 'aoe' && h.fuse >= 1.6) continue; // only flee aoe when fuse < 1.6s
+    if (d2 < R * R && d2 > 0.01) { const d = Math.sqrt(d2), w = (R - d) / R; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; }
+  }
   let best = null, bd = 1e9;
   for (const g of sim.picks) { const d = (g.x - p.x) ** 2 + (g.y - p.y) ** 2; if (d < bd && d < 90 * 90) { bd = d; best = g; } }
   if (best && Math.hypot(fx, fy) < 0.6) { const d = Math.sqrt(bd) || 1; fx += (best.x - p.x) / d * 0.7; fy += (best.y - p.y) / d * 0.7; }

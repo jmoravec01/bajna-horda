@@ -113,6 +113,8 @@ function atkFx(x, kind, wix, hx, hy, ang, t, skin, sleeve, held, now) {
 }
 const ARM_IN_HAND = new Set(['pulse', 'chain', 'zone', 'turret', 'orbit']);   // attacks where the hand (and the weapon in it) moves
 const RING_COL = { 4: '#f5a142', 7: '#ffe060', 8: '#cfcfcf', 5: '#f0a', 6: '#aee' };
+// bullet colours: 0 normal, 1 fire orange, 2 ice cyan, 3 poison green, 4 gold
+const BULLET_COL = ['#ff5a3a', '#ff8a2a', '#4aa8e8', '#6ad04a', '#ffd23f'];
 
 export function render(ctx, W, H, sc, now, lastDir) {
   const c = sc.cur;
@@ -235,8 +237,26 @@ export function render(ctx, W, H, sc, now, lastDir) {
     ctx.restore();
   }
   // enemy bullets
-  const bs = bulletSprite();
-  for (const b of c.b) if (vis(b[1], b[2])) ctx.drawImage(bs, sx(b[1]) - 2, sy(b[2]) - 2);
+  for (const b of c.b) if (vis(b[1], b[2])) {
+    const col = BULLET_COL[b[3] || 0];
+    ctx.fillStyle = col;
+    ctx.fillRect(sx(b[1]) - 1, sy(b[2]) - 1, 3, 3);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(sx(b[1]), sy(b[2]), 1, 1);
+  }
+  // hazards (hz): aoe (kind 0) = red disc, outline, pulsing faster as fuse -> 0; zone (kind 1) = dim purple disc
+  for (const h of c.hz) if (vis(h[1], h[2])) {
+    const px = sx(h[1]), py = sy(h[2]), r = Math.round(h[3]);
+    if (h[5] === 0) { // aoe
+      const fuse = h[4];
+      const pulse = Math.sin(now / 200 * (1 + Math.max(0, 2 - fuse) * 3)) * 0.5 + 0.5;
+      const alpha = Math.min(1, 0.3 + (1.6 - Math.min(1.6, fuse)) * 0.5) * (0.7 + pulse * 0.3);
+      disc(ctx, px, py, r, '#ff3030', alpha);
+      ring(ctx, px, py, r, '#ff6a4a', alpha);
+    } else { // zone
+      disc(ctx, px, py, r, '#8a4a8a', 0.25);
+    }
+  }
 
   // effects
   sc.fx = sc.fx.filter((f) => now - f.t < f.d);

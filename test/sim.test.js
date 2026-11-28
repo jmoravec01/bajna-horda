@@ -403,4 +403,20 @@ test('boss moves fire on their own timer: 4 s after the spawn, a second move wai
   assert.ok(clusters[3][0] >= clusters[1][0] + 199 && clusters[3][0] <= clusters[1][0] + 203 && clusters[3][1] === 5, 'mines again 10 s later');
 });
 
+test('all 21 bosses have pairwise different move sets (ids + params)', () => {
+  const allMoves = [];
+  for (const d of Object.values(DUNGEON)) {
+    for (const stage of d.boss.moves) {
+      const key = stage.map(([id, ov]) => `${id}:${JSON.stringify(ov)}`).join('|');
+      allMoves.push({ dungeon: d.id, stage: d.boss.moves.indexOf(stage), key });
+    }
+  }
+  assert.equal(allMoves.length, 21, 'should have 21 boss stages');
+  const seen = new Set();
+  for (const m of allMoves) {
+    assert.ok(!seen.has(m.key), `duplicate move set: ${m.dungeon} stage ${m.stage} -> ${m.key}`);
+    seen.add(m.key);
+  }
+});
+
 

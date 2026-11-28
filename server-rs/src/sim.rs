@@ -1246,7 +1246,13 @@ mod tests {
             if d2 < r * r && d2 > 0.01 { let d = d2.sqrt(); let w = (r - d) / r; let k = if e.boss { 2.0 } else { 1.0 }; fx += dx / d * w * w * k; fy += dy / d * w * w * k; }
         }
         for b in &sim.ebul { let (dx, dy) = (px - b.x, py - b.y); let d2 = dx * dx + dy * dy; if d2 < 900.0 && d2 > 0.01 { let d = d2.sqrt(); let w = (30.0 - d) / 30.0; fx += dx / d * w * w * 2.0; fy += dy / d * w * w * 2.0; } }
-        for h in &sim.hazards { let (dx, dy) = (px - h.x, py - h.y); let d2 = dx * dx + dy * dy; let r = h.r + 8.0; if d2 < r * r && d2 > 0.01 { let d = d2.sqrt(); let w = (r - d) / r; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; } }
+        for h in &sim.hazards {
+            let (dx, dy) = (px - h.x, py - h.y);
+            let d2 = dx * dx + dy * dy;
+            let r = h.r + 8.0;
+            if h.kind == AOE && h.fuse >= 1.6 { continue; } // only flee aoe when fuse < 1.6s
+            if d2 < r * r && d2 > 0.01 { let d = d2.sqrt(); let w = (r - d) / r; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; }
+        }
         let mut best: Option<(f64, f64)> = None; let mut bd = 1e9;
         for g in &sim.picks { let d = dist2(g.x, g.y, px, py); if d < bd && d < 90.0 * 90.0 { bd = d; best = Some((g.x, g.y)); } }
         if fx.hypot(fy) < 0.6 {            // team dungeons: go and hold the shrines together (everyone heads for the same one)
@@ -1465,7 +1471,8 @@ mod tests {
     /// All eleven moves on one boss, 60 s, nothing may panic or go NaN.
     #[test]
     fn all_eleven_moves_on_one_boss_for_60s() {
-        let moves: Vec<(String, Value)> = data().boss_moves.keys().map(|id| (id.clone(), json!({}))).collect();
+        let mut moves: Vec<(String, Value)> = data().boss_moves.keys().map(|id| (id.clone(), json!({}))).collect();
+        moves.sort_by(|a, b| a.0.cmp(&b.0)); // deterministic order
         let mut sim = Sim::new(13, "s1", vec![input("bohatyr", 1)]);
         sim.tick = 20 * 61; sim.step();                                  // the first boss spawns at 1:00
         let bi = sim.enemies.iter().position(|e| e.boss).expect("boss spawned");
@@ -1671,5 +1678,20 @@ mod tests {
             println!("{label:<16} runs {n} clear {}%  avg time {}s  by class:{by_class}", win * 100 / n, (tt / n as f64).round());
         }
         let _ = new_char(1, "x", "perun");
+    }
+
+    #[test]
+    fn all_21_bosses_have_pairwise_different_move_sets() {
+        use std::collections::HashSet;
+        let mut seen = HashSet::new();
+        let mut count = 0;
+        for d in data().dungeons.iter() {
+            for stage in &d.boss.moves {
+                count += 1;
+                let key = stage.iter().map(|(id, ov)| format!("{}:{}", id, ov)).collect::<Vec<_>>().join("|");
+                assert!(seen.insert(key), "duplicate move set in dungeon {}", d.id);
+            }
+        }
+        assert_eq!(count, 21, "should have 21 boss stages");
     }
 }
