@@ -218,10 +218,9 @@ export function ground(ctx, d) {
     rocks: (px, py) => { x.fillStyle = '#6a6058'; x.fillRect(px, py, 4, 3); x.fillStyle = '#847a70'; x.fillRect(px, py, 4, 1); },
     reeds: (px, py) => { x.fillStyle = '#6a8a3a'; x.fillRect(px, py, 1, 5); x.fillRect(px + 2, py + 1, 1, 4); x.fillStyle = '#8a6a3a'; x.fillRect(px, py - 1, 1, 2); },
     ice: (px, py) => { x.fillStyle = '#e8f6ff'; x.fillRect(px, py, 1, 4); x.fillRect(px - 1, py + 1, 3, 1); },
-    // A2 fallbacks (A4 adds painters)
-    forest: (px, py) => { x.fillStyle = '#5fae52'; x.fillRect(px, py, 1, 3); x.fillRect(px + 2, py + 1, 1, 2); x.fillStyle = '#2d5e2b'; x.fillRect(px + 1, py + 2, 1, 1); },
-    ruins: (px, py) => { x.fillStyle = '#cfcab8'; x.fillRect(px, py, 5, 1); x.fillRect(px - 1, py - 1, 1, 3); x.fillRect(px + 5, py - 1, 1, 3); },
-    crystals: (px, py) => { x.fillStyle = '#e8f6ff'; x.fillRect(px, py, 1, 4); x.fillRect(px - 1, py + 1, 3, 1); },
+    forest: (px, py) => { x.fillStyle = '#1a3a1a'; x.fillRect(px, py, 3, 5); x.fillStyle = '#0a2a0a'; x.fillRect(px + 1, py + 5, 1, 3); x.fillStyle = '#e33'; x.fillRect(px + 4, py + 2, 2, 1); x.fillRect(px + 3, py + 1, 3, 1); x.fillStyle = '#2d5e2b'; x.fillRect(px + 5, py + 4, 2, 2); x.fillRect(px + 1, py + 6, 2, 1); },
+    ruins: (px, py) => { x.fillStyle = '#5a5a5a'; x.fillRect(px, py, 2, 6); x.fillRect(px + 4, py, 2, 5); x.fillStyle = '#4a4a4a'; x.fillRect(px + 1, py + 6, 4, 2); x.fillRect(px + 2, py + 3, 1, 3); x.fillStyle = '#c0392b'; x.fillRect(px + 6, py + 1, 1, 4); x.fillRect(px + 6, py + 1, 2, 1); x.fillRect(px + 7, py + 2, 1, 2); },
+    crystals: (px, py) => { x.fillStyle = '#6cf'; x.fillRect(px, py, 2, 4); x.fillRect(px + 3, py + 1, 2, 3); x.fillStyle = '#a8f'; x.fillRect(px + 1, py, 1, 2); x.fillRect(px + 4, py + 1, 1, 2); x.fillStyle = '#fff'; x.fillRect(px, py, 1, 1); x.fillRect(px + 4, py + 1, 1, 1); x.fillStyle = '#5a8'; x.fillRect(px + 6, py + 2, 3, 1); x.fillRect(px + 6, py + 3, 1, 1); },
   }[d.deco];
   for (let i = 0; i < 26; i++) deco(4 + Math.floor(rnd() * (S - 10)), 4 + Math.floor(rnd() * (S - 10)));
   p = ctx.createPattern(c, 'repeat'); p.size = S;

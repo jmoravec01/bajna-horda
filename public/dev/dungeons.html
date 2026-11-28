@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bájná horda - Dungeon Preview</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, sans-serif;
+      background: #1a1a2e;
+      color: #e8e8e8;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    h1 { text-align: center; margin-bottom: 20px; color: #ffd23f; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 20px;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    .dungeon-card {
+      background: #2a2a4a;
+      border-radius: 8px;
+      padding: 16px;
+      text-align: center;
+      border: 2px solid #3a3a5a;
+    }
+    .dungeon-card:hover { border-color: #ffd23f; }
+    .dungeon-canvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      width: 600px;
+      height: 600px;
+      background: #1a1a2e;
+      border: 1px solid #3a3a5a;
+      border-radius: 4px;
+      margin: 0 auto 8px;
+      display: block;
+    }
+    .dungeon-id {
+      font-family: monospace;
+      font-size: 14px;
+      color: #ffd23f;
+      text-transform: capitalize;
+      margin-bottom: 4px;
+    }
+    .dungeon-name {
+      font-size: 16px;
+      color: #e8e8e8;
+      margin-top: 4px;
+    }
+    .dungeon-deco {
+      font-size: 11px;
+      color: #888;
+      margin-top: 2px;
+    }
+    .dungeon-mode {
+      font-size: 11px;
+      color: #6cf;
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Dungeon Ground Preview (10 dungeons)</h1>
+  <div class="grid" id="grid"></div>
+
+  <script type="module">
+    import { DUNGEONS, DUNGEON } from '../js/data.js';
+    import { ground } from '../js/sprites.js';
+
+    // Create a mock canvas context for the ground function
+    // We need a real canvas to create patterns
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const mockCtx = canvas.getContext('2d');
+
+    // All 10 dungeons in order
+    const allDungeons = [...DUNGEONS.single, ...DUNGEONS.multi];
+
+    const grid = document.getElementById('grid');
+    const scale = 3; // 200x200 * 3 = 600x600
+    const tileSize = 200;
+
+    for (const d of allDungeons) {
+      const card = document.createElement('div');
+      card.className = 'dungeon-card';
+
+      const c = document.createElement('canvas');
+      c.className = 'dungeon-canvas';
+      c.width = tileSize * scale;
+      c.height = tileSize * scale;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+
+      // Get the pattern from the ground function
+      const pattern = ground(mockCtx, d);
+
+      // Draw the pattern fill
+      ctx.fillStyle = pattern;
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      const idLabel = document.createElement('div');
+      idLabel.className = 'dungeon-id';
+      idLabel.textContent = d.id;
+
+      const nameLabel = document.createElement('div');
+      nameLabel.className = 'dungeon-name';
+      nameLabel.textContent = d.cs;
+
+      const decoLabel = document.createElement('div');
+      decoLabel.className = 'dungeon-deco';
+      decoLabel.textContent = 'deco: ' + d.deco;
+
+      const modeLabel = document.createElement('div');
+      modeLabel.className = 'dungeon-mode';
+      modeLabel.textContent = d.mode === 'multi' ? 'multiplayer' : 'single';
+
+      card.appendChild(c);
+      card.appendChild(idLabel);
+      card.appendChild(nameLabel);
+      card.appendChild(decoLabel);
+      card.appendChild(modeLabel);
+      grid.appendChild(card);
+    }
+  </script>
+</body>
+</html>
