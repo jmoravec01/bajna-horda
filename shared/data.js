@@ -141,7 +141,7 @@ export const DUNGEON = Object.fromEntries([...DUNGEONS.single, ...DUNGEONS.multi
 export const SLOTS = ['armor', 'ring', 'boots'];      // the weapon slot is the armory below
 export const MAX_EQUIP = 20;
 
-// ---- held weapons (the armory): 12 kinds x 4 tiers = 48. Each character owns some, holds one, and upgrades each to +9 ----
+// ---- held weapons (the armory): 16 kinds x 4 tiers = 64. Each character owns some, holds one, and upgrades each to +9 ----
 export const MAX_PLUS = 9;
 // type: dmg factor, perk stat (hp | spd | cd | magnet | null), mat = what the blade is made of (sprite palette)
 export const ARM_TYPES = {
@@ -151,6 +151,8 @@ export const ARM_TYPES = {
   staff:  { dmg: 1.00, perk: 'cd',     mat: 'wood' },   wand:   { dmg: 1.00, perk: 'cd',     mat: 'wood' },
   scythe: { dmg: 1.08, perk: 'magnet', mat: 'metal' },  club:   { dmg: 1.06, perk: 'hp',     mat: 'wood' },
   bow:    { dmg: 1.02, perk: 'spd',    mat: 'wood' },   flail:  { dmg: 1.04, perk: 'spd',    mat: 'metal' },
+  sabre:  { dmg: 1.07, perk: 'spd',    mat: 'metal' },  halberd:{ dmg: 1.12, perk: 'hp',     mat: 'metal' },
+  gusle:  { dmg: 1.00, perk: 'cd',     mat: 'wood' },   whip:   { dmg: 1.03, perk: 'magnet', mat: 'wood' },
 };
 // tier: base damage, character level needed, price (coins), perk strength
 export const ARM_TIERS = [
@@ -172,6 +174,10 @@ const ARM_NAMES = {      // [cs, en] for tiers 1..4
   club:   [['Dřevěný kyj', 'Wooden Cudgel'], ['Okovaný kyj', 'Studded Cudgel'], ['Dubový kyj', 'Oak Cudgel'], ['Obrův kyj', "Giant's Club"]],
   bow:    [['Jednoduchý luk', 'Simple Bow'], ['Lovecký luk', 'Hunting Bow'], ['Tisový luk', 'Yew Bow'], ['Zlatý luk', 'Golden Bow']],
   flail:  [['Hrubý cep', "Thresher's Flail"], ['Bojový cep', 'War Flail'], ['Husitský řemdih', 'Hussite Flail'], ['Hromový cep', 'Thunder Flail']],
+  sabre:  [['Sedlácká šavle', 'Peasant Sabre'], ['Husitská šavle', 'Hussite Sabre'], ['Knížecí šavle', 'Princely Sabre'], ['Perunova šavle', "Perun's Sabre"]],
+  halberd: [['Selská halapartna', 'Village Halberd'], ['Válečnická halapartna', "Warrior's Halberd"], ['Družinná halapartna', 'Druzhina Halberd'], ['Svarožičova halapartna', "Svarozic's Halberd"]],
+  gusle:  [['Jednostruná gusle', 'One-String Gusle'], ['Poutníkovy gusle', "Pilgrim's Gusle"], ['Rapsodovy gusle', "Rhapsode's Gusle"], ['Velesovy gusle', "Veles' Gusle"]],
+  whip:   [['Kožený bič', 'Leather Whip'], ['Pastýřský bič', "Shepherd's Whip"], ['Bohatýrský bič', "Hero's Whip"], ['Moranin bič', "Morana's Whip"]],
 };
 export const ARMS = Object.entries(ARM_NAMES).flatMap(([type, names]) => names.map(([cs, en], i) => {
   const T = ARM_TIERS[i], Y = ARM_TYPES[type];

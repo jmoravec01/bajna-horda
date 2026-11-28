@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Sim, weaponStats } from '../shared/sim.js';
-import { LEGEND_OF, CLASSES, DUNGEON, DUNGEONS, WEAPONS, ARCH, DT, BOSS_STAGES, ARMS, ARM, ARM_TIERS, MAX_PLUS, starterOf } from '../shared/data.js';
+import { LEGEND_OF, CLASSES, DUNGEON, DUNGEONS, WEAPONS, ARCH, DT, BOSS_STAGES, ARMS, ARM, ARM_TIERS, ARM_TYPES, MAX_PLUS, starterOf } from '../shared/data.js';
 import { newChar, power, charStats, applyRun, upgradeEquip, armError, armSell, armOf, armDmg, armUpCost, fixArms, createChar, newProfile, xpNeed, runReward, validName, unlocked } from '../shared/meta.js';
 import { runBot } from '../tools/bot.js';
 
@@ -208,8 +208,8 @@ test('meta: rewards, levels, unlocks, equipment, character limits', () => {
   assert.ok(xpNeed(50) > xpNeed(10));
 });
 
-test('armory: 48 shop weapons + 7 legendary, unique ids, buy / equip / upgrade to +9, stronger weapon = stronger hero', () => {
-  assert.equal(ARMS.length, 55); assert.equal(new Set(ARMS.map((w) => w.id)).size, 55); assert.equal(ARMS.filter((w) => !w.legend).length, 48);
+test('armory: 64 shop weapons + 7 legendary, unique ids, buy / equip / upgrade to +9, stronger weapon = stronger hero', () => {
+  assert.equal(ARMS.length, 71); assert.equal(new Set(ARMS.map((w) => w.id)).size, 71); assert.equal(ARMS.filter((w) => !w.legend).length, 64);
   assert.ok(CLASSES.every((k) => ARM[starterOf(k.id)]?.tier === 1));                  // every class has a tier-1 starter
   assert.equal(new Set(CLASSES.map((k) => starterOf(k.id))).size, CLASSES.length);   // and no two share one
   assert.equal(starterOf('krakonos'), 'hammer1');                                     // the tank is not given a wooden staff
@@ -231,6 +231,34 @@ test('armory: 48 shop weapons + 7 legendary, unique ids, buy / equip / upgrade t
   const tank = { cls: 'krakonos', equip: {}, level: 3, arms: { staff1: 5, sword2: 1 }, held: 'staff1' }; fixArms(tank);   // pre-class-starter character: staff becomes the class weapon, +5 kept
   assert.deepEqual([tank.held, tank.arms], ['hammer1', { hammer1: 5, sword2: 1 }]); fixArms(tank); assert.deepEqual(tank.arms, { hammer1: 5, sword2: 1 });
   assert.ok(ARM_TIERS.every((t, i) => !i || t.dmg > ARM_TIERS[i - 1].dmg));
+});
+
+// the four new armory types of B3: 16 items appended after the 48 old ones
+const NEW_ARM_TYPES = ['sabre', 'halberd', 'gusle', 'whip'];
+const NEW_ARM_IDS = NEW_ARM_TYPES.flatMap((t) => [1, 2, 3, 4].map((i) => t + i));
+
+test('the armory appends four new types (16 items) and keeps the old 48 untouched', () => {
+  const types = Object.keys(ARM_TYPES);
+  assert.deepEqual(types.slice(0, 12), ['sword', 'dagger', 'axe', 'hammer', 'mace', 'spear', 'staff', 'wand', 'scythe', 'club', 'bow', 'flail']);
+  assert.deepEqual(types.slice(-4), NEW_ARM_TYPES);                                   // appended, nothing reordered
+  assert.deepEqual(ARMS.filter((w) => !w.legend).map((w) => w.id).slice(0, 48), types.slice(0, 12).flatMap((t) => [1, 2, 3, 4].map((i) => t + i)));
+  assert.deepEqual(ARMS.filter((w) => !w.legend).map((w) => w.id).slice(48), NEW_ARM_IDS);
+  assert.deepEqual(CLASSES.map((c) => starterOf(c.id)), ['hammer1', 'dagger1', 'axe1', 'spear1', 'sword1', 'wand1', 'flail1', 'scythe1', 'mace1', 'bow1', 'staff1', 'club1']);
+  for (const T of NEW_ARM_TYPES) {                                                    // the planned damage factor, perk and material
+    assert.deepEqual([ARM_TYPES[T].dmg, ARM_TYPES[T].perk, ARM_TYPES[T].mat], { sabre: [1.07, 'spd', 'metal'], halberd: [1.12, 'hp', 'metal'], gusle: [1.00, 'cd', 'wood'], whip: [1.03, 'magnet', 'wood'] }[T]);
+  }
+});
+
+test('every held weapon has cs + en names, a positive price and the level need of its tier', () => {
+  for (const w of ARMS) {
+    assert.ok(w.cs && w.en, w.id + ' needs both languages');
+    assert.ok(w.dmg > 0 && w.price > 0, w.id + ' needs a positive price');
+    if (w.legend) assert.equal(w.need, 1);
+    else assert.deepEqual([w.need, w.price], [ARM_TIERS[w.tier - 1].need, ARM_TIERS[w.tier - 1].price], w.id);
+  }
+  const dmgByType = ARMS.filter((w) => !w.legend).map((w) => w.dmg);
+  for (let i = 4; i < dmgByType.length; i++) if (i % 4) assert.ok(dmgByType[i] > dmgByType[i - 1], 'tier ' + (i % 4 + 1) + ' hits harder than the one below');
+  for (const id of NEW_ARM_IDS) assert.ok(ARM[id].perk && ARM[id].perkVal > 0, id + ' has a perk');
 });
 
 test('magnet: pulls only xp gems and coins, never chests (upgrades) or hearts', () => {
@@ -277,6 +305,13 @@ test('merchant: a sale pays a bad rate, the held and the starter weapon stay, a 
   assert.equal(armError(p, 1, 'sell', 'axe2'), 'bad');
   assert.equal(armError(p, 1, 'sell', 'axe1'), 'held');
   armError(p, 1, 'buy', 'axe2'); armError(p, 1, 'equip', 'axe2'); assert.equal(armError(p, 1, 'sell', 'axe2'), 'held');
+  // the four new armory types are shop items too: one of them is bought and sold
+  assert.equal(armError(p, 1, 'buy', 'sabre1'), null); assert.equal(c.arms.sabre1, 0);
+  assert.equal(armError(p, 1, 'buy', 'sabre1'), 'owned');
+  const sabrePaid = armSell(ARM.sabre1, 0);
+  assert.ok(sabrePaid > 0 && sabrePaid < ARM.sabre1.price / 2);
+  const before2 = p.coins; assert.equal(armError(p, 1, 'sell', 'sabre1'), null); assert.equal(p.coins, before2 + sabrePaid);
+  assert.equal(c.arms.sabre1, undefined);
 });
 
 test('team dungeons: 10-minute runs with three shielded bosses, the raid is a multiplayer dungeon that is much harder', () => {
