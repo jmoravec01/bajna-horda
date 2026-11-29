@@ -702,7 +702,7 @@
   {
    "id": "s4",
    "mode": "single",
-   "diff": 2.8,
+   "diff": 3,
    "xp": 2.2,
    "secs": 300,
    "shrines": 0,
@@ -741,7 +741,7 @@
    "elite": "ogre",
    "boss": {
     "arch": "ogre",
-    "hp": 5400,
+    "hp": 5600,
     "scale": 2.8,
     "moves": [
      [
