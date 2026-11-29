@@ -447,7 +447,7 @@ export function ground(ctx, d) {
     crystals: (px, py) => { cube(px, py, 2, 4, '#3f9ad0'); cube(px + 3, py + 1, 2, 3, '#54aade'); x.fillStyle = '#eaf8ff'; x.fillRect(px, py, 1, 1); x.fillRect(px + 4, py + 1, 1, 1); x.fillStyle = '#3f9a70'; x.fillRect(px + 6, py + 2, 3, 1); x.fillRect(px + 6, py + 3, 1, 1); },
   }[d.deco];
   for (let i = 0; i < 26; i++) deco(4 + Math.floor(rnd() * (S - 10)), 4 + Math.floor(rnd() * (S - 10)));
-  p = ctx.createPattern(c, 'repeat'); p.size = S;
+  p = ctx.createPattern(c, 'repeat'); p.size = S; p.img = c;   // a real CanvasPattern does not expose its source
   groundCache.set(d.id, p);
   return p;
 }

@@ -155,8 +155,9 @@ export class Run {
         }
       }
     } else {
-      this.sendInput(dir, now);
-      this.predict(dir, dt, now);
+      const c = this.scene.cur, hold = c && c.me.pend > 0 && c.p.length === 1;   // a solo run waits for the upgrade pick, like the offline one
+      this.sendInput(hold ? [0, 0] : dir, now);
+      this.predict(hold ? [0, 0] : dir, dt, now);
     }
     render(this.ctx, this.W, this.H, this.scene, now, dir[0] || dir[1] ? 1 : 0);
     this.raf = requestAnimationFrame((n) => this.frame(n));

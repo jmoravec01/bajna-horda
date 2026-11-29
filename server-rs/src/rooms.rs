@@ -243,7 +243,11 @@ impl Hub {
         room.acc += now.duration_since(room.last).as_secs_f64() * 1000.0; room.last = now;
         let mut snaps: Vec<(u32, Value)> = vec![];
         let mut n = 0;
+        // everyone still playing is choosing an upgrade (a solo run: you): the world holds still until the pick
+        let all_choosing = |sim: &crate::sim::Sim| { let mut a = sim.players.iter().filter(|p| !p.gone && !p.dead).peekable(); a.peek().is_some() && a.all(|p| !p.pending.is_empty()) };
+        let mut held = false;
         while room.acc >= dt * 1000.0 && n < 4 && sim.over.is_none() {
+            if all_choosing(sim) { room.acc = 0.0; held = true; break; }
             room.acc -= dt * 1000.0; n += 1;
             sim.step();
             if room.evbuf.len() < 400 { room.evbuf.extend(sim.events().iter().cloned()); }
@@ -251,6 +255,10 @@ impl Hub {
                 for pid in 1..=sim.players.len() as u32 { snaps.push((pid, sim.snapshot(pid, Some(&room.evbuf)))); }
                 room.evbuf.clear();
             }
+        }
+        if held && snaps.is_empty() {                 // the choice cards must reach the client even when the last step was an odd tick
+            for pid in 1..=sim.players.len() as u32 { snaps.push((pid, sim.snapshot(pid, Some(&room.evbuf)))); }
+            room.evbuf.clear();
         }
         if room.acc > 500.0 { room.acc = 0.0; }
         let over = sim.over.is_some();

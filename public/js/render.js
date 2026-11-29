@@ -38,8 +38,8 @@ const dunAvg = new Map();     // dungeon id -> ground average, computed once per
 const groundAvg = (d, gp) => {
   let a = dunAvg.get(d.id);
   if (!a) {
-    const cv = gp.img, n = cv.width * cv.height * 255; let r = 0, g = 0, b = 0;
-    for (let i = 0; i < cv.ctx.buf.length; i += 4) { r += cv.ctx.buf[i]; g += cv.ctx.buf[i + 1]; b += cv.ctx.buf[i + 2]; }
+    const cv = gp.img, px = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, n = cv.width * cv.height * 255; let r = 0, g = 0, b = 0;
+    for (let i = 0; i < px.length; i += 4) { r += px[i]; g += px[i + 1]; b += px[i + 2]; }
     dunAvg.set(d.id, a = [r / n, g / n, b / n]);
   }
   return a;
