@@ -169,3 +169,13 @@ body.voxel .bossbar.shield i { background: repeating-linear-gradient(90deg, #3a8
 body.voxel #menubg { display: block; opacity: .45; animation: menubg 80s linear infinite; }
 @keyframes menubg { from { background-position: 0 0; } to { background-position: -128px -128px; } }
 body.voxel:has(.play) #menubg { display: none; }
+
+/* LANE B effects: the full-screen flash layer, the dimming when a boss lands, the boss banners */
+#fxflash { position: fixed; inset: 0; pointer-events: none; opacity: 0; }
+@keyframes fxdark { 0% { opacity: 0; } 50% { opacity: .4; } 100% { opacity: 0; } }
+@keyframes fxintro { 0% { opacity: 0; transform: translateY(-40px); } 10% { opacity: 1; transform: translateY(0); } 70% { opacity: 1; } 100% { opacity: 0; } }
+.bossintro { position: absolute; top: 24%; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; pointer-events: none; text-shadow: 2px 2px 0 #000; animation: fxintro 2.2s ease-out; }
+.bossintro small { font-size: 14px; color: var(--gold); }
+.bossintro b { font-size: 26px; color: var(--gold); }
+.bossintro.dead b { color: #ffd23f; }
+@media (prefers-reduced-motion: reduce) { .bossintro { animation: none; opacity: 1; } }
