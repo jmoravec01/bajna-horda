@@ -56,10 +56,10 @@ function dunCard(d, open, pw, lockText) {
     ? `<small>⏱ ${m}:${s} · ☠ ${d.stages.length} ${t('bosses')} · ${t('recommended')}: ${REC[d.id]}</small><span class="dl"><i class="badge ${lv}">${t('diff_' + lv)}</i>${lg ? `${armCv(lg.id, 0, 2)}<small>${esc(nm(lg))}</small>` : ''}</span>`
     : `<small>${lockText}</small>`}<span class="bg bg-${d.deco}"></span></button>`;
 }
-const topbar = (back) => `<div class="top">${back ? `<button class="icon-btn" data-go="${back}">‹</button>` : '<span></span>'}<span class="who">${profile.user ? esc(profile.user) : (OFFLINE || !profile.user ? 'Host' : '')}</span><span class="coins">${profile.p ? Math.floor(profile.p.coins) : 0} ◆</span><button class="icon-btn" data-go="help">?</button><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>`;
+const topbar = (back) => `<div class="top">${back ? `<button class="icon-btn" data-go="${back}">‹</button>` : '<span></span>'}<span class="who">${profile.user ? esc(profile.user) : (OFFLINE || !profile.user ? 'Host' : '')}</span><span class="coins">${profile.p ? Math.floor(profile.p.coins) : 0} ◆</span><button class="icon-btn" data-go="settings" data-back="${back || 'title'}">⚙</button><button class="icon-btn" data-go="help">?</button><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>`;
 function wire(root, extra) {
   root.onclick = (e) => {
-    const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
+    const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go, g.dataset.back);   // the gear tells settings where to go back
     const a = e.target.closest('[data-act]')?.dataset.act;
     if (a === 'lang') { setLang(getLang() === 'cs' ? 'en' : 'cs'); store.d.lang = getLang(); store.save(); return SCREENS[S.screen](...(S.args || [])); }
     if (a === 'snd') { setMuted(!isMuted()); store.d.muted = isMuted(); store.save(); return SCREENS[S.screen](...(S.args || [])); }
@@ -79,7 +79,7 @@ const SCREENS = {
   title() {
     music('menu'); S.args = [];
     const parade = ['krakonos', 'zbojnik', 'perun', 'cert', 'vedma', 'baba'].map((c) => heroCv(c, 4)).join('');
-    view(`<div class="screen title"><div class="top"><span></span><span></span><span></span><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
+    view(`<div class="screen title"><div class="top"><span></span><span></span><span></span><button class="icon-btn" data-go="settings" data-back="title">⚙</button><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
       <h1 class="logo">BÁJNÁ<br>HORDA</h1><p class="sub">${t('sub')}</p><div class="parade">${parade}</div>
       ${OFFLINE ? `<p class="note">${t('offline_note')}</p>` : `<form class="auth" autocomplete="on"><input name="nick" maxlength="16" placeholder="${t('nick')}" autocomplete="username" required><input name="pass" type="password" placeholder="${t('pass')}" autocomplete="current-password" minlength="6" required>
         <div class="row"><button class="btn" data-act="login" type="submit">${t('login')}</button><button class="btn alt" data-act="register" type="button">${t('register')}</button></div></form>`}
@@ -121,6 +121,19 @@ const SCREENS = {
       const f = S.afterHelp; S.afterHelp = null;
       S.screen = S.from && S.from !== 'help' ? S.from : 'home';      // the run that follows has no screen of its own
       if (f) f(); else go(S.from && S.from !== 'help' ? S.from : 'home', ...(S.fromArgs || []));
+    }));
+  },
+
+  settings(back) {                                    // back = where the gear was pressed (home, or title before login)
+    S.args = [];
+    const styleBtn = (s) => `<button class="btn ${STYLE === s ? '' : 'alt'}" data-style="${s}">${t('style_' + s)}</button>`;
+    view(`<div class="screen settings">${topbar(back === 'title' ? 'title' : 'home')}<h2>${t('settings')}</h2>
+      <div class="card"><h3>${t('look')}</h3><p class="note">${t('look_d')}</p>
+        <div class="row">${styleBtn('voxel')}${styleBtn('classic')}</div></div></div>`, (root) => wire(root, (e) => {
+      const b = e.target.closest('[data-style]'); if (!b) return;
+      const s = b.dataset.style; if (s === STYLE) return;
+      try { localStorage.horde_style = s; } catch { /* private mode: reload keeps the current style */ }
+      location.reload();
     }));
   },
 

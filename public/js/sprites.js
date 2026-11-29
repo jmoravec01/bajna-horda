@@ -3,10 +3,22 @@ import { CLASS, DUNGEON, ARCH, ARM_TYPES } from '../shared/data.js';
 
 // STYLE switch: 'voxel' (default) or 'classic'. In browser reads localStorage.horde_style; in node tests
 // localStorage may not exist, so fall back to globalThis.HORDE_STYLE (tests set it) or 'voxel'.
-export const STYLE = (() => {
+export let STYLE = (() => {
   try { return globalThis.localStorage?.horde_style || globalThis.HORDE_STYLE || 'voxel'; }
   catch { return globalThis.HORDE_STYLE || 'voxel'; }
 })();
+
+// Switch the style mid-page and drop every cached sprite, so the next request rebuilds them in the
+// new style. The settings dialog reloads the page instead; this exists for dev/compare.html, which
+// shows both styles side by side from the same modules.
+export function setStyle(s) {
+  if (s !== 'voxel' && s !== 'classic') return;
+  STYLE = s;
+  enemyCache.clear(); heroCache.clear(); armCache.clear(); objCache.clear();
+  passCache.clear(); groundCache.clear();
+  pickCache.length = 0;
+  for (const k of Object.keys(bulletCache)) delete bulletCache[k];
+}
 
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const OUT = [17, 17, 17];

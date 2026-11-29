@@ -163,9 +163,10 @@ export const BOSS_DESIGNS = Object.keys(ART);
 const cache = new Map();
 // two frames, the second one a pixel lower (a cheap walk bob), like the other enemies.
 // Bosses are taller than 24 px, so voxelize uses 2 px thickness + contact shadow.
+// The cache is keyed by style, so setStyle() (dev/compare.html) rebuilds every boss in both looks.
 const VOX_BOSS = { thickness: 2, shadow: true };
 export function bossSprite(id) {
-  let s = cache.get(id);
+  let s = cache.get(STYLE + id);
   if (!s) {
     const [pal, fn] = ART[id];
     if (STYLE === 'voxel') {
@@ -177,7 +178,7 @@ export function bossSprite(id) {
       f1.width = f0.width; f1.height = f0.height + 1; f1.getContext('2d').drawImage(f0, 0, 1);
       s = [f0, f1];
     }
-    cache.set(id, s);
+    cache.set(STYLE + id, s);
   }
   return s;
 }
