@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Efekty v běhu – Bájná horda</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+  body { overflow: auto; }
+  #dev { padding: 12px 14px 28px; }
+  #dev > p { margin: 4px 0 12px; }
+  #stage { display: block; margin: 0 auto; width: 320px; height: 180px; background: #0d0a14; box-shadow: 0 -2px 0 var(--edge), 0 2px 0 var(--edge), -2px 0 0 var(--edge), 2px 0 0 var(--edge); image-rendering: pixelated; }
+  .row { margin-top: 10px; }
+</style>
+</head>
+<body>
+<div id="dev">
+  <h2>Efekty v běhu</h2>
+  <p class="sub">Náhled toho, co do hry napojí události (<code>fx.js</code>): příchod bosse, smrt bosse, poslední boss a běžná kill. Třesení obrazovky, praskliny v zemi a částice.</p>
+  <canvas id="stage" width="320" height="180"></canvas>
+  <div class="row">
+    <button class="btn" id="b-intro">Příchod bosse</button>
+    <button class="btn alt" id="b-death">Smrt bosse</button>
+    <button class="btn danger" id="b-final">Poslední boss</button>
+    <button class="btn ghost" id="b-kill">Kill</button>
+  </div>
+</div>
+<script type="module">
+import { shake, burst, crack, drawParticle, drawCrack, shakeOffset, flash } from '../js/fx.js';
+
+const cv = document.getElementById('stage'), ctx = cv.getContext('2d');
+const CX = cv.width >> 1, CY = cv.height >> 1;
+const fx = [];                                            // the Scene's sc.fx stand-in
+const RING_COL = ['#fff', '#ffd23f', '#ff8a2a'];
+const BULLET_COL = ['#ff5a3a', '#ff8a2a', '#4aa8e8', '#6ad04a', '#ffd23f'];   // the five bullet colours, for the final confetti
+const ring = (cx, cy, r, col, a) => {
+  ctx.globalAlpha = Math.max(0, a); ctx.fillStyle = col;
+  for (let i = 0; i < 16; i++) { const an = i / 16 * 6.2832; ctx.fillRect(Math.round(cx + Math.cos(an) * r), Math.round(cy + Math.sin(an) * r), 1, 1); }
+  ctx.globalAlpha = 1;
+};
+
+const intro = () => {
+  shake(7, 1600);
+  crack(fx, CX, CY, performance.now());
+  burst(fx, CX, CY, { n: 28, col: '#8a7a6a', speed: 30, life: 900, grav: -60, size: 2 });   // dust rising
+};
+const death = (final) => {
+  const now = performance.now();
+  flash(140, '#fff');
+  shake(9, 700);
+  for (let i = 0; i < 3; i++) fx.push({ k: 'r', x: CX, y: CY, r: 70, w: i, t: now + i * 120, d: 600 });
+  for (const col of RING_COL) burst(fx, CX, CY, { n: 16, col, speed: 90, grav: 160, life: 1100, size: 2 });   // the boss colours
+  burst(fx, CX, CY, { n: 14, col: '#ffd23f', speed: 60, grav: 260, life: 1400, size: 2 });   // the gold fountain
+  if (final) for (const col of BULLET_COL) burst(fx, CX, CY, { n: 12, col, speed: 20, grav: 120, life: 2500, size: 2 });
+};
+const kill = () => burst(fx, CX, CY, { n: 5, col: '#ddd', speed: 40, life: 350, grav: 120 });
+
+document.getElementById('b-intro').onclick = intro;
+document.getElementById('b-death').onclick = () => death(false);
+document.getElementById('b-final').onclick = () => death(true);
+document.getElementById('b-kill').onclick = kill;
+
+const frame = (now) => {
+  ctx.fillStyle = '#0d0a14'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = '#241a33'; ctx.fillRect(0, CY + 12, cv.width, 2);          // a ground line, so the shake shows
+  ctx.save();
+  ctx.translate(...shakeOffset(now));
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const f = fx[i];
+    if (now - f.t >= f.d) { fx.splice(i, 1); continue; }
+    if (now < f.t) continue;
+    if (f.k === 'p') drawParticle(ctx, f, now, (x) => x, (y) => y);
+    else if (f.k === 'crack') drawCrack(ctx, f, now, (x) => x, (y) => y);
+    else if (f.k === 'r') ring(CX, CY, Math.round(f.r * Math.min(1, (now - f.t) / f.d * 2.2)), RING_COL[f.w] || '#fff', 1 - (now - f.t) / f.d);
+  }
+  ctx.restore();
+  requestAnimationFrame(frame);
+};
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
