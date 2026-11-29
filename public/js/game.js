@@ -5,6 +5,7 @@ import { Scene, render } from './render.js';
 import { objSprite, passiveSprite, text } from './sprites.js';
 import { bossSprite } from './bosses.js';
 import { setTempo, sfx, music, roar } from './audio.js';
+import { introFx, killFx, bossDeathFx, banner, shake, flash } from './fx.js';
 import { t, nm, dd } from './i18n.js';
 
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -49,7 +50,7 @@ export class Run {
     this.dunData = DUNGEON[this.dun];
     this.scene = new Scene(this.dunData, this.meId, this.players);
     this.dir = [0, 0]; this.keys = new Set(); this.touch = null; this.paused = false; this.ended = false;
-    this.lastHud = {}; this.callAt = {}; this.picked = null; this.lastSend = 0; this.sentDir = [9, 9]; this.pp = null; this.acc = 0; this.prevT = 0; this.shown = null;
+    this.lastHud = {}; this.callAt = {}; this.picked = null; this.lastSend = 0; this.sentDir = [9, 9]; this.pp = null; this.acc = 0; this.prevT = 0; this.shown = null; this.bossKills = 0;
   }
 
   start() {
@@ -186,9 +187,21 @@ export class Run {
   events(snap) {
     for (const v of snap.v) {
       switch (v[0]) {
-        case 'h': sfx('hit'); break; case 'd': sfx(v[3] ? 'boom' : 'kill'); break; case 'g': sfx('gem'); break; case '$': sfx('coin'); break; case '+': sfx('heart'); break;
-        case 'L': case 'C': sfx('level'); break; case 'u': sfx('hurt'); break; case 'x': sfx('die'); break;
-        case 'B': { const n = this.dunData.stages.length, k = v[1] || n; sfx('boss'); this.callAt[k] = performance.now(); roar(this.dunData.boss.designs[k - 1], k < n); setTempo(1 + 0.33 * k); this.bossName = this.dunData.boss.names[k - 1]; this.toast(`${t('boss')} ${k}/${n} · ${this.bossName}`); break; }
+        case 'h': sfx('hit'); break; case 'g': sfx('gem'); break; case '$': sfx('coin'); break; case '+': sfx('heart'); break;
+        case 'L': case 'C': sfx('level'); break; case 'x': sfx('die'); break;
+        case 'u': sfx('hurt'); if (v[1] === this.meId) { shake(2, 150); flash(120, 'rgba(255,0,0,0.25)'); } break;   // my own hit: a small shake and a red vignette
+        case 'd': {
+          if (v[3] === 2) {
+            sfx('boom'); sfx('bossdie');
+            this.bossKills++;
+            bossDeathFx(this.scene.fx, v[1], v[2], this.bossKills === this.dunData.stages.length);
+            banner([[(this.bossName || t('boss')) + ' · ' + t('boss_down'), 1]], 1600, 'dead');
+          } else { sfx(v[3] ? 'boom' : 'kill'); killFx(this.scene.fx, v[1], v[2], v[3] === 1); }
+          break;
+        }
+        case 'B': { const n = this.dunData.stages.length, k = v[1] || n; sfx('boss'); sfx('quake'); this.callAt[k] = performance.now(); roar(this.dunData.boss.designs[k - 1], k < n); setTempo(1 + 0.33 * k); this.bossName = this.dunData.boss.names[k - 1]; this.toast(`${t('boss')} ${k}/${n} · ${this.bossName}`);
+          const b = (snap.e || []).find((e) => e[1] === 5 + k) || (snap.p || []).find((p) => p[0] === this.meId);   // the new boss, or the player until it shows up
+          introFx(this.scene.fx, b ? b[2] : 0, b ? b[3] : 0, k, n, this.bossName, t); break; }
         case 'S': sfx(v[2] ? 'level' : 'boss'); this.toast(`${t(v[2] ? 'shrine_on' : 'shrine_lost')} · ${snap.sh.filter((h) => h[3]).length}/${snap.sh.length}`); break;
         case 'b': sfx('boom'); break; case 'c': sfx('zap'); break; case 'r': case 'M': sfx('pulse'); break;
       }
