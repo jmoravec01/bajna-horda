@@ -125,6 +125,13 @@ export const DUNGEONS = {
     dun({ id: 's5', mode: 'single', cs: 'Hradiště', en: 'Hill Fort', diff: 4.1, xp: 2.7, hit: 1.98, bg: ['#3a3a3a', '#2a2a2a', '#4a3a2a', '#1a1a1a'], deco: 'ruins',
       roster: [['skel', ['#c8c8b0', '#7a7a6a', '#e33'], 0, 5], ['imp', ['#6a4a7a', '#2a1a3a', '#fa0'], 30, 3], ['ghost', ['#aaccee', '#4a6a8a', '#fff'], 80, 3], ['wolf', ['#6a6a7a', '#2a2a3a', '#ee5'], 160, 2.5], ['ogre', ['#5a5a6a', '#1a1a2a', '#ee5'], 250, 1.5]],
       elite: ['ogre', ['#4a4a5a', '#1a1a2a', '#ff0']], boss: { arch: 'ogre', pal: ['#7a5a3a', '#2a1a10', '#f33'], names: ['Jaromír', 'Miloslav', 'Radomír'], designs: ['orel', 'pes', 'bazilisek'], hp: 7000, scale: 3.0, moves: [[['fan', { n: 10, cd: 4, col: 0 }], ['blink', { col: 2 }]], [['charge', { dist: 143, cd: 6, col: 1 }], ['gapring', { col: 4 }]], [['vortex', { col: 2 }], ['rain', { n: 9, cd: 6, col: 1 }]]] } }),
+    // s6 and s7 were added after the raid existed: they only extend the single list, so every earlier index stays put
+    dun({ id: 's6', mode: 'single', cs: 'Žitné lány', en: 'Rye Fields', diff: 3.6, xp: 3.2, hit: 1.75, bg: ['#403a1e', '#383219', '#4a4224', '#2e2914'], deco: 'wheat',
+      roster: [['wolf', ['#a89a6a', '#5a4e2a', '#ee5'], 0, 5], ['bat', ['#2a2a35', '#0e0e14', '#fd0'], 30, 4], ['ghost', ['#f0e8b0', '#9a8a50', '#fff'], 80, 3], ['boar', ['#6a4a2a', '#2a1a0a', '#fff'], 160, 2.5], ['ogre', ['#c8a850', '#6a5a20', '#e33'], 250, 1.8]],
+      elite: ['ogre', ['#8a3a2a', '#3a1008', '#ff0']], boss: { arch: 'ogre', pal: ['#e0c040', '#6a5010', '#f33'], names: ['Neklan', 'Mojmír', 'Svatopluk'], designs: ['vrana', 'zajic', 'strasak'], hp: 6100, scale: 3.0, moves: [[['fan', { n: 12, cd: 4, arc: 1.2, col: 0 }], ['mines', { n: 6, col: 3 }]], [['charge', { dist: 150, cd: 6, col: 1 }], ['spiral', { arms: 3, dur: 3, col: 3 }]], [['vortex', { pull: 32, col: 2 }], ['rain', { n: 10, cd: 6, col: 1 }], ['leap', { r: 26, col: 0 }]]] } }),
+    dun({ id: 's7', mode: 'single', cs: 'Bouřná hora', en: 'Thunder Peak', diff: 3.9, xp: 3.8, hit: 1.9, bg: ['#2e3550', '#262c44', '#3a4262', '#1e2338'], deco: 'storm',
+      roster: [['imp', ['#6a9aff', '#1a2a7a', '#ff0'], 0, 5], ['bat', ['#aab0c8', '#4a5070', '#ff0'], 30, 4], ['wolf', ['#6a7090', '#2a2e48', '#8ef'], 80, 3], ['spider', ['#40466a', '#141830', '#8ef'], 150, 2.5], ['ogre', ['#7a8098', '#2a3048', '#ff0'], 240, 1.8]],
+      elite: ['ogre', ['#4a6ad8', '#1a2a6a', '#ff0']], boss: { arch: 'ogre', pal: ['#dfe8ff', '#3a4a8a', '#ff3'], names: ['Ratibor', 'Zdeslav', 'Perun'], designs: ['sokol', 'kamzik', 'hromoptak'], hp: 6800, scale: 3.2, moves: [[['fan', { n: 10, cd: 4, speed: 60, col: 0 }], ['mines', { col: 4 }]], [['charge', { dist: 160, cd: 5, col: 2 }], ['blink', { dist: 80, cd: 7, col: 2 }]], [['slam', { r: 60, fuse: 1.0, cd: 4, f: 1.6, col: 1 }], ['vortex', { col: 2 }], ['rain', { n: 9, cd: 6, col: 1 }]]] } }),
   ],
   multi: [
     dun({ id: 'm1', mode: 'multi', cs: 'Jeskyně', en: 'Cave', diff: 1.25, xp: 1.2, hit: 1.6, bg: ['#453c34', '#3a322c', '#51473d', '#2c2722'], deco: 'rocks',
@@ -224,6 +231,8 @@ const LEGENDS = [
   ['s5', 'flail',  2.45, 0.11, 11000, 'Řemdih Hradišťáků', "Hill Fort Flail"],
   ['m4', 'dagger', 2.50, 0.12, 11500, 'Dýka Důlních hlubin', "Mine Depths Dagger"],
   ['r1', 'scythe', 2.90, 0.14, 15000, 'Kosa Černoboha', "Chernobog's Scythe"],
+  ['s6', 'whip',   2.60, 0.12, 12000, 'Bič Polednice', "Noon Witch's Whip"],
+  ['s7', 'mace',   2.70, 0.13, 13000, 'Perunova bulava', "Perun's Mace"],
 ];
 for (const [dun, type, dmg, perkVal, price, cs, en] of LEGENDS) ARMS.push({ id: type + '5', type, tier: 5, legend: dun, cs, en, dmg, perk: ARM_TYPES[type].perk, perkVal, need: 1, price });
 export const ARM = Object.fromEntries(ARMS.map((w) => [w.id, w]));

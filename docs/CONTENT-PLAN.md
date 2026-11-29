@@ -99,3 +99,9 @@ Targets (clear rate of the `normal` bot, typical gear, 12 classes x 20 seeds, se
 - Idle bot (standing still) must never clear anything.
 - Loop >= 30 iterations: measure -> change numbers -> measure. Log every iteration in `/home/hermes/bajna-test/results/iterations.md` (what changed, resulting clear rates).
 - Regression after tuning: node tests, cargo tests, `loadtest.py` 100 players on m4 and r1 (hazard snapshots must not blow the bandwidth: report KB/s per player), chaos run, 0 panics in server log.
+
+## Part 5: two more single dungeons (29 Nov 2026)
+Appended to the single list, so every old index, profile and network id stays valid.
+- `s6` Žitné lány / Rye Fields: dusk fields, deco `wheat` (gold ears, poppy), enemies wolf/bat (crows)/ghost/boar/ogre scarecrow, bosses vrana / zajic / strasak (Neklan, Mojmír, Svatopluk), legendary whip `Bič Polednice`, music s6.
+- `s7` Bouřná hora / Thunder Peak: slate storm rock, deco `storm` (rock spire + lightning), enemies imp/bat/wolf/spider/ogre, bosses sokol / kamzik / hromoptak (Ratibor, Zdeslav, Perun), legendary mace `Perunova bulava`, music s7.
+- Unlock order: Hill Fort -> Rye Fields -> Thunder Peak. Measured (normal bot, 12 classes x 12 seeds, character level 100): s5 42 %, s6 30 %, s7 15 % clear; at level 60 s5 8 %, s6 6 %, s7 1 %. The idle bot clears neither. Both sit above the old 50 %-level targets because level 100 is the cap.

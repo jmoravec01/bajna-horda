@@ -2,7 +2,7 @@
 
 A pixel-art survivor game for phones, played in the browser. Move with one thumb, your weapons fire on their own; level up during a run, pick upgrades, and survive until the boss. Characters are from Slavic and Czech folklore.
 
-- **Single player** (3 dungeons, 5 minutes), **team dungeons for up to 6 players** (3 dungeons, 10 minutes) and a **special dungeon**, the raid, unlocked by clearing the last team dungeon.
+- **Single player** (7 dungeons, 5 minutes; Rye Fields and Thunder Peak come after the Hill Fort), **team dungeons for up to 6 players** (3 dungeons, 10 minutes) and a **special dungeon**, the raid, unlocked by clearing the last team dungeon.
 - **12 classes** (Krakonoš, Zbojník, Perun, Čert, Bohatýr, Vědma, Hastrman, Polednice, Golem, Rarášek, Morana, Bába Jaga), each with its own weapon and bonus. An account holds up to 8 characters and plays one at a time. Level and gear belong to the character, coins to the account.
 - **Team dungeons need teamwork.** Shrines (flags) stand around the map: capture one by standing in its circle with at least two players (three in the raid) while the circle is clear of enemies. Every held shrine gives the whole team +8 % damage and heals whoever stands in it; now and then a held shrine falls to a siege. The three bosses (2:00, 5:30, 9:00) are invulnerable until the team holds enough shrines, the last one wants all of them. Fallen players are revived by standing next to them.
 - **The raid (Navia)** has the shape of a team dungeon and is several times harder: four shrines, faster waves, much stronger enemies.

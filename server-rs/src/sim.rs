@@ -1904,7 +1904,7 @@ mod tests {
     }
 
     #[test]
-    fn all_30_bosses_have_pairwise_different_move_sets() {
+    fn all_36_bosses_have_pairwise_different_move_sets() {
         use std::collections::HashSet;
         let mut seen = HashSet::new();
         let mut count = 0;
@@ -1915,6 +1915,6 @@ mod tests {
                 assert!(seen.insert(key), "duplicate move set in dungeon {}", d.id);
             }
         }
-        assert_eq!(count, 30, "should have 30 boss stages");
+        assert_eq!(count, 36, "should have 36 boss stages");
     }
 }

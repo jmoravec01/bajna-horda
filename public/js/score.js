@@ -32,6 +32,12 @@ export const SCORES = {
   // Hradiště / Hill Fort (single): Smetana, Vltava (main theme)
   s5: { bpm: 120, u: 4, w: { lead: 'square', bass: 'triangle' }, bass: 4, drums: 'k...h...k...h...', chords: 'E A E B7 E A B7 E',
     lead: 'e4:8 a4:4 e4:4  b4:8 e4:4 a4:4  e4:8 a4:4 e4:4  b4:8 e4:4 a4:4  e4:8 a4:4 e4:4  b4:8 e4:4 a4:4  e4:8 a4:4 e4:4  b4:8 e4:4 a4:4' },
+  // Žitné lány / Rye Fields (single): a slow pastoral loop in G
+  s6: { bpm: 84, u: 4, w: { lead: 'triangle', bass: 'sine' }, bass: 2, chords: 'G Em C D G Em D G',
+    lead: 'g4:4 b4:4 d5:4 b4:4  e4:4 g4:4 b4:4 g4:4  c5:4 e5:4 g5:4 e5:4  d5:4 a4:4 f#4:4 a4:4  g4:4 b4:4 d5:4 g5:4  e5:4 d5:4 b4:4 g4:4  a4:4 f#4:4 a4:4 d5:4  g4:8 -:8' },
+  // Bouřná hora / Thunder Peak (single): fast minor storm, Perun's mountain
+  s7: { bpm: 140, u: 4, w: { lead: 'sawtooth', bass: 'triangle' }, bass: 4, drums: 'k.h.s.h.k.h.s.hh', chords: 'Am F C G Am F E Am',
+    lead: 'a4:2 c5:2 e5:4 a5:4 e5:4  f4:2 a4:2 c5:4 f5:4 c5:4  c5:2 e5:2 g5:4 c6:4 g5:4  g4:2 b4:2 d5:4 g5:4 d5:4  a4:2 c5:2 e5:4 a5:4 e5:4  f4:2 a4:2 c5:4 f5:4 c5:4  e4:2 g#4:2 b4:4 e5:4 b4:4  a4:8 -:8' },
   // Důl / Mine (team): Grieg, In the Hall of the Mountain King (variation)
   m4: { bpm: 110, u: 2, bar: 12, harm: -12, chorus: 6, w: { lead: 'sawtooth', harm: 'square', bass: 'triangle', arp: 'sawtooth', pad: 'triangle' }, bass: 8, pad: true, arp: { p: [0, 1, 2, 1], e: 2 },
     drums: 'k.hh.s.h.khk', chords: 'Em D Em D Em D Em D',

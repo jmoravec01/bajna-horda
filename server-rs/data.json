@@ -880,6 +880,223 @@
    }
   },
   {
+   "id": "s6",
+   "mode": "single",
+   "diff": 3.6,
+   "xp": 3.2,
+   "secs": 300,
+   "shrines": 0,
+   "pace": 1.1,
+   "spawn": 1.25,
+   "hit": 1.75,
+   "raid": false,
+   "stages": "single",
+   "roster": [
+    {
+     "arch": "wolf",
+     "at": 0,
+     "weight": 5
+    },
+    {
+     "arch": "bat",
+     "at": 30,
+     "weight": 4
+    },
+    {
+     "arch": "ghost",
+     "at": 80,
+     "weight": 3
+    },
+    {
+     "arch": "boar",
+     "at": 160,
+     "weight": 2.5
+    },
+    {
+     "arch": "ogre",
+     "at": 250,
+     "weight": 1.8
+    }
+   ],
+   "elite": "ogre",
+   "boss": {
+    "arch": "ogre",
+    "hp": 6100,
+    "scale": 3,
+    "moves": [
+     [
+      [
+       "fan",
+       {
+        "n": 12,
+        "cd": 4,
+        "arc": 1.2,
+        "col": 0
+       }
+      ],
+      [
+       "mines",
+       {
+        "n": 6,
+        "col": 3
+       }
+      ]
+     ],
+     [
+      [
+       "charge",
+       {
+        "dist": 150,
+        "cd": 6,
+        "col": 1
+       }
+      ],
+      [
+       "spiral",
+       {
+        "arms": 3,
+        "dur": 3,
+        "col": 3
+       }
+      ]
+     ],
+     [
+      [
+       "vortex",
+       {
+        "pull": 32,
+        "col": 2
+       }
+      ],
+      [
+       "rain",
+       {
+        "n": 10,
+        "cd": 6,
+        "col": 1
+       }
+      ],
+      [
+       "leap",
+       {
+        "r": 26,
+        "col": 0
+       }
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s7",
+   "mode": "single",
+   "diff": 3.9,
+   "xp": 3.8,
+   "secs": 300,
+   "shrines": 0,
+   "pace": 1.1,
+   "spawn": 1.25,
+   "hit": 1.9,
+   "raid": false,
+   "stages": "single",
+   "roster": [
+    {
+     "arch": "imp",
+     "at": 0,
+     "weight": 5
+    },
+    {
+     "arch": "bat",
+     "at": 30,
+     "weight": 4
+    },
+    {
+     "arch": "wolf",
+     "at": 80,
+     "weight": 3
+    },
+    {
+     "arch": "spider",
+     "at": 150,
+     "weight": 2.5
+    },
+    {
+     "arch": "ogre",
+     "at": 240,
+     "weight": 1.8
+    }
+   ],
+   "elite": "ogre",
+   "boss": {
+    "arch": "ogre",
+    "hp": 6800,
+    "scale": 3.2,
+    "moves": [
+     [
+      [
+       "fan",
+       {
+        "n": 10,
+        "cd": 4,
+        "speed": 60,
+        "col": 0
+       }
+      ],
+      [
+       "mines",
+       {
+        "col": 4
+       }
+      ]
+     ],
+     [
+      [
+       "charge",
+       {
+        "dist": 160,
+        "cd": 5,
+        "col": 2
+       }
+      ],
+      [
+       "blink",
+       {
+        "dist": 80,
+        "cd": 7,
+        "col": 2
+       }
+      ]
+     ],
+     [
+      [
+       "slam",
+       {
+        "r": 60,
+        "fuse": 1,
+        "cd": 4,
+        "f": 1.6,
+        "col": 1
+       }
+      ],
+      [
+       "vortex",
+       {
+        "col": 2
+       }
+      ],
+      [
+       "rain",
+       {
+        "n": 9,
+        "cd": 6,
+        "col": 1
+       }
+      ]
+     ]
+    ]
+   }
+  },
+  {
    "id": "m1",
    "mode": "multi",
    "diff": 1.25,
@@ -1515,7 +1732,9 @@
   "s4": "axe5",
   "s5": "flail5",
   "m4": "dagger5",
-  "r1": "scythe5"
+  "r1": "scythe5",
+  "s6": "whip5",
+  "s7": "mace5"
  },
  "slots": [
   "armor",
@@ -2262,6 +2481,26 @@
    "need": 1,
    "price": 15000,
    "legend": "r1"
+  },
+  {
+   "id": "whip5",
+   "tier": 5,
+   "dmg": 2.6,
+   "perk": "magnet",
+   "perk_val": 0.12,
+   "need": 1,
+   "price": 12000,
+   "legend": "s6"
+  },
+  {
+   "id": "mace5",
+   "tier": 5,
+   "dmg": 2.7,
+   "perk": "magnet",
+   "perk_val": 0.13,
+   "need": 1,
+   "price": 13000,
+   "legend": "s7"
   }
  ]
 }
