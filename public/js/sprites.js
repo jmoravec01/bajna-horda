@@ -176,6 +176,42 @@ export function enemyFor(d, type) {
   return [d.roster[type][0], d.roster[type][1]];
 }
 
+// ---------- readability outlines (POLISH-PLAN.md A4) ----------
+// WCAG-style relative luminance of an RGB 0..255 colour
+const relLum = (r, g, b) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+const avgCol = new WeakMap();        // sprite -> its average opaque colour (0..255), once per sprite
+const outlinedCache = new WeakMap(); // sprite -> ground key -> outlined copy (or the sprite itself)
+// An enemy sprite whose average opaque colour has WCAG ratio < 2.0 against the dungeon ground
+// average gets a 1px outline: white on dark grounds, near-black on light ones. Bosses are never
+// outlined, so render.js only hands this the rest.
+export function outlined(spr, ground) {   // ground: the dungeon ground average as RGB 0..1
+  let per = outlinedCache.get(spr);
+  if (!per) outlinedCache.set(spr, per = new Map());
+  const key = ground.map((v) => Math.round(v * 4096)).join('.');   // dungeons differ by far more than 1/4096
+  if (per.has(key)) return per.get(key);
+  let out = spr;
+  let a = avgCol.get(spr);
+  if (a === undefined) {
+    const d = spr.getContext('2d').getImageData(0, 0, spr.width, spr.height).data;
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+    a = n ? [r / n, g / n, b / n] : null;
+    avgCol.set(spr, a);
+  }
+  if (a) {
+    const ga = ground.map((v) => v * 255);
+    const [l1, l2] = [relLum(a[0], a[1], a[2]), relLum(ga[0], ga[1], ga[2])].sort((x, y) => y - x);
+    if ((l1 + 0.05) / (l2 + 0.05) < 2.0) {
+      const c = mk(spr.width + 2, spr.height + 2), x = c.getContext('2d');
+      x.drawImage(spr, 1, 1);
+      out = outline(c, relLum(ga[0], ga[1], ga[2]) < 0.3 ? [255, 255, 255] : [16, 8, 26]);
+      out.lw = spr.lw; out.lh = spr.lh;
+    }
+  }
+  per.set(key, out);
+  return out;
+}
+
 // ---------- heroes (12x16) ----------
 const SKIN = '#f2c38f';
 const HERO = {
