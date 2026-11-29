@@ -6,14 +6,21 @@ import { writeFileSync } from 'fs';
 import { DUNGEONS } from '../shared/data.js';
 
 // Read the sprites.js file and extract the deco painters
-const spritesCode = readFileSync('/home/hermes/bajna-dev/public/js/sprites.js', 'utf8');
+const spritesCode = readFileSync(new URL('../public/js/sprites.js', import.meta.url), 'utf8');
 
-// Extract the deco object from the ground function
-const decoMatch = spritesCode.match(/const deco = ({[\s\S]*?})\[d\.deco\];/);
+// Extract the deco object from the ground function: the voxel branch (a `let deco;` above the
+// if) and the classic branch (a `const deco =`) both end with }[d.deco];, the voxel one first.
+const decoMatch = spritesCode.match(/(?:const\s+)?deco = (\{[\s\S]*?\})\[d\.deco\];/);
 if (!decoMatch) {
   console.error('Could not find deco object in sprites.js');
   process.exit(1);
 }
+
+// The voxel painters draw small stacked cubes, so extract the cube() helper they call (and the
+// shade() helper that cube uses to lighten / darken a hex colour)
+const shadeMatch = spritesCode.match(/const shade = (\(hex, k\) => [^;]+\);)/);
+const cubeMatch = spritesCode.match(/const cube = (\(px, py, w, h, col\) => \{[\s\S]*?\n\s*\})\s*;/);
+const cubeSrc = [shadeMatch && shadeMatch[0], cubeMatch && cubeMatch[0].replace(/x\./g, 'ctx.')].filter(Boolean).join('\n');
 
 // Parse each deco painter function from the deco object string
 const decoStr = decoMatch[1]
@@ -31,7 +38,7 @@ for (const entry of decoStr) {
     // Create a function that takes a context as first parameter
     // Replace 'x.' with 'ctx.' in the body
     const newBody = body.replace(/x\./g, 'ctx.');
-    decoPainters[key] = new Function('ctx', 'px', 'py', newBody);
+    decoPainters[key] = new Function('ctx', 'px', 'py', `${cubeSrc}\n${newBody}`);
   }
 }
 
