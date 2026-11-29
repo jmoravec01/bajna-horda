@@ -20,7 +20,7 @@ export const TEAM_STAGES = [
   { at: 540, hp: 5,   dmg: 1,   size: 1.3, ring: 16, minions: 4, every: 8 },
 ];
 export const MAX_LEVEL = 100;
-export const MAX_WEAPONS = 5, MAX_PASSIVES = 5, MAX_ITEM_LVL = 8;
+export const MAX_KINDS = 6, MAX_ITEM_LVL = 8;   // MAX_KINDS: weapons + passives together; once full, level-ups only upgrade what you own
 
 // ---- classes (all from Slavic / Czech folklore) ----
 // stats: hp / speed / dmg multipliers; trait fields are read by the sim

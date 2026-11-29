@@ -121,6 +121,7 @@ export class Run {
   togglePause() {
     if (this.ended) return;
     this.paused = !this.paused;
+    if (this.mode === 'multi' && this.net) this.net.send({ t: 'pause' });
     const b = this.q('.pausebox');
     b.hidden = !this.paused;
     if (this.paused) {
@@ -155,7 +156,7 @@ export class Run {
         }
       }
     } else {
-      const c = this.scene.cur, hold = c && c.me.pend > 0 && c.p.length === 1;   // a solo run waits for the upgrade pick, like the offline one
+      const c = this.scene.cur, hold = c && (c.me.pend > 0 || this.paused) && c.p.length === 1;   // a solo run waits for the upgrade pick or the menu, like the offline one
       this.sendInput(hold ? [0, 0] : dir, now);
       this.predict(hold ? [0, 0] : dir, dt, now);
     }

@@ -1185,9 +1185,10 @@ impl Sim {
         let mut pool: Vec<Choice> = vec![];
         let p = &self.players[pi];
         for w in &p.weapons { if w.lvl < c.max_item_lvl { pool.push(Choice('w', data().weapons[w.wix].id.clone(), w.lvl + 1)); } }
-        if p.weapons.len() < c.max_weapons { for (wi, w) in data().weapons.iter().enumerate() { if !p.weapons.iter().any(|x| x.wix == wi) { pool.push(Choice('w', w.id.clone(), 1)); } } }
+        let room = p.weapons.len() + p.passives.len() < c.max_kinds;
+        if room { for (wi, w) in data().weapons.iter().enumerate() { if !p.weapons.iter().any(|x| x.wix == wi) { pool.push(Choice('w', w.id.clone(), 1)); } } }
         for &(k, l) in &p.passives { if l < c.max_item_lvl { pool.push(Choice('p', data().passives[k].clone(), l + 1)); } }
-        if p.passives.len() < c.max_passives { for (k, q) in data().passives.iter().enumerate() { if !p.passives.iter().any(|(x, _)| *x == k) { pool.push(Choice('p', q.clone(), 1)); } } }
+        if room { for (k, q) in data().passives.iter().enumerate() { if !p.passives.iter().any(|(x, _)| *x == k) { pool.push(Choice('p', q.clone(), 1)); } } }
         pool.retain(|c| !p.banned.contains(&format!("{}{}", c.0, c.1)));
         let mut out = vec![];
         while out.len() < 3 && !pool.is_empty() {

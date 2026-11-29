@@ -1,6 +1,6 @@
 // Deterministic game simulation. One Sim = one run (1..6 players). The same file runs in the browser (single player)
 // and on the server (co-op). Everything random goes through this.rnd(), never Math.random().
-import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_WEAPONS, MAX_PASSIVES, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES } from './data.js';
+import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_KINDS, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES } from './data.js';
 import { charStats, power } from './meta.js';
 
 export const CULL = 290;            // entities farther than this from a player are not sent to him (the Rust server uses the same 290)
@@ -730,9 +730,10 @@ export class Sim {
   choices(p) {
     let pool = [];
     for (const w of p.weapons) if (w.lvl < MAX_ITEM_LVL) pool.push(['w', w.id, w.lvl + 1]);
-    if (p.weapons.length < MAX_WEAPONS) for (const w of WEAPONS) if (!p.weapons.some((x) => x.id === w.id)) pool.push(['w', w.id, 1]);
+    const room = p.weapons.length + Object.keys(p.passives).length < MAX_KINDS;
+    if (room) for (const w of WEAPONS) if (!p.weapons.some((x) => x.id === w.id)) pool.push(['w', w.id, 1]);
     for (const [id, l] of Object.entries(p.passives)) if (l < MAX_ITEM_LVL) pool.push(['p', id, l + 1]);
-    if (Object.keys(p.passives).length < MAX_PASSIVES) for (const q of PASSIVES) if (!p.passives[q.id]) pool.push(['p', q.id, 1]);
+    if (room) for (const q of PASSIVES) if (!p.passives[q.id]) pool.push(['p', q.id, 1]);
     pool = pool.filter((c) => !p.banned.includes(c[0] + c[1]));
     const out = [];
     while (out.length < 3 && pool.length) out.push(pool.splice(Math.floor(this.rnd() * pool.length), 1)[0]);

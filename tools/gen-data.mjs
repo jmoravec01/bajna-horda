@@ -2,7 +2,7 @@
 import { writeFileSync } from 'node:fs';
 import * as D from '../shared/data.js';
 const out = {
-  consts: { DT: D.DT, MAX_CHARS: D.MAX_CHARS, MAX_PLAYERS: D.MAX_PLAYERS, RUN_SECONDS: D.RUN_SECONDS, MAX_LEVEL: D.MAX_LEVEL, MAX_WEAPONS: D.MAX_WEAPONS, MAX_PASSIVES: D.MAX_PASSIVES, MAX_ITEM_LVL: D.MAX_ITEM_LVL, MAX_EQUIP: D.MAX_EQUIP, MAX_PLUS: D.MAX_PLUS, TEAM_SECONDS: D.TEAM_SECONDS },
+  consts: { DT: D.DT, MAX_CHARS: D.MAX_CHARS, MAX_PLAYERS: D.MAX_PLAYERS, RUN_SECONDS: D.RUN_SECONDS, MAX_LEVEL: D.MAX_LEVEL, MAX_KINDS: D.MAX_KINDS, MAX_ITEM_LVL: D.MAX_ITEM_LVL, MAX_EQUIP: D.MAX_EQUIP, MAX_PLUS: D.MAX_PLUS, TEAM_SECONDS: D.TEAM_SECONDS },
   classes: D.CLASSES.map(({ cs_d, en_d, cs, en, col, ...c }) => c),
   weapons: D.WEAPONS.map(({ d_cs, d_en, cs, en, ...w }) => w),
   passives: D.PASSIVES.map((p) => p.id),

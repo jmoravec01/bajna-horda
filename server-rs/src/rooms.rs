@@ -20,7 +20,7 @@ struct Member {
 struct Chest { items: Vec<String>, members: Vec<u64>, by: Option<String>, born: Instant }
 const CHEST_SECS: u64 = 120;
 struct Room {
-    code: String, owner_id: i64, owner_name: String, members: Vec<u64>, running: bool, dun: String, sim: Option<Sim>, evbuf: Vec<Ev>, last: Instant, acc: f64, gen: u64, solo: bool,
+    code: String, owner_id: i64, owner_name: String, members: Vec<u64>, running: bool, dun: String, sim: Option<Sim>, evbuf: Vec<Ev>, last: Instant, acc: f64, gen: u64, solo: bool, paused: bool,
 }
 #[derive(Default)]
 struct State { ip_miss: HashMap<String, (u32, Instant)>, rooms: HashMap<String, Room>, members: HashMap<u64, Member>, by_user: HashMap<i64, u64>, next_id: u64, next_gen: u64, chests: HashMap<u64, Chest>, next_chest: u64 }
@@ -108,6 +108,9 @@ impl Hub {
                     if let Some(sim) = s.rooms.get_mut(&code).and_then(|r| r.sim.as_mut()) { if pid != 0 && !left { if t == "reroll" { sim.reroll(pid); } else { sim.banish(pid, i); } } }
                 }
             }
+            "pause" => {
+                if let Some(code) = room_code { if let Some(room) = s.rooms.get_mut(&code) { if room.solo { room.paused = !room.paused; } } }
+            }
             "dun" => {
                 let Some(code) = room_code else { return };
                 let Some(room) = s.rooms.get(&code) else { return };
@@ -162,7 +165,7 @@ impl Hub {
         let code = (0..200).map(|_| (0..3).map(|_| (b'A' + (rng.next_u32() % 12) as u8) as char).collect::<String>()).find(|c| !s.rooms.contains_key(c));
         let Some(code) = code else { return err(s, "full_world") };
         s.next_gen += 1; let gen = s.next_gen;
-        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: "m1".into(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: false });
+        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: "m1".into(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: false, paused: false });
         s.members.get_mut(&id).unwrap().room = Some(code.clone());
         self.broadcast(s, &code);
     }
@@ -178,7 +181,7 @@ impl Hub {
         if !ok { return err(s, "bad"); }
         s.next_gen += 1; let gen = s.next_gen;
         let code = format!("~{id}");
-        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: dun.to_string(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: true });
+        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: dun.to_string(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: true, paused: false });
         s.members.get_mut(&id).unwrap().room = Some(code.clone());
         self.start_run(s, &code);
     }
@@ -254,6 +257,7 @@ impl Hub {
         let all_choosing = |sim: &crate::sim::Sim| { let mut a = sim.players.iter().filter(|p| !p.gone && !p.dead).peekable(); a.peek().is_some() && a.all(|p| !p.pending.is_empty()) };
         let mut held = false;
         while room.acc >= dt * 1000.0 && n < 4 && sim.over.is_none() {
+            if room.solo && room.paused { room.acc = 0.0; held = true; break; }
             if all_choosing(sim) { room.acc = 0.0; held = true; break; }
             room.acc -= dt * 1000.0; n += 1;
             sim.step();
