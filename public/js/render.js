@@ -291,7 +291,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
       case 'k': { const x = sx(f.x), y = sy(f.y - t * 8); ctx.fillStyle = '#ffd23f'; ctx.fillRect(x - 2, y, 5, 1); ctx.fillRect(x, y - 2, 1, 5); break; }
       case 'd': { const x = sx(f.x), y = sy(f.y), n = f.big ? 12 : 4; ctx.fillStyle = f.big ? '#ffd23f' : '#ddd'; ctx.globalAlpha = 1 - t; for (let i = 0; i < n; i++) { const an = i / n * 6.28 + 0.5, r = t * (f.big ? 26 : 9); ctx.fillRect(Math.round(x + Math.cos(an) * r), Math.round(y + Math.sin(an) * r), 2, 2); } ctx.globalAlpha = 1; break; }
       case 'r': {
-        const rr = Math.round(f.r * Math.min(1, t * 2.2)), col = RING_COL[f.w] || '#fff';
+        const rr = Math.round(f.r * Math.min(1, t * 2.2)), col = f.col || RING_COL[f.w] || '#fff';
         if (f.ang !== undefined) crescent(ctx, sx(f.x), sy(f.y), rr, col, 0.85 * (1 - t), f.ang - SWEEP_ARC / 2, f.ang + SWEEP_ARC / 2, 2);   // the kosa sweep: an arc, not a full ring
         else ring(ctx, sx(f.x), sy(f.y), rr, col, 1 - t);
         break;

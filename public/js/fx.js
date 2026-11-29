@@ -71,19 +71,67 @@ export function drawCrack(ctx, f, now, sx, sy) {
 }
 
 // ---------- flash: one full-screen div, created on first use, above the canvas and below the HUD ----------
+const raf = (fn) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : setTimeout(fn, 16));   // node has no rAF: the effects still have to run headless
 let flashEl = null;
+function ensureFlash() {
+  if (flashEl) return flashEl;
+  if (typeof document === 'undefined' || !document.body) return null;
+  flashEl = document.createElement('div');
+  flashEl.id = 'fxflash';
+  flashEl.setAttribute('style', 'position:fixed;inset:0;pointer-events:none;opacity:0;');
+  const host = document.querySelector('.play') || document.body;
+  const hud = host.querySelector ? host.querySelector('.hud') : null;
+  hud ? hud.before(flashEl) : host.append(flashEl);
+  return flashEl;
+}
 export function flash(ms, col) {
-  if (reduced() || typeof document === 'undefined' || !document.body) return;
-  if (!flashEl) {
-    flashEl = document.createElement('div');
-    flashEl.id = 'fxflash';
-    flashEl.setAttribute('style', 'position:fixed;inset:0;pointer-events:none;opacity:0;');
-    const host = document.querySelector('.play') || document.body;
-    const hud = host.querySelector('.hud');
-    hud ? hud.before(flashEl) : host.append(flashEl);
-  }
-  flashEl.style.transition = 'none';
-  flashEl.style.background = col;
-  flashEl.style.opacity = '1';
-  requestAnimationFrame(() => { flashEl.style.transition = 'opacity ' + ms + 'ms linear'; flashEl.style.opacity = '0'; });
+  const el = ensureFlash(); if (!el || reduced()) return;
+  el.style.transition = 'none'; el.style.animation = 'none';
+  el.style.background = col;
+  el.style.opacity = '1';
+  raf(() => { el.style.transition = 'opacity ' + ms + 'ms linear'; el.style.opacity = '0'; });
+}
+// the same layer washed to black and back over ms (the CSS keyframes do the ramp, no JS timers)
+export function darken(ms) {
+  const el = ensureFlash(); if (!el || reduced()) return;
+  el.style.transition = 'none'; el.style.animation = 'none'; void el.offsetWidth;   // restart the animation
+  el.style.background = '#000';
+  el.style.animation = 'fxdark ' + ms + 'ms ease-in-out';
+}
+
+// ---------- boss banners: a few DOM lines over the play field, gone when the animation ends ----------
+export function banner(lines, ms, cls = '') {
+  if (typeof document === 'undefined' || !document.body) return null;
+  const host = document.querySelector('.play') || document.body;
+  const el = document.createElement('div');
+  el.className = 'bossintro' + (cls ? ' ' + cls : '');
+  for (const [txt, big] of lines) { const l = document.createElement(big ? 'b' : 'small'); l.textContent = txt; el.append(l); }
+  el.style.animationDuration = ms + 'ms';
+  host.append(el);
+  setTimeout(() => el.remove(), ms + 200);
+  return el;
+}
+
+const CONFETTI_COL = ['#ff5a3a', '#ff8a2a', '#4aa8e8', '#6ad04a', '#ffd23f'];   // the five bullet colours, mirrored so fx.js needs no render.js import
+
+// ---------- the boss lands: shake, dust, a crack in the ground, the dimming and the name banner ----------
+export function introFx(list, x, y, k, n, name, tr) {
+  const t0 = clock();
+  shake(7, 1600);
+  crack(list, x, y, t0);
+  burst(list, x, y, { n: 28, col: '#8a7a6a', speed: 30, life: 900, grav: -60, size: 2 });   // dust rising
+  darken(1800);
+  banner([[tr('boss') + ' ' + k + '/' + n, 0], [name || '', 1]], 2200);
+}
+// an ordinary kill pops a few grey bits, an elite a gold spray
+export function killFx(list, x, y, elite) { burst(list, x, y, { n: elite ? 14 : 5, col: elite ? '#ffd23f' : '#ddd', speed: 40, life: 350, grav: 120 }); }
+// the boss dies: a white flash, a shake, three rings, a mix of its colours and the gold fountain
+export function bossDeathFx(list, x, y, final) {
+  const t0 = clock();
+  flash(140, '#fff');
+  shake(9, 700);
+  for (let i = 0; i < 3; i++) list.push({ k: 'r', x, y, r: 70, col: ['#fff', '#ffd23f', '#ff8a2a'][i], t: t0 + i * 120, d: 600 });
+  for (const col of ['#fff', '#ffd23f', '#ff8a2a']) burst(list, x, y, { n: 16, col, speed: 90, grav: 160, life: 1100, size: 2 });
+  burst(list, x, y, { n: 14, col: '#ffd23f', speed: 60, grav: 260, life: 1400, size: 2 });   // the gold fountain
+  if (final) for (const col of CONFETTI_COL) burst(list, x, y, { n: 12, col, speed: 20, grav: 120, life: 2500, size: 2 });   // the dungeon is cleared
 }
