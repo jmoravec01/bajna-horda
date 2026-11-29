@@ -83,6 +83,7 @@ pub struct Player {
     pub weapons: Vec<PWeapon>,
     pub passives: Vec<(usize, u32)>,
     pub pending: Vec<Vec<Choice>>,
+    rr: u32, bn: u32, banned: Vec<String>,
     blink_cd: f64, freeze_cd: f64,
     pub gone: bool,
     pub reward: f64,
@@ -192,7 +193,7 @@ impl Sim {
         let cl = class(&c.cls).expect("class");
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
         let mut p = Player { id, name: c.name, cls: c.cls, cl, st: char_stats(&ch), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
-            inv: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], blink_cd: 0.0, freeze_cd: 6.0, gone: false, reward: 1.0, dmg_done: 0.0 };
+            inv: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: 2, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, gone: false, reward: 1.0, dmg_done: 0.0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         Self::recalc(&mut p);
         p.hp = p.max_hp;
@@ -1187,6 +1188,7 @@ impl Sim {
         if p.weapons.len() < c.max_weapons { for (wi, w) in data().weapons.iter().enumerate() { if !p.weapons.iter().any(|x| x.wix == wi) { pool.push(Choice('w', w.id.clone(), 1)); } } }
         for &(k, l) in &p.passives { if l < c.max_item_lvl { pool.push(Choice('p', data().passives[k].clone(), l + 1)); } }
         if p.passives.len() < c.max_passives { for (k, q) in data().passives.iter().enumerate() { if !p.passives.iter().any(|(x, _)| *x == k) { pool.push(Choice('p', q.clone(), 1)); } } }
+        pool.retain(|c| !p.banned.contains(&format!("{}{}", c.0, c.1)));
         let mut out = vec![];
         while out.len() < 3 && !pool.is_empty() {
             let i = (self.rnd.next() * pool.len() as f64).floor() as usize % pool.len();
@@ -1194,6 +1196,22 @@ impl Sim {
         }
         if out.is_empty() { out.push(Choice('h', "heal".to_string(), 0)); }
         out
+    }
+    pub fn reroll(&mut self, id: u32) -> bool {
+        if id == 0 || id as usize > self.players.len() { return false; }
+        let pi = id as usize - 1;
+        if self.players[pi].pending.is_empty() || self.players[pi].rr < 1 { return false; }
+        self.players[pi].rr -= 1;
+        let c = self.choices(pi); self.players[pi].pending[0] = c; true
+    }
+    pub fn banish(&mut self, id: u32, i: i64) -> bool {
+        if id == 0 || id as usize > self.players.len() || i < 0 { return false; }
+        let pi = id as usize - 1;
+        if self.players[pi].pending.is_empty() || self.players[pi].bn < 1 { return false; }
+        let Some(Choice(k, cid, _)) = self.players[pi].pending[0].get(i as usize).cloned() else { return false };
+        if k == 'h' { return false; }
+        self.players[pi].bn -= 1; self.players[pi].banned.push(format!("{}{}", k, cid));
+        let c = self.choices(pi); self.players[pi].pending[0] = c; true
     }
     pub fn choose(&mut self, id: u32, i: i64) -> bool {
         if id == 0 || id as usize > self.players.len() { return false; }
@@ -1260,7 +1278,7 @@ impl Sim {
         let ch = me.pending.first().map(|c| c.iter().map(|Choice(k, id, l)| json!([k.to_string(), id, l])).collect::<Vec<_>>());
         let mut s = json!({
             "k": self.tick, "T": r1(now), "p": players, "e": es, "o": os, "b": bs, "g": gs, "hz": hs, "v": v,
-            "me": { "xp": me.xp.floor(), "need": lvl_need(me.level), "level": me.level, "coins": me.coins.floor(), "kills": me.kills, "spd": r1(me.spd), "pend": me.pending.len(),
+            "me": { "xp": me.xp.floor(), "need": lvl_need(me.level), "level": me.level, "coins": me.coins.floor(), "kills": me.kills, "spd": r1(me.spd), "pend": me.pending.len(), "rr": me.rr, "bn": me.bn,
                     "ch": ch, "w": me.weapons.iter().map(|w| json!([w.wix, w.lvl])).collect::<Vec<_>>(), "ps": ps, "dead": me.dead, "boss": boss_pct, "shield": self.enemies.iter().any(|e| e.boss && !e.dead && self.shielded(e.stage)) },
         });
         if !self.shrines.is_empty() {
@@ -1429,6 +1447,18 @@ mod tests {
         for (i, w) in data().weapons.iter().enumerate() {
             assert!(seen.iter().any(|s| s == &w.id), "weapon {} is never offered", i);
         }
+    }
+
+    #[test]
+    fn reroll_and_banish_are_limited_and_banish_is_permanent() {
+        let mut sim = Sim::new(5, "s1", vec![input("bohatyr", 1)]);
+        assert!(!sim.reroll(1), "nothing pending");
+        let c = sim.choices(0); sim.players[0].pending.push(c);
+        assert!(sim.reroll(1) && sim.reroll(1) && !sim.reroll(1), "two per run");
+        let Choice(k, id, _) = sim.players[0].pending[0][0].clone();
+        assert!(!sim.banish(1, 9) && sim.banish(1, 0) && !sim.banish(1, 0), "one per run");
+        for _ in 0..200 { assert!(!sim.choices(0).iter().any(|c| c.0 == k && c.1 == id), "banished item is never offered"); }
+        assert_eq!(sim.snapshot(1, None)["me"]["rr"], 0);
     }
 
     // Port of tools/bot.js: flees from enemies, collects gems, always takes the first upgrade.

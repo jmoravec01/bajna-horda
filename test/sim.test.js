@@ -177,6 +177,18 @@ test('bad inputs are ignored', () => {
   assert.equal(sim.choose(1, 0), false); assert.equal(sim.choose(9, 0), false);
 });
 
+test('reroll redraws the level-up twice, banish drops an item for good', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's1', players: [ch('bohatyr')] }), p = sim.players[0];
+  assert.equal(sim.reroll(1), false, 'nothing pending, nothing to reroll');
+  p.pending.push(sim.choices(p));
+  assert.equal(sim.reroll(1), true); assert.equal(sim.reroll(1), true); assert.equal(sim.reroll(1), false, 'two per run');
+  assert.equal(sim.snapshot(1).me.rr, 0);
+  const [k, id] = p.pending[0][0];
+  assert.equal(sim.banish(1, 9), false); assert.equal(sim.banish(1, 0), true); assert.equal(sim.banish(1, 0), false, 'one per run');
+  assert.ok(!p.pending[0].some((c) => c[0] === k && c[1] === id), 'the banished card is gone from the open draw');
+  for (let n = 0; n < 200; n++) assert.ok(!sim.choices(p).some((c) => c[0] === k && c[1] === id), 'and from every later draw');
+});
+
 test('snapshots only carry what is near and stay small', () => {
   const sim = new Sim({ seed: 11, dungeonId: 's1', players: [ch('bohatyr')] });
   for (let i = 0; i < 20 * 120; i++) { sim.setInput(1, 1, 0); while (sim.players[0].pending.length) sim.choose(1, 0); sim.step(); }

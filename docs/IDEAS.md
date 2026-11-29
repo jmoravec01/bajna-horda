@@ -2,7 +2,7 @@
 
 Ordered by value for effort. Effort: S = a day, M = a few days, L = a week+.
 
-1. **Reroll and banish on level-up (S).** A few rerolls per run and one banish per card pool; the Survivor.io staple that makes a bad pick survivable.
+1. **Reroll and banish on level-up (S) — DONE.** 2 rerolls and 1 banish per run (✕ on a card; banished items never come back); the Survivor.io staple that makes a bad pick survivable.
 2. **Weapon evolutions (M).** Two maxed things combine (e.g. Kosa + Magnet → Žatva) into a new weapon at the boss chest; gives the late run a goal.
 3. **Daily dungeon (M).** Seeded run per day with a fixed modifier set and a best-time board; reuses `best` times already stored.
 4. **Run curses (S).** Optional start handicaps (+50 % enemies, no healing drops, fragile) for +% coins; risk/reward for strong characters.

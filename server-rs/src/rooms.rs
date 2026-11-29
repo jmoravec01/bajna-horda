@@ -101,6 +101,13 @@ impl Hub {
                     if let Some(sim) = s.rooms.get_mut(&code).and_then(|r| r.sim.as_mut()) { if pid != 0 && !left { sim.choose(pid, i); } }
                 }
             }
+            "reroll" | "banish" => {
+                if let (Some(code), Some(m)) = (room_code, s.members.get(&id)) {
+                    let (pid, left) = (m.pid, m.left);
+                    let i = num("i"); let i = if i.is_finite() { i.trunc() as i64 } else { 0 };
+                    if let Some(sim) = s.rooms.get_mut(&code).and_then(|r| r.sim.as_mut()) { if pid != 0 && !left { if t == "reroll" { sim.reroll(pid); } else { sim.banish(pid, i); } } }
+                }
+            }
             "dun" => {
                 let Some(code) = room_code else { return };
                 let Some(room) = s.rooms.get(&code) else { return };

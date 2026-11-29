@@ -56,7 +56,7 @@ export class Sim {
   makePlayer(id, c) {
     const cl = CLASS[c.cls], st = charStats(c);
     const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0,
-      inv: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, coins: 0, weapons: [], passives: {}, pending: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, dmgDone: 0 };
+      inv: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, coins: 0, weapons: [], passives: {}, pending: [], rr: 2, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, dmgDone: 0 };
     p.weapons.push({ id: cl.weapon, lvl: 1, cd: 0.4, ang: 0 });
     this.recalc(p); p.hp = p.maxHp;
     return p;
@@ -728,15 +728,27 @@ export class Sim {
     while (p.xp >= lvlNeed(p.level)) { p.xp -= lvlNeed(p.level); p.level++; p.pending.push(this.choices(p)); this.emit('L', p.id); }
   }
   choices(p) {
-    const pool = [];
+    let pool = [];
     for (const w of p.weapons) if (w.lvl < MAX_ITEM_LVL) pool.push(['w', w.id, w.lvl + 1]);
     if (p.weapons.length < MAX_WEAPONS) for (const w of WEAPONS) if (!p.weapons.some((x) => x.id === w.id)) pool.push(['w', w.id, 1]);
     for (const [id, l] of Object.entries(p.passives)) if (l < MAX_ITEM_LVL) pool.push(['p', id, l + 1]);
     if (Object.keys(p.passives).length < MAX_PASSIVES) for (const q of PASSIVES) if (!p.passives[q.id]) pool.push(['p', q.id, 1]);
+    pool = pool.filter((c) => !p.banned.includes(c[0] + c[1]));
     const out = [];
     while (out.length < 3 && pool.length) out.push(pool.splice(Math.floor(this.rnd() * pool.length), 1)[0]);
     if (!out.length) out.push(['h', 'heal', 0]);
     return out;
+  }
+  // reroll: 2 per run, redraws the open level-up; banish: 1 per run, drops one item from every later draw
+  reroll(id) {
+    const p = this.players[id - 1];
+    if (!p || !p.pending.length || p.rr < 1) return false;
+    p.rr--; p.pending[0] = this.choices(p); return true;
+  }
+  banish(id, i) {
+    const p = this.players[id - 1], c = p && p.pending.length ? p.pending[0][i | 0] : null;
+    if (!c || c[0] === 'h' || p.bn < 1) return false;
+    p.bn--; p.banned.push(c[0] + c[1]); p.pending[0] = this.choices(p); return true;
   }
   choose(id, i) {
     const p = this.players[id - 1];
@@ -764,7 +776,7 @@ export class Sim {
     for (const b of this.ebul) if (near(b.x, b.y)) s.b.push([b.id, r1(b.x), r1(b.y), b.col || 0]);
     for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.kind === 'aoe' ? 0 : 1]);
     for (const g of this.picks) if (near(g.x, g.y)) s.g.push([g.id, g.tier, r1(g.x), r1(g.y)]);
-    s.me = { xp: Math.floor(me.xp), need: lvlNeed(me.level), level: me.level, coins: Math.floor(me.coins), kills: me.kills, spd: r1(me.spd), pend: me.pending.length, ch: me.pending[0] || null,
+    s.me = { xp: Math.floor(me.xp), need: lvlNeed(me.level), level: me.level, coins: Math.floor(me.coins), kills: me.kills, spd: r1(me.spd), pend: me.pending.length, rr: me.rr, bn: me.bn, ch: me.pending[0] || null,
       w: me.weapons.map((w) => [WEAPON_IDX[w.id], w.lvl]), ps: me.passives, dead: me.dead, boss: ((b) => (b ? Math.max(1, Math.round(b.hp / b.maxHp * 100)) : 0))(this.enemies.find((e) => e.boss && !e.dead)) };
     if (this.over) s.over = this.over;
     return s;

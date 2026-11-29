@@ -81,7 +81,7 @@ input, select { font: inherit; font-size: 16px; color: var(--text); background: 
 .lvlup { align-items: center; }
 .lvpanel { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 360px; box-sizing: border-box; padding: 14px 12px 12px; background: var(--bg); box-shadow: 0 -3px 0 #000, 0 3px 0 #000, -3px 0 0 #000, 3px 0 0 #000, inset 0 0 0 2px #ffd23f66; }
 .lvlup.mp { background: #0004; pointer-events: none; } .lvlup.mp .lvpanel { pointer-events: auto; background: #1a1426ee; }
-.lvlup button.card { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 44px 1fr; gap: 2px 10px; background: var(--panel); padding: 10px; cursor: pointer; box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge); margin: 3px; }
+.lvlup button.card { all: unset; position: relative; box-sizing: border-box; display: grid; grid-template-columns: 44px 1fr; gap: 2px 10px; background: var(--panel); padding: 10px; cursor: pointer; box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge); margin: 3px; }
 button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; height: 44px; background: #0006; } button.card .ct { display: flex; justify-content: space-between; align-items: center; font-size: 17px; } button.card .ct small { color: var(--gold); } button.card .cd { color: var(--dim); font-size: 13px; } button.card:active { background: #3d2f5c; }
 .pausebox { align-items: stretch; }
 
@@ -153,3 +153,6 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
 .bossintro b { font-size: 26px; color: var(--gold); }
 .bossintro.dead b { color: #ffd23f; }
 @media (prefers-reduced-motion: reduce) { .bossintro { animation: none; opacity: 1; } }
+
+.lvrr { all: unset; align-self: center; cursor: pointer; padding: 8px 18px; background: var(--panel); color: var(--fg, #fff); font-size: 16px; box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge); } .lvrr:active { background: #3d2f5c; }
+.lvlup .ban { position: absolute; bottom: -6px; right: -6px; width: 26px; height: 26px; line-height: 26px; text-align: center; background: #5a1a1a; color: #fff; font-size: 14px; box-shadow: 0 0 0 2px #000; } .lvlup .ban:active { background: #a02020; }

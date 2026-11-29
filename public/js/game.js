@@ -97,7 +97,7 @@ export class Run {
     this.on(window, 'blur', () => { this.keys.clear(); this.dir = [0, 0]; });
     this.on(window, 'resize', () => this.resize());
     this.on(this.q('.pbtn'), 'click', () => { sfx('click'); this.togglePause(); });
-    this.on(this.q('.lvlup'), 'click', (e) => { const c = e.target.closest('[data-i]'); if (c) this.pick(+c.dataset.i); });
+    this.on(this.q('.lvlup'), 'click', (e) => { const b = e.target.closest('[data-ban]'), r = e.target.closest('[data-rr]'), c = e.target.closest('[data-i]'); if (b) this.lvAct('banish', +b.dataset.ban); else if (r) this.lvAct('reroll'); else if (c) this.pick(+c.dataset.i); });
     this.on(this.q('.pausebox'), 'click', (e) => { const a = e.target.closest('[data-act]')?.dataset.act; if (a === 'resume') this.togglePause(); if (a === 'quit') this.quit(); });
   }
 
@@ -248,10 +248,17 @@ export class Run {
       if (k === 'w') { const w = WEAPONS[WEAPON_IDX[id]]; name = nm(w); desc = lvl > 1 ? weaponGain(id, lvl) : `${dd(w)} (${weaponNow(id, 1)})`; lv = lvl; }
       else if (k === 'p') { const p = PASSIVE[id], d = dd(p); name = nm(p); desc = lvl > 1 ? `${d} (${t('total')} ${passiveTotal(d, lvl)})` : d; lv = lvl; }
       else { name = t('heal'); desc = t('heal_d'); lv = 0; }
-      return `<button class="card" data-i="${i}"><span class="ic" data-k="${k === 'h' ? 'p' : k}" data-id="${k === 'h' ? 'srdce' : esc(id)}"></span><span class="ct"><b>${esc(name)}</b><small>${lv === 1 ? t('new') : lv ? 'Lv ' + lv : ''}</small></span><span class="cd">${esc(desc)}</span></button>`;
+      return `<button class="card" data-i="${i}">${m.bn > 0 && k !== 'h' ? `<span class="ban" data-ban="${i}" title="${t('banish')}">✕</span>` : ''}<span class="ic" data-k="${k === 'h' ? 'p' : k}" data-id="${k === 'h' ? 'srdce' : esc(id)}"></span><span class="ct"><b>${esc(name)}</b><small>${lv === 1 ? t('new') : lv ? 'Lv ' + lv : ''}</small></span><span class="cd">${esc(desc)}</span></button>`;
     }).join('');
-    box.innerHTML = `<div class="lvpanel"><h2>${t('levelup')}</h2><p>${t('choose')}</p>${cards}</div>`;
+    const rr = m.rr > 0 ? `<button class="lvrr" data-rr>⟳ ${t('reroll')} (${m.rr})</button>` : '';
+    box.innerHTML = `<div class="lvpanel"><h2>${t('levelup')}</h2><p>${t('choose')}</p>${cards}${rr}</div>`;
     for (const s of box.querySelectorAll('.ic')) s.append(iconCanvas(s.dataset.k, s.dataset.id));
+  }
+  lvAct(act, i) {
+    if (!this.shown) return;
+    sfx('click');
+    if (this.mode === 'single') { this.sim[act](1, i); this.push(this.sim.snapshot(1)); }
+    else this.net.send({ t: act, i });
   }
   pick(i) {
     const key = this.shown; if (!key) return;
