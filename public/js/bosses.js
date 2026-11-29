@@ -161,16 +161,14 @@ const ART = {
 export const BOSS_DESIGNS = Object.keys(ART);
 
 const cache = new Map();
-// two frames, the second one a pixel lower (a cheap walk bob), like the other enemies.
-// Bosses are taller than 24 px, so voxelize uses 2 px thickness + contact shadow.
-const VOX_BOSS = { thickness: 2, shadow: true };
+// two frames, the second one a pixel lower (a cheap walk bob), like the other enemies
 export function bossSprite(id) {
   let s = cache.get(id);
   if (!s) {
-    const [pal, fn] = ART[id];
-    s = [make(32, 26, (x) => fn(x, ...pal), false, VOX_BOSS),
-      make(32, 27, (x) => { x.translate(0, 1); fn(x, ...pal); }, false, VOX_BOSS)];
-    cache.set(id, s);
+    const [pal, fn] = ART[id], f0 = make(32, 26, (x) => fn(x, ...pal)), f1 = document.createElement('canvas');
+    f1.width = f0.width; f1.height = f0.height + 1; f1.getContext('2d').drawImage(f0, 0, 1);
+    f1.lw = f0.lw; f1.lh = f0.lh + 1;
+    s = [f0, f1]; cache.set(id, s);
   }
   return s;
 }

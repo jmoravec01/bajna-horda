@@ -250,7 +250,7 @@ export class Run {
       else { name = t('heal'); desc = t('heal_d'); lv = 0; }
       return `<button class="card" data-i="${i}"><span class="ic" data-k="${k === 'h' ? 'p' : k}" data-id="${k === 'h' ? 'srdce' : esc(id)}"></span><span class="ct"><b>${esc(name)}</b><small>${lv === 1 ? t('new') : lv ? 'Lv ' + lv : ''}</small></span><span class="cd">${esc(desc)}</span></button>`;
     }).join('');
-    box.innerHTML = `<h2>${t('levelup')}</h2><p>${t('choose')}</p>${cards}`;
+    box.innerHTML = `<div class="lvpanel"><h2>${t('levelup')}</h2><p>${t('choose')}</p>${cards}</div>`;
     for (const s of box.querySelectorAll('.ic')) s.append(iconCanvas(s.dataset.k, s.dataset.id));
   }
   pick(i) {

@@ -1,4 +1,4 @@
-// Readability of the voxel ground (VOXEL-PLAN.md, "Readability beats style"): on every one of the
+// Readability of the pixel ground ("Readability beats style"): on every one of the
 // 10 dungeons the enemy bullets, the gem colours and the aoe hazard red must stay in contrast
 // against the ground, so the player can still read what wants to kill them.
 // Metric decided on kanban t_b91f8d77 and written into docs/VOXEL-PLAN.md: the max per-channel RGB
@@ -60,41 +60,31 @@ for (const d of ALL) {
   });
 }
 
-// the tile structure the plan asks for: 128x128 (patterns repeat as before), fully painted, and
-// the 8x8 block bevel - a 1px light top/left edge, a 1px dark bottom/right edge, +-6 % variation
+// the tile structure: 128x128 (the pattern repeats seamlessly) and fully painted
 for (const d of ALL) {
-  test(`${d.id} ${d.en}: the tile stays 128x128, covers every pixel and carries the block bevel`, () => {
+  test(`${d.id} ${d.en}: the tile stays 128x128 and covers every pixel`, () => {
     const p = ground(mk(1, 1).getContext('2d'), d), cv = p.img;
     assert.equal(p.size, 128);
     assert.equal(cv.width, 128); assert.equal(cv.height, 128);
     let transparent = 0;
     for (let i = 3; i < cv.ctx.buf.length; i += 4) if (!cv.ctx.buf[i]) transparent++;
     assert.equal(transparent, 0, 'the ground tile is fully painted');
-    // the bevel, over the whole tile so the occasional decoration cannot fake or break it
-    const band = (pred) => { let s = 0, n = 0; for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) if (pred(i, j)) { const o = (j * 128 + i) * 4; s += 0.299 * cv.ctx.buf[o] + 0.587 * cv.ctx.buf[o + 1] + 0.114 * cv.ctx.buf[o + 2]; n++; } return s / n; };
-    const all = band(() => true);
-    assert.ok(band((i) => i % 8 === 0) > all, 'the left edge of every block is the lit side');
-    assert.ok(band((i) => i % 8 === 7) < all, 'the right edge of every block is the shaded side');
-    assert.ok(band((_i, j) => j % 8 === 0) > all, 'the top edge of every block is the lit side');
-    assert.ok(band((_i, j) => j % 8 === 7) < all, 'the bottom edge of every block is the shaded side');
   });
 }
 
-// ---------- the enemy bullets: the small bevelled voxel cube with a white outline (A2) ----------
-test('the voxel bullet grows to 5x5 with a white outline ring and a white hot core', () => {
+// ---------- the enemy bullets: a flat cross with a white hot core in a white outline ring (A2) ----------
+test('the bullet is a 3x3 cross in a white 1px ring with a white hot core', () => {
   const s = bulletSprite('#ff5a3a'), b = bulletSprite('#4aa8e8');
-  assert.equal(s.lw, 5); assert.equal(s.lh, 5);                     // the 3x3 cube grew to a 5x5 sprite
-  assert.equal(s.width, 9); assert.equal(s.height, 9);             // +1 outline ring, +1 voxel padding, both sides
+  assert.equal(s.lw, 3); assert.equal(s.lh, 3);
+  assert.equal(s.width, 5); assert.equal(s.height, 5);             // the cross + the 1px ring, both sides
   assert.equal(bulletSprite('#ff5a3a'), s, 'the bullet cache hands back the same canvas');
   assert.notEqual(b, s, 'every bullet colour gets its own sprite');
   const px = (i, j) => { const o = (j * s.width + i) * 4; return [s.ctx.buf[o], s.ctx.buf[o + 1], s.ctx.buf[o + 2]]; };
   const alpha = (i, j) => s.ctx.buf[(j * s.width + i) * 4 + 3];
-  assert.deepEqual(px(3, 3), [255, 112, 72], 'top-left pixel: lit, the base colour lightened 28 % and quantised');
-  assert.deepEqual(px(4, 4), [255, 255, 255], 'the centre keeps the white hot core');
-  assert.deepEqual(px(5, 5), [176, 64, 40], 'bottom-right pixel: shaded 30 % and quantised');
-  assert.ok(lum(px(3, 3)) > lum(px(5, 5)), 'the bevel runs top-left to bottom-right');
-  assert.deepEqual([px(4, 2), px(2, 4), px(7, 5), px(5, 7)], [[255, 255, 255], [255, 255, 255], [255, 255, 255], [255, 255, 255]], 'the 1px outline ring is white on all four sides');
-  assert.ok(!alpha(2, 2) && !alpha(6, 2) && !alpha(3, 7) && !alpha(7, 3), 'the outline corners are cut');
+  assert.deepEqual(px(2, 2), [255, 255, 255], 'the centre keeps the white hot core');
+  assert.deepEqual([px(1, 2), px(3, 2), px(2, 1), px(2, 3)], Array(4).fill([255, 90, 58]), 'the four arms are the bullet colour');
+  assert.deepEqual([px(0, 2), px(4, 2), px(2, 0), px(2, 4), px(1, 1), px(3, 3)], Array(6).fill([255, 255, 255]), 'the ring is white');
+  assert.ok(!alpha(0, 0) && !alpha(4, 4), 'the outer corners stay empty');
 });
 
 // ---------- the enemy bullets as drawn by render() ----------
@@ -108,16 +98,14 @@ test('render() draws the enemy bullet with its white core on the bullet position
     sc.push(snap([[1, HX, HY, bi]]), 0);
     render(ctx, W, H, sc, 70, 0);
     const at = (x, y) => { const o = (y * W + x) * 4; return [...cv.ctx.buf.slice(o, o + 3)]; };
-    return [at(HX, HY), at(HX - 1, HY - 1), at(HX + 1, HY + 1)];
+    return [at(HX, HY), at(HX - 1, HY), at(HX + 1, HY)];
   };
-  const mul = (v, f) => Math.max(0, Math.min(255, Math.round(v * f)));   // the same shading as voxelize()
-  const quant = (v) => Math.min(255, Math.round(v / 8) * 8);
   for (const [i, col] of BULLET_COL.entries()) {
-    const [core, lit, shaded] = draw(i);
+    const [core, left, right] = draw(i);
     const rgb = hex01(col).map((v) => Math.round(v * 255));
     assert.deepEqual(core, [255, 255, 255], `bullet ${col} is drawn with its white hot core on the bullet position`);
-    assert.deepEqual(lit, rgb.map((v) => quant(mul(v, 1.28))), `bullet ${col} keeps its lit cube pixel next to the core`);
-    assert.deepEqual(shaded, rgb.map((v) => quant(mul(v, 0.7))), `bullet ${col} keeps its shaded cube pixel`);
+    assert.deepEqual(left, rgb, `bullet ${col} has its colour on the left arm`);
+    assert.deepEqual(right, rgb, `bullet ${col} has its colour on the right arm`);
   }
 });
 
@@ -142,7 +130,6 @@ test('a low-contrast enemy sprite gets a 1px outline: the slime on Meadow yes, t
   assert.equal(outlined(slime, groundAvg(d1)), o, 'the outline is computed once per (sprite, ground)');
   assert.equal(outlined(skel, groundAvg(d2)), skel, 'the skeleton averages 2.07 vs the Crypt ground and keeps its sprite');
   assert.notEqual(outlined(ogre, groundAvg(d2)), ogre, 'the ogre averages 1.16 vs the Crypt ground and is outlined too');
-  assert.equal(outlined(slime, groundAvg(DUNGEON['m3'])), slime, 'the same slime is readable on Glacier (2.51) and keeps its sprite there');
 });
 
 // ---------- the elite ring (POLISH-PLAN.md A6) ----------
@@ -187,7 +174,7 @@ const cornerAscii = (cv, ox, oy) => {
 };
 
 test('the review dump: one 32x32 corner of each of the 10 ground tiles', () => {
-  const out = ['Ground tiles - voxel style: one 32x32 corner of each of the 10 dungeons (the corner with the most colours, so the decorations show).',
+  const out = ['Ground tiles: one 32x32 corner of each of the 10 dungeons (the corner with the most colours, so the decorations show).',
     '8x8 blocks: a = lit top-left edge, the shaded bottom-right edge, +-6 % variation per block, occasional raised 2x2 slabs,',
     'decorations as small stacked cubes. Letters mark colours (first seen first), the legend lists them.',
     ''];

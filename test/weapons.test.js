@@ -6,8 +6,6 @@ import assert from 'node:assert/strict';
 import { installCanvasStub, painted } from '../tools/canvas-stub.mjs';
 const mk = installCanvasStub();
 const { objSprite, armSprite } = await import('../public/js/sprites.js');
-// voxelize rounds every channel to a multiple of 8, so exact-palette checks quantise the expectation
-const quant = (hex) => '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) / 8) * 8)).map((v) => v.toString(16).padStart(2, '0')).join('');
 const { Scene, render } = await import('../public/js/render.js');
 const { WEAPONS, WEAPON_IDX, DUNGEON, ARMS, ARM_TYPES } = await import('../shared/data.js');
 const { SWEEP_ARC } = await import('../shared/sim.js');
@@ -133,7 +131,7 @@ test('the four new held weapon types grow with the tier: plain, better material,
     assert.equal(pivots.size, 1, `${type}: every tier is gripped at the same point`);
     const arts = [1, 2, 3, 4].map((t) => art(armSprite(type + t)));
     assert.equal(new Set(arts).size, 4, `${type}: the four tiers must not share one shape`);
-    const gem = quant('#ff5adf');   // the `j` letter of the tier 4 palettes, metal and wood alike
+    const gem = '#ff5adf';   // the `j` letter of the tier 4 palettes, metal and wood alike
     assert.ok(colourSet(armSprite(type + 4)).has(gem), `${type}4 has no gem`);
     for (const t of [1, 2, 3]) assert.ok(!colourSet(armSprite(type + t)).has(gem), `${type}${t} carves the gem already`);
     assert.ok(painted(armSprite(type + 4)) > 16, `${type}4 is too small`);

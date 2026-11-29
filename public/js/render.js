@@ -221,6 +221,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
       const k = boss ? r * 2.1 / spr.width : r / ARCH[arch].r, w = Math.round(spr.width * k), h = Math.round(spr.height * k);
       if (boss && e[1] === 5 + d.stages.length) { const cy = sy(y), rr = Math.round(r * 1.15); disc(ctx, sx(x), cy, rr, '#ff3030', 0.14 + 0.06 * Math.sin(now / 250)); ring(ctx, sx(x), cy, rr, '#ff6a4a', 0.8); }       // the last boss of a dungeon wears an aura
       const px = sx(x), py = sy(y);
+      ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(px - (w >> 1) + 1, py + (h >> 1) - 1, w - 2, 2);
       if (e[1] === 5) { const rr = (Math.max(w, h) >> 1) + 3, cy = py - (h >> 1); disc(ctx, px, cy, rr, '#ffd23f', 0.12); ring(ctx, px, cy, rr, '#ffd23f', 0.5 + 0.4 * Math.sin(now / 220)); }   // an elite wears a pulsing golden ring, under the sprite
       // a low-contrast enemy gets the readability outline; bosses keep their red aura instead
       let img = boss ? spr : outlined(spr, groundAvg(d, gp)); const fl = e[5];
@@ -247,6 +248,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
         atk = [kind, at.w, ang, t];
       }
       if (e[7] && (now / 90 | 0) % 3 === 0) continue;                  // invulnerability flicker
+      ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(px - 5, py + 7, 10, 2);
       ctx.save(); ctx.translate(px, py - 1);
       if (face < 0) ctx.scale(-1, 1);
       if (e[5]) { ctx.globalAlpha = 0.45; ctx.rotate(Math.PI / 2); ctx.drawImage(spr, -(spr.width >> 1), -(spr.height >> 1) + 2); }
@@ -276,7 +278,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
     ctx.drawImage(s, -(s.width >> 1), -(s.height >> 1));
     ctx.restore();
   }
-  // enemy bullets: the cached bevelled cube
+  // enemy bullets: the cached cross with a hot centre in a white ring
   for (const b of c.b) if (vis(b[1], b[2])) {
     const col = BULLET_COL[b[3] || 0], px = sx(b[1]), py = sy(b[2]);
     const s = bulletSprite(col); ctx.drawImage(s, px - (s.width >> 1), py - (s.height >> 1));

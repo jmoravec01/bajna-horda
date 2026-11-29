@@ -1,5 +1,5 @@
 @font-face { font-family: Jersey; src: url(fonts/Jersey15.woff2) format('woff2'); font-weight: 400; font-display: swap; }
-:root { --bg: #1a1426; --panel: #2b2140; --edge: #0b0814; --text: #f3eefc; --dim: #a99cc4; --gold: #ffd23f; --blue: #4aa8e8; --red: #e04a4a; --green: #66e07a; --edge-light: #ffffff40; --edge-dark: #060410; }
+:root { --bg: #1a1426; --panel: #2b2140; --edge: #0b0814; --text: #f3eefc; --dim: #a99cc4; --gold: #ffd23f; --blue: #4aa8e8; --red: #e04a4a; --green: #66e07a; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: Jersey, 'Courier New', monospace; font-synthesis: none; font-size: 17px; overscroll-behavior: none; }
 body { overflow: hidden; }
@@ -77,7 +77,10 @@ input, select { font: inherit; font-size: 16px; color: var(--text); background: 
 .toast { top: 116px; left: 0; right: 0; text-align: center; font-size: 22px; color: var(--gold); text-shadow: 2px 2px 0 #000; opacity: 0; } .toast.show { animation: toast 2.4s ease-out; } @keyframes toast { 0% { opacity: 0; transform: scale(.7); } 12% { opacity: 1; transform: scale(1.1); } 80% { opacity: 1; } 100% { opacity: 0; } }
 .stick { position: absolute; left: 0; top: 0; width: 72px; height: 72px; border-radius: 50%; border: 3px solid #fff5; background: #fff1; display: none; pointer-events: none; } .stick.on { display: block; } .knob { position: absolute; left: 20px; top: 20px; width: 32px; height: 32px; border-radius: 50%; background: #fff8; }
 .sheet { position: absolute; inset: 0; background: #0009; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 18px; max-width: 500px; margin: 0 auto; } .sheet[hidden] { display: none; } .sheet h2 { text-align: center; color: var(--gold); font-size: 26px; } .sheet p { text-align: center; color: var(--dim); }
-.sheet.mp { inset: auto 0 0 0; background: #0b0814dd; padding: 8px 10px 14px; justify-content: flex-end; } .sheet.mp h2, .sheet.mp p { display: none; }
+/* level-up: a framed panel in the middle of the screen (like Survivor.io); in co-op the game runs on behind a lighter dim */
+.lvlup { align-items: center; }
+.lvpanel { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 360px; box-sizing: border-box; padding: 14px 12px 12px; background: var(--bg); box-shadow: 0 -3px 0 #000, 0 3px 0 #000, -3px 0 0 #000, 3px 0 0 #000, inset 0 0 0 2px #ffd23f66; }
+.lvlup.mp { background: #0004; pointer-events: none; } .lvlup.mp .lvpanel { pointer-events: auto; background: #1a1426ee; }
 .lvlup button.card { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 44px 1fr; gap: 2px 10px; background: var(--panel); padding: 10px; cursor: pointer; box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge); margin: 3px; }
 button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; height: 44px; background: #0006; } button.card .ct { display: flex; justify-content: space-between; align-items: center; font-size: 17px; } button.card .ct small { color: var(--gold); } button.card .cd { color: var(--dim); font-size: 13px; } button.card:active { background: #3d2f5c; }
 .pausebox { align-items: stretch; }
@@ -140,36 +143,6 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
   .duns:not(.row3) { display: grid; grid-template-columns: 1fr 1fr; } .tiles { grid-template-columns: repeat(4, 1fr); } .picker { grid-template-columns: repeat(6, 1fr); }
 }
 .linkbox { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 8px; font: inherit; text-align: center; background: var(--panel); color: inherit; border: 0; }
-
-/* ---------- voxel UI (body.voxel, added by main.js when STYLE === 'voxel') ---------- */
-/* Blocky frames (VOXEL-PLAN.md, UI): a hard 3px bottom+right shadow in a darker tone and a
-   1px light top+left edge, pressed state 2px down with the shadow gone. No rounded corners
-   over 2px, no blur. Classic rules above stay untouched for the classic style. */
-body.voxel .btn, body.voxel .icon-btn, body.voxel .card, body.voxel .tile, body.voxel .dun, body.voxel .slot, body.voxel .face, body.voxel .eq, body.voxel .irow, body.voxel .mem, body.voxel .atile, body.voxel .faces-join {
-  box-shadow: inset 1px 1px 0 var(--edge-light), 3px 3px 0 var(--edge-dark);
-}
-body.voxel .btn:active:not(:disabled), body.voxel .card.tap:active, body.voxel .lvlup button.card:active {
-  transform: translateY(2px); box-shadow: inset 1px 1px 0 var(--edge-light);
-}
-body.voxel .tile.sel, body.voxel .dun.sel { box-shadow: inset 1px 1px 0 var(--edge-light), 3px 3px 0 var(--edge-dark), 0 0 0 2px var(--gold); }
-body.voxel .dun.raid { box-shadow: inset 1px 1px 0 var(--edge-light), 3px 3px 0 var(--edge-dark), 0 0 0 2px #b020f0; }
-body.voxel input, body.voxel select { box-shadow: inset 1px 1px 0 var(--edge-light), 3px 3px 0 var(--edge-dark); }
-body.voxel .stick, body.voxel .knob { border-radius: 0; }
-
-/* HUD bars as segmented blocks of 4px */
-body.voxel .xpbar, body.voxel .bossbar, body.voxel .prog {
-  background: repeating-linear-gradient(90deg, #ffffff14 0 4px, #0000 4px 5px), #000a;
-}
-body.voxel .xpbar i { background: repeating-linear-gradient(90deg, #4fc3f7 0 4px, #0000 4px 5px); }
-body.voxel .prog i { background: repeating-linear-gradient(90deg, #7ee05a 0 4px, #0000 4px 5px); }
-body.voxel .bossbar i { background: repeating-linear-gradient(90deg, #c0392b 0 4px, #0000 4px 5px); }
-body.voxel .bossbar.shield i { background: repeating-linear-gradient(90deg, #3a8ac8 0 4px, #0000 4px 5px); }
-
-/* menu background: the voxel ground tile of the first dungeon, slowly scrolling */
-#menubg { position: fixed; inset: 0; display: none; background-repeat: repeat; }
-body.voxel #menubg { display: block; opacity: .45; animation: menubg 80s linear infinite; }
-@keyframes menubg { from { background-position: 0 0; } to { background-position: -128px -128px; } }
-body.voxel:has(.play) #menubg { display: none; }
 
 /* LANE B effects: the full-screen flash layer, the dimming when a boss lands, the boss banners */
 #fxflash { position: fixed; inset: 0; pointer-events: none; opacity: 0; }

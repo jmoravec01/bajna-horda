@@ -1,3 +1,5 @@
+> **Abandoned (29 Nov 2026): the game went back to the original pixel look. This plan is kept only as a design record; the voxel code, UI rules and tests are gone.**
+
 # Redesign "Voxel 2D"
 
 Goal: the game keeps its top-down 2D gameplay, sizes and hitboxes, but everything looks built from small lit cubes (like Crossy Road / Minecraft sprites seen from the front-top): chunky blocks, a light side and a dark side, visible thickness, soft contact shadows, bevelled blocky UI.

@@ -4,7 +4,7 @@ import { charStats, power, xpNeed, upgradeCost, unlocked, validName, armOf, armD
 import { t, nm, ds, setLang, getLang, detectLang, errText } from './i18n.js';
 import { store, profile, Net, OFFLINE } from './net.js';
 import { Run } from './game.js';
-import { heroSprite, armSprite, armGlow, ground } from './sprites.js';
+import { heroSprite, armSprite, armGlow } from './sprites.js';
 import { drawHeld } from './render.js';
 import { sfx, music, setMuted, isMuted } from './audio.js';
 
@@ -391,17 +391,8 @@ function onNet(m) {
 }
 
 // ---------- boot ----------
-// the voxel UI is scoped under body.voxel (set in index.html, rules in style.css)
-function menuBg() {
-  const el = document.getElementById('menubg'); if (!el) return;
-  const c = document.createElement('canvas'); c.width = c.height = 128;      // one voxel ground tile of the first dungeon
-  const x = c.getContext('2d');
-  x.fillStyle = ground(x, DUNGEONS.single[0]); x.fillRect(0, 0, 128, 128);
-  el.style.backgroundImage = `url(${c.toDataURL()})`;                        // CSS scrolls it (style.css @keyframes menubg)
-}
 async function boot() {
   store.load(); setLang(store.d.lang || detectLang()); setMuted(!!store.d.muted);
-  menuBg();
   try { if (await profile.load()) { return afterLogin(); } } catch { /* server down: fall through to the title screen */ }
   go('title');
 }

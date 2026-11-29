@@ -10,7 +10,6 @@ import { installCanvasStub, painted } from './canvas-stub.mjs';
 installCanvasStub();
 const { objSprite, armSprite } = await import('../public/js/sprites.js');
 const { WEAPONS, WEAPON_IDX, ARMS, ARM, ARM_TYPES } = await import('../shared/data.js');
-const quant = (hex) => '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) / 8) * 8)).map((v) => v.toString(16).padStart(2, '0')).join('');   // voxelize rounds every channel to a multiple of 8
 
 const MIN_PX = 8, MIN_ART = 5, MAX_ART = 12;
 const NEW = WEAPONS.filter((w) => WEAPON_IDX[w.id] >= 12);         // the six added in this card
@@ -23,7 +22,7 @@ const rows = [];
 for (const w of WEAPONS) {
   const wix = WEAPON_IDX[w.id], s = objSprite(wix);
   assert.ok(s, `objSprite(${wix}) is missing for weapon ${w.id}`);
-  const art = [s.lw, s.lh];                                        // logical art size, unaffected by the voxel padding
+  const art = [s.lw, s.lh];                                        // logical art size
   const n = painted(s);
   assert.ok(n >= MIN_PX, `${w.id} (wix ${wix}) paints only ${n} px`);
   if (wix >= 12) {                                                  // the new six are 5..12 px art
@@ -53,7 +52,7 @@ for (const type of Object.keys(ARM_TYPES)) {
   assert.ok(legend && painted(legend) >= ARM_MIN_PX, `${type}5 does not render`);
   if (NEW_ARM_TYPES.includes(type)) {                               // the new four also change shape per tier
     assert.equal(new Set(arts).size, 4, `${type}: the four tiers share one shape`);
-    const gem = quant('#ff5adf');   // the `j` letter of the tier 4 palettes, metal and wood alike
+    const gem = '#ff5adf';   // the `j` letter of the tier 4 palettes, metal and wood alike
     assert.ok(colourSet(armSprite(type + 4)).has(gem), `${type}4 has no gem (j)`);
     for (const t of [1, 2, 3]) assert.ok(!colourSet(armSprite(type + t)).has(gem), `${type}${t} carves the gem already`);
   }
