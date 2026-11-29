@@ -2,13 +2,14 @@
 import { DUNGEON, ARCH, CLASS, WEAPONS } from '../shared/data.js';
 import { SWEEP_ARC } from '../shared/sim.js';
 import { bossSprite } from './bosses.js';
-import { armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth } from './sprites.js';
+import { armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth, outlined } from './sprites.js';
 
 export class Scene {
   constructor(dun, meId, players) {
     this.dun = dun; this.meId = meId; this.players = players;     // players: [{id, name, cls}]
     this.cur = null; this.prev = null; this.pm = { e: new Map(), o: new Map(), p: new Map(), g: new Map() };
     this.tCur = 0; this.interval = 100; this.fx = []; this.atk = new Map(); this.cam = [0, 0];
+    this.hzFuse = new Map();                                    // hazard id -> the largest fuse seen (the telegraph f0)
   }
   push(snap, now) {
     if (this.cur) {
@@ -32,6 +33,16 @@ export class Scene {
 }
 
 const lerp = (a, b, t) => a + (b - a) * t;
+const dunAvg = new Map();     // dungeon id -> ground average, computed once per dungeon (the A4 outline metric)
+const groundAvg = (d, gp) => {
+  let a = dunAvg.get(d.id);
+  if (!a) {
+    const cv = gp.img, n = cv.width * cv.height * 255; let r = 0, g = 0, b = 0;
+    for (let i = 0; i < cv.ctx.buf.length; i += 4) { r += cv.ctx.buf[i]; g += cv.ctx.buf[i + 1]; b += cv.ctx.buf[i + 2]; }
+    dunAvg.set(d.id, a = [r / n, g / n, b / n]);
+  }
+  return a;
+};
 const tintCache = new Map();
 function tinted(c, col) {
   let m = tintCache.get(c); if (!m) tintCache.set(c, m = new Map());
@@ -208,7 +219,9 @@ export function render(ctx, W, H, sc, now, lastDir) {
       const k = boss ? r * 2.1 / spr.width : r / ARCH[arch].r, w = Math.round(spr.width * k), h = Math.round(spr.height * k);
       if (boss && e[1] === 5 + d.stages.length) { const cy = sy(y), rr = Math.round(r * 1.15); disc(ctx, sx(x), cy, rr, '#ff3030', 0.14 + 0.06 * Math.sin(now / 250)); ring(ctx, sx(x), cy, rr, '#ff6a4a', 0.8); }       // the last boss of a dungeon wears an aura
       const px = sx(x), py = sy(y);
-      let img = spr; const fl = e[5];
+      if (e[1] === 5) { const rr = (Math.max(w, h) >> 1) + 3, cy = py - (h >> 1); disc(ctx, px, cy, rr, '#ffd23f', 0.12); ring(ctx, px, cy, rr, '#ffd23f', 0.5 + 0.4 * Math.sin(now / 220)); }   // an elite wears a pulsing golden ring, under the sprite
+      // a low-contrast enemy gets the readability outline; bosses keep their red aura instead
+      let img = boss ? spr : outlined(spr, groundAvg(d, gp)); const fl = e[5];
       if (fl & 1) img = tinted(spr, '#ffffff'); else if (fl & 2) img = tinted(spr, '#9fe8ff'); else if ((fl & 4) && (now / 120 | 0) % 2) img = tinted(spr, '#ff8a30');
       ctx.save();
       ctx.translate(px, py - (boss ? 0 : h >> 1));          // a boss is drawn around its hit circle, the small ones stand on it
@@ -266,19 +279,26 @@ export function render(ctx, W, H, sc, now, lastDir) {
     const col = BULLET_COL[b[3] || 0], px = sx(b[1]), py = sy(b[2]);
     const s = bulletSprite(col); ctx.drawImage(s, px - (s.width >> 1), py - (s.height >> 1));
   }
-  // hazards (hz): aoe (kind 0) = red disc, outline, pulsing faster as fuse -> 0; zone (kind 1) = dim purple disc
+  // hazards (hz): aoe (kind 0) = red disc + white/red outline rings + a telegraph that fills the
+  // radius as the fuse runs out, pulsing faster as fuse -> 0; zone (kind 1) = dim purple disc
   for (const h of c.hz || []) if (vis(h[1], h[2])) {
     const px = sx(h[1]), py = sy(h[2]), r = Math.round(h[3]);
     if (h[5] === 0) { // aoe
       const fuse = h[4];
+      const seen = Math.max(fuse, sc.hzFuse.get(h[0]) || 0);    // the largest fuse seen for this hazard id
+      sc.hzFuse.set(h[0], seen);
       const pulse = Math.sin(now / 200 * (1 + Math.max(0, 2 - fuse) * 3)) * 0.5 + 0.5;
       const alpha = Math.min(1, 0.3 + (1.6 - Math.min(1.6, fuse)) * 0.5) * (0.7 + pulse * 0.3);
       disc(ctx, px, py, r, '#ff3030', alpha);
-      ring(ctx, px, py, r, '#ff6a4a', alpha);
+      ring(ctx, px, py, r + 1, '#ffffff', alpha);               // 2px outline: white outside, red inside
+      ring(ctx, px, py, r, '#ff3030', alpha);
+      if (seen > fuse) disc(ctx, px, py, Math.round(r * (1 - fuse / seen)), '#ff3030', 0.45);   // the telegraph
     } else { // zone
       disc(ctx, px, py, r, '#8a4a8a', 0.25);
+      ring(ctx, px, py, r, '#e0b0ff', 0.7);
     }
   }
+  for (const id of [...sc.hzFuse.keys()]) if (!c.hz.some((h) => h[0] === id)) sc.hzFuse.delete(id);
 
   // effects
   sc.fx = sc.fx.filter((f) => now - f.t < f.d);

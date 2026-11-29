@@ -12,10 +12,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { installCanvasStub } from '../tools/canvas-stub.mjs';
+import { contrast as wcag, groundAvg } from '../tools/contrast.mjs';
 const mk = installCanvasStub();
-const { ground, bulletSprite, PICK_COLS } = await import('../public/js/sprites.js');
+const { ground, bulletSprite, PICK_COLS, enemyFor, enemySprite, enemyRadius, outlined } = await import('../public/js/sprites.js');
 const { BULLET_COL, Scene, render } = await import('../public/js/render.js');
-const { DUNGEONS, DUNGEON } = await import('../shared/data.js');
+const { DUNGEONS, DUNGEON, ARCH } = await import('../shared/data.js');
 
 const ALL = [...DUNGEONS.single, ...DUNGEONS.multi];
 assert.equal(ALL.length, 10, 'ten dungeons');
@@ -48,6 +49,17 @@ for (const d of ALL) {
   });
 }
 
+// WCAG contrast (POLISH-PLAN.md A8): the white ring of the enemy bullet (A2) and the white outer
+// ring of the aoe hazard (A3) are the outline colours that must stay readable on every ground,
+// so the readability of what wants to kill the player no longer depends on hue alone.
+const WHITE = '#ffffff';
+for (const d of ALL) {
+  test(`${d.id}: bullet outline, hazard ring and gems keep WCAG contrast >= 3.0`, () => {
+    const a = groundAvg(d), r = wcag(WHITE, a);
+    assert.ok(r >= 3.0, `${WHITE} on the ${d.id} ground average ${hex(a)}: WCAG ratio ${r.toFixed(2)} < 3.0`);
+  });
+}
+
 // the tile structure the plan asks for: 128x128 (patterns repeat as before), fully painted, and
 // the 8x8 block bevel - a 1px light top/left edge, a 1px dark bottom/right edge, +-6 % variation
 for (const d of ALL) {
@@ -68,38 +80,93 @@ for (const d of ALL) {
   });
 }
 
-// ---------- the enemy bullets: the small bevelled voxel cube ----------
-test('the voxel bullet is a small bevelled cube with a lit top-left pixel', () => {
+// ---------- the enemy bullets: the small bevelled voxel cube with a white outline (A2) ----------
+test('the voxel bullet grows to 5x5 with a white outline ring and a white hot core', () => {
   const s = bulletSprite('#ff5a3a'), b = bulletSprite('#4aa8e8');
-  assert.equal(s.lw, 3); assert.equal(s.lh, 3);                     // still a 3x3 logical bullet
-  assert.equal(s.width, 7); assert.equal(s.height, 7);             // 3 + 2 voxel padding, no outline
+  assert.equal(s.lw, 5); assert.equal(s.lh, 5);                     // the 3x3 cube grew to a 5x5 sprite
+  assert.equal(s.width, 9); assert.equal(s.height, 9);             // +1 outline ring, +1 voxel padding, both sides
   assert.equal(bulletSprite('#ff5a3a'), s, 'the bullet cache hands back the same canvas');
   assert.notEqual(b, s, 'every bullet colour gets its own sprite');
   const px = (i, j) => { const o = (j * s.width + i) * 4; return [s.ctx.buf[o], s.ctx.buf[o + 1], s.ctx.buf[o + 2]]; };
-  assert.deepEqual(px(2, 2), [255, 112, 72], 'top-left pixel: lit, the base colour lightened 28 % and quantised');
-  assert.deepEqual(px(3, 3), [255, 88, 56], 'centre keeps the base colour, quantised to 8');
-  assert.deepEqual(px(4, 4), [176, 64, 40], 'bottom-right pixel: shaded 30 % and quantised');
-  assert.ok(lum(px(2, 2)) > lum(px(3, 3)) && lum(px(3, 3)) > lum(px(4, 4)), 'the bevel runs top-left to bottom-right');
+  const alpha = (i, j) => s.ctx.buf[(j * s.width + i) * 4 + 3];
+  assert.deepEqual(px(3, 3), [255, 112, 72], 'top-left pixel: lit, the base colour lightened 28 % and quantised');
+  assert.deepEqual(px(4, 4), [255, 255, 255], 'the centre keeps the white hot core');
+  assert.deepEqual(px(5, 5), [176, 64, 40], 'bottom-right pixel: shaded 30 % and quantised');
+  assert.ok(lum(px(3, 3)) > lum(px(5, 5)), 'the bevel runs top-left to bottom-right');
+  assert.deepEqual([px(4, 2), px(2, 4), px(7, 5), px(5, 7)], [[255, 255, 255], [255, 255, 255], [255, 255, 255], [255, 255, 255]], 'the 1px outline ring is white on all four sides');
+  assert.ok(!alpha(2, 2) && !alpha(6, 2) && !alpha(3, 7) && !alpha(7, 3), 'the outline corners are cut');
 });
 
 // ---------- the enemy bullets as drawn by render() ----------
-test('render() draws the enemy bullet as the voxel cube, one per BULLET_COL', () => {
+test('render() draws the enemy bullet with its white core on the bullet position', () => {
   const W = 200, H = 120, HX = 100, HY = 60;
   const snap = (b) => ({ k: 1, T: 1, p: [[1, HX, HY, 100, 100, 0, 1, 0, 0]], e: [], o: [], b, g: [], v: [], hz: [],
     me: { xp: 0, need: 10, level: 1, coins: 0, kills: 0, spd: 50, pend: 0, ch: null, w: [], ps: {}, dead: 0, boss: 0 } });
-  const draw = (col) => {
+  const draw = (bi) => {
     const cv = mk(W, H), ctx = cv.getContext('2d');
     const sc = new Scene(DUNGEON['s1'], 1, [{ id: 1, name: 'Tester', cls: 'bohatyr', arm: 'sword2', plus: 0 }]);
-    sc.push(snap([[1, HX, HY, col]]), 0);
+    sc.push(snap([[1, HX, HY, bi]]), 0);
     render(ctx, W, H, sc, 70, 0);
-    const o = (HY * W + HX) * 4;
-    return [...cv.ctx.buf.slice(o, o + 3)];
+    const at = (x, y) => { const o = (y * W + x) * 4; return [...cv.ctx.buf.slice(o, o + 3)]; };
+    return [at(HX, HY), at(HX - 1, HY - 1), at(HX + 1, HY + 1)];
   };
+  const mul = (v, f) => Math.max(0, Math.min(255, Math.round(v * f)));   // the same shading as voxelize()
   const quant = (v) => Math.min(255, Math.round(v / 8) * 8);
   for (const [i, col] of BULLET_COL.entries()) {
-    const b = hex01(col).map((v) => Math.round(v * 255));
-    assert.deepEqual(draw(i), b.map(quant), `bullet colour ${col} is drawn at the bullet position in voxel`);
+    const [core, lit, shaded] = draw(i);
+    const rgb = hex01(col).map((v) => Math.round(v * 255));
+    assert.deepEqual(core, [255, 255, 255], `bullet ${col} is drawn with its white hot core on the bullet position`);
+    assert.deepEqual(lit, rgb.map((v) => quant(mul(v, 1.28))), `bullet ${col} keeps its lit cube pixel next to the core`);
+    assert.deepEqual(shaded, rgb.map((v) => quant(mul(v, 0.7))), `bullet ${col} keeps its shaded cube pixel`);
   }
+});
+
+// ---------- enemy readability outlines (POLISH-PLAN.md A4) ----------
+// Measured on the stub canvas with the same groundAvg() the WCAG tests use: the s1 slime sprite
+// averages rgb 56,103,46, ratio 1.18 vs the Meadow ground, so it gets the outline. The s2 ogre
+// averages rgb 69,60,79, ratio 1.16 vs the Crypt ground - even closer to its ground than the
+// slime, so the plan's "ogre on s2 does not" does not hold under the plan's own metric and the
+// ogre is outlined too; the no-outline branch is proven with the s2 skeleton (ratio 2.07).
+test('a low-contrast enemy sprite gets a 1px outline: the slime on Meadow yes, the skeleton on the Crypt no', () => {
+  const d1 = DUNGEON['s1'], d2 = DUNGEON['s2'];
+  const spr = (d, t) => enemySprite(...enemyFor(d, t))[0];
+  const slime = spr(d1, 0), skel = spr(d2, 0), ogre = spr(d2, 4);
+  const o = outlined(slime, groundAvg(d1));
+  assert.notEqual(o, slime, 'the slime averages 1.18 vs the Meadow ground and is outlined');
+  assert.equal(o.width, slime.width + 2, 'the outlined copy is padded by 1px on every side');
+  assert.equal(o.lw, slime.lw, 'the logical art size is unchanged');
+  assert.equal(enemySprite(...enemyFor(d1, 0))[0], slime, 'the cached sprite itself is not touched');
+  // every pixel the outline added is white, and it never repaints the sprite itself
+  const added = (out, src) => { let n = 0; for (let j = 0; j < out.height; j++) for (let i = 0; i < out.width; i++) { const oo = (j * out.width + i) * 4; if (!out.ctx.buf[oo + 3]) continue; const so = ((j - 1) * src.width + i - 1) * 4; if (i > 0 && j > 0 && i < out.width - 1 && j < out.height - 1 && src.ctx.buf[so + 3]) continue; if (out.ctx.buf[oo] !== 255 || out.ctx.buf[oo + 1] !== 255 || out.ctx.buf[oo + 2] !== 255) return -1; n++; } return n; };
+  assert.ok(added(o, slime) > 30, 'the outline adds a white 1px ring around the slime silhouette');
+  assert.equal(outlined(slime, groundAvg(d1)), o, 'the outline is computed once per (sprite, ground)');
+  assert.equal(outlined(skel, groundAvg(d2)), skel, 'the skeleton averages 2.07 vs the Crypt ground and keeps its sprite');
+  assert.notEqual(outlined(ogre, groundAvg(d2)), ogre, 'the ogre averages 1.16 vs the Crypt ground and is outlined too');
+  assert.equal(outlined(slime, groundAvg(DUNGEON['m3'])), slime, 'the same slime is readable on Glacier (2.51) and keeps its sprite there');
+});
+
+// ---------- the elite ring (POLISH-PLAN.md A6) ----------
+test('render() draws an elite (type 5) with a pulsing golden ring and a dim disc, under the sprite', () => {
+  const d = DUNGEON['s1'];
+  const [arch, pal] = enemyFor(d, 5), spr = enemySprite(arch, pal)[0], r = enemyRadius(d, 5);
+  const k = r / ARCH[arch].r, w = Math.round(spr.width * k), h = Math.round(spr.height * k), rr = (Math.max(w, h) >> 1) + 3;
+  const W = 400, H = 240, EX = 140, EY = 120, cx = EX + 100, cy = EY - (h >> 1);   // the camera follows the player at (100,120)
+  const snap = (e) => ({ k: 1, T: 1, p: [[1, 100, 120, 100, 100, 0, 1, 0, 0]], e, o: [], b: [], g: [], v: [], hz: [],
+    me: { xp: 0, need: 10, level: 1, coins: 0, kills: 0, spd: 50, pend: 0, ch: null, w: [], ps: {}, dead: 0, boss: 0 } });
+  const draw = (now) => {
+    const cv = mk(W, H), ctx = cv.getContext('2d');
+    const sc = new Scene(d, 1, [{ id: 1, name: 'Tester', cls: 'bohatyr', arm: 'sword2', plus: 0 }]);
+    sc.push(snap([[1, 5, EX, EY, 100, 0]]), 0);
+    render(ctx, W, H, sc, now, 0);
+    const at = (x, y) => { const o = (y * W + x) * 4; return [...cv.ctx.buf.slice(o, o + 4)]; };
+    return { ring: at(cx + rr, cy), disc: at(cx + rr - 3, cy), outside: at(cx + rr + 3, cy) };
+  };
+  const a0 = draw(0), a1 = draw(346);   // sin(now/220) = 0 at now 0 and ~1 at now 346
+  const gold = (px) => px[0] > px[1] && px[1] > px[2] && px[2] >= 0;
+  assert.ok(gold(a0.ring) && a0.ring[3] > 100 && a0.ring[3] < 200, `the ring at sin=0 is gold at about half alpha, got ${a0.ring}`);
+  assert.ok(gold(a1.ring) && a1.ring[0] > a0.ring[0] && a1.ring[3] > a0.ring[3], `the ring pulses brighter with sin, got ${a1.ring} vs ${a0.ring}`);
+  assert.ok(a0.disc[3] > 0 && a0.disc[3] < 60 && gold(a0.disc), `the disc under the ring is gold at alpha 0.12, got ${a0.disc}`);
+  assert.deepEqual(a0.outside, [0, 0, 0, 0], 'nothing is painted outside the ring radius');
 });
 
 // ---------- review dump: one 32x32 corner of every ground tile ----------
