@@ -5,11 +5,11 @@ import { readFileSync } from 'fs';
 import { writeFileSync } from 'fs';
 
 // Read the bosses.js file and extract ART by evaluating in a function scope
-const bossesCode = readFileSync('/home/hermes/bajna-dev/public/js/bosses.js', 'utf8');
+const bossesCode = readFileSync(new URL('../public/js/bosses.js', import.meta.url), 'utf8');
 
 // Strip imports, exports, and helper declarations - keep only the ART object and its functions
 const codeWithoutImport = bossesCode
-  .replace("import { make } from './sprites.js';\n", '')
+  .replace(/^import .*sprites\.js.*\n/m, '')
   .replace('export const BOSS_DESIGNS = Object.keys(ART);\n', '')
   .replace('export function bossSprite(id) {', 'function bossSprite(id) {')
   .replace("const K = '#111', W = '#fff';\n", '')

@@ -5,7 +5,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installCanvasStub, painted } from '../tools/canvas-stub.mjs';
 const mk = installCanvasStub();
-const { objSprite, armSprite } = await import('../public/js/sprites.js');
+const { objSprite, armSprite, STYLE } = await import('../public/js/sprites.js');
+// voxelize rounds every channel to a multiple of 8, so exact-palette checks quantise the expectation
+const quant = (hex) => '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) / 8) * 8)).map((v) => v.toString(16).padStart(2, '0')).join('');
 const { Scene, render } = await import('../public/js/render.js');
 const { WEAPONS, WEAPON_IDX, DUNGEON, ARMS, ARM_TYPES } = await import('../shared/data.js');
 const { SWEEP_ARC } = await import('../shared/sim.js');
@@ -43,7 +45,7 @@ test('all 18 in-run weapons have an icon that paints pixels', () => {
 test('the six new icons are 5..12 px art and are cached', () => {
   for (const w of WEAPONS.filter((x) => WEAPON_IDX[x.id] >= 12)) {
     const s = objSprite(WEAPON_IDX[w.id]);
-    assert.ok(s.width - 2 >= 5 && s.width - 2 <= 12 && s.height - 2 >= 5 && s.height - 2 <= 12, `${w.id} is ${s.width - 2}x${s.height - 2} px art`);
+    assert.ok(s.lw >= 5 && s.lw <= 12 && s.lh >= 5 && s.lh <= 12, `${w.id} is ${s.lw}x${s.lh} px art`);
     assert.equal(objSprite(WEAPON_IDX[w.id]), s, 'the icon cache must hand back the same canvas');
   }
 });
@@ -107,7 +109,7 @@ test('every held weapon of the armory has a sprite that paints', () => {
     assert.ok(s, `armSprite(${w.id}) is missing`);
     assert.ok(painted(s) > 12, `${w.id} (${w.cs}) paints only ${painted(s)} px`);
     assert.ok(s.px > 0 && s.py > 0 && s.py <= s.height, `${w.id} has no grip point in the art`);
-    assert.ok(s.width <= 16 && s.height <= 16, `${w.id} does not fit the 16x16 armory tile`);
+    assert.ok(s.lw <= 16 && s.lh <= 16, `${w.id} does not fit the 16x16 armory tile`);
     for (const l of ['cs', 'en']) { setLang(l); assert.ok(!t('type_' + w.type).startsWith('type_'), `${w.type} has no ${l} type label`); }
     setLang('cs');
   }
@@ -131,7 +133,7 @@ test('the four new held weapon types grow with the tier: plain, better material,
     assert.equal(pivots.size, 1, `${type}: every tier is gripped at the same point`);
     const arts = [1, 2, 3, 4].map((t) => art(armSprite(type + t)));
     assert.equal(new Set(arts).size, 4, `${type}: the four tiers must not share one shape`);
-    const gem = '#ff5adf';                                       // the `j` letter of the tier 4 palettes, metal and wood alike
+    const gem = STYLE === 'voxel' ? quant('#ff5adf') : '#ff5adf';   // the `j` letter of the tier 4 palettes, metal and wood alike
     assert.ok(colourSet(armSprite(type + 4)).has(gem), `${type}4 has no gem`);
     for (const t of [1, 2, 3]) assert.ok(!colourSet(armSprite(type + t)).has(gem), `${type}${t} carves the gem already`);
     assert.ok(painted(armSprite(type + 4)) > 16, `${type}4 is too small`);

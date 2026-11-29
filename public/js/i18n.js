@@ -34,6 +34,7 @@ const D = {
     help_team: 'Tým (multiplayer)', help_team_d: 'Boss je chráněný štítem, dokud tým nedrží svatyně (vlajky). Stůjte u nich společně, šipky na okraji ukazují směr. Z truhly na konci dostane vzácnou zbraň ten, kdo ji otevře první.',
     help_go: 'Rozumím, jdeme na to', join_ph: 'Odkaz nebo kód místnosti', join_go: 'Připojit', join_bad: 'Neplatný odkaz nebo kód.', join_faces: 'Mám kód: tři hrdinové', hint_move_kb: 'WASD nebo šipky = pohyb. Zbraně střílí samy. Esc = pauza.',
     sound: 'Zvuk', lang: 'EN', zones: '', hint_move: 'Tahej prstem pro pohyb. Zbraně střílí samy.',
+    settings: 'Nastavení', look: 'Vzhled', look_d: 'Krychlový styl hry. Po změně se hra načte znova.', style_voxel: 'Voxel', style_classic: 'Klasický',
   },
   en: {
     sub: 'A pixel horde in your pocket', login: 'Log in', register: 'Register', guest: 'Play as guest', nick: 'Nickname', pass: 'Password (6+ chars)', logout: 'Log out',
@@ -69,6 +70,7 @@ const D = {
     help_team: 'Team (multiplayer)', help_team_d: 'The boss is shielded until the team holds the shrines (flags). Stand at them together, edge arrows point the way. The rare weapon in the end chest goes to whoever opens it first.',
     help_go: 'Got it, let us go', join_ph: 'Room link or code', join_go: 'Join', join_bad: 'Invalid link or code.', join_faces: 'I have a code: three heroes', hint_move_kb: 'WASD or arrows to move. Weapons fire on their own. Esc = pause.',
     sound: 'Sound', lang: 'CS', zones: '', hint_move: 'Drag to move. Weapons fire on their own.',
+    settings: 'Settings', look: 'Look', look_d: 'The blocky look of the game. Changing it reloads the game.', style_voxel: 'Voxel', style_classic: 'Classic',
   },
 };
 let lang = 'cs';
