@@ -15,9 +15,24 @@ function outline(c, col = OUT) {
   x.putImageData(im, 0, 0);
   return c;
 }
+// "Pixel+": the flat sprite gets a lit rim (top/left, +25 %) and a shaded rim (bottom/right, -25 %),
+// worked out from the sprite's own silhouette before the outline is added. Same size, same pixels.
+function bevel(c) {
+  const x = c.getContext('2d'), w = c.width, h = c.height, im = x.getImageData(0, 0, w, h), d = im.data, src = new Uint8ClampedArray(d);
+  const a = (i, j) => (i < 0 || j < 0 || i >= w || j >= h ? 0 : src[(j * w + i) * 4 + 3]);
+  const mul = (o, f) => { for (let k = 0; k < 3; k++) d[o + k] = Math.min(255, Math.round(src[o + k] * f)); };
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const o = (j * w + i) * 4;
+    if (!src[o + 3]) continue;
+    if (!a(i, j - 1) || !a(i - 1, j)) mul(o, 1.25);
+    else if (!a(i, j + 1) || !a(i + 1, j)) mul(o, 0.75);
+  }
+  x.putImageData(im, 0, 0);
+}
 export function make(w, h, fn, noOutline) {
   const c = mk(w + 2, h + 2), x = c.getContext('2d');
   x.translate(1, 1); fn(x, w, h);
+  if (!noOutline) bevel(c);
   const r = noOutline ? c : outline(c);
   r.lw = w; r.lh = h;                               // logical art size, without the outline pad
   return r;

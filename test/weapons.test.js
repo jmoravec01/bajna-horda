@@ -125,6 +125,10 @@ test('the four tiers of a type look different (own pixel colours per tier)', () 
   }
 });
 
+// the sprite rim is lit (x1.25) or shaded (x0.75), so a gem pixel shows up in any of the three tones
+const tone = (hex, f) => '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * f)).toString(16).padStart(2, '0')).join('');
+const gemTones = ['#ff5adf', tone('#ff5adf', 1.25), tone('#ff5adf', 0.75)];
+
 test('the four new held weapon types grow with the tier: plain, better material, decorated, gem', () => {
   for (const type of NEW_ARM_TYPES) {
     const pivots = new Set([1, 2, 3, 4].map((t) => armSprite(type + t).px + ':' + armSprite(type + t).py));
@@ -132,8 +136,9 @@ test('the four new held weapon types grow with the tier: plain, better material,
     const arts = [1, 2, 3, 4].map((t) => art(armSprite(type + t)));
     assert.equal(new Set(arts).size, 4, `${type}: the four tiers must not share one shape`);
     const gem = '#ff5adf';   // the `j` letter of the tier 4 palettes, metal and wood alike
-    assert.ok(colourSet(armSprite(type + 4)).has(gem), `${type}4 has no gem`);
-    for (const t of [1, 2, 3]) assert.ok(!colourSet(armSprite(type + t)).has(gem), `${type}${t} carves the gem already`);
+    const hasGem = (spr) => gemTones.some((g) => colourSet(spr).has(g));
+    assert.ok(hasGem(armSprite(type + 4)), `${type}4 has no gem`);
+    for (const t of [1, 2, 3]) assert.ok(!hasGem(armSprite(type + t)), `${type}${t} carves the gem already`);
     assert.ok(painted(armSprite(type + 4)) > 16, `${type}4 is too small`);
   }
 });
