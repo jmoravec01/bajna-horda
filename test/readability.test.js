@@ -159,7 +159,7 @@ test('the review dump: one 32x32 corner of each of the 10 ground tiles', () => {
     out.push(`=== ${d.id} ${d.cs} / ${d.en} (deco: ${d.deco}) - corner ${bo[0]},${bo[1]} - avg ${hex(a)} - worst contrast ${worstCol} ${worst.toFixed(3)} (>= 0.25) ===`,
       best.pic, best.legend, '');
   }
-  mkdirSync('/home/hermes/bajna-test/results', { recursive: true });
-  writeFileSync('/home/hermes/bajna-test/results/ground-ascii.txt', out.join('\n') + '\n');
+  const dir = process.env.HORDE_DUMP_DIR;   // dump only on request, the suite must not write outside the repo
+  if (dir) { mkdirSync(dir, { recursive: true }); writeFileSync(`${dir}/ground-ascii.txt`, out.join('\n') + '\n'); }
   assert.ok(true);
 });
