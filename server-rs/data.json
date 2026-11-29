@@ -702,7 +702,7 @@
   {
    "id": "s4",
    "mode": "single",
-   "diff": 2.1,
+   "diff": 2.8,
    "xp": 2.2,
    "secs": 300,
    "shrines": 0,
@@ -741,7 +741,7 @@
    "elite": "ogre",
    "boss": {
     "arch": "ogre",
-    "hp": 4000,
+    "hp": 5400,
     "scale": 2.8,
     "moves": [
      [
@@ -786,13 +786,13 @@
   {
    "id": "s5",
    "mode": "single",
-   "diff": 2.6,
+   "diff": 4.1,
    "xp": 2.7,
    "secs": 300,
    "shrines": 0,
    "pace": 1.1,
    "spawn": 1.25,
-   "hit": 1.5,
+   "hit": 1.98,
    "raid": false,
    "stages": "single",
    "roster": [
@@ -825,7 +825,7 @@
    "elite": "ogre",
    "boss": {
     "arch": "ogre",
-    "hp": 5200,
+    "hp": 7000,
     "scale": 3,
     "moves": [
      [
@@ -1143,13 +1143,13 @@
   {
    "id": "m4",
    "mode": "multi",
-   "diff": 2.3,
+   "diff": 3.35,
    "xp": 2.4,
    "secs": 600,
    "shrines": 3,
    "pace": 0.9,
-   "spawn": 1.2,
-   "hit": 1.5,
+   "spawn": 1.5,
+   "hit": 2.5,
    "raid": false,
    "stages": "team",
    "roster": [
@@ -1182,7 +1182,7 @@
    "elite": "ogre",
    "boss": {
     "arch": "ogre",
-    "hp": 6200,
+    "hp": 30000,
     "scale": 3.2,
     "moves": [
      [
