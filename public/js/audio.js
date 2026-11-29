@@ -46,6 +46,18 @@ const SFX = {
   hurt: () => { tone(160, 0.18, 'sawtooth', 0.2, -100); noise(0.1, 0.12, 300); },
   die: () => tone(300, 0.6, 'sawtooth', 0.22, -250),
   boss: () => { tone(90, 0.8, 'sawtooth', 0.3, -30); tone(70, 0.9, 'square', 0.2, -20, 0.1); },
+  // the boss lands: brown noise (a random walk, deeper than white) through a 70 Hz lowpass, 0 -> 0.5 -> 0 over 1.6 s
+  quake: () => {
+    const c = ctx; if (!c || c.state !== 'running') return;
+    const dur = 1.6, n = Math.floor(c.sampleRate * dur), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < n; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t0 = c.currentTime;
+    s.buffer = b; f.type = 'lowpass'; f.frequency.value = 70;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(0.5, t0 + dur * 0.3); g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+    s.connect(f); f.connect(g); g.connect(master); s.start(t0); s.stop(t0 + dur + 0.05);
+  },
+  bossdie: () => { tone(440, 0.9, 'square', 0.25, -385); noise(0.25, 0.18, 400); },   // the square glides down to 55 Hz, then the debris
   boom: () => { noise(0.3, 0.2, 80); tone(120, 0.25, 'sawtooth', 0.15, -80); },
   zap: () => { noise(0.1, 0.12, 2000); tone(1500, 0.08, 'square', 0.08, -900); },
   pulse: () => tone(200, 0.12, 'sine', 0.2, 200),
