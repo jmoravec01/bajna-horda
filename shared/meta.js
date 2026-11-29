@@ -2,7 +2,7 @@
 import { CLASS, DUNGEON, DUNGEONS, MAX_CHARS, MAX_LEVEL, MAX_EQUIP, SLOTS, ARM, starterOf, MAX_PLUS } from './data.js';
 
 export const newChar = (id, name, cls) => ({ id, name, cls, level: 1, xp: 0, equip: { armor: 1, ring: 1, boots: 1 }, arms: { [starterOf(cls)]: 0 }, held: starterOf(cls) });
-export const newProfile = () => ({ coins: 0, chars: [], progress: { single: 1, multi: 1 } });
+export const newProfile = () => ({ coins: 0, chars: [], progress: { single: 1, multi: 1 }, best: {} });
 
 export const validName = (s) => typeof s === 'string' && /^[\p{L}\p{N} _.-]{2,16}$/u.test(s.trim());
 export const xpNeed = (level) => Math.round(60 + 30 * Math.pow(level - 1, 1.25));
@@ -100,6 +100,8 @@ export function applyRun(profile, charId, r) {
   if (r.cleared) {
     const i = DUNGEONS[d.mode].indexOf(d);
     if (i + 1 >= profile.progress[d.mode] && i + 1 < DUNGEONS[d.mode].length) profile.progress[d.mode] = i + 2;
+    const t = Math.floor(r.timeSec);
+    if (t > 0) { profile.best = profile.best || {}; if (!(profile.best[d.id] <= t)) profile.best[d.id] = t; }   // older guest saves have no best
   }
   return rew;
 }

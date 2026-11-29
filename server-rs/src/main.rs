@@ -85,7 +85,7 @@ impl App {
     fn profile_json(p: &Profile) -> Value {
         let chars: Vec<Value> = p.chars.iter().map(|c| json!({"id": c.id, "name": c.name, "cls": c.cls, "level": c.level, "xp": c.xp,
             "equip": {"armor": c.equip.armor, "ring": c.equip.ring, "boots": c.equip.boots}, "arms": c.arms, "held": c.held})).collect();
-        json!({"coins": p.coins, "chars": chars, "progress": {"single": p.single, "multi": p.multi}, "bag": p.bag})
+        json!({"coins": p.coins, "chars": chars, "progress": {"single": p.single, "multi": p.multi}, "bag": p.bag, "best": p.best})
     }
     fn profile(&self, uid: i64) -> Result<Profile, ApiErr> { self.db.load_profile(uid).ok_or(ApiErr(500, "server")) }
     fn session(&self, id: i64) -> ApiResult {

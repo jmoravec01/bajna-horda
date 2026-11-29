@@ -49,11 +49,12 @@ const withHelp = (fn) => { if (store.d.seenHelp) return fn(); store.d.seenHelp =
 const leaveOk = () => !(S.chest && !S.chest.taken && !profile.isGuest) || confirm(t('chest_leave'));
 const lastDun = () => { const d = DUNGEONS.single.find((x) => x.id === store.d.lastDun); return d && unlocked(profile.p, d) ? d : DUNGEONS.single[0]; };
 // a dungeon card: length, bosses, how hard it is for this hero, and the rare weapon its chest can hold
+const mmss = (n) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
 function dunCard(d, open, pw, lockText) {
   const m = Math.floor(d.secs / 60), s = String(d.secs % 60).padStart(2, '0'), r = pw / REC[d.id];
   const lv = r >= 1.15 ? 'easy' : r >= 0.85 ? 'even' : r >= 0.6 ? 'hard' : 'deadly', lg = ARM[LEGEND_OF[d.id]];
   return `<button class="dun ${open ? '' : 'lock'} ${d.raid ? 'raid' : ''}" data-d="${d.id}" ${open ? '' : 'disabled'}><b>${esc(nm(d))}${d.raid ? ` · ${t('raid')}` : ''}</b>${open
-    ? `<small>⏱ ${m}:${s} · ☠ ${d.stages.length} ${t('bosses')} · ${t('recommended')}: ${REC[d.id]}</small><span class="dl"><i class="badge ${lv}">${t('diff_' + lv)}</i>${lg ? `${armCv(lg.id, 0, 2)}<small>${esc(nm(lg))}</small>` : ''}</span>`
+    ? `<small>⏱ ${m}:${s}${profile.p.best?.[d.id] ? ` · 🏆 ${mmss(profile.p.best[d.id])}` : ''} · ☠ ${d.stages.length} ${t('bosses')} · ${t('recommended')}: ${REC[d.id]}</small><span class="dl"><i class="badge ${lv}">${t('diff_' + lv)}</i>${lg ? `${armCv(lg.id, 0, 2)}<small>${esc(nm(lg))}</small>` : ''}</span>`
     : `<small>${lockText}</small>`}<span class="bg bg-${d.deco}"></span></button>`;
 }
 const topbar = (back) => `<div class="top">${back ? `<button class="icon-btn" data-go="${back}">‹</button>` : '<span></span>'}<span class="who">${profile.user ? esc(profile.user) : (OFFLINE || !profile.user ? 'Host' : '')}</span><span class="coins">${profile.p ? Math.floor(profile.p.coins) : 0} ◆</span><button class="icon-btn" data-go="help">?</button><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>`;
@@ -275,7 +276,7 @@ const SCREENS = {
     S.args = [res];
     const rw = res.reward || {}, di = DUNGEONS.single.findIndex((d) => d.id === res.dun), nx = res.cleared && di >= 0 ? DUNGEONS.single[di + 1] : null, nxt = nx && unlocked(profile.p, nx) ? nx : null;   // 'next dungeon' only once it is open
     view(`<div class="screen result"><h1 class="${res.cleared ? 'win' : 'lose'}">${res.cleared ? t('win') : t('lose')}</h1>
-      <div class="card stats"><div><span>${t('time')}</span><b>${Math.floor(res.time / 60)}:${String(Math.floor(res.time % 60)).padStart(2, '0')}</b></div><div><span>${t('kills')}</span><b>${res.kills ?? 0}</b></div>
+      <div class="card stats"><div><span>${t('time')}</span><b>${mmss(res.time)}</b></div>${res.cleared && profile.p.best?.[res.dun] ? `<div><span>${t('best')}</span><b>${res.time <= profile.p.best[res.dun] ? '🏆 ' : ''}${mmss(profile.p.best[res.dun])}</b></div>` : ''}<div><span>${t('kills')}</span><b>${res.kills ?? 0}</b></div>
       <div><span>${t('coins')}</span><b>+${rw.coins ?? 0} ◆</b></div><div><span>${t('xp')}</span><b>+${rw.xp ?? 0}</b></div>
       ${res.drops?.length ? `<div class="loot"><span>${t('boss_drops')}</span>${res.drops.map((id) => wTile(id)).join('')}</div>` : ''}${res.carry > 1.05 ? `<div><span>${t('carry')}</span><b>×${res.carry.toFixed(1)}</b></div>` : ''}${res.levelUp > 0 ? `<div class="up"><span>${t('lvlup')}</span><b>${res.level}</b></div>` : ''}</div>
       ${res.chest ? chestBox() : ''}${res.multi ? `<button class="btn big" data-act="back">${t('back')}</button>` : `<button class="btn big" data-act="again">${t('again')}</button>${nxt ? `<button class="btn alt" data-act="next">${t('next_dun')}: ${esc(nm(nxt))}</button>` : ''}<button class="btn ghost" data-act="back">${t('menu')}</button>`}</div>`, (root) => wire(root, (e) => {

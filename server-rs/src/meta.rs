@@ -41,6 +41,7 @@ pub struct Profile {
     pub single: usize,
     pub multi: usize,
     pub bag: Vec<String>,          // spare weapons (boss drops, chest loot), sold or handed to a character
+    pub best: BTreeMap<String, i64>,   // fastest clear per dungeon id, in seconds
 }
 impl Profile {
     pub fn progress(&self, mode: &str) -> usize { if mode == "single" { self.single } else { self.multi } }
@@ -52,7 +53,7 @@ pub fn new_char(id: i64, name: &str, cls: &str) -> Char {
         arms: BTreeMap::from([(starter_of(cls), 0)]), held: starter_of(cls) }
 }
 pub fn new_profile() -> Profile {
-    Profile { coins: 0, chars: vec![], single: 1, multi: 1, bag: vec![] }
+    Profile { coins: 0, chars: vec![], single: 1, multi: 1, bag: vec![], best: BTreeMap::new() }
 }
 
 pub fn valid_name(s: &str) -> bool {
@@ -234,6 +235,8 @@ pub fn apply_run(p: &mut Profile, char_id: i64, r: &RunResult) -> Option<Reward>
         let i = dungeon_index(d);
         let cur = p.progress(&d.mode);
         if i + 1 >= cur && i + 1 < mode_len(&d.mode) { p.set_progress(&d.mode, i + 2); }
+        let t = r.time_sec as i64;
+        if t > 0 { let b = p.best.entry(d.id.clone()).or_insert(i64::MAX); if t < *b { *b = t; } }
     }
     Some(rew)
 }
@@ -262,6 +265,18 @@ mod tests {
     use super::*;
 
     fn profile() -> Profile { let mut p = new_profile(); create_char(&mut p, "Kuba", "perun", 1); p }
+
+    #[test]
+    fn keeps_the_fastest_clear_per_dungeon() {
+        let mut p = profile();
+        let run = |time_sec: f64, cleared: bool| RunResult { dungeon_id: "s1", kills: 10.0, coins_picked: 0.0, time_sec, cleared, reward_mul: 1.0 };
+        apply_run(&mut p, 1, &run(250.0, true));
+        apply_run(&mut p, 1, &run(280.0, true));
+        apply_run(&mut p, 1, &run(100.0, false));
+        assert_eq!(p.best.get("s1"), Some(&250));
+        apply_run(&mut p, 1, &run(240.5, true));
+        assert_eq!(p.best.get("s1"), Some(&240));
+    }
 
     #[test]
     fn drops_chest_and_merchant() {
