@@ -12,6 +12,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { installCanvasStub } from '../tools/canvas-stub.mjs';
+import { contrast as wcag, groundAvg } from '../tools/contrast.mjs';
 const mk = installCanvasStub();
 const { ground, bulletSprite, PICK_COLS } = await import('../public/js/sprites.js');
 const { BULLET_COL, Scene, render } = await import('../public/js/render.js');
@@ -48,6 +49,17 @@ for (const d of ALL) {
   });
 }
 
+// WCAG contrast (POLISH-PLAN.md A8): the white ring of the enemy bullet (A2) and the white outer
+// ring of the aoe hazard (A3) are the outline colours that must stay readable on every ground,
+// so the readability of what wants to kill the player no longer depends on hue alone.
+const WHITE = '#ffffff';
+for (const d of ALL) {
+  test(`${d.id}: bullet outline, hazard ring and gems keep WCAG contrast >= 3.0`, () => {
+    const a = groundAvg(d), r = wcag(WHITE, a);
+    assert.ok(r >= 3.0, `${WHITE} on the ${d.id} ground average ${hex(a)}: WCAG ratio ${r.toFixed(2)} < 3.0`);
+  });
+}
+
 // the tile structure the plan asks for: 128x128 (patterns repeat as before), fully painted, and
 // the 8x8 block bevel - a 1px light top/left edge, a 1px dark bottom/right edge, +-6 % variation
 for (const d of ALL) {
@@ -68,37 +80,44 @@ for (const d of ALL) {
   });
 }
 
-// ---------- the enemy bullets: the small bevelled voxel cube ----------
-test('the voxel bullet is a small bevelled cube with a lit top-left pixel', () => {
+// ---------- the enemy bullets: the small bevelled voxel cube with a white outline (A2) ----------
+test('the voxel bullet grows to 5x5 with a white outline ring and a white hot core', () => {
   const s = bulletSprite('#ff5a3a'), b = bulletSprite('#4aa8e8');
-  assert.equal(s.lw, 3); assert.equal(s.lh, 3);                     // still a 3x3 logical bullet
-  assert.equal(s.width, 7); assert.equal(s.height, 7);             // 3 + 2 voxel padding, no outline
+  assert.equal(s.lw, 5); assert.equal(s.lh, 5);                     // the 3x3 cube grew to a 5x5 sprite
+  assert.equal(s.width, 9); assert.equal(s.height, 9);             // +1 outline ring, +1 voxel padding, both sides
   assert.equal(bulletSprite('#ff5a3a'), s, 'the bullet cache hands back the same canvas');
   assert.notEqual(b, s, 'every bullet colour gets its own sprite');
   const px = (i, j) => { const o = (j * s.width + i) * 4; return [s.ctx.buf[o], s.ctx.buf[o + 1], s.ctx.buf[o + 2]]; };
-  assert.deepEqual(px(2, 2), [255, 112, 72], 'top-left pixel: lit, the base colour lightened 28 % and quantised');
-  assert.deepEqual(px(3, 3), [255, 88, 56], 'centre keeps the base colour, quantised to 8');
-  assert.deepEqual(px(4, 4), [176, 64, 40], 'bottom-right pixel: shaded 30 % and quantised');
-  assert.ok(lum(px(2, 2)) > lum(px(3, 3)) && lum(px(3, 3)) > lum(px(4, 4)), 'the bevel runs top-left to bottom-right');
+  const alpha = (i, j) => s.ctx.buf[(j * s.width + i) * 4 + 3];
+  assert.deepEqual(px(3, 3), [255, 112, 72], 'top-left pixel: lit, the base colour lightened 28 % and quantised');
+  assert.deepEqual(px(4, 4), [255, 255, 255], 'the centre keeps the white hot core');
+  assert.deepEqual(px(5, 5), [176, 64, 40], 'bottom-right pixel: shaded 30 % and quantised');
+  assert.ok(lum(px(3, 3)) > lum(px(5, 5)), 'the bevel runs top-left to bottom-right');
+  assert.deepEqual([px(4, 2), px(2, 4), px(7, 5), px(5, 7)], [[255, 255, 255], [255, 255, 255], [255, 255, 255], [255, 255, 255]], 'the 1px outline ring is white on all four sides');
+  assert.ok(!alpha(2, 2) && !alpha(6, 2) && !alpha(3, 7) && !alpha(7, 3), 'the outline corners are cut');
 });
 
 // ---------- the enemy bullets as drawn by render() ----------
-test('render() draws the enemy bullet as the voxel cube, one per BULLET_COL', () => {
+test('render() draws the enemy bullet with its white core on the bullet position', () => {
   const W = 200, H = 120, HX = 100, HY = 60;
   const snap = (b) => ({ k: 1, T: 1, p: [[1, HX, HY, 100, 100, 0, 1, 0, 0]], e: [], o: [], b, g: [], v: [], hz: [],
     me: { xp: 0, need: 10, level: 1, coins: 0, kills: 0, spd: 50, pend: 0, ch: null, w: [], ps: {}, dead: 0, boss: 0 } });
-  const draw = (col) => {
+  const draw = (bi) => {
     const cv = mk(W, H), ctx = cv.getContext('2d');
     const sc = new Scene(DUNGEON['s1'], 1, [{ id: 1, name: 'Tester', cls: 'bohatyr', arm: 'sword2', plus: 0 }]);
-    sc.push(snap([[1, HX, HY, col]]), 0);
+    sc.push(snap([[1, HX, HY, bi]]), 0);
     render(ctx, W, H, sc, 70, 0);
-    const o = (HY * W + HX) * 4;
-    return [...cv.ctx.buf.slice(o, o + 3)];
+    const at = (x, y) => { const o = (y * W + x) * 4; return [...cv.ctx.buf.slice(o, o + 3)]; };
+    return [at(HX, HY), at(HX - 1, HY - 1), at(HX + 1, HY + 1)];
   };
+  const mul = (v, f) => Math.max(0, Math.min(255, Math.round(v * f)));   // the same shading as voxelize()
   const quant = (v) => Math.min(255, Math.round(v / 8) * 8);
   for (const [i, col] of BULLET_COL.entries()) {
-    const b = hex01(col).map((v) => Math.round(v * 255));
-    assert.deepEqual(draw(i), b.map(quant), `bullet colour ${col} is drawn at the bullet position in voxel`);
+    const [core, lit, shaded] = draw(i);
+    const rgb = hex01(col).map((v) => Math.round(v * 255));
+    assert.deepEqual(core, [255, 255, 255], `bullet ${col} is drawn with its white hot core on the bullet position`);
+    assert.deepEqual(lit, rgb.map((v) => quant(mul(v, 1.28))), `bullet ${col} keeps its lit cube pixel next to the core`);
+    assert.deepEqual(shaded, rgb.map((v) => quant(mul(v, 0.7))), `bullet ${col} keeps its shaded cube pixel`);
   }
 });
 

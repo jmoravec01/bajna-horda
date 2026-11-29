@@ -15,7 +15,7 @@ const VOX_CREATURE = { thickness: 1, shadow: true };  // voxel opts for heroes, 
 //   weapon icons: +2 px (1 px thickness, no shadow)
 //   held weapons: +2 px (1 px thickness, no shadow)
 //   pickups:      +2 px (1 px thickness, no shadow)
-//   bullets:      +2 px (1 px thickness, no shadow) - a solid 3x3, so the bevel reads as a cube
+//   bullets:      +2 px (1 px thickness) plus the white outline ring (POLISH-PLAN.md A2)
 // Render.js uses s.width>>1 centring which stays correct because we keep the logical
 // sprite size unchanged; the extra padding is transparent border.
 export function voxelize(src, opts = {}) {
@@ -349,10 +349,13 @@ const P = [
 ];
 export function pickSprite(tier) { return pickCache[tier] || (pickCache[tier] = P[tier]()); }
 const bulletCache = {};
-// one enemy bullet per colour: a solid 3x3 square without the outline (a 1px dark ring would eat the
-// bevel of a 3 px sprite), so the voxel pass turns it into a small cube with a lit top-left pixel
-// and a shaded bottom-right one.
-export const bulletSprite = (col = '#ff5a3a') => bulletCache[col] || (bulletCache[col] = make(3, 3, (x) => rects(x, [[0, 0, 3, 3, col]]), true, VOX));
+// one enemy bullet per colour: a 1px white outline ring (corners cut) around the voxel cube, so
+// the bullet stays readable on every ground (POLISH-PLAN.md A2), plus the white hot core. The
+// outline is drawn after voxelize: a ring painted into the art would be darkened by the bevel.
+export const bulletSprite = (col = '#ff5a3a') => bulletCache[col] || (bulletCache[col] = outline(make(5, 5, (x) => {
+  rects(x, [[1, 1, 3, 3, col]]);
+  x.fillStyle = '#ffffff'; x.fillRect(2, 2, 1, 1);
+}, true, VOX), [255, 255, 255]));
 
 // ---------- ground ----------
 const groundCache = new Map();
@@ -360,19 +363,15 @@ const groundCache = new Map();
 // bottom/right edge, block colours from d.bg varied per block by +-6 % brightness, occasional
 // raised 2x2 slabs, and every decoration as a small stacked cube (light top face, base front
 // face, 1px dark side). The tile stays 128x128, so the pattern repeats exactly as before.
-// VOX_TRIM darkens one dungeon's palette (render only), for readability: with the metric
-// decided on kanban t_b91f8d77 (max per-channel RGB diff >= 0.25 vs the ground average,
-// docs/VOXEL-PLAN.md) Glacier (m3) is the only dungeon that does not pass as drawn - its icy
-// palette is almost white, so bullets and gems lose contrast. shared/data.js stays untouched, and the
-// readability test keeps checking every dungeon.
-const VOX_TRIM = { m3: 0.7 };
+// Glacier's icy palette is darkened in shared/data.js itself (POLISH-PLAN.md A5), so the client
+// renders the palette as it is and the readability test checks every dungeon as drawn.
 export function ground(ctx, d) {
   let p = groundCache.get(d.id);
   if (p) return p;
   const S = 128, c = mk(S, S), x = c.getContext('2d');
   let seed = 12345; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   let deco;
-  const pal = d.bg.map((h) => shade(h, VOX_TRIM[d.id] || 1));
+  const pal = d.bg.slice();
   // one 8x8 block: the varied base colour, a 1px light edge top and left, a 1px dark edge bottom
   // and right (the lit corners stay lit, the same precedence as the voxelize bevel)
   const block = (bx, by, col) => {

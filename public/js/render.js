@@ -9,6 +9,7 @@ export class Scene {
     this.dun = dun; this.meId = meId; this.players = players;     // players: [{id, name, cls}]
     this.cur = null; this.prev = null; this.pm = { e: new Map(), o: new Map(), p: new Map(), g: new Map() };
     this.tCur = 0; this.interval = 100; this.fx = []; this.atk = new Map(); this.cam = [0, 0];
+    this.hzFuse = new Map();                                    // hazard id -> the largest fuse seen (the telegraph f0)
   }
   push(snap, now) {
     if (this.cur) {
@@ -266,19 +267,26 @@ export function render(ctx, W, H, sc, now, lastDir) {
     const col = BULLET_COL[b[3] || 0], px = sx(b[1]), py = sy(b[2]);
     const s = bulletSprite(col); ctx.drawImage(s, px - (s.width >> 1), py - (s.height >> 1));
   }
-  // hazards (hz): aoe (kind 0) = red disc, outline, pulsing faster as fuse -> 0; zone (kind 1) = dim purple disc
+  // hazards (hz): aoe (kind 0) = red disc + white/red outline rings + a telegraph that fills the
+  // radius as the fuse runs out, pulsing faster as fuse -> 0; zone (kind 1) = dim purple disc
   for (const h of c.hz || []) if (vis(h[1], h[2])) {
     const px = sx(h[1]), py = sy(h[2]), r = Math.round(h[3]);
     if (h[5] === 0) { // aoe
       const fuse = h[4];
+      const seen = Math.max(fuse, sc.hzFuse.get(h[0]) || 0);    // the largest fuse seen for this hazard id
+      sc.hzFuse.set(h[0], seen);
       const pulse = Math.sin(now / 200 * (1 + Math.max(0, 2 - fuse) * 3)) * 0.5 + 0.5;
       const alpha = Math.min(1, 0.3 + (1.6 - Math.min(1.6, fuse)) * 0.5) * (0.7 + pulse * 0.3);
       disc(ctx, px, py, r, '#ff3030', alpha);
-      ring(ctx, px, py, r, '#ff6a4a', alpha);
+      ring(ctx, px, py, r + 1, '#ffffff', alpha);               // 2px outline: white outside, red inside
+      ring(ctx, px, py, r, '#ff3030', alpha);
+      if (seen > fuse) disc(ctx, px, py, Math.round(r * (1 - fuse / seen)), '#ff3030', 0.45);   // the telegraph
     } else { // zone
       disc(ctx, px, py, r, '#8a4a8a', 0.25);
+      ring(ctx, px, py, r, '#e0b0ff', 0.7);
     }
   }
+  for (const id of [...sc.hzFuse.keys()]) if (!c.hz.some((h) => h[0] === id)) sc.hzFuse.delete(id);
 
   // effects
   sc.fx = sc.fx.filter((f) => now - f.t < f.d);
