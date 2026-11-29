@@ -1,5 +1,5 @@
-// The UI section of VOXEL-PLAN.md: the whole blocky look lives under body.voxel (main.js adds
-// the class when STYLE === 'voxel'), so the classic CSS above stays exactly as it was. This
+// The UI section of VOXEL-PLAN.md: the whole blocky look lives under body.voxel (<body class="voxel"> adds
+// the class is set in index.html). This
 // test parses style.css and checks that every body.voxel rule only refers to class names that
 // really exist in index.html / main.js / game.js, that no rule rounds a corner over 2px or
 // blurs, and that the plan's pieces (edge variables, segmented HUD bars, scrolling menu tile)
@@ -31,10 +31,9 @@ function parseRules(text) {
 const rules = parseRules(css);
 const voxel = rules.filter((r) => r.sel.includes('body.voxel'));
 
-test('the voxel UI is scoped under body.voxel, which main.js sets from STYLE', () => {
+test('the voxel UI is scoped under body.voxel, which index.html sets', () => {
   assert.ok(voxel.length >= 12, `a full set of body.voxel rules, got ${voxel.length}`);
-  assert.match(js, /STYLE === 'voxel'/, 'main.js checks STYLE');
-  assert.match(js, /classList\.add\('voxel'\)/, 'main.js adds the voxel class to the body');
+  assert.match(html, /<body class="voxel">/, 'index.html puts the voxel class on the body');
 });
 
 test('every body.voxel rule only uses class names that exist in index.html/main.js/game.js', () => {

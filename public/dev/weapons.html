@@ -16,15 +16,12 @@
   .cell u { display: block; color: var(--gold); font-size: 11px; text-decoration: none; letter-spacing: .5px; }
   .new { box-shadow: 0 -2px 0 var(--gold), 0 2px 0 var(--gold), -2px 0 0 var(--gold), 2px 0 0 var(--gold); }
   #dev > p { margin: 4px 0 12px; }
-  .stylebar { margin: 0 0 12px; font-size: 13px; }
-  .stylebar a { color: var(--blue); }
   #dev > h3 { margin: 18px 0 8px; }
 </style>
 </head>
 <body>
 <div id="dev">
   <h2>Zbraně v běhu <span id="n"></span></h2>
-  <p class="stylebar">Styl: <a href="?style=classic">classic</a> · <a href="?style=voxel">voxel</a></p>
   <p class="sub">Ikona objektu (<code>objSprite</code>) osmiřádková; zlatým rámem ty, co přibyly naposledy.</p>
   <div class="grid" id="g"></div>
   <h3>Zbrojnice <span id="na"></span></h3>
@@ -32,9 +29,6 @@
   <div class="grid" id="a"></div>
 </div>
 <script>
-  // ?style=classic|voxel picks the look; it must be saved before the module imports sprites.js
-  const q = new URLSearchParams(location.search).get('style');
-  if (q === 'classic' || q === 'voxel') localStorage.horde_style = q;
 </script>
 <script type="module">
 import { WEAPONS, WEAPON_IDX, ARMS } from '../shared/data.js';

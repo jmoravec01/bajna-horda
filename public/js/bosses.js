@@ -1,5 +1,5 @@
 // Boss sprites: 21 animals of the Slavic lands, one per boss (three per dungeon, small to big), drawn from ellipses and rectangles on a 32x26 grid, facing right.
-import { make, STYLE } from './sprites.js';
+import { make } from './sprites.js';
 
 const K = '#111', W = '#fff';
 const R = (x, px, py, w, h, c) => { x.fillStyle = c; x.fillRect(px, py, w, h); };
@@ -163,22 +163,14 @@ export const BOSS_DESIGNS = Object.keys(ART);
 const cache = new Map();
 // two frames, the second one a pixel lower (a cheap walk bob), like the other enemies.
 // Bosses are taller than 24 px, so voxelize uses 2 px thickness + contact shadow.
-// The cache is keyed by style, so setStyle() (dev/compare.html) rebuilds every boss in both looks.
 const VOX_BOSS = { thickness: 2, shadow: true };
 export function bossSprite(id) {
-  let s = cache.get(STYLE + id);
+  let s = cache.get(id);
   if (!s) {
     const [pal, fn] = ART[id];
-    if (STYLE === 'voxel') {
-      const f0 = make(32, 26, (x) => fn(x, ...pal), false, VOX_BOSS);
-      const f1 = make(32, 27, (x) => { x.translate(0, 1); fn(x, ...pal); }, false, VOX_BOSS);
-      s = [f0, f1];
-    } else {
-      const f0 = make(32, 26, (x) => fn(x, ...pal)), f1 = document.createElement('canvas');
-      f1.width = f0.width; f1.height = f0.height + 1; f1.getContext('2d').drawImage(f0, 0, 1);
-      s = [f0, f1];
-    }
-    cache.set(STYLE + id, s);
+    s = [make(32, 26, (x) => fn(x, ...pal), false, VOX_BOSS),
+      make(32, 27, (x) => { x.translate(0, 1); fn(x, ...pal); }, false, VOX_BOSS)];
+    cache.set(id, s);
   }
   return s;
 }

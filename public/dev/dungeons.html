@@ -14,8 +14,6 @@
       padding: 20px;
     }
     h1 { text-align: center; margin-bottom: 6px; color: #ffd23f; }
-    .stylebar { text-align: center; margin-bottom: 20px; font-family: monospace; font-size: 13px; }
-    .stylebar a { color: #6cf; }
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
@@ -68,13 +66,9 @@
 </head>
 <body>
   <h1>Dungeon Ground Preview (10 dungeons)</h1>
-  <p class="stylebar"><a href="?style=classic">classic</a> · <a href="?style=voxel">voxel</a></p>
   <div class="grid" id="grid"></div>
 
   <script>
-    // ?style=classic|voxel picks the look; it must be saved before the module imports sprites.js
-    const q = new URLSearchParams(location.search).get('style');
-    if (q === 'classic' || q === 'voxel') localStorage.horde_style = q;
   </script>
   <script type="module">
     import { DUNGEONS, DUNGEON } from '../shared/data.js';

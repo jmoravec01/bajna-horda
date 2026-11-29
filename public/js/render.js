@@ -2,7 +2,7 @@
 import { DUNGEON, ARCH, CLASS, WEAPONS } from '../shared/data.js';
 import { SWEEP_ARC } from '../shared/sim.js';
 import { bossSprite } from './bosses.js';
-import { armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth, STYLE } from './sprites.js';
+import { armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth } from './sprites.js';
 
 export class Scene {
   constructor(dun, meId, players) {
@@ -208,7 +208,6 @@ export function render(ctx, W, H, sc, now, lastDir) {
       const k = boss ? r * 2.1 / spr.width : r / ARCH[arch].r, w = Math.round(spr.width * k), h = Math.round(spr.height * k);
       if (boss && e[1] === 5 + d.stages.length) { const cy = sy(y), rr = Math.round(r * 1.15); disc(ctx, sx(x), cy, rr, '#ff3030', 0.14 + 0.06 * Math.sin(now / 250)); ring(ctx, sx(x), cy, rr, '#ff6a4a', 0.8); }       // the last boss of a dungeon wears an aura
       const px = sx(x), py = sy(y);
-      if (STYLE !== 'voxel') { ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(px - (w >> 1) + 1, py + (h >> 1) - 1, w - 2, 2); }   // in voxel the shadow is part of the cached sprite
       let img = spr; const fl = e[5];
       if (fl & 1) img = tinted(spr, '#ffffff'); else if (fl & 2) img = tinted(spr, '#9fe8ff'); else if ((fl & 4) && (now / 120 | 0) % 2) img = tinted(spr, '#ff8a30');
       ctx.save();
@@ -232,7 +231,6 @@ export function render(ctx, W, H, sc, now, lastDir) {
         px += Math.round(Math.cos(ang) * lung); py += Math.round(Math.sin(ang) * lung) + crouch;
         atk = [kind, at.w, ang, t];
       }
-      if (STYLE !== 'voxel') { ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(px - 5, py + 7, 10, 2); }   // in voxel the hero sprite carries its own contact shadow
       if (e[7] && (now / 90 | 0) % 3 === 0) continue;                  // invulnerability flicker
       ctx.save(); ctx.translate(px, py - 1);
       if (face < 0) ctx.scale(-1, 1);
@@ -263,16 +261,10 @@ export function render(ctx, W, H, sc, now, lastDir) {
     ctx.drawImage(s, -(s.width >> 1), -(s.height >> 1));
     ctx.restore();
   }
-  // enemy bullets: voxel draws the cached bevelled cube, classic the flat cross with a hot centre
+  // enemy bullets: the cached bevelled cube
   for (const b of c.b) if (vis(b[1], b[2])) {
     const col = BULLET_COL[b[3] || 0], px = sx(b[1]), py = sy(b[2]);
-    if (STYLE === 'voxel') { const s = bulletSprite(col); ctx.drawImage(s, px - (s.width >> 1), py - (s.height >> 1)); }
-    else {
-      ctx.fillStyle = col;
-      ctx.fillRect(px - 1, py - 1, 3, 3);
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(px, py, 1, 1);
-    }
+    const s = bulletSprite(col); ctx.drawImage(s, px - (s.width >> 1), py - (s.height >> 1));
   }
   // hazards (hz): aoe (kind 0) = red disc, outline, pulsing faster as fuse -> 0; zone (kind 1) = dim purple disc
   for (const h of c.hz || []) if (vis(h[1], h[2])) {

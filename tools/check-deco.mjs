@@ -8,8 +8,7 @@ import { DUNGEONS } from '../shared/data.js';
 // Read the sprites.js file and extract the deco painters
 const spritesCode = readFileSync(new URL('../public/js/sprites.js', import.meta.url), 'utf8');
 
-// Extract the deco object from the ground function: the voxel branch (a `let deco;` above the
-// if) and the classic branch (a `const deco =`) both end with }[d.deco];, the voxel one first.
+// Extract the deco object from the ground function (it ends with }[d.deco];).
 const decoMatch = spritesCode.match(/(?:const\s+)?deco = (\{[\s\S]*?\})\[d\.deco\];/);
 if (!decoMatch) {
   console.error('Could not find deco object in sprites.js');

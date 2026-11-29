@@ -1,9 +1,8 @@
-// Builds EVERY sprite in the game in the current style and audits them: nothing empty, nothing over
+// Builds EVERY sprite in the game and audits them: nothing empty, nothing over
 // 64x64, plus a size/pixel count per category. Also writes an ascii dump of 6 sample sprites to
 // /home/hermes/bajna-test/results/voxel-ascii.txt (colour legend included) for review without a browser.
 import { installCanvasStub, painted } from './canvas-stub.mjs';
 import { writeFileSync, mkdirSync } from 'node:fs';
-if (process.env.HORDE_STYLE) globalThis.HORDE_STYLE = process.env.HORDE_STYLE;
 installCanvasStub();
 const { heroSprite, enemySprite, armSprite, objSprite, pickSprite, passiveSprite, bulletSprite } = await import('../public/js/sprites.js');
 const { bossSprite, BOSS_DESIGNS } = await import('../public/js/bosses.js');

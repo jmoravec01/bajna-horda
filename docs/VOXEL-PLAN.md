@@ -4,7 +4,7 @@ Goal: the game keeps its top-down 2D gameplay, sizes and hitboxes, but everythin
 
 ## Hard rules
 - Gameplay does not change: sim files, `shared/*`, `server-rs/*`, net protocol, hitboxes, sprite canvas SIZES (the pixel width/height that render.js uses for offsets) stay as they are. Only `public/` changes (js/sprites.js, js/bosses.js, js/render.js, js/main.js, js/game.js, style.css, index.html, dev/*) plus tests in `test/`.
-- Switchable: `localStorage.horde_style` = `voxel` (new default) or `classic` (the old look, exactly as before). Read once at start (`export const STYLE` in sprites.js); changing it in settings reloads the page. All new code must be behind `STYLE === 'voxel'`, `classic` must stay pixel-identical (a test compares a classic sprite hash before/after).
+- Voxel is the only look. The classic look, the `STYLE` switch, the settings screen and `dev/compare.html` were removed (29 Nov 2026); the plan below is kept as the design record.
 - Readability beats style: enemy bullets, hazards (boss aoe circles), pickups, hero and enemies must stay clearly visible on every dungeon background (contrast check in the tests: max per-channel RGB difference of the bullet colour vs the dungeon ground average >= 0.25). Metric decided on 2026-11-28 (kanban t_b91f8d77): a luminance-only rule was rejected because hue contrast is readable too — #ff5a3a on the s1 Meadow average measures only 0.17 luma but 0.77 max-channel; all 5 BULLET_COL colours pass max-channel >= 0.25 against every dungeon average (worst 0.34, so the Ground card's ±6 % block variation stays above the threshold — it re-checks with the real blocks).
 - Performance: all sprites are built once and cached (as now). Per-frame work does not grow by more than one drawImage per entity (the contact shadow may be part of the cached sprite canvas: pad the canvas, do not draw a second image).
 - No browser for you: verify with node tests + canvas stub (see test/weapons.test.js for the stub) and write ASCII/colour dumps. The boss looks at the dev pages in a real browser in the morning.
@@ -26,7 +26,7 @@ Bosses (bosses.js) and weapon/held/object icons go through the same `make()`, so
 Blocky look: panels/buttons with hard 3 px bottom+right shadow in a darker tone and 1 px light top/left edge (no rounded corners over 2 px, no blur shadows), pressed state shifts the button 2 px down and removes the shadow; dungeon cards, shop items, level-up cards, HUD bars (hp/xp bars drawn as segmented blocks of 4 px), menu background a slowly scrolling voxel tile of the first dungeon. Fonts stay. Colours: keep the existing palette variables, only add `--edge-light`, `--edge-dark`.
 
 ## Style switch
-Settings (the settings dialog in main.js): "Vzhled / Look": Voxel / Klasický / Classic, saved to localStorage, page reload on change. Default voxel.
+Settings dialog (Vzhled / Look switch): removed together with the classic look.
 
 ## Dev pages
-Update `public/dev/bosses.html`, `dungeons.html`, `weapons.html` to take `?style=classic|voxel` (they set localStorage.horde_style before importing) and add `public/dev/compare.html`: left classic, right voxel, for 12 heroes, 9 enemies, 6 bosses, 6 weapons, 3 ground tiles.
+`public/dev/bosses.html`, `dungeons.html`, `weapons.html` show the voxel sprites (compare.html removed).

@@ -1,8 +1,7 @@
-// The voxel engine in sprites.js: voxelize() itself, the STYLE switch, the documented padding
-// per sprite category and the contact shadow. Classic sprites must stay pixel-identical to main.
+// The voxel engine in sprites.js: voxelize() itself, the documented padding
+// per sprite category and the contact shadow.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { installCanvasStub, painted } from '../tools/canvas-stub.mjs';
 const mk = installCanvasStub();
@@ -66,29 +65,7 @@ test('the contact shadow is a flat dark ellipse at the bottom, only when asked f
   }
 });
 
-// ---------- STYLE classic: pixel-identical to main ----------
-// Hashes recorded from the main branch (FNV-1a over the canvas RGBA) with tools/sprite-hash.mjs.
-const CLASSIC = {
-  hero: { size: '14x19', hash: '03530b9f' },
-  enemy: { size: '12x10', hash: '5b7d9bcd' },
-  boss: { size: '34x28', hash: '3da129bb' },
-  icon: { size: '9x12', hash: 'bea2b729' },
-  arm: { size: '7x14', hash: '1dbcb2ab' },
-};
-
-test("STYLE 'classic' keeps the five sample sprites pixel-identical to main", () => {
-  const stdout = execFileSync(process.execPath, ['tools/sprite-hash.mjs'], {
-    cwd: new URL('..', import.meta.url).pathname, env: { ...process.env, HORDE_STYLE: 'classic' },
-  }).toString();
-  const got = {};
-  for (const line of stdout.split('\n')) {
-    const m = /^(\S+) (\d+x\d+) ([0-9a-f]{8})$/.exec(line.trim());
-    if (m) got[m[1]] = { size: m[2], hash: m[3] };
-  }
-  assert.deepEqual(got, CLASSIC);
-});
-
-// ---------- STYLE voxel: same logical sizes, only the documented padding grows ----------
+// ---------- same logical sizes, only the documented padding grows ----------
 // Padding (canvas = logical + 2 outline + voxel pad), documented per category in sprites.js:
 //   creatures (heroes, enemies): +2x+2+4, icons/held weapons/pickups: +2x+2, bosses (>24 px tall): +4x+4+4
 const PAD = {
@@ -106,7 +83,7 @@ const pad = (s, p) => {
   assert.equal(s.height, p.lh + 2 + p.dy, `canvas height = logical + 2 outline + ${p.dy}`);
 };
 
-test("STYLE 'voxel' keeps the logical sizes and only adds the documented padding", () => {
+test('sprites keep the logical sizes and only add the documented padding', () => {
   pad(heroSprite('bohatyr', 0), PAD.hero);
   pad(enemySprite('slime', ['#4fc3f7', '#2a6a8a', '#fff'])[0], PAD.enemy);
   pad(bossSprite('fox')[0], PAD.boss);

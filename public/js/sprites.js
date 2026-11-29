@@ -1,25 +1,6 @@
 // Procedural pixel art: heroes, enemies, items, ground and a tiny 3x5 text font. All sprites are drawn once into small canvases.
 import { CLASS, DUNGEON, ARCH, ARM_TYPES } from '../shared/data.js';
 
-// STYLE switch: 'voxel' (default) or 'classic'. In browser reads localStorage.horde_style; in node tests
-// localStorage may not exist, so fall back to globalThis.HORDE_STYLE (tests set it) or 'voxel'.
-export let STYLE = (() => {
-  try { return globalThis.localStorage?.horde_style || globalThis.HORDE_STYLE || 'voxel'; }
-  catch { return globalThis.HORDE_STYLE || 'voxel'; }
-})();
-
-// Switch the style mid-page and drop every cached sprite, so the next request rebuilds them in the
-// new style. The settings dialog reloads the page instead; this exists for dev/compare.html, which
-// shows both styles side by side from the same modules.
-export function setStyle(s) {
-  if (s !== 'voxel' && s !== 'classic') return;
-  STYLE = s;
-  enemyCache.clear(); heroCache.clear(); armCache.clear(); objCache.clear();
-  passCache.clear(); groundCache.clear();
-  pickCache.length = 0;
-  for (const k of Object.keys(bulletCache)) delete bulletCache[k];
-}
-
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const OUT = [17, 17, 17];
 const VOX = { thickness: 1, shadow: false };          // default voxel opts for icons/pickups/objects
@@ -138,7 +119,7 @@ export function make(w, h, fn, noOutline, voxelOpts) {
   x.translate(1, 1); fn(x, w, h);
   let result = noOutline ? c : outline(c);
   result.lw = w; result.lh = h;                     // logical art size, unaffected by voxel padding
-  if (STYLE === 'voxel' && voxelOpts) {
+  if (voxelOpts) {
     result = voxelize(result, voxelOpts);
     result.lw = w; result.lh = h;
   }
@@ -173,16 +154,9 @@ export function enemySprite(arch, pal) {
     const p = { a: pal[0], b: pal[1], c: pal[2], w: '#fff', k: '#111' };
     const voxelOpts = VOX_CREATURE;
     // second frame: shifted down one pixel (a cheap walk bob)
-    if (STYLE === 'voxel') {
-      const f0 = fromArt(ART[arch], p, voxelOpts);
-      const art1 = ['.'.repeat(ART[arch][0].length), ...ART[arch].slice(0, -1)];
-      const f1 = fromArt(art1, p, voxelOpts);
-      s = [f0, f1];
-    } else {
-      const f0 = fromArt(ART[arch], p), f1 = mk(f0.width, f0.height + 1);
-      f1.getContext('2d').drawImage(f0, 0, 1);
-      s = [f0, f1];
-    }
+    const f0 = fromArt(ART[arch], p, voxelOpts);
+    const art1 = ['.'.repeat(ART[arch][0].length), ...ART[arch].slice(0, -1)];
+    s = [f0, fromArt(art1, p, voxelOpts)];
     enemyCache.set(key, s);
   }
   return s;
@@ -304,8 +278,7 @@ export function armSprite(id) {                 // id like 'sword3' = type + tie
   const mat = ARM_TYPES[type].mat === 'wood' ? ARM_WOOD : ARM_METAL;
   const art = Array.isArray(a.art[0]) ? a.art[Math.min(tier, a.art.length) - 1] || a.art[a.art.length - 1] : a.art;
   s = fromArt(art, mat[tier - 1], { thickness: 1, shadow: false });
-  const vpad = STYLE === 'voxel' ? 1 : 0;             // voxelize shifts the art 1px right/down
-  s.px = a.pv[0] + 1 + vpad; s.py = a.pv[1] + 1 + vpad;
+  s.px = a.pv[0] + 2; s.py = a.pv[1] + 2;             // +1 outline, +1 voxelize shift (art moves 1px right/down)
   armCache.set(id, s);
   return s;
 }
@@ -373,13 +346,10 @@ const P = [
 ];
 export function pickSprite(tier) { return pickCache[tier] || (pickCache[tier] = P[tier]()); }
 const bulletCache = {};
-// one enemy bullet per colour. Voxel: a solid 3x3 square without the outline (a 1px dark ring would
-// eat the bevel of a 3 px sprite), so the voxel pass turns it into a small cube with a lit top-left
-// pixel and a shaded bottom-right one. Classic: the old cross with a hot centre, kept for the
-// classic style and drawn inline by render.js.
-export const bulletSprite = (col = '#ff5a3a') => bulletCache[col] || (bulletCache[col] = STYLE === 'voxel'
-  ? make(3, 3, (x) => rects(x, [[0, 0, 3, 3, col]]), true, VOX)
-  : make(3, 3, (x) => rects(x, [[0, 1, 3, 1, col], [1, 0, 1, 3, col], [1, 1, 1, 1, '#ffe08a']])));
+// one enemy bullet per colour: a solid 3x3 square without the outline (a 1px dark ring would eat the
+// bevel of a 3 px sprite), so the voxel pass turns it into a small cube with a lit top-left pixel
+// and a shaded bottom-right one.
+export const bulletSprite = (col = '#ff5a3a') => bulletCache[col] || (bulletCache[col] = make(3, 3, (x) => rects(x, [[0, 0, 3, 3, col]]), true, VOX));
 
 // ---------- ground ----------
 const groundCache = new Map();
@@ -387,11 +357,11 @@ const groundCache = new Map();
 // bottom/right edge, block colours from d.bg varied per block by +-6 % brightness, occasional
 // raised 2x2 slabs, and every decoration as a small stacked cube (light top face, base front
 // face, 1px dark side). The tile stays 128x128, so the pattern repeats exactly as before.
-// VOX_TRIM darkens one dungeon's palette on the voxel path only, for readability: with the metric
+// VOX_TRIM darkens one dungeon's palette (render only), for readability: with the metric
 // decided on kanban t_b91f8d77 (max per-channel RGB diff >= 0.25 vs the ground average,
 // docs/VOXEL-PLAN.md) Glacier (m3) is the only dungeon that does not pass as drawn - its icy
-// palette is almost white, so bullets and gems lose contrast. The classic path and shared/data.js
-// stay untouched, and the readability test keeps checking every dungeon.
+// palette is almost white, so bullets and gems lose contrast. shared/data.js stays untouched, and the
+// readability test keeps checking every dungeon.
 const VOX_TRIM = { m3: 0.7 };
 export function ground(ctx, d) {
   let p = groundCache.get(d.id);
@@ -399,62 +369,45 @@ export function ground(ctx, d) {
   const S = 128, c = mk(S, S), x = c.getContext('2d');
   let seed = 12345; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   let deco;
-  if (STYLE === 'voxel') {
-    const pal = d.bg.map((h) => shade(h, VOX_TRIM[d.id] || 1));
-    // one 8x8 block: the varied base colour, a 1px light edge top and left, a 1px dark edge bottom
-    // and right (the lit corners stay lit, the same precedence as the voxelize bevel)
-    const block = (bx, by, col) => {
-      x.fillStyle = col; x.fillRect(bx, by, 8, 8);
-      x.fillStyle = shade(col, 1.32); x.fillRect(bx, by, 8, 1); x.fillRect(bx, by, 1, 8);
-      x.fillStyle = shade(col, 0.68); x.fillRect(bx + 1, by + 7, 7, 1); x.fillRect(bx + 7, by + 1, 1, 7);
-    };
-    for (let by = 0; by < S; by += 8) for (let bx = 0; bx < S; bx += 8)
-      block(bx, by, shade(pal[(rnd() * 4) | 0], 1 + rnd() * 0.12 - 0.06));
-    // occasional raised 2x2 slabs: a dark 2px lip below and right, then the four blocks on top
-    for (let by = 0; by < S; by += 16) for (let bx = 0; bx < S; bx += 16) {
-      if (rnd() > 0.15) continue;
-      const col = shade(pal[(rnd() * 4) | 0], 1.06 + rnd() * 0.12 - 0.06);
-      x.fillStyle = shade(col, 0.45); x.fillRect(bx + 16, by, 2, 16); x.fillRect(bx, by + 16, 18, 2);
-      block(bx, by, col); block(bx + 8, by, shade(col, 0.96)); block(bx, by + 8, shade(col, 0.92)); block(bx + 8, by + 8, shade(col, 0.88));
-    }
-    // a small stacked cube: light top face, base front face, 1px dark side; thin blades get a lit tip and a dark foot
-    const cube = (px, py, w, h, col) => {
-      x.fillStyle = col; x.fillRect(px, py, w, h);
-      if (w > 1 && h > 1) {
-        x.fillStyle = shade(col, 1.32); x.fillRect(px, py, w, 1); x.fillRect(px, py, 1, h - 1);
-        x.fillStyle = shade(col, 0.68); x.fillRect(px, py + h - 1, w, 1); x.fillRect(px + w - 1, py, 1, h - 1);
-      } else if (h > 1) {
-        x.fillStyle = shade(col, 1.32); x.fillRect(px, py, 1, 1);
-        x.fillStyle = shade(col, 0.68); x.fillRect(px, py + h - 1, 1, 1);
-      }
-    };
-    deco = {
-      grass: (px, py) => { cube(px, py, 1, 3, '#5fae52'); cube(px + 2, py + 1, 1, 2, '#4c9a44'); },
-      bones: (px, py) => { cube(px, py, 5, 1, '#cfcab8'); cube(px - 1, py - 1, 1, 3, '#b0ab9a'); cube(px + 5, py - 1, 1, 3, '#b0ab9a'); },
-      lava: (px, py) => { cube(px, py, 4, 1, '#c04a12'); x.fillStyle = '#c04a12'; x.fillRect(px + 3, py + 1, 3, 1); cube(px + 1, py - 1, 2, 1, '#ffb030'); },
-      rocks: (px, py) => { cube(px, py, 4, 3, '#6a6058'); },
-      reeds: (px, py) => { cube(px, py, 1, 5, '#6a8a3a'); cube(px + 2, py + 1, 1, 4, '#57752e'); },
-      ice: (px, py) => { cube(px, py, 1, 4, '#7ab8d8'); x.fillStyle = '#dff2ff'; x.fillRect(px - 1, py + 1, 3, 1); },
-      forest: (px, py) => { cube(px, py, 3, 5, '#1a3a1a'); cube(px + 1, py + 5, 1, 3, '#0a2a0a'); x.fillStyle = '#e04030'; x.fillRect(px + 4, py + 2, 2, 1); x.fillRect(px + 3, py + 1, 3, 1); x.fillStyle = '#2d5e2b'; x.fillRect(px + 5, py + 4, 2, 2); x.fillRect(px + 1, py + 6, 2, 1); },
-      ruins: (px, py) => { cube(px, py, 2, 6, '#5a5a5a'); cube(px + 4, py, 2, 5, '#464646'); x.fillStyle = '#3e3e3e'; x.fillRect(px + 1, py + 6, 4, 2); x.fillRect(px + 2, py + 3, 1, 3); x.fillStyle = '#c0392b'; x.fillRect(px + 6, py + 1, 1, 4); x.fillRect(px + 6, py + 1, 2, 1); x.fillRect(px + 7, py + 2, 1, 2); },
-      crystals: (px, py) => { cube(px, py, 2, 4, '#3f9ad0'); cube(px + 3, py + 1, 2, 3, '#54aade'); x.fillStyle = '#eaf8ff'; x.fillRect(px, py, 1, 1); x.fillRect(px + 4, py + 1, 1, 1); x.fillStyle = '#3f9a70'; x.fillRect(px + 6, py + 2, 3, 1); x.fillRect(px + 6, py + 3, 1, 1); },
-    }[d.deco];
-  } else {
-    const [base, dark, light, deep] = d.bg;
-    x.fillStyle = base; x.fillRect(0, 0, S, S);
-    for (let i = 0; i < 700; i++) { x.fillStyle = [dark, light, deep][Math.floor(rnd() * 3)]; x.fillRect(Math.floor(rnd() * S), Math.floor(rnd() * S), 1 + (rnd() < 0.3 ? 1 : 0), 1); }
-    deco = {
-      grass: (px, py) => { x.fillStyle = '#5fae52'; x.fillRect(px, py, 1, 3); x.fillRect(px + 2, py + 1, 1, 2); x.fillStyle = '#2d5e2b'; x.fillRect(px + 1, py + 2, 1, 1); },
-      bones: (px, py) => { x.fillStyle = '#cfcab8'; x.fillRect(px, py, 5, 1); x.fillRect(px - 1, py - 1, 1, 3); x.fillRect(px + 5, py - 1, 1, 3); },
-      lava: (px, py) => { x.fillStyle = '#e8601a'; x.fillRect(px, py, 4, 1); x.fillRect(px + 3, py + 1, 3, 1); x.fillStyle = '#ffb030'; x.fillRect(px + 1, py, 2, 1); },
-      rocks: (px, py) => { x.fillStyle = '#6a6058'; x.fillRect(px, py, 4, 3); x.fillStyle = '#847a70'; x.fillRect(px, py, 4, 1); },
-      reeds: (px, py) => { x.fillStyle = '#6a8a3a'; x.fillRect(px, py, 1, 5); x.fillRect(px + 2, py + 1, 1, 4); x.fillStyle = '#8a6a3a'; x.fillRect(px, py - 1, 1, 2); },
-      ice: (px, py) => { x.fillStyle = '#e8f6ff'; x.fillRect(px, py, 1, 4); x.fillRect(px - 1, py + 1, 3, 1); },
-      forest: (px, py) => { x.fillStyle = '#1a3a1a'; x.fillRect(px, py, 3, 5); x.fillStyle = '#0a2a0a'; x.fillRect(px + 1, py + 5, 1, 3); x.fillStyle = '#e33'; x.fillRect(px + 4, py + 2, 2, 1); x.fillRect(px + 3, py + 1, 3, 1); x.fillStyle = '#2d5e2b'; x.fillRect(px + 5, py + 4, 2, 2); x.fillRect(px + 1, py + 6, 2, 1); },
-      ruins: (px, py) => { x.fillStyle = '#5a5a5a'; x.fillRect(px, py, 2, 6); x.fillRect(px + 4, py, 2, 5); x.fillStyle = '#4a4a4a'; x.fillRect(px + 1, py + 6, 4, 2); x.fillRect(px + 2, py + 3, 1, 3); x.fillStyle = '#c0392b'; x.fillRect(px + 6, py + 1, 1, 4); x.fillRect(px + 6, py + 1, 2, 1); x.fillRect(px + 7, py + 2, 1, 2); },
-      crystals: (px, py) => { x.fillStyle = '#6cf'; x.fillRect(px, py, 2, 4); x.fillRect(px + 3, py + 1, 2, 3); x.fillStyle = '#a8f'; x.fillRect(px + 1, py, 1, 2); x.fillRect(px + 4, py + 1, 1, 2); x.fillStyle = '#fff'; x.fillRect(px, py, 1, 1); x.fillRect(px + 4, py + 1, 1, 1); x.fillStyle = '#5a8'; x.fillRect(px + 6, py + 2, 3, 1); x.fillRect(px + 6, py + 3, 1, 1); },
-    }[d.deco];
+  const pal = d.bg.map((h) => shade(h, VOX_TRIM[d.id] || 1));
+  // one 8x8 block: the varied base colour, a 1px light edge top and left, a 1px dark edge bottom
+  // and right (the lit corners stay lit, the same precedence as the voxelize bevel)
+  const block = (bx, by, col) => {
+    x.fillStyle = col; x.fillRect(bx, by, 8, 8);
+    x.fillStyle = shade(col, 1.32); x.fillRect(bx, by, 8, 1); x.fillRect(bx, by, 1, 8);
+    x.fillStyle = shade(col, 0.68); x.fillRect(bx + 1, by + 7, 7, 1); x.fillRect(bx + 7, by + 1, 1, 7);
+  };
+  for (let by = 0; by < S; by += 8) for (let bx = 0; bx < S; bx += 8)
+    block(bx, by, shade(pal[(rnd() * 4) | 0], 1 + rnd() * 0.12 - 0.06));
+  // occasional raised 2x2 slabs: a dark 2px lip below and right, then the four blocks on top
+  for (let by = 0; by < S; by += 16) for (let bx = 0; bx < S; bx += 16) {
+    if (rnd() > 0.15) continue;
+    const col = shade(pal[(rnd() * 4) | 0], 1.06 + rnd() * 0.12 - 0.06);
+    x.fillStyle = shade(col, 0.45); x.fillRect(bx + 16, by, 2, 16); x.fillRect(bx, by + 16, 18, 2);
+    block(bx, by, col); block(bx + 8, by, shade(col, 0.96)); block(bx, by + 8, shade(col, 0.92)); block(bx + 8, by + 8, shade(col, 0.88));
   }
+  // a small stacked cube: light top face, base front face, 1px dark side; thin blades get a lit tip and a dark foot
+  const cube = (px, py, w, h, col) => {
+    x.fillStyle = col; x.fillRect(px, py, w, h);
+    if (w > 1 && h > 1) {
+      x.fillStyle = shade(col, 1.32); x.fillRect(px, py, w, 1); x.fillRect(px, py, 1, h - 1);
+      x.fillStyle = shade(col, 0.68); x.fillRect(px, py + h - 1, w, 1); x.fillRect(px + w - 1, py, 1, h - 1);
+    } else if (h > 1) {
+      x.fillStyle = shade(col, 1.32); x.fillRect(px, py, 1, 1);
+      x.fillStyle = shade(col, 0.68); x.fillRect(px, py + h - 1, 1, 1);
+    }
+  };
+  deco = {
+    grass: (px, py) => { cube(px, py, 1, 3, '#5fae52'); cube(px + 2, py + 1, 1, 2, '#4c9a44'); },
+    bones: (px, py) => { cube(px, py, 5, 1, '#cfcab8'); cube(px - 1, py - 1, 1, 3, '#b0ab9a'); cube(px + 5, py - 1, 1, 3, '#b0ab9a'); },
+    lava: (px, py) => { cube(px, py, 4, 1, '#c04a12'); x.fillStyle = '#c04a12'; x.fillRect(px + 3, py + 1, 3, 1); cube(px + 1, py - 1, 2, 1, '#ffb030'); },
+    rocks: (px, py) => { cube(px, py, 4, 3, '#6a6058'); },
+    reeds: (px, py) => { cube(px, py, 1, 5, '#6a8a3a'); cube(px + 2, py + 1, 1, 4, '#57752e'); },
+    ice: (px, py) => { cube(px, py, 1, 4, '#7ab8d8'); x.fillStyle = '#dff2ff'; x.fillRect(px - 1, py + 1, 3, 1); },
+    forest: (px, py) => { cube(px, py, 3, 5, '#1a3a1a'); cube(px + 1, py + 5, 1, 3, '#0a2a0a'); x.fillStyle = '#e04030'; x.fillRect(px + 4, py + 2, 2, 1); x.fillRect(px + 3, py + 1, 3, 1); x.fillStyle = '#2d5e2b'; x.fillRect(px + 5, py + 4, 2, 2); x.fillRect(px + 1, py + 6, 2, 1); },
+    ruins: (px, py) => { cube(px, py, 2, 6, '#5a5a5a'); cube(px + 4, py, 2, 5, '#464646'); x.fillStyle = '#3e3e3e'; x.fillRect(px + 1, py + 6, 4, 2); x.fillRect(px + 2, py + 3, 1, 3); x.fillStyle = '#c0392b'; x.fillRect(px + 6, py + 1, 1, 4); x.fillRect(px + 6, py + 1, 2, 1); x.fillRect(px + 7, py + 2, 1, 2); },
+    crystals: (px, py) => { cube(px, py, 2, 4, '#3f9ad0'); cube(px + 3, py + 1, 2, 3, '#54aade'); x.fillStyle = '#eaf8ff'; x.fillRect(px, py, 1, 1); x.fillRect(px + 4, py + 1, 1, 1); x.fillStyle = '#3f9a70'; x.fillRect(px + 6, py + 2, 3, 1); x.fillRect(px + 6, py + 3, 1, 1); },
+  }[d.deco];
   for (let i = 0; i < 26; i++) deco(4 + Math.floor(rnd() * (S - 10)), 4 + Math.floor(rnd() * (S - 10)));
   p = ctx.createPattern(c, 'repeat'); p.size = S;
   groundCache.set(d.id, p);

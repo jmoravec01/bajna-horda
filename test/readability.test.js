@@ -7,21 +7,18 @@
 // red on green is readable by hue). This file checks the real rendered tile average (not just the
 // four d.bg palette entries) and adds the gems and the hazard red to the colour list.
 // It also writes the review dump (one 32x32 corner of every ground tile) to
-// /home/hermes/bajna-test/results/ground-ascii.txt, and keeps the classic ground pixel-identical.
+// /home/hermes/bajna-test/results/ground-ascii.txt.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { installCanvasStub } from '../tools/canvas-stub.mjs';
-globalThis.HORDE_STYLE = 'voxel';                       // this file checks the new default look
 const mk = installCanvasStub();
-const { ground, bulletSprite, PICK_COLS, STYLE } = await import('../public/js/sprites.js');
+const { ground, bulletSprite, PICK_COLS } = await import('../public/js/sprites.js');
 const { BULLET_COL, Scene, render } = await import('../public/js/render.js');
 const { DUNGEONS, DUNGEON } = await import('../shared/data.js');
 
 const ALL = [...DUNGEONS.single, ...DUNGEONS.multi];
 assert.equal(ALL.length, 10, 'ten dungeons');
-assert.equal(STYLE, 'voxel', 'the readability rule is about the voxel ground');
 const HAZARD_RED = '#ff3030';                            // render.js: the aoe hazard disc + ring
 const COLS = [...BULLET_COL, '#fff', ...PICK_COLS, HAZARD_RED];   // bullets + their hot core + gems + hazard
 
@@ -103,26 +100,6 @@ test('render() draws the enemy bullet as the voxel cube, one per BULLET_COL', ()
     const b = hex01(col).map((v) => Math.round(v * 255));
     assert.deepEqual(draw(i), b.map(quant), `bullet colour ${col} is drawn at the bullet position in voxel`);
   }
-});
-
-// ---------- the classic ground stays pixel-identical to main ----------
-// Hashes recorded with tools/ground-hash.mjs on the main branch (HORDE_STYLE=classic).
-const CLASSIC_GROUND = {
-  s1: '619d1925', s2: '42a1cc30', s3: 'd561deac', s4: '40f74353', s5: 'f9b04475',
-  m1: '2515064b', m2: 'f75ae067', m3: 'e9a90fa2', m4: 'ab041161', r1: 'fba0b672',
-};
-
-test("STYLE 'classic' keeps every dungeon ground tile pixel-identical to main", () => {
-  const stdout = execFileSync(process.execPath, ['tools/ground-hash.mjs'], {
-    cwd: new URL('..', import.meta.url).pathname, env: { ...process.env, HORDE_STYLE: 'classic' },
-  }).toString();
-  const got = {};
-  for (const line of stdout.split('\n')) {
-    const m = /^(\S+) (\d+x\d+) ([0-9a-f]{8})$/.exec(line.trim());
-    if (m) got[m[1]] = { size: m[2], hash: m[3] };
-  }
-  assert.equal(Object.keys(got).length, 10);
-  for (const d of ALL) assert.deepEqual(got[d.id], { size: '128x128', hash: CLASSIC_GROUND[d.id] }, `${d.id} ground changed under classic`);
 });
 
 // ---------- review dump: one 32x32 corner of every ground tile ----------

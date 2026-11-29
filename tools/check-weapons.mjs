@@ -4,13 +4,11 @@
 // so make()/outline()/fromArt() run exactly as they do in the client.
 //   node tools/check-weapons.mjs              -> checks + writes the ascii dumps
 //   node tools/check-weapons.mjs --no-dump    -> checks only
-// Reads the style from HORDE_STYLE (defaults to the module default).
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { installCanvasStub, painted } from './canvas-stub.mjs';
-if (process.env.HORDE_STYLE) globalThis.HORDE_STYLE = process.env.HORDE_STYLE;
 installCanvasStub();
-const { objSprite, armSprite, STYLE } = await import('../public/js/sprites.js');
+const { objSprite, armSprite } = await import('../public/js/sprites.js');
 const { WEAPONS, WEAPON_IDX, ARMS, ARM, ARM_TYPES } = await import('../shared/data.js');
 const quant = (hex) => '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) / 8) * 8)).map((v) => v.toString(16).padStart(2, '0')).join('');   // voxelize rounds every channel to a multiple of 8
 
@@ -55,7 +53,7 @@ for (const type of Object.keys(ARM_TYPES)) {
   assert.ok(legend && painted(legend) >= ARM_MIN_PX, `${type}5 does not render`);
   if (NEW_ARM_TYPES.includes(type)) {                               // the new four also change shape per tier
     assert.equal(new Set(arts).size, 4, `${type}: the four tiers share one shape`);
-    const gem = STYLE === 'voxel' ? quant('#ff5adf') : '#ff5adf';   // the `j` letter of the tier 4 palettes, metal and wood alike
+    const gem = quant('#ff5adf');   // the `j` letter of the tier 4 palettes, metal and wood alike
     assert.ok(colourSet(armSprite(type + 4)).has(gem), `${type}4 has no gem (j)`);
     for (const t of [1, 2, 3]) assert.ok(!colourSet(armSprite(type + t)).has(gem), `${type}${t} carves the gem already`);
   }
