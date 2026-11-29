@@ -3,6 +3,7 @@ import { DUNGEON, ARCH, CLASS, WEAPONS } from '../shared/data.js';
 import { SWEEP_ARC } from '../shared/sim.js';
 import { bossSprite } from './bosses.js';
 import { armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth, outlined } from './sprites.js';
+import { shakeOffset, drawParticle, drawCrack } from './fx.js';
 
 export class Scene {
   constructor(dun, meId, players) {
@@ -161,7 +162,8 @@ export function render(ctx, W, H, sc, now, lastDir) {
   const me = c.p.find((p) => p[0] === sc.meId) || c.p[0];
   const pme = sc.pm.p.get(me[0]) || me;
   const cx = sc.camOverride ? sc.camOverride[0] : lerp(pme[1], me[1], a), cy = sc.camOverride ? sc.camOverride[1] : lerp(pme[2], me[2], a);
-  const camX = Math.round(cx - W / 2), camY = Math.round(cy - H / 2);
+  const [shx, shy] = shakeOffset(now);                    // the world shakes, the HUD is DOM and does not
+  const camX = Math.round(cx - W / 2) + shx, camY = Math.round(cy - H / 2) + shy;
   const gp = ground(ctx, d);
   ctx.save();
   ctx.fillStyle = gp; ctx.translate(-((camX % gp.size) + gp.size) % gp.size, -((camY % gp.size) + gp.size) % gp.size);
@@ -309,13 +311,16 @@ export function render(ctx, W, H, sc, now, lastDir) {
       case 'k': { const x = sx(f.x), y = sy(f.y - t * 8); ctx.fillStyle = '#ffd23f'; ctx.fillRect(x - 2, y, 5, 1); ctx.fillRect(x, y - 2, 1, 5); break; }
       case 'd': { const x = sx(f.x), y = sy(f.y), n = f.big ? 12 : 4; ctx.fillStyle = f.big ? '#ffd23f' : '#ddd'; ctx.globalAlpha = 1 - t; for (let i = 0; i < n; i++) { const an = i / n * 6.28 + 0.5, r = t * (f.big ? 26 : 9); ctx.fillRect(Math.round(x + Math.cos(an) * r), Math.round(y + Math.sin(an) * r), 2, 2); } ctx.globalAlpha = 1; break; }
       case 'r': {
-        const rr = Math.round(f.r * Math.min(1, t * 2.2)), col = RING_COL[f.w] || '#fff';
+        if (t < 0) break;                          // a delayed ring (boss shockwave) has not started yet
+        const rr = Math.round(f.r * Math.min(1, t * 2.2)), col = f.col || RING_COL[f.w] || '#fff';
         if (f.ang !== undefined) crescent(ctx, sx(f.x), sy(f.y), rr, col, 0.85 * (1 - t), f.ang - SWEEP_ARC / 2, f.ang + SWEEP_ARC / 2, 2);   // the kosa sweep: an arc, not a full ring
         else ring(ctx, sx(f.x), sy(f.y), rr, col, 1 - t);
         break;
       }
       case 'b': { const r = Math.round(f.r * (0.4 + t * 0.6)); disc(ctx, sx(f.x), sy(f.y), r, t < 0.4 ? '#ffe08a' : '#ff6a1a', 0.75 * (1 - t)); ring(ctx, sx(f.x), sy(f.y), r, '#ff3a10', 1 - t); break; }
       case 'c': { const p = f.pts; for (let i = 2; i < p.length; i += 2) { const mx = (p[i - 2] + p[i]) / 2 + ((i * 7) % 5 - 2), my = (p[i - 1] + p[i + 1]) / 2 + ((i * 3) % 5 - 2); line(ctx, sx(p[i - 2]), sy(p[i - 1]), sx(mx), sy(my), '#fff6a0'); line(ctx, sx(mx), sy(my), sx(p[i]), sy(p[i + 1]), '#8ad0ff'); } break; }
+      case 'p': drawParticle(ctx, f, now, sx, sy); break;
+      case 'crack': drawCrack(ctx, f, now, sx, sy); break;
     }
   }
   return [cx, cy];
