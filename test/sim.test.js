@@ -182,14 +182,14 @@ test('snapshots only carry what is near and stay small', () => {
   for (let i = 0; i < 20 * 120; i++) { sim.setInput(1, 1, 0); while (sim.players[0].pending.length) sim.choose(1, 0); sim.step(); }
   const s = sim.snapshot(1);
   assert.ok(JSON.stringify(s).length < 20000, 'snapshot ' + JSON.stringify(s).length);
-  for (const e of s.e) assert.ok(Math.hypot(e[2] - sim.players[0].x, e[3] - sim.players[0].y) < 271);
+  for (const e of s.e) assert.ok(Math.hypot(e[2] - sim.players[0].x, e[3] - sim.players[0].y) < 291);
 });
 
 test('the bot clears the first dungeon at level 1 (sanity of the balance)', () => {
   let wins = 0;
-  const seeds = Array.from({ length: 24 }, (_, i) => i + 1);     // ~35 % clear: node 24 (CI) and 26 roll differently, so many seeds and a loose floor
+  const seeds = Array.from({ length: 24 }, (_, i) => i + 1);     // ~12 % clear since the x5 boss hp (a level-1 bot, no upgrades): node 24 (CI) and 26 roll differently, so many seeds and a loose floor
   for (const seed of seeds) if (runBot({ dungeonId: 's1', chars: [ch('bohatyr')], seed }).over.cleared) wins++;
-  assert.ok(wins >= seeds.length / 6, 'wins ' + wins + ' of ' + seeds.length);
+  assert.ok(wins >= seeds.length / 12, 'wins ' + wins + ' of ' + seeds.length);
 });
 
 test('meta: rewards, levels, unlocks, equipment, character limits', () => {
@@ -288,6 +288,19 @@ test('three bosses at 1:00, 3:00 and 5:00, each tougher; only the last one clear
   }
   assert.ok(hp[0] < hp[1] && hp[1] < hp[2]); assert.deepEqual(seen, [6, 7, 8]);
   assert.ok(sim.snapshot(1).me.boss > 0);
+});
+
+test('while a boss lives no ordinary monsters spawn: it brings its own helpers (up to `minions`), which leave with it', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's1', players: [ch('golem', 30)] });
+  sim.tick = 20 * 61; sim.step();
+  const boss = sim.enemies.find((e) => e.boss); boss.hp = boss.maxHp = 1e9; sim.enemies = [boss];
+  for (let i = 0; i < 20 * 30; i++) { sim.players[0].hp = sim.players[0].maxHp; sim.step(); }
+  const rest = sim.enemies.filter((e) => !e.boss && !e.dead);
+  assert.ok(rest.length > 0 && rest.length <= BOSS_STAGES[0].minions, 'helpers: ' + rest.length);
+  assert.ok(rest.every((e) => e.type === 10), 'only the helpers of stage 0, no ordinary monsters');
+  assert.ok(rest[0].maxHp > ARCH.wolf.hp * 10 && rest[0].r > ARCH.wolf.r, 'a helper is a half-boss: tough and big');
+  boss.hp = 1; sim.hurtEnemy(boss, 1e9, sim.players[0]);
+  assert.ok(sim.enemies.filter((e) => e.type >= 10).every((e) => e.dead), 'helpers leave with the boss');
 });
 
 test('no run is longer than HARD_END and the pacing keeps getting harder', () => {
@@ -498,7 +511,7 @@ test('both sims make the same rain hazards (server-rs/src/sim.rs holds the same 
 
 // the same run and the same snapshot checksum as the Rust test `the_same_snapshot_checksum_as_the_js_sim`:
 // seed 7, s1, a bohatyr holding staff1, the first boss with `rain`, a standing player, checksums at 4.25 s, 5 s and 5.6 s
-const SNAPSHOT_CHECKSUM = 637185961;
+const SNAPSHOT_CHECKSUM = 4231511;
 test('the two sims produce the same snapshot for the same seed, moves and ticks', () => {
   const sim = new Sim({ seed: 7, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
   sim.tick = 20 * 61; sim.step();

@@ -67,9 +67,9 @@ test('the palette only adds --edge-light and --edge-dark, with the blocky frames
   assert.ok(pressed, 'the pressed state shifts 2px down and drops the shadow');
 });
 
-test('HUD hp/xp bars are drawn as segmented blocks and the menu tile scrolls', () => {
-  const bars = voxel.filter((r) => /\.(xpbar|hpbar)/.test(r.sel));
-  assert.ok(bars.length >= 3, 'xp and hp bars are segmented in voxel');
+test('HUD xp bar is drawn as segmented blocks and the menu tile scrolls', () => {
+  const bars = voxel.filter((r) => /\.(xpbar|bossbar)/.test(r.sel));
+  assert.ok(bars.length >= 3, 'xp and boss bars are segmented in voxel');
   for (const r of bars) assert.match(r.body, /repeating-linear-gradient/, `${r.sel} is not segmented`);
   assert.ok(bars.some((r) => r.sel.includes('i') && /0 4px/.test(r.body)), 'the fill is made of 4px blocks');
   assert.match(css, /@keyframes\s+menubg\b/, 'the menu background has a scroll animation');

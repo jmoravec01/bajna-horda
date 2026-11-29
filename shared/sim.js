@@ -3,7 +3,7 @@
 import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_WEAPONS, MAX_PASSIVES, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES } from './data.js';
 import { charStats, power } from './meta.js';
 
-export const CULL = 270;            // entities farther than this from a player are not sent to him
+export const CULL = 290;            // entities farther than this from a player are not sent to him (the Rust server uses the same 290)
 const BASE_SPEED = 52, BASE_HP = 100, PICKUP_R = 26, TOUCH_R = 10, CELL = 24;
 const PERSONAL = new Set(['L', 'u', 'x', 'g', '$', '+', 'M', 'C', 'm', 'v']);   // events only the owner needs
 const HARD_END = 480;               // seconds; the last boss has three minutes, then the run fails
@@ -148,6 +148,7 @@ export class Sim {
     this.emit('d', r1(e.x), r1(e.y), e.boss ? 2 : e.elite ? 1 : 0);
     if (p) p.kills++;
     if (e.boss) {
+      for (const h of this.enemies) if (h.type >= 10) h.dead = true;                  // the helpers leave with their boss
       if (e.stage === BOSS_STAGES.length - 1) { this.finish(true); return; }          // the last boss clears the dungeon
       this.drop(e.x, e.y, 6, 0); for (let i = 0; i < 4; i++) this.drop(e.x + Math.cos(i * 1.6) * 8, e.y + Math.sin(i * 1.6) * 8, 3, 5);     // the others pay with a chest and coins
       return;
@@ -245,7 +246,7 @@ export class Sim {
     const st = BOSS_STAGES[this.bossN];
     if (st && T >= st.at) { this.spawn(alive, 6 + this.bossN, true); this.bossN++; this.emit('B', this.bossN); }
     const ramp = Math.min(Tp, 480) / 60;
-    let rate = (0.7 + 0.9 * ramp) * this.cMul * d.spawn * (this.enemies.some((e) => e.boss && !e.dead) ? 0.5 : 1);
+    let rate = (0.7 + 0.9 * ramp) * this.cMul * d.spawn * (this.enemies.some((e) => e.boss && !e.dead) ? 0 : 1)   // no ordinary monsters while a boss lives: it brings its own helpers;
     const cap = Math.round((60 + 22 * ramp) * (1 + 0.5 * (n - 1)));
     this.spawnAcc += rate * DT;
     while (this.spawnAcc >= 1) {
@@ -265,17 +266,18 @@ export class Sim {
     const target = alive[Math.floor(this.rnd() * alive.length)];
     const a = this.rnd() * 6.283, dist = 235 + this.rnd() * 20;
     let arch, pal, hpBase, scale = 1, elite = false, boss = false;
-    const bst = BOSS_STAGES[idx - 6];
-    if (idx >= 6) { arch = ARCH[d.boss.arch]; pal = d.boss.pal; hpBase = d.boss.hp * bst.hp; scale = (d.boss.scale || 2.6) * bst.size; boss = true; }
+    const bst = BOSS_STAGES[idx - 6];   // undefined for ordinary monsters, elites and helpers
+    if (idx >= 10) { arch = ARCH[d.roster[Math.min(d.roster.length - 1, 2 + idx - 10)][0]]; hpBase = arch.hp * 10; scale = 1.5; }      // a boss helper: a half-boss of the stage's own kind
+    else if (idx >= 6) { arch = ARCH[d.boss.arch]; pal = d.boss.pal; hpBase = d.boss.hp * bst.hp; scale = (d.boss.scale || 2.6) * bst.size; boss = true; }
     else if (idx === 5) { arch = ARCH[d.elite[0]]; pal = d.elite[1]; hpBase = arch.hp * 8; scale = 1.5; elite = true; }
     else { arch = ARCH[d.roster[idx][0]]; hpBase = arch.hp; }
     const Tp = T * PACE, tsHp = 1 + Tp / 60 * 0.6, tsDmg = 1 + Tp / 60 * 0.12;
     const hp = hpBase * (boss ? 1 : tsHp) * this.eMul * d.diff;
     const e = { id: this.nid++, type: idx, arch, beh: arch.beh, x: target.x + Math.cos(a) * dist, y: target.y + Math.sin(a) * dist,
-      hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12), r: arch.r * scale, xp: arch.xp * (elite ? 6 : 1),
+      hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : idx >= 10 ? 1.4 : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12), r: arch.r * scale, xp: arch.xp * (elite ? 6 : idx >= 10 ? 4 : 1),
       kx: 0, ky: 0, t: this.rnd() * 3, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss, elite, big: arch.r * scale >= 8, st: 0, dashX: 0, dashY: 0 };
     if (boss) {
-      e.beh = 'boss'; e.bt = 3; e.bs = bst.every; e.xp = 0; e.stage = idx - 6;
+      e.beh = 'boss'; e.bt = 3; e.bs = 2; e.xp = 0; e.stage = idx - 6;
       e.mlist = (d.boss.moves?.[e.stage] || []).map(([id, ov]) => [id, { ...BOSS_MOVES[id], ...ov }]);   // the moves of this stage, defaults filled in
       e.mt = e.mlist.map(() => 4); e.mhold = 0; e.mv = null;                                            // first use 4 s after the spawn
     }
@@ -285,7 +287,8 @@ export class Sim {
 
   updateEnemies(T, alive) {
     const odd = this.tick & 1;
-    for (const e of this.enemies) {
+    for (let k = 0, n = this.enemies.length; k < n; k++) {      // like the Rust sim: what spawns during the loop (boss helpers) first acts next tick
+      const e = this.enemies[k];
       if (e.dead) continue;
       // status effects
       if (e.burnUntil > T) { e.hp -= e.burnDps * DT; if (e.hp <= 0) { this.kill(e, e.burnOwner); continue; } }
@@ -341,7 +344,8 @@ export class Sim {
     }
     if ((e.bs -= DT) <= 0) {            // minions
       e.bs = st.every / enrage;
-      for (let i = 0; i < st.minions; i++) { const m = this.spawn([tp], Math.min(1, this.dun.roster.length - 1), false); m.x = e.x + Math.cos(i) * 20; m.y = e.y + Math.sin(i) * 20; }
+      const hid = 10 + e.stage;
+      for (let i = this.enemies.filter((h) => !h.dead && h.type === hid).length; i < st.minions; i++) { const m = this.spawn([tp], hid, false); m.x = e.x + Math.cos(i) * 20; m.y = e.y + Math.sin(i) * 20; }
     }
     if (e.mv && e.mv.drive) return;                          // a movement move keeps the speed and direction it set
     if (dist < 12) e.spd = 0; else e.spd = ARCH[this.dun.boss.arch].spd * 0.8;

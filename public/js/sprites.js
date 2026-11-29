@@ -163,11 +163,14 @@ export function enemySprite(arch, pal) {
 }
 // radius of an enemy of this dungeon type, as the sim computes it
 export function enemyRadius(d, type) {
+  if (type >= 10) return ARCH[helperArch(d, type)].r * 1.5;                 // a boss helper (type 10 + stage)
   if (type >= 6) return ARCH[d.boss.arch].r * (d.boss.scale || 2.6) * d.stages[type - 6].size;
   if (type === 5) return ARCH[d.elite[0]].r * 1.5;
   return ARCH[d.roster[type][0]].r;
 }
+const helperArch = (d, type) => d.roster[Math.min(d.roster.length - 1, 2 + type - 10)][0];
 export function enemyFor(d, type) {
+  if (type >= 10) return [helperArch(d, type), d.boss.pal];
   if (type >= 6) return [d.boss.arch, d.boss.pal];
   if (type === 5) return [d.elite[0], d.elite[1]];
   return [d.roster[type][0], d.roster[type][1]];

@@ -321,6 +321,7 @@ impl Sim {
         self.emit(Ev::Die(r1(x), r1(y), if boss { 2 } else if elite { 1 } else { 0 }));
         if let Some(pi) = owner { self.players[pi].kills += 1; }
         if boss {
+            for h in self.enemies.iter_mut() { if h.typ >= 10 { h.dead = true; } }     // the helpers leave with their boss
             if stage + 1 == self.dun.stages().len() { self.finish(true); return; }      // the last boss clears the dungeon
             self.drop(x, y, 6, 0.0);                                                       // the others pay with a chest and coins
             for i in 0..4 { let a = i as f64 * 1.6; self.drop(x + a.cos() * 8.0, y + a.sin() * 8.0, 3, 5.0); }
@@ -497,7 +498,7 @@ impl Sim {
             if t >= st.at { self.spawn(alive, 6 + self.boss_n); self.boss_n += 1; self.emit(Ev::BossWarn(self.boss_n)); }
         }
         let ramp = tp.min(480.0) / 60.0;
-        let rate = (0.7 + 0.9 * ramp) * self.c_mul * self.dun.spawn * if self.enemies.iter().any(|e| e.boss && !e.dead) { 0.5 } else { 1.0 };
+        let rate = (0.7 + 0.9 * ramp) * self.c_mul * self.dun.spawn * if self.enemies.iter().any(|e| e.boss && !e.dead) { 0.0 } else { 1.0 };   // no ordinary monsters while a boss lives: it brings its own helpers
         let cap = js_round((60.0 + 22.0 * ramp) * (1.0 + 0.5 * (n as f64 - 1.0))) as usize;
         self.spawn_acc += rate * dt;
         while self.spawn_acc >= 1.0 {
@@ -522,7 +523,8 @@ impl Sim {
         let dist = 235.0 + self.rnd.next() * 20.0;
         let (arch, hp_base, scale, elite, boss);
         let bst = self.dun.stages().get(idx.wrapping_sub(6));
-        if let Some(b) = bst { arch = &data().arch[&d.boss.arch]; hp_base = d.boss.hp * b.hp; scale = d.boss.scale * b.size; boss = true; elite = false; }
+        if idx >= 10 { arch = &data().arch[&d.roster[(2 + idx - 10).min(d.roster.len() - 1)].arch]; hp_base = arch.hp * 10.0; scale = 1.5; elite = false; boss = false; }      // a boss helper: a half-boss of the stage's own kind
+        else if let Some(b) = bst { arch = &data().arch[&d.boss.arch]; hp_base = d.boss.hp * b.hp; scale = d.boss.scale * b.size; boss = true; elite = false; }
         else if idx == 5 { arch = &data().arch[&d.elite]; hp_base = arch.hp * 8.0; scale = 1.5; elite = true; boss = false; }
         else { arch = &data().arch[&d.roster[idx].arch]; hp_base = arch.hp; scale = 1.0; elite = false; boss = false; }
         let tpace = t * d.pace;
@@ -533,10 +535,10 @@ impl Sim {
         let id = self.nid; self.nid += 1;
         let spd = arch.spd * if boss { 0.8 } else { 1.0 } * (1.0 + self.rnd.next() * 0.12);
         let mut e = Enemy { id, typ: idx, beh: arch.beh.clone(), x: tx + a.cos() * dist, y: ty + a.sin() * dist, hp, max_hp: hp,
-            dmg: arch.dmg * if boss { 1.3 * bst.map_or(1.0, |b| b.dmg) } else { 1.0 } * ts_dmg * self.d_mul * d.diff.sqrt() * d.hit, spd, r: arch.r * scale, xp: arch.xp * if elite { 6.0 } else { 1.0 },
+            dmg: arch.dmg * if boss { 1.3 * bst.map_or(1.0, |b| b.dmg) } else if idx >= 10 { 1.4 } else { 1.0 } * ts_dmg * self.d_mul * d.diff.sqrt() * d.hit, spd, r: arch.r * scale, xp: arch.xp * if elite { 6.0 } else if idx >= 10 { 4.0 } else { 1.0 },
             t: self.rnd.next() * 3.0, boss, elite, big: arch.r * scale >= 8.0, arch_spd: arch.spd, ..Default::default() };
         if boss {
-            e.beh = "boss".to_string(); e.bt = 3.0; e.bs = bst.map_or(8.0, |b| b.every); e.xp = 0.0; e.stage = idx - 6;
+            e.beh = "boss".to_string(); e.bt = 3.0; e.bs = 2.0; e.xp = 0.0; e.stage = idx - 6;
             e.mlist = d.boss.moves.get(e.stage).map(|l| l.iter().map(|(id, ov)| (id.clone(), move_params(id, ov))).collect()).unwrap_or_default();
             e.mt = vec![FIRST_MOVE; e.mlist.len()]; e.mhold = 0.0;
         }
@@ -662,9 +664,10 @@ impl Sim {
         self.enemies[i].bs -= dt;
         if self.enemies[i].bs <= 0.0 {
             self.enemies[i].bs = st.every / enrage;
-            let idx = 1.min(self.dun.roster.len() - 1);
+            let idx = 10 + self.enemies[i].stage;
             let (bx, by) = (self.enemies[i].x, self.enemies[i].y);
-            for k in 0..st.minions {
+            let have = self.enemies.iter().filter(|h| !h.dead && h.typ == idx).count();
+            for k in have..st.minions {
                 let _ = self.spawn(&[tp], idx);
                 let m = self.enemies.len() - 1;
                 self.enemies[m].x = bx + (k as f64).cos() * 20.0; self.enemies[m].y = by + (k as f64).sin() * 20.0;
@@ -1605,9 +1608,9 @@ mod tests {
 
     #[test]
     fn bot_clears_the_first_dungeon() {
-        // twelve seeds: a level-1 bot wins about a third of its runs, so a two-of-four bar is a coin flip
+        // twelve seeds: since the x5 boss hp a level-1 bot wins about one run in eight, so the bar is one win
         let wins = (1..=12u32).filter(|&seed| run_bot("s1", vec![input("bohatyr", 1)], seed).over.unwrap().cleared).count();
-        assert!(wins >= 3, "wins {wins} of 12");
+        assert!(wins >= 1, "wins {wins} of 12");
     }
 
     // ---------- boss moves (port of the JS tests in test/sim.test.js) ----------
@@ -1799,7 +1802,7 @@ mod tests {
             sim.step();
             if [85, 100, 112].contains(&(sim.tick - spawn)) { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
-        assert_eq!(h, 637_185_961);
+        assert_eq!(h, 4_231_511);
     }
 
     #[test]

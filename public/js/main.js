@@ -134,9 +134,10 @@ const SCREENS = {
       return `<div class="eq"><span class="en"><b>${t(s)}</b><small>${t(s + '_d')}</small></span><span class="lvl">${lvl}/${MAX_EQUIP}</span>${lvl >= MAX_EQUIP ? `<span class="maxed">${t('maxed')}</span>` : `<button class="btn small" data-up="${s}" ${p.coins >= cost ? '' : 'disabled'}>${cost} ◆</button>`}</div>`;
     }).join('') : '';
     view(`<div class="screen chars">${topbar('home')}<h2>${t('slots')} ${p.chars.length}/${MAX_CHARS}</h2><div class="tiles">${list}${p.chars.length < MAX_CHARS ? `<button class="tile add" data-go="create">+<small>${t('newchar')}</small></button>` : ''}</div>
-      ${c ? `${charCard(c, false)}<div class="eqs">${eq}</div><p class="msg"></p><button class="btn danger small" data-act="del">${t('del')}</button>` : `<p>${t('no_char')}</p>`}</div>`, (root) => wire(root, async (e) => {
+      ${c ? `${charCard(c, false)}<div class="eqs">${eq}</div><p class="msg"></p><div class="row"><button class="btn go" data-act="go">▶ ${t('go_play')}</button><button class="btn danger small" data-act="del">${t('del')}</button></div>` : `<p>${t('no_char')}</p>`}</div>`, (root) => wire(root, async (e) => {
       const tile = e.target.closest('.tile[data-id]'); if (tile) { store.d.active = +tile.dataset.id; store.save(); sfx('click'); return SCREENS.chars(); }
       const up = e.target.closest('[data-up]'); if (up) { try { await profile.upgrade(c.id, up.dataset.up); sfx('level'); SCREENS.chars(); } catch (er) { note(errText(er)); } return; }
+      if (e.target.closest('[data-act=go]')) return withHelp(() => startSingle(lastDun().id));      // straight into the last (or first) dungeon
       if (e.target.closest('[data-act=del]') && confirm(t('confirm_del'))) { try { await profile.remove(c.id); store.d.active = null; SCREENS.chars(); } catch (er) { note(errText(er)); } }
     }));
   },

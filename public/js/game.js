@@ -3,6 +3,7 @@ import { Sim, weaponStats } from '../shared/sim.js';
 import { DT, DUNGEON, WEAPONS, PASSIVE, WEAPON_IDX } from '../shared/data.js';
 import { Scene, render } from './render.js';
 import { objSprite, passiveSprite, text } from './sprites.js';
+import { bossSprite } from './bosses.js';
 import { setTempo, sfx, music, roar } from './audio.js';
 import { t, nm, dd } from './i18n.js';
 
@@ -56,12 +57,13 @@ export class Run {
     r.innerHTML = `<div class="play"><canvas class="cv"></canvas>
       <div class="hud"><div class="xpbar"><i></i></div>
         <div class="toprow"><span class="lv"></span><span class="tm"></span><span class="bank"></span><button class="icon-btn pbtn" aria-label="${t('pause')}">II</button></div>
-        <div class="prog"><i></i>${this.dunData.stages.map((b, n) => `<u class="b${n + 1}" style="left:${b.at / this.dunData.secs * 100}%"></u>`).join('')}</div>
-        <div class="hpbar"><i></i><b></b></div><div class="kills"><span>${t('kills')}</span> <b>0</b></div>${this.dunData.shrines ? '<div class="shr"></div>' : ''}<div class="bossbar"><i></i><b>${t('boss')}</b></div>
+        <div class="prog"><i></i>${this.dunData.stages.map((b, n) => `<canvas class="bm" width="20" height="20" data-d="${this.dunData.boss.designs[n]}" style="left:${b.at / this.dunData.secs * 100}%"></canvas>`).join('')}</div>
+        <div class="hpt"><span>♥</span> <b></b></div><div class="kills"><span>${t('kills')}</span> <b>0</b></div>${this.dunData.shrines ? '<div class="shr"></div>' : ''}<div class="bossbar"><i></i><b>${t('boss')}</b></div>
         <div class="hint">${this.dunData.shrines ? t('hint_team') : matchMedia('(pointer: coarse)').matches ? t('hint_move') : t('hint_move_kb')}</div><div class="toast"></div></div>
       <div class="stick"><div class="knob"></div></div>
       <div class="sheet lvlup" hidden></div><div class="sheet pausebox" hidden></div></div>`;
     this.q = (s) => r.querySelector(s);
+    for (const c of r.querySelectorAll('.bm')) { const s = bossSprite(c.dataset.d)[0], k = Math.min(20 / s.width, 20 / s.height), w = Math.round(s.width * k), h = Math.round(s.height * k), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(s, (20 - w) >> 1, (20 - h) >> 1, w, h); }   // each boss as a thumbnail on the progress bar
     this.cv = this.q('.cv'); this.ctx = this.cv.getContext('2d');
     this.bind(); this.resize();
     music(this.dunData.id);
@@ -196,7 +198,7 @@ export class Run {
   bossCalls(snap, now) {
     const me = snap.p.find((p) => p[0] === this.meId) || snap.p[0], n = this.dunData.stages.length;
     for (const e of snap.e) {
-      if (e[1] < 6 || !me) continue;
+      if (e[1] < 6 || e[1] >= 10 || !me) continue;
       const k = e[1] - 5, last = this.callAt[k] || 0; if (now - last < (k < n ? 7000 : 5500)) continue;
       const dx = e[2] - me[1], dy = e[3] - me[2], dist = Math.hypot(dx, dy);
       this.callAt[k] = now; roar(this.dunData.boss.designs[k - 1], k < n, Math.max(0.12, 0.6 - dist / 400), Math.max(-1, Math.min(1, dx / 90)));
@@ -213,9 +215,8 @@ export class Run {
     set('bank', '.bank', m.coins, (e, v) => { e.textContent = `${v} ◆`; });
     set('kills', '.kills b', m.kills, (e, v) => { e.textContent = v; });
     set('pg', '.prog i', Math.min(100, Math.round(snap.T / this.dunData.secs * 200) / 2), (e, v) => { e.style.width = v + '%'; });
-    set('pgb', '.prog', Math.floor(snap.T), (e, T) => { e.querySelectorAll('u').forEach((u, n) => u.classList.toggle('done', T >= this.dunData.stages[n].at)); });
-    set('hp', '.hpbar i', Math.round(me[3] / me[4] * 100), (e, v) => { e.style.width = v + '%'; });
-    set('hpt', '.hpbar b', me[3] + '/' + me[4], (e, v) => { e.textContent = v; });
+    set('pgb', '.prog', Math.floor(snap.T), (e, T) => { e.querySelectorAll('.bm').forEach((u, n) => u.classList.toggle('done', T >= this.dunData.stages[n].at)); });
+    set('hpt', '.hpt b', me[3] + '/' + me[4], (e, v) => { e.textContent = v; });
     set('boss', '.bossbar', m.boss, (e, v) => { e.classList.toggle('on', v > 0); e.querySelector('i').style.width = v + '%'; });
     set('shield', '.bossbar', `${!!m.shield}${this.bossName}`, (e) => { e.classList.toggle('shield', !!m.shield); e.querySelector('b').textContent = m.shield ? t('shield') : this.bossName || t('boss'); });
     if (snap.sh) set('shr', '.shr', snap.sh.filter((h) => h[3]).length, (e, v) => { e.textContent = `⚑ ${v}/${snap.sh.length}`; });
