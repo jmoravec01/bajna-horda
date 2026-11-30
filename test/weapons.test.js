@@ -8,7 +8,7 @@ const mk = installCanvasStub();
 const { objSprite, armSprite } = await import('../public/js/sprites.js');
 const { Scene, render } = await import('../public/js/render.js');
 const { WEAPONS, WEAPON_IDX, DUNGEON, ARMS, ARM_TYPES } = await import('../shared/data.js');
-const { SWEEP_ARC } = await import('../shared/sim.js');
+const { SWEEP_ARC, weaponStats } = await import('../shared/sim.js');
 const { Run } = await import('../public/js/game.js');
 const { t, setLang } = await import('../public/js/i18n.js');
 
@@ -31,16 +31,16 @@ const ringR = (r, d, now) => Math.round(r * Math.min(1, now / d * 2.2));    // h
 const IDLE = () => painted(frame([]));
 const fakeEl = () => { const e = { hidden: false, html: '', classList: { toggle() {} }, querySelectorAll: () => [] }; Object.defineProperty(e, 'innerHTML', { get: () => e.html, set: (v) => { e.html = v; } }); return e; };
 
-test('all 18 in-run weapons have an icon that paints pixels', () => {
+test('all 20 in-run weapons have an icon that paints pixels', () => {
   for (const w of WEAPONS) {
     const s = objSprite(WEAPON_IDX[w.id]);
     assert.ok(s, `objSprite(${WEAPON_IDX[w.id]}) missing for ${w.id}`);
     assert.ok(painted(s) >= 8, `${w.id} icon paints only ${painted(s)} px`);
   }
-  assert.equal(WEAPONS.length, 18);
+  assert.equal(WEAPONS.length, 20);
 });
 
-test('the six new icons are 5..12 px art and are cached', () => {
+test('the new icons are 5..12 px art and are cached', () => {
   for (const w of WEAPONS.filter((x) => WEAPON_IDX[x.id] >= 12)) {
     const s = objSprite(WEAPON_IDX[w.id]);
     assert.ok(s.lw >= 5 && s.lw <= 12 && s.lh >= 5 && s.lh <= 12, `${w.id} is ${s.lw}x${s.lh} px art`);
@@ -79,15 +79,43 @@ test('the kosa swing moves across the arc while it lasts', () => {
 
 test('the level-up card shows a new weapon with its name, description and the stun stat', () => {
   const box = fakeEl(), run = Object.assign(new Run({ root: {}, mode: 'single', dun: 0, players: [{ id: 1, name: 'T', cls: 'bohatyr' }], meId: 1 }), { q: () => box });
-  run.levelCards({ ch: [['w', 'zvon', 1]], w: [], ps: {} });
+  run.levelCards({ ch: [['w', 'zvon', 1]], w: [[0, 1]], ps: {} });
   assert.match(box.html, /Zvon/);
   assert.match(box.html, /Dosah 46/, 'the bell shows its area');
   assert.match(box.html, /0\.6 s/, 'the stun number is shown');
   assert.match(box.html, /Omr/, 'the stun stat has its cs label');
+  assert.match(box.html, /DPS: \d+ \([-+]?\d+% vs current\)/, 'the new weapon card shows DPS vs current');
   box.html = ''; run.shown = null;
-  run.levelCards({ ch: [['w', 'kosa', 1]], w: [], ps: {} });
+  run.levelCards({ ch: [['w', 'kosa', 1]], w: [[0, 1]], ps: {} });
   assert.match(box.html, /Kosa/);
   assert.match(box.html, /Dosah 30/, 'the sweep shows its area');
+  assert.match(box.html, /DPS: \d+ \([-+]?\d+% vs current\)/, 'the sweep card shows DPS vs current');
+});
+
+test('the level-up card shows the DPS delta on a weapon upgrade', () => {
+  const box = fakeEl(), run = Object.assign(new Run({ root: {}, mode: 'single', dun: 0, players: [{ id: 1, name: 'T', cls: 'bohatyr' }], meId: 1 }), { q: () => box });
+  // a bow (luk, index 13) at level 2, owned at level 1; compared with an equipped hul (staff) at level 3
+  run.levelCards({ ch: [['w', 'luk', 2]], w: [[0, 3]], ps: {} });
+  assert.match(box.html, /DPS: \d+ → \d+ \(\+\d+%\)/, 'the upgrade card shows the DPS before → after');
+  box.html = ''; run.shown = null;
+  run.levelCards({ ch: [['w', 'hul', 4]], w: [[0, 3]], ps: {} });
+  assert.match(box.html, /DPS: \d+ → \d+ \(\+\d+%\)/, 'the orbit upgrade card shows the DPS delta too');
+});
+
+test('weapon DPS is finite and positive for every kind', () => {
+  for (const w of WEAPONS) {
+    for (const lvl of [1, 4, 8]) {
+      const s = weaponStats(w.id, lvl), { dmg, cd, count, tick, rate, speed } = s;
+      assert.ok(dmg > 0 && count > 0, `${w.id} L${lvl}: bad stats`);
+      let dps;
+      if (w.kind === 'orbit') dps = dmg * count * (speed / 6.28);
+      else if (w.kind === 'pulse' || w.kind === 'sweep') dps = dmg / cd;
+      else if (w.kind === 'zone') dps = dmg * count / (tick || cd);
+      else if (w.kind === 'turret') dps = dmg * count * (rate || 1);
+      else dps = dmg * count / cd;
+      assert.ok(Number.isFinite(dps) && dps > 0, `${w.id} (${w.kind}) L${lvl}: DPS = ${dps}`);
+    }
+  }
 });
 
 test('the stun stat has a cs and an en label', () => {

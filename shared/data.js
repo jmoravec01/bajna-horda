@@ -49,6 +49,10 @@ export const CLASSES = [
     cs_d: 'Zima. Každých 10 s zmrazí okolní nepřátele na 2 s.', en_d: 'Winter. Every 10 s freezes nearby enemies for 2 s.' },
   { id: 'baba', cs: 'Bába Jaga', en: 'Baba Yaga', weapon: 'chaloupka', arm: 'club', hp: 1, spd: 0.95, dmg: 0.75, extra: 1, col: '#6b4f2a',
     cs_d: 'Přivolává pomocníky. +1 chaloupka, vlastní zbraně slabší.', en_d: 'Summoner. +1 hut, weaker own weapons.' },
+  // vodyanoy traits: swim/bless/zoneSlow read the player's own water zones, aura hurts what stands close, knock damps his knockback
+  { id: 'vodyanoy', cs: 'Vodyanoy', en: 'Vodyanoy', weapon: 'boure', arm: 'trident', hp: 1.1, spd: 1, dmg: 0.95, armor: 0.9, swim: 1.3, zoneSlow: 0.3, aura: 2, bless: 1, knock: 0.6, need: { dun: 's5', coins: 5000 }, col: '#2e8b9a',
+    cs_d: 'Vodní duch. Po vodních zónách chodí bez zpomalení a je v nich rychlejší, okolní nepřátele topí, příboj tlumí odhození a ve vodě se léčí.', en_d: 'Water spirit. Walks water zones unhindered and faster, drowns nearby enemies, the tide damps knockback, and heals while in water.' },
+  { id: 'strzyga', cs: 'Strzyga', en: 'Strzyga', weapon: 'krvavylist', arm: 'dagger', hp: 0.8, spd: 1.25, dmg: 1.1, crit: 0.15, lifesteal: 0.15, flight: 1.2, col: '#a0a0a0', cs_d: 'Vampirská netopýří hybrid. Lifestal, vidí ve tmě, dash, max HP klesá.', en_d: 'Vampire bat hybrid. Lifesteal, night vision, dash, max HP decays.' },
 ];
 export const CLASS = Object.fromEntries(CLASSES.map((c) => [c.id, c]));
 
@@ -75,6 +79,9 @@ export const WEAPONS = [
   { id: 'kopi', kind: 'proj', cs: 'Kopí', en: 'Spear', dmg: 14, cd: 1.6, count: 1, speed: 170, dur: 0.8, pierce: 99, area: 3, grow: ['count'], d_cs: 'Dlouhé kopí probodne několik nepřátel v řadě.', d_en: 'A long spear that punches through everything in a line.' },
   { id: 'zvon', kind: 'pulse', cs: 'Zvon', en: 'Bell', dmg: 6, cd: 2.8, area: 46, knock: 0, stun: 0.6, grow: ['area'], d_cs: 'Zazvonění zmrazí nepřátele v okolí.', d_en: 'A peal of the bell freezes the enemies around you.' },
   { id: 'prak', kind: 'proj', cs: 'Prak', en: 'Sling', dmg: 5, cd: 0.7, count: 3, speed: 150, dur: 1.0, pierce: 0, area: 3, grow: ['count'], d_cs: 'Tři kameny letí na nejbližší nepřátele.', d_en: 'Three stones fly at the nearest enemies.' },
+  // index 18: the vodyanoy starter — a water projectile that slows
+  { id: 'boure', kind: 'proj', cs: 'Bouře', en: 'Storm Surge', dmg: 8, cd: 1.15, count: 2, speed: 115, dur: 1.4, pierce: 1, area: 5, slow: 0.4, grow: ['count'], d_cs: 'Vodní koule zpomalují, koho trefí.', d_en: 'Water orbs that slow whoever they hit.' },
+  { id: 'krvavylist', kind: 'proj', cs: 'Krvavý List', en: 'Blood Leaf', dmg: 9, cd: 0.9, count: 1, speed: 120, dur: 1.4, pierce: 1, area: 4, lifesteal: 0.15, grow: ['count'], d_cs: 'Krvavý list se při zásahu léčí.', d_en: 'Blood leaf heals on hit.' },
 ];
 export const WEAPON = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
 export const WEAPON_IDX = Object.fromEntries(WEAPONS.map((w, i) => [w.id, i]));
@@ -176,7 +183,7 @@ export const BOSS_MOVES = {
 export const SLOTS = ['armor', 'ring', 'boots'];      // the weapon slot is the armory below
 export const MAX_EQUIP = 20;
 
-// ---- held weapons (the armory): 16 kinds x 4 tiers = 64. Each character owns some, holds one, and upgrades each to +9 ----
+// ---- held weapons (the armory): 17 kinds x 4 tiers = 68. Each character owns some, holds one, and upgrades each to +9 ----
 export const MAX_PLUS = 9;
 // type: dmg factor, perk stat (hp | spd | cd | magnet | null), mat = what the blade is made of (sprite palette)
 export const ARM_TYPES = {
@@ -188,6 +195,7 @@ export const ARM_TYPES = {
   bow:    { dmg: 1.02, perk: 'spd',    mat: 'wood' },   flail:  { dmg: 1.04, perk: 'spd',    mat: 'metal' },
   sabre:  { dmg: 1.07, perk: 'spd',    mat: 'metal' },  halberd:{ dmg: 1.12, perk: 'hp',     mat: 'metal' },
   gusle:  { dmg: 1.00, perk: 'cd',     mat: 'wood' },   whip:   { dmg: 1.03, perk: 'magnet', mat: 'wood' },
+  trident:{ dmg: 1.08, perk: 'magnet', mat: 'metal' },
 };
 // tier: base damage, character level needed, price (coins), perk strength
 export const ARM_TIERS = [
@@ -213,6 +221,7 @@ const ARM_NAMES = {      // [cs, en] for tiers 1..4
   halberd: [['Selská halapartna', 'Village Halberd'], ['Válečnická halapartna', "Warrior's Halberd"], ['Družinná halapartna', 'Druzhina Halberd'], ['Svarožičova halapartna', "Svarozic's Halberd"]],
   gusle:  [['Jednostruná gusle', 'One-String Gusle'], ['Poutníkovy gusle', "Pilgrim's Gusle"], ['Rapsodovy gusle', "Rhapsode's Gusle"], ['Velesovy gusle', "Veles' Gusle"]],
   whip:   [['Kožený bič', 'Leather Whip'], ['Pastýřský bič', "Shepherd's Whip"], ['Bohatýrský bič', "Hero's Whip"], ['Moranin bič', "Morana's Whip"]],
+  trident:[['Rybářský trojzubec', "Fisherman's Trident"], ['Vodnický trojzubec', "Water Goblin's Trident"], ['Vodyanoyův trojzubec', "Vodyanoy's Trident"], ['Trojzubec mořského vládce', "Sea Lord's Trident"]],
 };
 export const ARMS = Object.entries(ARM_NAMES).flatMap(([type, names]) => names.map(([cs, en], i) => {
   const T = ARM_TIERS[i], Y = ARM_TYPES[type];

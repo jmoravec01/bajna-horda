@@ -75,7 +75,8 @@ impl Db {
           PRAGMA foreign_keys = ON;
           CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, pass TEXT NOT NULL, created INTEGER NOT NULL,
-            room TEXT NOT NULL UNIQUE, coins INTEGER NOT NULL DEFAULT 0, prog_single INTEGER NOT NULL DEFAULT 1, prog_multi INTEGER NOT NULL DEFAULT 1
+            room TEXT NOT NULL UNIQUE, coins INTEGER NOT NULL DEFAULT 0, prog_single INTEGER NOT NULL DEFAULT 1, prog_multi INTEGER NOT NULL DEFAULT 1,
+            auto_sell_common INTEGER NOT NULL DEFAULT 0
           );
           CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
           CREATE TABLE IF NOT EXISTS chars (
@@ -92,6 +93,8 @@ impl Db {
         if !have_bag { c.execute_batch("ALTER TABLE users ADD COLUMN bag TEXT NOT NULL DEFAULT '[]'")?; }
         let have_best: bool = c.prepare("PRAGMA table_info(users)")?.query_map([], |r| r.get::<_, String>(1))?.flatten().any(|n| n == "best");
         if !have_best { c.execute_batch("ALTER TABLE users ADD COLUMN best TEXT NOT NULL DEFAULT '{}'")?; }
+        let have_auto_sell: bool = c.prepare("PRAGMA table_info(users)")?.query_map([], |r| r.get::<_, String>(1))?.flatten().any(|n| n == "auto_sell_common");
+        if !have_auto_sell { c.execute_batch("ALTER TABLE users ADD COLUMN auto_sell_common INTEGER NOT NULL DEFAULT 0")?; }
         for col in ["arms", "held"] {
             let have: bool = c.prepare("PRAGMA table_info(chars)")?.query_map([], |r| r.get::<_, String>(1))?.flatten().any(|n| n == col);
             if !have { c.execute_batch(&format!("ALTER TABLE chars ADD COLUMN {col} TEXT NOT NULL DEFAULT ''"))?; }
@@ -136,6 +139,8 @@ impl Db {
         let (coins, ps, pm, bag, best): (i64, i64, i64, String, String) = c.query_row("SELECT coins, prog_single, prog_multi, bag, best FROM users WHERE id = ?", [user_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))).optional().ok().flatten()?;
         let mut p = new_profile();
         p.coins = coins; p.single = ps as usize; p.multi = pm as usize; p.bag = serde_json::from_str(&bag).unwrap_or_default(); p.best = serde_json::from_str(&best).unwrap_or_default();
+        let (coins, ps, pm, bag, auto_sell_common): (i64, i64, i64, String, bool) = c.query_row("SELECT coins, prog_single, prog_multi, bag, auto_sell_common FROM users WHERE id = ?", [user_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))).optional().ok().flatten()?;
+        p.coins = coins; p.single = ps as usize; p.multi = pm as usize; p.bag = serde_json::from_str(&bag).unwrap_or_default(); p.auto_sell_common = auto_sell_common;
         let mut st = c.prepare("SELECT id, name, cls, level, xp, e_weapon, e_armor, e_ring, e_boots, arms, held FROM chars WHERE user_id = ? ORDER BY id").ok()?;
         let rows = st.query_map([user_id], |r| Ok(row_char(r))).ok()?;
         for r in rows.flatten() { p.chars.push(r); }
@@ -145,6 +150,7 @@ impl Db {
         let mut c = self.c();
         let tx = c.transaction()?;
         tx.execute("UPDATE users SET coins = ?, prog_single = ?, prog_multi = ?, bag = ?, best = ? WHERE id = ?", params![p.coins, p.single as i64, p.multi as i64, serde_json::to_string(&p.bag).unwrap_or_default(), serde_json::to_string(&p.best).unwrap_or_default(), user_id])?;
+        tx.execute("UPDATE users SET coins = ?, prog_single = ?, prog_multi = ?, bag = ?, auto_sell_common = ? WHERE id = ?", params![p.coins, p.single as i64, p.multi as i64, serde_json::to_string(&p.bag).unwrap_or_default(), p.auto_sell_common, user_id])?;
         for ch in &p.chars {
             tx.execute("UPDATE chars SET level = ?, xp = ?, e_armor = ?, e_ring = ?, e_boots = ?, arms = ?, held = ? WHERE id = ?", params![ch.level, ch.xp, ch.equip.armor, ch.equip.ring, ch.equip.boots, serde_json::to_string(&ch.arms).unwrap_or_default(), ch.held, ch.id])?;
         }

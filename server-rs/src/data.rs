@@ -69,6 +69,15 @@ pub struct Class {
     pub blink: f64,
     pub freeze: f64,
     pub extra: f64,
+    pub aura: f64,
+    pub bless: f64,
+    pub need: Option<Need>,
+}
+
+#[derive(Deserialize, Debug, Default)]
+pub struct Need {
+    pub dun: String,
+    pub coins: f64,
 }
 
 #[derive(Deserialize, Debug, Default)]

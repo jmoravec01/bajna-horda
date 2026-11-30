@@ -90,6 +90,14 @@ export function addXp(c, xp) {
 
 export const unlocked = (profile, d) => d.mode === 'single' || d.mode === 'multi' ? DUNGEONS[d.mode].indexOf(d) < profile.progress[d.mode] : false;
 
+// a class with `need` stays locked until its dungeon is open (cleared through to it) or the coin price is paid
+export const classUnlocked = (profile, cls) => {
+  const n = CLASS[cls]?.need;
+  if (!n) return true;
+  const i = DUNGEONS.single.findIndex((d) => d.id === n.dun);
+  return (i >= 0 && profile.progress.single > i) || profile.coins >= n.coins;
+};
+
 // applies a finished run to the profile; returns the reward
 export function applyRun(profile, charId, r) {
   const c = profile.chars.find((x) => x.id === charId);
@@ -120,6 +128,7 @@ export function upgradeEquip(profile, charId, slot) {
 export function createChar(profile, name, cls, id) {
   if (!validName(name)) return 'name';
   if (typeof cls !== 'string' || !Object.hasOwn(CLASS, cls)) return 'class';
+  if (!classUnlocked(profile, cls)) return 'locked';
   if (profile.chars.length >= MAX_CHARS) return 'full';
   profile.chars.push(newChar(id, name.trim(), cls));
   return null;
