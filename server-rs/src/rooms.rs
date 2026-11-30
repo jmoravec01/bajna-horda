@@ -14,7 +14,7 @@ pub enum Out { Text(String), Close(u16), Ping }
 
 struct Member {
     id: u64, tx: Sender<Out>, user_id: Option<i64>, name: String, cls: String, ch: Option<Char>, room: Option<String>, pid: u32, left: bool,
-    msgs: u32, tick: Instant, last_seen: Instant, born: Instant, misses: u8, ip: String, chest: Option<u64>,
+    msgs: u32, tick: Instant, last_seen: Instant, born: Instant, misses: u8, ip: String, chest: Option<u64>, mark_at: Option<Instant>,
 }
 /// The end-of-run chest (20 % after a clear): every player of the run sees it, the first one to open it takes everything.
 struct Chest { items: Vec<String>, members: Vec<u64>, by: Option<String>, born: Instant }
@@ -23,7 +23,7 @@ struct Room {
     code: String, owner_id: i64, owner_name: String, members: Vec<u64>, running: bool, dun: String, sim: Option<Sim>, evbuf: Vec<Ev>, last: Instant, acc: f64, gen: u64, solo: bool, paused: bool, curses: Vec<String>,
 }
 #[derive(Default)]
-struct State { ip_miss: HashMap<String, (u32, Instant)>, rooms: HashMap<String, Room>, members: HashMap<u64, Member>, by_user: HashMap<i64, u64>, next_id: u64, next_gen: u64, chests: HashMap<u64, Chest>, next_chest: u64 }
+struct State { ip_miss: HashMap<String, (u32, Instant)>, rooms: HashMap<String, Room>, members: HashMap<u64, Member>, by_user: HashMap<i64, u64>, next_id: u64, next_gen: u64, chests: HashMap<u64, Chest>, next_chest: u64, last_open: HashMap<u64, Instant> }
 
 #[derive(Clone)]
 pub struct Hub { st: Arc<Mutex<State>>, db: Arc<Db> }
@@ -51,13 +51,14 @@ impl Hub {
             Some(uid) => (if who.char_id != 0 { self.db.get_char(who.char_id, uid) } else { None }).or_else(|| self.db.load_profile(uid).and_then(|p| p.chars.into_iter().next())),
             None => Some(new_char(0, &who.name, &who.cls)),   // guests join with a fresh level-1 character
         };
-        s.members.insert(id, Member { id, tx, user_id: who.user_id, name: who.name, cls: who.cls, ch, room: None, pid: 0, left: false, msgs: 0, tick: Instant::now(), last_seen: Instant::now(), born: Instant::now(), misses: 0, ip: who.ip, chest: None });
+        s.members.insert(id, Member { id, tx, user_id: who.user_id, name: who.name, cls: who.cls, ch, room: None, pid: 0, left: false, msgs: 0, tick: Instant::now(), last_seen: Instant::now(), born: Instant::now(), misses: 0, ip: who.ip, chest: None, mark_at: None });
         id
     }
 
     pub fn closed(&self, id: u64) {
         let mut s = self.lock();
         self.leave_locked(&mut s, id);
+        s.last_open.remove(&id);
         if let Some(m) = s.members.remove(&id) { if let Some(uid) = m.user_id { if s.by_user.get(&uid) == Some(&id) { s.by_user.remove(&uid); } } }
     }
     pub fn touch(&self, id: u64) { if let Some(m) = self.lock().members.get_mut(&id) { m.last_seen = Instant::now(); } }
@@ -85,6 +86,16 @@ impl Hub {
         let room_code = s.members.get(&id).and_then(|m| m.room.clone());
         match t {
             "ping" => { let n = num("n"); let n = if n.is_finite() && n != 0.0 { n } else { 0.0 }; if let Some(m) = s.members.get(&id) { send(m, json!({"t": "pong", "n": n})); } }
+            "mark" => {          // cosmetic ping wheel: 0 go, 1 help, 2 boss, 3 shrine, 4 merchant; one per 2 s per player
+                let (Some(code), Some(m)) = (room_code, s.members.get(&id)) else { return };
+                let k = num("k"); if !(k.is_finite() && (0.0..5.0).contains(&k)) { return; }
+                if m.left || m.pid == 0 || m.mark_at.is_some_and(|t| t.elapsed().as_millis() < 2000) { return; }
+                let Some(room) = s.rooms.get(&code) else { return };
+                let Some(p) = room.sim.as_ref().and_then(|sim| sim.players.get(m.pid as usize - 1)) else { return };
+                let msg = json!({"t": "mark", "pid": m.pid, "k": k.trunc() as i64, "x": p.x, "y": p.y});
+                for mid in &room.members { if let Some(o) = s.members.get(mid) { send(o, msg.clone()); } }
+                s.members.get_mut(&id).unwrap().mark_at = Some(Instant::now());
+            }
             "open" => self.open(&mut s, id),
             "solo" => { let dun = d.get("dun").and_then(|v| v.as_str()).unwrap_or("").to_string(); let curses = crate::meta::clean_curses(d.get("curses")); self.solo(&mut s, id, &dun, curses); }
             "join" => { let code: String = d.get("code").and_then(|v| v.as_str()).unwrap_or("").to_uppercase().chars().take(8).collect(); self.join(&mut s, id, &code); }
@@ -158,6 +169,8 @@ impl Hub {
     fn open(&self, s: &mut State, id: u64) {
         let (has_room, has_char, user_id, name) = { let m = s.members.get(&id).unwrap(); (m.room.is_some(), m.ch.is_some(), m.user_id, m.name.clone()) };
         if has_room { return; }
+        if s.last_open.get(&id).is_some_and(|t| t.elapsed().as_secs() < 3) { if let Some(m) = s.members.get(&id) { send(m, json!({"t": "err", "code": "rate"})); } return; }   // room creation: one per 3 s per socket
+        s.last_open.insert(id, Instant::now());
         let err = |s: &State, c: &str| { if let Some(m) = s.members.get(&id) { send(m, json!({"t": "err", "code": c})); } };
         let Some(uid) = user_id else { return err(s, "need_account") };
         if !has_char { return err(s, "need_char"); }

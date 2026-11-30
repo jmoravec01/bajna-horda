@@ -4,3 +4,4 @@
 - 30 Nov 22:30 Phase 2 partial merged: run curses (solo server + guest, coin bonus), weapon evolutions from chests (4 pairs). Parked: endless, balance. JS 144/144, Rust 40/40.
 - 30 Nov 23:30 Phase 2 endless merged: curse 'endless' (both sims): last boss no longer ends the run, no hard end, spawn ramp to 20 min, death after last boss counts as cleared; time is the score. JS 145/145, Rust 41/41. Phase 2 deploy.
 - 30 Nov 23:45 Phase 2 deployed, smoke 200, healthy.
+- 30 Nov 23:58 Phase 3 partial merged: revive already existed; added ping wheel (keys 1-5, server relay, 2 s cooldown), room-open 3 s limit, /health + /healthz DB check. Left: shared chest roll, 30 s reconnect slot, 2-client 60 s test. JS 145/145, Rust 41/41.

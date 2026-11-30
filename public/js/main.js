@@ -475,6 +475,7 @@ function onNet(m) {
       S.run = new Run({ root: $app, mode: 'multi', dun: m.dun, players: m.players, meId: m.you, net: S.net, onEnd: () => (S.solo ? S.net?.send({ t: 'leave' }) : leaveRoom()) });   // solo: the server answers a leave with the result
       S.run.start(); break;
     }
+    case 'mark': S.run?.mark(m); break;
     case 's': S.run?.push(m.s, performance.now()); break;
     case 'looted':
       if (S.chest) S.chest.taken = { by: m.by, mine: m.mine, items: m.items };
