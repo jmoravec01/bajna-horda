@@ -256,3 +256,11 @@ export const CURSES = [
   { id: 'spd',   mods: { spd: 1.3 },   bonus: 0.15 },
   { id: 'spawn', mods: { spawn: 1.5 }, bonus: 0.25 },
 ];
+
+// ---- weapon evolutions: a chest offers level MAX_ITEM_LVL + 1 for a maxed weapon whose partner passive is owned ----
+export const EVOLUTIONS = [
+  { w: 'kosa', p: 'magnet' },     // Žatva
+  { w: 'valaska', p: 'sila' },
+  { w: 'hul', p: 'srdce' },
+  { w: 'blesk', p: 'spech' },
+];

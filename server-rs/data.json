@@ -1829,6 +1829,24 @@
    "bonus": 0.25
   }
  ],
+ "evolutions": [
+  {
+   "w": "kosa",
+   "p": "magnet"
+  },
+  {
+   "w": "valaska",
+   "p": "sila"
+  },
+  {
+   "w": "hul",
+   "p": "srdce"
+  },
+  {
+   "w": "blesk",
+   "p": "spech"
+  }
+ ],
  "arms": [
   {
    "id": "sword1",

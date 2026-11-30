@@ -51,11 +51,12 @@ pub struct WStats { pub dmg: f64, pub cd: f64, pub count: usize, pub area: f64, 
 pub fn weapon_stats(wix: usize, l: u32, extra: usize) -> WStats {
     let d = &data().weapons[wix];
     let k = (l - 1) as f64;
+    let evo = l > data().consts.max_item_lvl;       // an evolved weapon (one level past the max) hits harder and fires faster
     let g = |n: &str| d.grow.iter().any(|x| x == n);
     let base_count = if d.count == 0.0 { 1.0 } else { d.count };
     WStats {
-        dmg: d.dmg * 1.5 * (1.0 + 0.28 * k),
-        cd: d.cd * 0.95f64.powf(k),
+        dmg: d.dmg * 1.5 * (1.0 + 0.28 * k) * if evo { 1.6 } else { 1.0 },
+        cd: d.cd * 0.95f64.powf(k) * if evo { 0.85 } else { 1.0 },
         count: base_count as usize + if g("count") { (k / 2.0).floor() as usize } else { 0 } + if d.kind == "turret" { extra } else { 0 },
         area: d.area * if g("area") || d.kind == "orbit" { 1.0 + 0.08 * k } else { 1.0 },
         pierce: d.pierce as i32 + if g("pierce") { (k / 3.0).floor() as i32 } else { 0 },
@@ -1189,7 +1190,7 @@ impl Sim {
             3 => { let m = or1(self.players[pi].cl.coins); self.players[pi].coins += g.v * m; self.emit(Ev::Personal('$', pid)); }
             4 => { let p = &mut self.players[pi]; p.hp = (p.hp + p.max_hp * 0.25).min(p.max_hp); self.emit(Ev::Personal('+', pid)); }
             5 => { self.emit(Ev::Personal('M', pid)); return true; }
-            6 => { self.players[pi].coins += 15.0; let c = self.choices(pi); self.players[pi].pending.push(c); self.emit(Ev::Personal('C', pid)); }
+            6 => { self.players[pi].coins += 15.0; let c = self.choices(pi, true); self.players[pi].pending.push(c); self.emit(Ev::Personal('C', pid)); }
             _ => {}
         }
         false
@@ -1200,21 +1201,27 @@ impl Sim {
         while self.players[pi].xp >= lvl_need(self.players[pi].level) {
             let need = lvl_need(self.players[pi].level);
             self.players[pi].xp -= need; self.players[pi].level += 1;
-            let c = self.choices(pi); self.players[pi].pending.push(c);
+            let c = self.choices(pi, false); self.players[pi].pending.push(c);
             let id = self.players[pi].id; self.emit(Ev::Personal('L', id));
         }
     }
-    fn choices(&mut self, pi: usize) -> Vec<Choice> {
+    // chest: the draw may carry the evolution of a maxed weapon whose partner passive is owned (always first)
+    fn choices(&mut self, pi: usize, chest: bool) -> Vec<Choice> {
         let c = &data().consts;
         let mut pool: Vec<Choice> = vec![];
         let p = &self.players[pi];
+        let evo: Vec<Choice> = if !chest { vec![] } else { data().evolutions.iter().filter(|e| {
+            p.weapons.iter().any(|w| data().weapons[w.wix].id == e.w && w.lvl == c.max_item_lvl)
+                && p.passives.iter().any(|(k, l)| data().passives[*k] == e.p && *l > 0)
+                && !p.banned.contains(&format!("w{}", e.w))
+        }).map(|e| Choice('w', e.w.clone(), c.max_item_lvl + 1)).collect() };
         for w in &p.weapons { if w.lvl < c.max_item_lvl { pool.push(Choice('w', data().weapons[w.wix].id.clone(), w.lvl + 1)); } }
         let room = p.weapons.len() + p.passives.len() < c.max_kinds;
         if room { for (wi, w) in data().weapons.iter().enumerate() { if !p.weapons.iter().any(|x| x.wix == wi) { pool.push(Choice('w', w.id.clone(), 1)); } } }
         for &(k, l) in &p.passives { if l < c.max_item_lvl { pool.push(Choice('p', data().passives[k].clone(), l + 1)); } }
         if room { for (k, q) in data().passives.iter().enumerate() { if !p.passives.iter().any(|(x, _)| *x == k) { pool.push(Choice('p', q.clone(), 1)); } } }
         pool.retain(|c| !p.banned.contains(&format!("{}{}", c.0, c.1)));
-        let mut out = vec![];
+        let mut out: Vec<Choice> = evo.into_iter().take(3).collect();
         while out.len() < 3 && !pool.is_empty() {
             let i = (self.rnd.next() * pool.len() as f64).floor() as usize % pool.len();
             out.push(pool.remove(i));
@@ -1227,7 +1234,8 @@ impl Sim {
         let pi = id as usize - 1;
         if self.players[pi].pending.is_empty() || self.players[pi].rr < 1 { return false; }
         self.players[pi].rr -= 1;
-        let c = self.choices(pi); self.players[pi].pending[0] = c; true
+        let chest = self.is_chest(pi);
+        let c = self.choices(pi, chest); self.players[pi].pending[0] = c; true
     }
     pub fn banish(&mut self, id: u32, i: i64) -> bool {
         if id == 0 || id as usize > self.players.len() || i < 0 { return false; }
@@ -1236,8 +1244,11 @@ impl Sim {
         let Some(Choice(k, cid, _)) = self.players[pi].pending[0].get(i as usize).cloned() else { return false };
         if k == 'h' { return false; }
         self.players[pi].bn -= 1; self.players[pi].banned.push(format!("{}{}", k, cid));
-        let c = self.choices(pi); self.players[pi].pending[0] = c; true
+        let chest = self.is_chest(pi);
+        let c = self.choices(pi, chest); self.players[pi].pending[0] = c; true
     }
+    // an open draw holding an evolution is a chest draw: a reroll keeps the offer
+    fn is_chest(&self, pi: usize) -> bool { self.players[pi].pending[0].iter().any(|c| c.2 > data().consts.max_item_lvl) }
     pub fn choose(&mut self, id: u32, i: i64) -> bool {
         if id == 0 || id as usize > self.players.len() { return false; }
         let pi = id as usize - 1;
@@ -1465,11 +1476,26 @@ mod tests {
     }
 
     #[test]
+    fn a_chest_offers_the_evolution_of_a_maxed_weapon_with_its_partner_passive() {
+        let mut sim = Sim::new(3, "s1", vec![input("bohatyr", 1)], Mods::default());
+        let max = data().consts.max_item_lvl;
+        let (kosa, magnet) = (weapon_idx("kosa"), data().passives.iter().position(|p| p == "magnet").unwrap());
+        sim.players[0].weapons = vec![PWeapon { wix: kosa, lvl: max, cd: 0.3, ang: 0.0 }];
+        assert!(!sim.choices(0, true).iter().any(|c| c.2 > max), "no partner passive, no evolution");
+        sim.players[0].passives = vec![(magnet, 1)];
+        assert!(!sim.choices(0, false).iter().any(|c| c.2 > max), "a level-up never offers it");
+        let c = sim.choices(0, true);
+        assert_eq!((c[0].0, c[0].1.as_str(), c[0].2), ('w', "kosa", max + 1));
+        let (a, b) = (weapon_stats(kosa, max, 0), weapon_stats(kosa, max + 1, 0));
+        assert!(b.dmg > a.dmg * 1.6 && b.cd < a.cd);
+    }
+
+    #[test]
     fn the_level_up_pool_offers_every_weapon() {
         let mut sim = Sim::new(3, "s1", vec![input("bohatyr", 1)], Mods::default());
         sim.players[0].weapons.clear();                       // nothing owned: every weapon is a candidate
         let mut seen: Vec<String> = vec![];
-        for _ in 0..300 { for c in sim.choices(0) { if c.0 == 'w' { seen.push(c.1.clone()); } } }
+        for _ in 0..300 { for c in sim.choices(0, false) { if c.0 == 'w' { seen.push(c.1.clone()); } } }
         for (i, w) in data().weapons.iter().enumerate() {
             assert!(seen.iter().any(|s| s == &w.id), "weapon {} is never offered", i);
         }
@@ -1479,11 +1505,11 @@ mod tests {
     fn reroll_and_banish_are_limited_and_banish_is_permanent() {
         let mut sim = Sim::new(5, "s1", vec![input("bohatyr", 1)], Mods::default());
         assert!(!sim.reroll(1), "nothing pending");
-        let c = sim.choices(0); sim.players[0].pending.push(c);
+        let c = sim.choices(0, false); sim.players[0].pending.push(c);
         assert!(sim.reroll(1) && sim.reroll(1) && !sim.reroll(1), "two per run");
         let Choice(k, id, _) = sim.players[0].pending[0][0].clone();
         assert!(!sim.banish(1, 9) && sim.banish(1, 0) && !sim.banish(1, 0), "one per run");
-        for _ in 0..200 { assert!(!sim.choices(0).iter().any(|c| c.0 == k && c.1 == id), "banished item is never offered"); }
+        for _ in 0..200 { assert!(!sim.choices(0, false).iter().any(|c| c.0 == k && c.1 == id), "banished item is never offered"); }
         assert_eq!(sim.snapshot(1, None)["me"]["rr"], 0);
     }
 
