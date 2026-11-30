@@ -167,6 +167,7 @@ pub struct Data {
     pub boss_stages: HashMap<String, Vec<BossStage>>,
     pub legend_of: HashMap<String, String>,
     pub arms: Vec<Arm>,
+    pub curses: Vec<Curse>,
 }
 
 pub fn data() -> &'static Data {
@@ -207,3 +208,8 @@ pub fn move_params(id: &str, ov: &Value) -> MoveParams {
     if let (Value::Object(base), Value::Object(o)) = (&mut merged, ov) { for (k, v) in o { base.insert(k.clone(), v.clone()); } }
     serde_json::from_value(merged).unwrap_or_default()
 }
+
+#[derive(Deserialize, Debug)]
+pub struct CurseMods { pub hp: Option<f64>, pub dmg: Option<f64>, pub spd: Option<f64>, pub spawn: Option<f64> }
+#[derive(Deserialize, Debug)]
+pub struct Curse { pub id: String, pub mods: CurseMods, pub bonus: f64 }

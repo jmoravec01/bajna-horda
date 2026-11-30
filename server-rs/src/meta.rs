@@ -213,6 +213,7 @@ pub struct RunResult<'a> {
     pub time_sec: f64,
     pub cleared: bool,
     pub reward_mul: f64,
+    pub curses: &'a [String],
 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Reward { pub xp: i64, pub coins: i64 }
@@ -221,7 +222,7 @@ pub fn run_reward(r: &RunResult) -> Reward {
     let d = dungeon(r.dungeon_id).expect("dungeon");
     let half = if r.cleared { 1.0 } else { 0.5 };
     let xp = ((r.time_sec * 0.4 + r.kills * 0.6 + if r.cleared { 250.0 } else { 0.0 }) * d.xp * r.reward_mul * half).floor();
-    let coins = ((r.coins_picked + r.kills * 0.1 + if r.cleared { 60.0 } else { 0.0 }) * d.xp * r.reward_mul * half).floor();
+    let coins = ((r.coins_picked + r.kills * 0.1 + if r.cleared { 60.0 } else { 0.0 }) * d.xp * r.reward_mul * half * (1.0 + curse_bonus(r.curses))).floor();
     Reward { xp: xp as i64, coins: coins as i64 }
 }
 
@@ -288,7 +289,7 @@ mod tests {
     #[test]
     fn keeps_the_fastest_clear_per_dungeon() {
         let mut p = profile();
-        let run = |time_sec: f64, cleared: bool| RunResult { dungeon_id: "s1", kills: 10.0, coins_picked: 0.0, time_sec, cleared, reward_mul: 1.0 };
+        let run = |time_sec: f64, cleared: bool| RunResult { dungeon_id: "s1", kills: 10.0, coins_picked: 0.0, time_sec, cleared, reward_mul: 1.0, curses: &[] };
         apply_run(&mut p, 1, &run(250.0, true));
         apply_run(&mut p, 1, &run(280.0, true));
         apply_run(&mut p, 1, &run(100.0, false));
@@ -364,5 +365,37 @@ mod tests {
         let old = BTreeMap::from([("staff1".to_string(), 5), ("sword2".to_string(), 1)]);
         c.held = "staff1".into(); fix_arms(&mut c, Some(old), 1); let a = c.arms.clone(); fix_arms(&mut c, Some(a), 1);
         assert_eq!((c.held.as_str(), c.arms.get("hammer1").copied(), c.arms.contains_key("staff1")), ("hammer1", Some(5), false));
+    }
+}
+
+/// Run curses: unknown and duplicate ids are dropped (port of cleanCurses / curseMods / curseBonus).
+pub fn clean_curses(v: Option<&serde_json::Value>) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for id in v.and_then(|v| v.as_array()).into_iter().flatten().filter_map(|x| x.as_str()) {
+        if data().curses.iter().any(|c| c.id == id) && !out.iter().any(|o| o == id) { out.push(id.to_string()); }
+    }
+    out
+}
+pub fn curse_mods(ids: &[String]) -> crate::sim::Mods {
+    let mut m = crate::sim::Mods::default();
+    for c in data().curses.iter().filter(|c| ids.contains(&c.id)) {
+        m.hp *= c.mods.hp.unwrap_or(1.0); m.dmg *= c.mods.dmg.unwrap_or(1.0); m.spd *= c.mods.spd.unwrap_or(1.0); m.spawn *= c.mods.spawn.unwrap_or(1.0);
+    }
+    m
+}
+pub fn curse_bonus(ids: &[String]) -> f64 { data().curses.iter().filter(|c| ids.contains(&c.id)).map(|c| c.bonus).sum() }
+
+#[cfg(test)]
+mod curse_tests {
+    use super::*;
+    #[test]
+    fn curses_scale_mods_and_coins() {
+        let ids = clean_curses(Some(&serde_json::json!(["hp", "hp", "bogus", "spawn"])));
+        assert_eq!(ids, vec!["hp", "spawn"]);
+        let m = curse_mods(&ids);
+        assert_eq!((m.hp, m.dmg, m.spawn), (1.5, 1.0, 1.5));
+        assert!((curse_bonus(&ids) - 0.45).abs() < 1e-9);
+        let run = |c: &[String]| run_reward(&RunResult { dungeon_id: "s1", kills: 10.0, coins_picked: 100.0, time_sec: 60.0, cleared: true, reward_mul: 1.0, curses: c }).coins;
+        assert!(run(&ids) > run(&[]));
     }
 }
