@@ -248,3 +248,19 @@ export const ARM = Object.fromEntries(ARMS.map((w) => [w.id, w]));
 export const LEGEND_OF = Object.fromEntries(ARMS.filter((w) => w.legend).map((w) => [w.legend, w.id]));
 // every character starts with the free tier-1 weapon of its class (a tank does not begin with a wooden staff)
 export const starterOf = (cls) => (CLASS[cls]?.arm || 'staff') + '1';
+
+// ---- run curses: opt-in handicaps for a single run; each multiplies enemy stats (the sim's mods) and adds a coin bonus ----
+export const CURSES = [
+  { id: 'hp',    mods: { hp: 1.5 },    bonus: 0.20 },
+  { id: 'dmg',   mods: { dmg: 1.5 },   bonus: 0.25 },
+  { id: 'spd',   mods: { spd: 1.3 },   bonus: 0.15 },
+  { id: 'spawn', mods: { spawn: 1.5 }, bonus: 0.25 },
+];
+
+// ---- weapon evolutions: a chest offers level MAX_ITEM_LVL + 1 for a maxed weapon whose partner passive is owned ----
+export const EVOLUTIONS = [
+  { w: 'kosa', p: 'magnet' },     // Žatva
+  { w: 'valaska', p: 'sila' },
+  { w: 'hul', p: 'srdce' },
+  { w: 'blesk', p: 'spech' },
+];

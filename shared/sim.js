@@ -1,6 +1,6 @@
 // Deterministic game simulation. One Sim = one run (1..6 players). The same file runs in the browser (single player)
 // and on the server (co-op). Everything random goes through this.rnd(), never Math.random().
-import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_KINDS, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES } from './data.js';
+import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_KINDS, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES, EVOLUTIONS } from './data.js';
 import { charStats, power } from './meta.js';
 
 export const CULL = 290;            // entities farther than this from a player are not sent to him (the Rust server uses the same 290)
@@ -21,10 +21,10 @@ const HOMING_RANGE = 250;                         // how far an orb still sees a
 
 // per-level weapon numbers (level 1..8)
 export function weaponStats(id, L, extra = 0) {
-  const d = WEAPON[id], k = L - 1, g = (n) => d.grow.includes(n);
+  const d = WEAPON[id], k = L - 1, g = (n) => d.grow.includes(n), evo = L > MAX_ITEM_LVL;   // an evolved weapon (one level past the max) hits harder and fires faster
   return {
-    dmg: d.dmg * 1.5 * (1 + 0.28 * k),
-    cd: d.cd * Math.pow(0.95, k),
+    dmg: d.dmg * 1.5 * (1 + 0.28 * k) * (evo ? 1.6 : 1),
+    cd: d.cd * Math.pow(0.95, k) * (evo ? 0.85 : 1),
     count: (d.count || 1) + (g('count') ? Math.floor(k / 2) : 0) + (d.kind === 'turret' ? extra : 0),
     area: (d.area || 0) * (g('area') || d.kind === 'orbit' ? 1 + 0.08 * k : 1),
     pierce: (d.pierce || 0) + (g('pierce') ? Math.floor(k / 3) : 0),
@@ -734,14 +734,16 @@ export class Sim {
       case 3: p.coins += g.v * (p.cl.coins || 1); this.emit('$', p.id); break;
       case 4: p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.25); this.emit('+', p.id); break;
       case 5: for (const o of this.picks) if (o.tier <= 3) o.mag = true; this.emit('M', p.id); break;
-      case 6: p.coins += 15; p.pending.push(this.choices(p)); this.emit('C', p.id); break;
+      case 6: p.coins += 15; p.pending.push(this.choices(p, true)); this.emit('C', p.id); break;
     }
   }
   addXp(p, v) {
     p.xp += v * (p.cl.xp || 1) * (1 + 0.1 * this.pl(p, 'moudrost'));
     while (p.xp >= lvlNeed(p.level)) { p.xp -= lvlNeed(p.level); p.level++; p.pending.push(this.choices(p)); this.emit('L', p.id); }
   }
-  choices(p) {
+  // chest: the open draw may carry the evolution of a maxed weapon whose partner passive is owned (always first)
+  choices(p, chest = false) {
+    const evo = chest ? EVOLUTIONS.filter((e) => p.weapons.some((w) => w.id === e.w && w.lvl === MAX_ITEM_LVL) && p.passives[e.p] > 0 && !p.banned.includes('w' + e.w)).map((e) => ['w', e.w, MAX_ITEM_LVL + 1]) : [];
     let pool = [];
     for (const w of p.weapons) if (w.lvl < MAX_ITEM_LVL) pool.push(['w', w.id, w.lvl + 1]);
     const room = p.weapons.length + Object.keys(p.passives).length < MAX_KINDS;
@@ -749,21 +751,22 @@ export class Sim {
     for (const [id, l] of Object.entries(p.passives)) if (l < MAX_ITEM_LVL) pool.push(['p', id, l + 1]);
     if (room) for (const q of PASSIVES) if (!p.passives[q.id]) pool.push(['p', q.id, 1]);
     pool = pool.filter((c) => !p.banned.includes(c[0] + c[1]));
-    const out = [];
+    const out = evo.slice(0, 3);
     while (out.length < 3 && pool.length) out.push(pool.splice(Math.floor(this.rnd() * pool.length), 1)[0]);
     if (!out.length) out.push(['h', 'heal', 0]);
     return out;
   }
+  isChest(p) { return p.pending[0].some((c) => c[2] > MAX_ITEM_LVL); }   // an open draw holding an evolution is a chest draw: a reroll keeps the offer
   // reroll: 2 per run, redraws the open level-up; banish: 1 per run, drops one item from every later draw
   reroll(id) {
     const p = this.players[id - 1];
     if (!p || !p.pending.length || p.rr < 1) return false;
-    p.rr--; p.pending[0] = this.choices(p); return true;
+    p.rr--; p.pending[0] = this.choices(p, this.isChest(p)); return true;
   }
   banish(id, i) {
     const p = this.players[id - 1], c = p && p.pending.length ? p.pending[0][i | 0] : null;
     if (!c || c[0] === 'h' || p.bn < 1) return false;
-    p.bn--; p.banned.push(c[0] + c[1]); p.pending[0] = this.choices(p); return true;
+    p.bn--; p.banned.push(c[0] + c[1]); p.pending[0] = this.choices(p, this.isChest(p)); return true;
   }
   choose(id, i) {
     const p = this.players[id - 1];

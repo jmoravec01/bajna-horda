@@ -1799,6 +1799,54 @@
   "ring",
   "boots"
  ],
+ "curses": [
+  {
+   "id": "hp",
+   "mods": {
+    "hp": 1.5
+   },
+   "bonus": 0.2
+  },
+  {
+   "id": "dmg",
+   "mods": {
+    "dmg": 1.5
+   },
+   "bonus": 0.25
+  },
+  {
+   "id": "spd",
+   "mods": {
+    "spd": 1.3
+   },
+   "bonus": 0.15
+  },
+  {
+   "id": "spawn",
+   "mods": {
+    "spawn": 1.5
+   },
+   "bonus": 0.25
+  }
+ ],
+ "evolutions": [
+  {
+   "w": "kosa",
+   "p": "magnet"
+  },
+  {
+   "w": "valaska",
+   "p": "sila"
+  },
+  {
+   "w": "hul",
+   "p": "srdce"
+  },
+  {
+   "w": "blesk",
+   "p": "spech"
+  }
+ ],
  "arms": [
   {
    "id": "sword1",

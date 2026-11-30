@@ -1,5 +1,5 @@
 // Meta progression: character stats, levels, equipment, run rewards. Pure functions shared by the server and the offline (guest) store.
-import { CLASS, DUNGEON, DUNGEONS, MAX_CHARS, MAX_LEVEL, MAX_EQUIP, SLOTS, ARM, starterOf, MAX_PLUS } from './data.js';
+import { CURSES, CLASS, DUNGEON, DUNGEONS, MAX_CHARS, MAX_LEVEL, MAX_EQUIP, SLOTS, ARM, starterOf, MAX_PLUS } from './data.js';
 
 export const newChar = (id, name, cls) => ({ id, name, cls, level: 1, xp: 0, equip: { armor: 1, ring: 1, boots: 1 }, arms: { [starterOf(cls)]: 0 }, held: starterOf(cls) });
 export const newProfile = () => ({ coins: 0, chars: [], progress: { single: 1, multi: 1 }, best: {} });
@@ -74,11 +74,16 @@ export function charStats(c) {
   return st;
 }
 
+// run curses: unknown / duplicate ids are dropped; the sim mods are the product of the picked curses, the coin bonus their sum
+export const cleanCurses = (ids) => (Array.isArray(ids) ? [...new Set(ids)].filter((i) => CURSES.some((c) => c.id === i)) : []);
+export const curseMods = (ids) => { const m = { hp: 1, dmg: 1, spd: 1, spawn: 1 }, on = cleanCurses(ids); for (const c of CURSES) if (on.includes(c.id)) for (const [k, v] of Object.entries(c.mods)) m[k] *= v; return m; };
+export const curseBonus = (ids) => { const on = cleanCurses(ids); return CURSES.filter((c) => on.includes(c.id)).reduce((a, c) => a + c.bonus, 0); };
+
 // what a finished run pays (rewardMul > 1 for players carried by stronger friends)
-export function runReward({ timeSec, kills, coinsPicked, cleared, dungeonId, rewardMul = 1 }) {
+export function runReward({ timeSec, kills, coinsPicked, cleared, dungeonId, rewardMul = 1, curses = [] }) {
   const d = DUNGEON[dungeonId], half = cleared ? 1 : 0.5;
   const xp = Math.floor((timeSec * 0.4 + kills * 0.6 + (cleared ? 250 : 0)) * d.xp * rewardMul * half);
-  const coins = Math.floor((coinsPicked + kills * 0.1 + (cleared ? 60 : 0)) * d.xp * rewardMul * half);
+  const coins = Math.floor((coinsPicked + kills * 0.1 + (cleared ? 60 : 0)) * d.xp * rewardMul * half * (1 + curseBonus(curses)));
   return { xp, coins };
 }
 

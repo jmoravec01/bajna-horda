@@ -170,3 +170,6 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
 
 .lvrr { all: unset; align-self: center; cursor: pointer; padding: 8px 18px; background: var(--panel); color: var(--fg, #fff); font-size: 16px; box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge); } .lvrr:active { background: #3d2f5c; }
 .lvlup .ban { position: absolute; bottom: -6px; right: -6px; width: 26px; height: 26px; line-height: 26px; text-align: center; background: #5a1a1a; color: #fff; font-size: 14px; box-shadow: 0 0 0 2px #000; } .lvlup .ban:active { background: #a02020; }
+.curses { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.curses .chip { padding: 6px 10px; border: 1px solid var(--gold); border-radius: 14px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.curses .chip.on { background: var(--gold); color: #1a1208; }

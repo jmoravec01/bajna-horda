@@ -20,7 +20,7 @@ struct Member {
 struct Chest { items: Vec<String>, members: Vec<u64>, by: Option<String>, born: Instant }
 const CHEST_SECS: u64 = 120;
 struct Room {
-    code: String, owner_id: i64, owner_name: String, members: Vec<u64>, running: bool, dun: String, sim: Option<Sim>, evbuf: Vec<Ev>, last: Instant, acc: f64, gen: u64, solo: bool, paused: bool,
+    code: String, owner_id: i64, owner_name: String, members: Vec<u64>, running: bool, dun: String, sim: Option<Sim>, evbuf: Vec<Ev>, last: Instant, acc: f64, gen: u64, solo: bool, paused: bool, curses: Vec<String>,
 }
 #[derive(Default)]
 struct State { ip_miss: HashMap<String, (u32, Instant)>, rooms: HashMap<String, Room>, members: HashMap<u64, Member>, by_user: HashMap<i64, u64>, next_id: u64, next_gen: u64, chests: HashMap<u64, Chest>, next_chest: u64 }
@@ -86,7 +86,7 @@ impl Hub {
         match t {
             "ping" => { let n = num("n"); let n = if n.is_finite() && n != 0.0 { n } else { 0.0 }; if let Some(m) = s.members.get(&id) { send(m, json!({"t": "pong", "n": n})); } }
             "open" => self.open(&mut s, id),
-            "solo" => { let dun = d.get("dun").and_then(|v| v.as_str()).unwrap_or("").to_string(); self.solo(&mut s, id, &dun); }
+            "solo" => { let dun = d.get("dun").and_then(|v| v.as_str()).unwrap_or("").to_string(); let curses = crate::meta::clean_curses(d.get("curses")); self.solo(&mut s, id, &dun, curses); }
             "join" => { let code: String = d.get("code").and_then(|v| v.as_str()).unwrap_or("").to_uppercase().chars().take(8).collect(); self.join(&mut s, id, &code); }
             "in" => {
                 if let (Some(code), Some(m)) = (room_code, s.members.get(&id)) {
@@ -165,13 +165,13 @@ impl Hub {
         let code = (0..200).map(|_| (0..3).map(|_| (b'A' + (rng.next_u32() % 12) as u8) as char).collect::<String>()).find(|c| !s.rooms.contains_key(c));
         let Some(code) = code else { return err(s, "full_world") };
         s.next_gen += 1; let gen = s.next_gen;
-        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: "m1".into(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: false, paused: false });
+        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: "m1".into(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: false, paused: false, curses: vec![] });
         s.members.get_mut(&id).unwrap().room = Some(code.clone());
         self.broadcast(s, &code);
     }
 
     // A single-player run is a private one-player room: the server runs the sim, so coins/xp/progress cannot be faked.
-    fn solo(&self, s: &mut State, id: u64, dun: &str) {
+    fn solo(&self, s: &mut State, id: u64, dun: &str, curses: Vec<String>) {
         let (has_room, user_id, char_id, name) = { let m = s.members.get(&id).unwrap(); (m.room.is_some(), m.user_id, m.ch.as_ref().map(|c| c.id).unwrap_or(0), m.name.clone()) };
         if has_room { return; }
         let err = |s: &State, c: &str| { if let Some(m) = s.members.get(&id) { send(m, json!({"t": "err", "code": c})); } };
@@ -181,7 +181,7 @@ impl Hub {
         if !ok { return err(s, "bad"); }
         s.next_gen += 1; let gen = s.next_gen;
         let code = format!("~{id}");
-        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: dun.to_string(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: true, paused: false });
+        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: dun.to_string(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: true, paused: false, curses });
         s.members.get_mut(&id).unwrap().room = Some(code.clone());
         self.start_run(s, &code);
     }
@@ -226,7 +226,7 @@ impl Hub {
         let players: Vec<SimPlayerIn> = members.iter().map(|m| { let c = s.members[m].ch.as_ref().unwrap(); SimPlayerIn { name: c.name.clone(), cls: c.cls.clone(), level: c.level, equip: c.equip.clone(), arms: c.arms.clone(), held: c.held.clone() } }).collect();
         let seed: u32 = rand::random::<u32>() >> 1;
         let dun = s.rooms[code].dun.clone();
-        let sim = Sim::new(seed, &dun, players, Mods::default());
+        let sim = Sim::new(seed, &dun, players, crate::meta::curse_mods(&s.rooms[code].curses));
         let list: Vec<Value> = members.iter().enumerate().map(|(i, m)| { let c = s.members[m].ch.as_ref().unwrap(); let (w, plus) = crate::meta::arm_of(c); json!({"id": i + 1, "name": c.name, "cls": c.cls, "arm": w.id, "plus": plus}) }).collect();
         for (i, m) in members.iter().enumerate() {
             let mm = s.members.get_mut(m).unwrap(); mm.pid = i as u32 + 1; mm.left = false;
@@ -282,7 +282,7 @@ impl Hub {
     }
 
     fn end_run(&self, s: &mut State, code: &str) {
-        let (sim, dun, members) = { let r = s.rooms.get_mut(code).unwrap(); (r.sim.take().unwrap(), r.dun.clone(), r.members.clone()) };
+        let (sim, dun, members, curses) = { let r = s.rooms.get_mut(code).unwrap(); (r.sim.take().unwrap(), r.dun.clone(), r.members.clone(), r.curses.clone()) };
         let over = sim.over.as_ref().unwrap();
         let d = dungeon(&dun).expect("dungeon");
         // a cleared run: 20 % chance of a chest with the dungeon's legendary weapon, visible to everyone in the run
@@ -301,7 +301,7 @@ impl Hub {
                     if let Some(mut prof) = self.db.load_profile(uid) {
                         let before = prof.chars.iter().find(|q| q.id == c.id).map(|q| q.level as i64).unwrap_or(1);
                         let cleared = over.cleared && r.kills > 0;     // an idle alt does not get the clear
-                        if let Some(rw) = apply_run(&mut prof, c.id, &RunResult { dungeon_id: &dun, kills: r.kills as f64, coins_picked: r.coins, time_sec: over.time, cleared, reward_mul: r.reward }) {
+                        if let Some(rw) = apply_run(&mut prof, c.id, &RunResult { dungeon_id: &dun, kills: r.kills as f64, coins_picked: r.coins, time_sec: over.time, cleared, reward_mul: r.reward, curses: &curses }) {
                             reward = json!({"xp": rw.xp, "coins": rw.coins});
                             if cleared { drops = boss_drops(d); for w in &drops { if !auto_sell_drop(&mut prof, w) { add_to_bag(&mut prof, w); } } }
                             if self.db.save_profile(uid, &prof).is_ok() {
@@ -405,7 +405,7 @@ mod tests {
               hub.end_run(&mut s, &code);
             }
             let after = db.load_profile(uid).unwrap();
-            let rew = crate::meta::run_reward(&RunResult { dungeon_id: "s1", kills: 7.0, coins_picked: 12.0, time_sec: 61.0, cleared: true, reward_mul: 1.0 });
+            let rew = crate::meta::run_reward(&RunResult { dungeon_id: "s1", kills: 7.0, coins_picked: 12.0, time_sec: 61.0, cleared: true, reward_mul: 1.0, curses: &[] });
             let sold = after.coins - before.coins - rew.coins;                // the drop's share of the payout
             let drop = after.bag.first().cloned();
             if auto_sell {
