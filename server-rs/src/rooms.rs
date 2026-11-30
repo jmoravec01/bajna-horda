@@ -14,13 +14,14 @@ pub enum Out { Text(String), Close(u16), Ping }
 
 struct Member {
     id: u64, tx: Sender<Out>, user_id: Option<i64>, name: String, cls: String, ch: Option<Char>, room: Option<String>, pid: u32, left: bool,
-    msgs: u32, tick: Instant, last_seen: Instant, born: Instant, misses: u8, ip: String, chest: Option<u64>, mark_at: Option<Instant>,
+    msgs: u32, tick: Instant, last_seen: Instant, born: Instant, misses: u8, ip: String, chest: Option<u64>, mark_at: Option<Instant>, dropped: Option<Instant>,
 }
 /// The end-of-run chest (20 % after a clear): every player of the run sees it, the first one to open it takes everything.
 struct Chest { items: Vec<String>, members: Vec<u64>, by: Option<String>, born: Instant }
 const CHEST_SECS: u64 = 120;
+const RECONNECT_SECS: u64 = 30;   // a dropped player keeps the slot in a running co-op run this long
 struct Room {
-    code: String, owner_id: i64, owner_name: String, members: Vec<u64>, running: bool, dun: String, sim: Option<Sim>, evbuf: Vec<Ev>, last: Instant, acc: f64, gen: u64, solo: bool, paused: bool, curses: Vec<String>,
+    code: String, owner_id: i64, owner_name: String, members: Vec<u64>, running: bool, dun: String, sim: Option<Sim>, evbuf: Vec<Ev>, last: Instant, acc: f64, gen: u64, solo: bool, paused: bool, curses: Vec<String>, start: Value,
 }
 #[derive(Default)]
 struct State { ip_miss: HashMap<String, (u32, Instant)>, rooms: HashMap<String, Room>, members: HashMap<u64, Member>, by_user: HashMap<i64, u64>, next_id: u64, next_gen: u64, chests: HashMap<u64, Chest>, next_chest: u64, last_open: HashMap<u64, Instant> }
@@ -39,11 +40,14 @@ impl Hub {
     pub fn connect(&self, tx: Sender<Out>, who: Who) -> u64 {
         let mut s = self.lock();
         let id = s.next_id; s.next_id += 1;
+        let mut back: Option<(String, u32)> = None;
         if let Some(uid) = who.user_id {                // a second connection of the same account replaces the first
             if let Some(old) = s.by_user.get(&uid).copied() {
+                if let Some(m) = s.members.get(&old) { if m.dropped.is_some_and(|d| d.elapsed().as_secs() < RECONNECT_SECS) { back = Some((m.room.clone().unwrap_or_default(), m.pid)); } }
+                if back.is_some() { s.members.remove(&old); } else {
                 if let Some(m) = s.members.get(&old) { send(m, json!({"t": "err", "code": "busy"})); let _ = m.tx.try_send(Out::Close(1000)); }
                 self.leave_locked(&mut s, old);
-                s.members.remove(&old);
+                s.members.remove(&old); }
             }
             s.by_user.insert(uid, id);
         }
@@ -51,12 +55,19 @@ impl Hub {
             Some(uid) => (if who.char_id != 0 { self.db.get_char(who.char_id, uid) } else { None }).or_else(|| self.db.load_profile(uid).and_then(|p| p.chars.into_iter().next())),
             None => Some(new_char(0, &who.name, &who.cls)),   // guests join with a fresh level-1 character
         };
-        s.members.insert(id, Member { id, tx, user_id: who.user_id, name: who.name, cls: who.cls, ch, room: None, pid: 0, left: false, msgs: 0, tick: Instant::now(), last_seen: Instant::now(), born: Instant::now(), misses: 0, ip: who.ip, chest: None, mark_at: None });
+        s.members.insert(id, Member { id, tx, user_id: who.user_id, name: who.name, cls: who.cls, ch, room: None, pid: 0, left: false, msgs: 0, tick: Instant::now(), last_seen: Instant::now(), born: Instant::now(), misses: 0, ip: who.ip, chest: None, mark_at: None, dropped: None });
+        if let Some((room, pid)) = back { self.rejoin(&mut s, id, room, pid); }
         id
     }
 
     pub fn closed(&self, id: u64) {
         let mut s = self.lock();
+        let keep = s.members.get(&id).is_some_and(|m| m.user_id.is_some() && m.pid != 0 && m.room.as_ref().and_then(|c| s.rooms.get(c)).is_some_and(|r| r.running && !r.solo));
+        if keep {
+            let (code, pid) = { let m = s.members.get_mut(&id).unwrap(); m.dropped = Some(Instant::now()); (m.room.clone().unwrap(), m.pid) };
+            if let Some(sim) = s.rooms.get_mut(&code).and_then(|r| r.sim.as_mut()) { sim.set_input(pid, 0.0, 0.0); }
+            return;
+        }
         self.leave_locked(&mut s, id);
         s.last_open.remove(&id);
         if let Some(m) = s.members.remove(&id) { if let Some(uid) = m.user_id { if s.by_user.get(&uid) == Some(&id) { s.by_user.remove(&uid); } } }
@@ -66,7 +77,12 @@ impl Hub {
     pub fn heartbeat(&self) {
         let mut s = self.lock();
         s.chests.retain(|_, c| c.born.elapsed().as_secs() < CHEST_SECS);
-        for m in s.members.values() {
+        let gone: Vec<u64> = s.members.values().filter(|m| m.dropped.is_some_and(|d| d.elapsed().as_secs() >= RECONNECT_SECS)).map(|m| m.id).collect();
+        for id in gone {
+            self.leave_locked(&mut s, id); s.last_open.remove(&id);
+            if let Some(m) = s.members.remove(&id) { if let Some(uid) = m.user_id { if s.by_user.get(&uid) == Some(&id) { s.by_user.remove(&uid); } } }
+        }
+        for m in s.members.values().filter(|m| m.dropped.is_none()) {
             let waits_for_chest = m.chest.is_some_and(|c| s.chests.contains_key(&c));
             if m.last_seen.elapsed().as_secs() > 70 || (m.room.is_none() && m.born.elapsed().as_secs() > 45 && !waits_for_chest) { let _ = m.tx.try_send(Out::Close(1001)); } else { let _ = m.tx.try_send(Out::Ping); }
         }
@@ -178,7 +194,7 @@ impl Hub {
         let code = (0..200).map(|_| (0..3).map(|_| (b'A' + (rng.next_u32() % 12) as u8) as char).collect::<String>()).find(|c| !s.rooms.contains_key(c));
         let Some(code) = code else { return err(s, "full_world") };
         s.next_gen += 1; let gen = s.next_gen;
-        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: "m1".into(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: false, paused: false, curses: vec![] });
+        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: "m1".into(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: false, paused: false, curses: vec![], start: Value::Null });
         s.members.get_mut(&id).unwrap().room = Some(code.clone());
         self.broadcast(s, &code);
     }
@@ -194,7 +210,7 @@ impl Hub {
         if !ok { return err(s, "bad"); }
         s.next_gen += 1; let gen = s.next_gen;
         let code = format!("~{id}");
-        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: dun.to_string(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: true, paused: false, curses });
+        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: dun.to_string(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: true, paused: false, curses, start: Value::Null });
         s.members.get_mut(&id).unwrap().room = Some(code.clone());
         self.start_run(s, &code);
     }
@@ -218,6 +234,19 @@ impl Hub {
         s.rooms.get_mut(code).unwrap().members.push(id);
         s.members.get_mut(&id).unwrap().room = Some(code.to_string());
         self.broadcast(s, code);
+    }
+
+    /// A dropped player is back: the new connection takes the old slot and gets the run's start message again.
+    fn rejoin(&self, s: &mut State, id: u64, code: String, pid: u32) {
+        let Some(room) = s.rooms.get_mut(&code) else { return };
+        // the old member entry was removed in connect, so its id is the one no longer in s.members
+        let stale = room.members.iter().position(|m| !s.members.contains_key(m) && *m != id);
+        let Some(old) = stale else { return };
+        room.members[old] = id;
+        let mut start = room.start.clone();
+        if let Some(o) = start.as_object_mut() { o.insert("you".into(), json!(pid)); }
+        let m = s.members.get_mut(&id).unwrap(); m.room = Some(code); m.pid = pid; m.left = false;
+        send(m, start);
     }
 
     fn leave_locked(&self, s: &mut State, id: u64) {
@@ -246,6 +275,7 @@ impl Hub {
             send(mm, json!({"t": "start", "dun": dun, "you": i + 1, "players": list}));
         }
         let room = s.rooms.get_mut(code).unwrap();
+        room.start = json!({"t": "start", "dun": dun, "players": list});
         room.sim = Some(sim); room.running = true; room.evbuf.clear(); room.acc = 0.0; room.last = Instant::now();
         let gen = room.gen;
         let hub = self.clone(); let code = code.to_string();
@@ -397,6 +427,31 @@ mod tests {
         { let mut s = hub.lock(); s.chests.insert(1, Chest { items: vec!["club5".into()], members: vec![g], by: None, born: Instant::now() }); s.members.get_mut(&g).unwrap().chest = Some(1); }
         hub.handle(g, r#"{"t":"loot"}"#);
         assert_eq!(texts(&mut rx)[0]["code"], "need_account"); assert!(hub.lock().chests[&1].by.is_none());
+    }
+
+    #[tokio::test]
+    async fn a_dropped_coop_player_keeps_the_slot_for_30_seconds() {
+        let db = Arc::new(Db::open(":memory:").unwrap()); let hub = Hub::new(db.clone());
+        let (a, _, mut ra) = player(&hub, &db, "Anna"); let (b, ub, _rb) = player(&hub, &db, "Bara");
+        hub.handle(a, r#"{"t":"open"}"#);
+        let code = hub.lock().members[&a].room.clone().unwrap();
+        hub.handle(b, &format!(r#"{{"t":"join","code":"{code}"}}"#));
+        hub.handle(a, r#"{"t":"start"}"#);
+        let pid = hub.lock().members[&b].pid; assert!(pid != 0);
+        hub.closed(b);                                                    // the socket dies mid-run
+        assert!(hub.lock().members.contains_key(&b), "slot is held");
+        let (tx, mut rx2) = tokio::sync::mpsc::channel(64);
+        let b2 = hub.connect(tx, Who { user_id: Some(ub), name: "Bara".into(), cls: "perun".into(), char_id: 0, ip: "t".into() });
+        { let s = hub.lock();
+          assert_eq!((s.members[&b2].pid, s.members[&b2].room.clone()), (pid, Some(code.clone())));
+          assert_eq!(s.rooms[&code].members.iter().filter(|m| **m == b2).count(), 1);
+          assert!(!s.members.contains_key(&b)); }
+        let got = texts(&mut rx2); assert_eq!((got[0]["t"].as_str(), got[0]["you"].as_u64()), (Some("start"), Some(pid as u64)));
+        // a drop that is never answered frees the slot after the grace period
+        hub.closed(b2);
+        { let mut s = hub.lock(); s.members.get_mut(&b2).unwrap().dropped = Some(Instant::now() - std::time::Duration::from_secs(31)); }
+        hub.heartbeat();
+        assert!(!hub.lock().members.contains_key(&b2)); let _ = texts(&mut ra);
     }
 
     /// A real cleared solo run (the same end_run every mode goes through): the tier-1 boss drop is
