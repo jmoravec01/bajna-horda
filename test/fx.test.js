@@ -194,3 +194,10 @@ test('render draws the particles and the cracks and shakes the world camera', ()
   const c = mk(W, H); render(c.getContext('2d'), W, H, sc, now + 100, 1);
   assert.deepEqual([...c.ctx.buf], [...a.ctx.buf], 'without a shake the frames match');
 });
+test('prefs: shake scale 0 and forced reduced motion silence the shake', async () => {
+  const { prefs } = await import('../public/js/fx.js');
+  shake(8, 1000);
+  prefs.shake = 0; assert.deepEqual(shakeOffset(performance.now() + 1), [0, 0]);
+  prefs.shake = 1; prefs.reduce = true; assert.deepEqual(shakeOffset(performance.now() + 1), [0, 0]);
+  prefs.reduce = false;
+});

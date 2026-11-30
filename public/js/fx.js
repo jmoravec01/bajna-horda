@@ -2,7 +2,10 @@
 // no DOM at load time, so node can test the pure parts; prefers-reduced-motion kills shake, flash and
 // darkening, particles and banners still show.
 const RM = '(prefers-reduced-motion: reduce)';
-const reduced = () => globalThis.matchMedia?.(RM).matches === true;
+// client-only player prefs (set from main.js out of localStorage): shake scale 0..2, forced reduced motion,
+// colour-blind bullet palette, haptics, auto-pause when the tab loses focus
+export const prefs = { shake: 1, reduce: false, cb: false, haptic: true, autoPause: true };
+const reduced = () => prefs.reduce || globalThis.matchMedia?.(RM).matches === true;
 const clock = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
 const prng = (seed) => { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
@@ -12,7 +15,7 @@ export function decay(amp, ms, dt) { return dt <= 0 ? amp : dt >= ms ? 0 : amp *
 export function shake(amp, ms) { shA = amp; shD = ms; shT = clock(); }
 export function shakeOffset(now) {
   if (reduced() || !shD) return [0, 0];
-  const a = decay(shA, shD, now - shT);
+  const a = decay(shA, shD, now - shT) * prefs.shake;
   if (a <= 0) { shD = 0; return [0, 0]; }
   const ang = Math.random() * 6.2832;
   return [Math.round(Math.cos(ang) * a), Math.round(Math.sin(ang) * a)];

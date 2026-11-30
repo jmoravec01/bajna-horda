@@ -5,7 +5,7 @@ import { Scene, render } from './render.js';
 import { objSprite, passiveSprite, text } from './sprites.js';
 import { bossSprite } from './bosses.js';
 import { setTempo, sfx, music, roar } from './audio.js';
-import { introFx, killFx, bossDeathFx, banner, shake, flash } from './fx.js';
+import { introFx, killFx, bossDeathFx, banner, shake, flash, prefs } from './fx.js';
 import { t, nm, dd } from './i18n.js';
 
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -106,6 +106,7 @@ export class Run {
     this.on(window, 'keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(k)) { this.keys.add(k); e.preventDefault(); } if (k === 'escape') this.togglePause(); });
     this.on(window, 'keyup', (e) => this.keys.delete(e.key.toLowerCase()));
     this.on(window, 'blur', () => { this.keys.clear(); this.dir = [0, 0]; });
+    this.on(document, 'visibilitychange', () => { if (document.hidden && prefs.autoPause && this.mode === 'single' && !this.paused) this.togglePause(); });   // co-op never pauses
     this.on(window, 'resize', () => this.resize());
     this.on(this.q('.pbtn'), 'click', () => { sfx('click'); this.togglePause(); });
     this.on(this.q('.lvlup'), 'click', (e) => { const b = e.target.closest('[data-ban]'), r = e.target.closest('[data-rr]'), c = e.target.closest('[data-i]'); if (b) this.lvAct('banish', +b.dataset.ban); else if (r) this.lvAct('reroll'); else if (c) this.pick(+c.dataset.i); });
@@ -202,7 +203,7 @@ export class Run {
       switch (v[0]) {
         case 'h': sfx('hit'); break; case 'g': sfx('gem'); break; case '$': sfx('coin'); break; case '+': sfx('heart'); break;
         case 'L': case 'C': sfx('level'); break; case 'x': sfx('die'); break;
-        case 'u': sfx('hurt'); if (v[1] === this.meId) { shake(2, 150); flash(120, 'rgba(255,0,0,0.25)'); } break;   // my own hit: a small shake and a red vignette
+        case 'u': sfx('hurt'); if (v[1] === this.meId) { shake(2, 150); if (prefs.haptic && !prefs.reduce) navigator.vibrate?.(40); flash(120, 'rgba(255,0,0,0.25)'); } break;   // my own hit: a small shake and a red vignette
         case 'd': {
           if (v[3] === 2) {
             sfx('boom'); sfx('bossdie');

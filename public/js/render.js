@@ -3,7 +3,7 @@ import { DUNGEON, ARCH, CLASS, ARM, WEAPONS } from '../shared/data.js';
 import { SWEEP_ARC } from '../shared/sim.js';
 import { bossSprite } from './bosses.js';
 import { armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth, outlined } from './sprites.js';
-import { shakeOffset, drawParticle, drawCrack } from './fx.js';
+import { shakeOffset, drawParticle, drawCrack, prefs } from './fx.js';
 import { t, nm } from './i18n.js';
 
 export class Scene {
@@ -155,6 +155,7 @@ const ARM_IN_HAND = new Set(['pulse', 'chain', 'zone', 'turret', 'orbit', 'sweep
 const RING_COL = { 4: '#f5a142', 7: '#ffe060', 8: '#cfcfcf', 5: '#f0a', 6: '#aee', 12: '#b8c4d0', 16: '#ffd23f' };   // 12 kosa, 16 zvon
 // bullet colours: 0 normal, 1 fire orange, 2 ice cyan, 3 poison green, 4 gold
 export const BULLET_COL = ['#ff5a3a', '#ff8a2a', '#4aa8e8', '#6ad04a', '#ffd23f'];
+export const BULLET_CB = ['#e69f00', '#56b4e9', '#f0e442', '#cc79a7', '#ffffff'];   // Okabe-Ito based, for colour-blind players
 
 export function render(ctx, W, H, sc, now, lastDir) {
   const c = sc.cur;
@@ -281,7 +282,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
   }
   // enemy bullets: the cached cross with a hot centre in a white ring
   for (const b of c.b) if (vis(b[1], b[2])) {
-    const col = BULLET_COL[b[3] || 0], px = sx(b[1]), py = sy(b[2]);
+    const col = (prefs.cb ? BULLET_CB : BULLET_COL)[b[3] || 0], px = sx(b[1]), py = sy(b[2]);
     const s = bulletSprite(col); ctx.drawImage(s, px - (s.width >> 1), py - (s.height >> 1));
   }
   // hazards (hz): aoe (kind 0) = red disc + white/red outline rings + a telegraph that fills the
