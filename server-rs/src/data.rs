@@ -211,7 +211,7 @@ pub fn move_params(id: &str, ov: &Value) -> MoveParams {
 }
 
 #[derive(Deserialize, Debug)]
-pub struct CurseMods { pub hp: Option<f64>, pub dmg: Option<f64>, pub spd: Option<f64>, pub spawn: Option<f64> }
+pub struct CurseMods { pub hp: Option<f64>, pub dmg: Option<f64>, pub spd: Option<f64>, pub spawn: Option<f64>, pub endless: Option<bool> }
 #[derive(Deserialize, Debug)]
 pub struct Curse { pub id: String, pub mods: CurseMods, pub bonus: f64 }
 #[derive(Deserialize, Debug)]

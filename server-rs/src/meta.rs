@@ -379,7 +379,7 @@ pub fn clean_curses(v: Option<&serde_json::Value>) -> Vec<String> {
 pub fn curse_mods(ids: &[String]) -> crate::sim::Mods {
     let mut m = crate::sim::Mods::default();
     for c in data().curses.iter().filter(|c| ids.contains(&c.id)) {
-        m.hp *= c.mods.hp.unwrap_or(1.0); m.dmg *= c.mods.dmg.unwrap_or(1.0); m.spd *= c.mods.spd.unwrap_or(1.0); m.spawn *= c.mods.spawn.unwrap_or(1.0);
+        m.hp *= c.mods.hp.unwrap_or(1.0); m.dmg *= c.mods.dmg.unwrap_or(1.0); m.spd *= c.mods.spd.unwrap_or(1.0); m.spawn *= c.mods.spawn.unwrap_or(1.0); m.endless |= c.mods.endless.unwrap_or(false);
     }
     m
 }

@@ -38,7 +38,7 @@ export class Sim {
   constructor({ seed = 1, dungeonId, players, mods = null }) {
     this.rnd = mulberry32(seed);
     this.dun = DUNGEON[dungeonId];
-    this.spdMod = 1;
+    this.spdMod = 1; this.endless = !!mods?.endless; this.won = false;     // endless: the last boss does not end the run; the time survived is the score
     if (mods) {
       const m = (v) => Math.min(3, Math.max(0.5, +v || 1));
       this.spdMod = m(mods.spd);
@@ -156,7 +156,10 @@ export class Sim {
     if (p) p.kills++;
     if (e.boss) {
       for (const h of this.enemies) if (h.type >= 10) h.dead = true;                  // the helpers leave with their boss
-      if (e.stage === BOSS_STAGES.length - 1) { this.finish(true); return; }          // the last boss clears the dungeon
+      if (e.stage === BOSS_STAGES.length - 1) {                                       // the last boss clears the dungeon
+        if (!this.endless) { this.finish(true); return; }
+        this.won = true;
+      }
       this.drop(e.x, e.y, 6, 0); for (let i = 0; i < 4; i++) this.drop(e.x + Math.cos(i * 1.6) * 8, e.y + Math.sin(i * 1.6) * 8, 3, 5);     // the others pay with a chest and coins
       return;
     }
@@ -203,7 +206,7 @@ export class Sim {
     this.tick++; this.ev.length = 0;
     const T = this.tick * DT;
     const alive = this.players.filter((p) => !p.dead);
-    if (!alive.length) { this.finish(false); return; }
+    if (!alive.length) { this.finish(this.won); return; }
 
     // players
     for (const p of this.players) {
@@ -244,7 +247,7 @@ export class Sim {
     this.updateObjs(T);
     this.updatePicks(alive);
     this.enemies = this.enemies.filter((e) => !e.dead);
-    if (!this.over && T >= HARD_END) this.finish(false);
+    if (!this.over && !this.endless && T >= HARD_END) this.finish(false);
   }
 
   finish(cleared) {
@@ -259,7 +262,7 @@ export class Sim {
     if (this.eliteDone < 2 && T >= 120 + this.eliteDone * 120) { this.eliteDone++; this.spawn(alive, 5, true); }
     const st = BOSS_STAGES[this.bossN];
     if (st && T >= st.at) { this.spawn(alive, 6 + this.bossN, true); this.bossN++; this.emit('B', this.bossN); }
-    const ramp = Math.min(Tp, 480) / 60;
+    const ramp = Math.min(Tp, this.endless ? 1200 : 480) / 60;
     let rate = (0.7 + 0.9 * ramp) * this.cMul * d.spawn * (this.enemies.some((e) => e.boss && !e.dead) ? 0 : 1)   // no ordinary monsters while a boss lives: it brings its own helpers;
     const cap = Math.round((60 + 22 * ramp) * (1 + 0.5 * (n - 1)));
     this.spawnAcc += rate * DT;

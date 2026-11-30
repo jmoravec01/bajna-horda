@@ -654,3 +654,13 @@ test('the vodyanoy class is locked until the s5 dungeon opens or the coins are p
   late.progress.single = 5;                                              // cleared through to the Hill Fort
   assert.equal(classUnlocked(late, 'vodyanoy'), true);
 });
+
+test('endless: the last boss does not end the run, no hard end, dying afterwards still counts as cleared', () => {
+  const sim = new Sim({ seed: 2, dungeonId: 's1', players: [ch('golem', 30)], mods: { endless: true } });
+  sim.tick = 20 * 301; for (let i = 0; i < 3; i++) sim.step();
+  sim.hurtEnemy(sim.enemies.find((e) => e.boss && e.stage === 2), 1e9, sim.players[0]);
+  assert.equal(sim.over, null);
+  sim.tick = 20 * 700; sim.players[0].inv = 1e9; sim.step(); assert.equal(sim.over, null);
+  sim.players[0].dead = true; sim.step();
+  assert.equal(sim.over.cleared, true);
+});

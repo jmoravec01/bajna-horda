@@ -1827,6 +1827,13 @@
     "spawn": 1.5
    },
    "bonus": 0.25
+  },
+  {
+   "id": "endless",
+   "mods": {
+    "endless": true
+   },
+   "bonus": 0.1
   }
  ],
  "evolutions": [
