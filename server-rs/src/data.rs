@@ -12,8 +12,7 @@ pub struct Consts {
     pub max_players: usize,
     pub run_seconds: f64,
     pub max_level: u32,
-    pub max_weapons: usize,
-    pub max_passives: usize,
+    pub max_kinds: usize,
     pub max_item_lvl: u32,
     pub max_equip: u32,
     pub max_plus: u32,
@@ -70,6 +69,15 @@ pub struct Class {
     pub blink: f64,
     pub freeze: f64,
     pub extra: f64,
+    pub aura: f64,
+    pub bless: f64,
+    pub need: Option<Need>,
+}
+
+#[derive(Deserialize, Debug, Default)]
+pub struct Need {
+    pub dun: String,
+    pub coins: f64,
 }
 
 #[derive(Deserialize, Debug, Default)]

@@ -1,9 +1,10 @@
 // Scene: interpolates between two snapshots. Renderer: draws one frame onto the small pixel canvas.
-import { DUNGEON, ARCH, CLASS, WEAPONS } from '../shared/data.js';
+import { DUNGEON, ARCH, CLASS, ARM, WEAPONS } from '../shared/data.js';
 import { SWEEP_ARC } from '../shared/sim.js';
 import { bossSprite } from './bosses.js';
 import { armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth, outlined } from './sprites.js';
 import { shakeOffset, drawParticle, drawCrack } from './fx.js';
+import { t, nm } from './i18n.js';
 
 export class Scene {
   constructor(dun, meId, players) {
@@ -326,4 +327,131 @@ export function render(ctx, W, H, sc, now, lastDir) {
     }
   }
   return [cx, cy];
+}
+
+// ---------- the share card: the whole run result as one PNG (800x1000) ----------
+// The palette is the UI one (style.css :root), copied here because a canvas cannot read CSS variables.
+const CARD = { bg: '#1a1426', panel: '#2b2140', edge: '#0b0814', text: '#f3eefc', dim: '#a99cc4', gold: '#ffd23f', red: '#e04a4a', green: '#66e07a' };
+const fmtCard = (s) => `${Math.floor((s || 0) / 60)}:${String(Math.floor((s || 0) % 60)).padStart(2, '0')}`;
+
+// res: the result-screen object (+ party: [{name, cls, level}], modList for a custom run);
+// char: {name, cls, level, arm: {id, plus}} or null; dun: the dungeon data or null (co-op fallback)
+export async function generateResultImage(res, char, dun) {
+  const W = 800, H = 1000, cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const x = cv.getContext('2d');
+  x.imageSmoothingEnabled = false;
+  x.fillStyle = CARD.bg; x.fillRect(0, 0, W, H);
+  const PAD = 36, inner = W - PAD * 2;
+  const txt = (s, px, py, size, col, align = 'left', weight = 600, sh = CARD.edge) => {
+    x.font = `${weight} ${size}px Jersey, 'Courier New', monospace`;
+    x.textAlign = align; x.textBaseline = 'alphabetic';
+    if (sh) { x.fillStyle = sh; x.fillText(s, px + 2, py + 2); }
+    x.fillStyle = col; x.fillText(s, px, py);
+    return x.measureText(s).width;
+  };
+  const fit = (s, max, size) => { x.font = `600 ${size}px Jersey, monospace`; s = String(s); while (s.length > 3 && x.measureText(s).width > max) s = s.slice(0, -1); return s; };   // never let a name run out of its column
+  const panel = (x0, y0, w, h) => {
+    x.fillStyle = CARD.panel; x.fillRect(x0, y0, w, h);
+    x.fillStyle = CARD.edge; x.fillRect(x0, y0, w, 4); x.fillRect(x0, y0 + h - 4, w, 4); x.fillRect(x0, y0, 4, h); x.fillRect(x0 + w - 4, y0, 4, h);
+  };
+  const sprite = (s, cx, cy, box) => { const k = Math.min(box / s.width, box / s.height), w = Math.round(s.width * k), h = Math.round(s.height * k); x.drawImage(s, Math.round(cx - w / 2), Math.round(cy - h / 2), w, h); };
+  const mark = (cx, cy, ok) => {      // a chunky ✓ / ✗ painted from rects (fillRect only, like every other sprite here)
+    const dline = (x0, y0, x1, y1) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let i = 0; i <= n; i++) x.fillRect(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), 4, 4); };
+    x.fillStyle = ok ? CARD.green : CARD.red;
+    if (ok) { dline(cx - 10, cy + 1, cx - 2, cy + 9); dline(cx - 2, cy + 9, cx + 12, cy - 9); } else { dline(cx - 8, cy - 8, cx + 8, cy + 8); dline(cx + 8, cy - 8, cx - 8, cy + 8); }
+  };
+
+  // the dungeon ground shows through the footer band
+  if (dun) { x.save(); x.globalAlpha = 0.3; x.fillStyle = ground(x, dun); x.fillRect(0, H - 96, W, 96); x.restore(); }
+
+  // header: the game title, the dungeon, the WIN / LOSS banner
+  txt('BÁJNÁ HORDA', W / 2, 72, 50, CARD.gold, 'center', 700);
+  txt(dun ? nm(dun) + (res.custom ? ` · ${t('custom_run')}` : '') : t('multi'), W / 2, 106, 25, CARD.dim, 'center');
+  const win = !!res.cleared;
+  x.fillStyle = win ? CARD.gold : CARD.red; x.fillRect(0, 126, W, 58);
+  x.fillStyle = CARD.edge; x.fillRect(0, 126, W, 3); x.fillRect(0, 181, W, 3);
+  txt(win ? t('win').toUpperCase() : t('lose').toUpperCase(), W / 2, 167, 33, win ? '#2a1a00' : '#fff', 'center', 700, null);
+
+  // the hero, or the whole party in a co-op run
+  const party = (res.party || []).filter((p) => p && p.cls);
+  const co = party.length > 1;
+  panel(PAD, 198, inner, co ? 224 : 206);
+  if (co) {
+    txt(t('players').toUpperCase(), W / 2, 228, 19, CARD.dim, 'center');
+    const n = Math.min(6, party.length), cw = inner / n;
+    party.slice(0, 6).forEach((p, i) => {
+      const cx = PAD + cw * (i + 0.5), mine = char ? p.name === char.name : i === 0;
+      if (mine) {                                    // my cell wears a golden frame with the panel inside (like the UI tiles)
+        const fx = Math.round(PAD + cw * i) + 6, fy = 240, fw = Math.round(cw) - 12, fh = 172;
+        x.fillStyle = CARD.gold; x.fillRect(fx, fy, fw, fh);
+        x.fillStyle = CARD.panel; x.fillRect(fx + 6, fy + 6, fw - 12, fh - 12);
+        x.fillStyle = CARD.edge; x.fillRect(fx + 6, fy + 6, fw - 12, 3); x.fillRect(fx + 6, fy + fh - 9, fw - 12, 3); x.fillRect(fx + 6, fy + 6, 3, fh - 12); x.fillRect(fx + fw - 9, fy + 6, 3, fh - 12);
+      }
+      sprite(heroSprite(p.cls, 0), cx, 306, 96);
+      txt(fit(p.name, cw - 16, 17), cx, 384, 17, mine ? CARD.gold : CARD.text, 'center');
+      txt(`${t('level')} ${p.level}`, cx, 404, 14, CARD.dim, 'center');
+    });
+  } else {
+    const p = party.find((q) => char && q.name === char.name) || party[0] || char;
+    if (p) {
+      sprite(heroSprite(p.cls, 0), PAD + 84, 306, 138);
+      const rx = PAD + 178;
+      txt(fit(p.name, inner - 190, 30), rx, 278, 30, CARD.text);
+      txt(`${nm(CLASS[p.cls])} · ${t('level')} ${p.level}`, rx, 308, 19, CARD.dim);
+      if (p.arm && p.arm.id && armSprite(p.arm.id)) {          // the held weapon: icon + name + upgrade
+        sprite(armSprite(p.arm.id), rx + 26, 360, 54);
+        txt(`${fit(nm(ARM[p.arm.id]), inner - 250, 19)}${p.arm.plus ? ` +${p.arm.plus}` : ''}`, rx + 60, 367, 19, CARD.gold);
+      }
+      if (res.levelUp > 0) txt(`${t('lvlup')} ${res.level}`, rx, 394, 19, CARD.green);
+    }
+  }
+
+  // stats: two columns of label → value
+  const rw = res.reward || {}, rows = [[t('time'), fmtCard(res.time)], [t('kills'), String(res.kills ?? 0)]];
+  if (res.custom) rows.push([t('mods'), res.modList || '']);
+  else { rows.push([t('coins'), `+${rw.coins ?? 0} ◆`]); rows.push([t('xp'), `+${rw.xp ?? 0}`]); }
+  if (res.carry > 1.05) rows.push([t('carry'), `×${res.carry.toFixed(1)}`]);
+  let y = (co ? 422 : 404) + 14, per = Math.ceil(rows.length / 2), sph = 30 + per * 40;
+  panel(PAD, y, inner, sph);
+  rows.forEach(([lab, val], i) => {
+    const cx0 = PAD + 22 + (i < per ? 0 : inner / 2), cy = y + 46 + (i % per) * 40;
+    txt(lab, cx0, cy, 19, CARD.dim);
+    txt(fit(val, inner / 2 - 60, String(val).length > 20 ? 14 : 19), cx0 + inner / 2 - 44, cy, String(val).length > 20 ? 14 : 19, CARD.gold, 'right');
+  });
+  y += sph + 14;
+
+  // the three bosses, each with its own animal and a ✓ / ✗
+  if (dun && dun.stages) {
+    const down = dun.stages.map((st) => win || st.at <= (res.time || 0));    // shortcut: which bosses fell is not on the wire — a boss counts as down when its marker passed and the run ended later (a cleared run beat all three)
+    const got = down.filter(Boolean).length;
+    panel(PAD, y, inner, 196);
+    txt(`${t('bosses').toUpperCase()} ${got}/${down.length}`, PAD + 22, y + 28, 18, CARD.dim);
+    const cw = inner / down.length;
+    down.forEach((ok, i) => {
+      const cx = PAD + cw * (i + 0.5);
+      if (dun.boss.designs[i]) sprite(bossSprite(dun.boss.designs[i])[0], cx, y + 104, 96);
+      txt(fit(dun.boss.names[i] || '?', cw - 20, 17), cx, y + 166, 17, CARD.text, 'center');
+      mark(cx, y + 182, ok);
+    });
+    y += 196 + 14;
+  }
+
+  // what the boss dropped: weapon icons
+  if (res.drops?.length) {
+    const ids = res.drops.filter((id) => ARM[id]);
+    if (ids.length) {
+      panel(PAD, y, inner, 92);
+      txt(t('boss_drops').toUpperCase(), PAD + 22, y + 26, 17, CARD.dim);
+      const cw = (inner - 44) / Math.max(1, ids.length);
+      ids.forEach((id, i) => {
+        const cx = PAD + 22 + cw * (i + 0.5), s = armSprite(id);
+        if (s) sprite(s, cx, y + 58, 46);
+      });
+    }
+  }
+
+  // footer: where to play
+  txt('Play at jmoravec01.github.io/bajna-horda', W / 2, H - 26, 21, CARD.text, 'center', 600, CARD.edge);
+  return new Promise((done) => cv.toBlob((b) => done(b), 'image/png'));
 }

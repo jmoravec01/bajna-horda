@@ -84,7 +84,7 @@ pub struct Player {
     pub passives: Vec<(usize, u32)>,
     pub pending: Vec<Vec<Choice>>,
     rr: u32, bn: u32, banned: Vec<String>,
-    blink_cd: f64, freeze_cd: f64,
+    blink_cd: f64, freeze_cd: f64, aura_acc: f64,
     pub gone: bool,
     pub reward: f64,
     pub dmg_done: f64,
@@ -161,16 +161,26 @@ pub struct Sim {
     louze: usize,
     shrines: Vec<Shrine>,
     siege_t: f64,
+    mods: Mods,
 }
 
 struct Shrine { x: f64, y: f64, prog: f64, held: bool }
 
+/// Custom-run multipliers on top of the dungeon numbers (1.0 = a normal run), kept in the 0.5..3.0 slider range.
+#[derive(Clone, Copy)]
+pub struct Mods { pub hp: f64, pub dmg: f64, pub spd: f64, pub spawn: f64 }
+impl Mods {
+    pub fn new(hp: f64, dmg: f64, spd: f64, spawn: f64) -> Self { Mods { hp, dmg, spd, spawn }.fixed() }
+    pub fn fixed(mut self) -> Self { let f = |v: f64| v.clamp(0.5, 3.0); self.hp = f(self.hp); self.dmg = f(self.dmg); self.spd = f(self.spd); self.spawn = f(self.spawn); self }
+}
+impl Default for Mods { fn default() -> Self { Mods { hp: 1.0, dmg: 1.0, spd: 1.0, spawn: 1.0 } } }
+
 impl Sim {
-    pub fn new(seed: u32, dungeon_id: &str, players: Vec<SimPlayerIn>) -> Sim {
+    pub fn new(seed: u32, dungeon_id: &str, players: Vec<SimPlayerIn>, mods: Mods) -> Sim {
         let dun = dungeon(dungeon_id).expect("dungeon");
         let mut sim = Sim {
             rnd: Rng::new(seed), dun, tick: 0, nid: 1, players: vec![], enemies: vec![], objs: vec![], ebul: vec![], hazards: vec![], picks: vec![], ev: vec![], over: None,
-            spawn_acc: 0.0, elite_done: 0, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0,
+            spawn_acc: 0.0, elite_done: 0, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, mods: mods.fixed(),
         };
         for (i, c) in players.into_iter().enumerate() { let p = sim.make_player(i as u32 + 1, c); sim.players.push(p); }
         let k = dun.shrines;                                   // team dungeons: shrines on a ring; no RNG is used when there are none
@@ -193,7 +203,7 @@ impl Sim {
         let cl = class(&c.cls).expect("class");
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
         let mut p = Player { id, name: c.name, cls: c.cls, cl, st: char_stats(&ch), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
-            inv: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: 2, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, gone: false, reward: 1.0, dmg_done: 0.0 };
+            inv: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: 2, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gone: false, reward: 1.0, dmg_done: 0.0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         Self::recalc(&mut p);
         p.hp = p.max_hp;
@@ -397,14 +407,17 @@ impl Sim {
                 continue;
             }
             let (px, py) = (self.players[pi].x, self.players[pi].y);
+            let wet = (self.players[pi].cl.swim != 0.0 || self.players[pi].cl.bless != 0.0)
+                && self.objs.iter().any(|o| o.kind == OK::Z && o.louze && o.owner == pi && dist2(o.x, o.y, px, py) < o.r * o.r);
             let mut sp = self.players[pi].spd;
             let swim = self.players[pi].cl.swim;
-            if swim != 0.0 && self.objs.iter().any(|o| o.kind == OK::Z && o.louze && o.owner == pi && dist2(o.x, o.y, px, py) < o.r * o.r) { sp *= swim; }
+            if wet && swim != 0.0 { sp *= swim; }
             {
                 let p = &mut self.players[pi];
                 p.x += p.dx * sp * dt; p.y += p.dy * sp * dt;
                 if p.dx != 0.0 { p.face = if p.dx > 0.0 { 1 } else { -1 }; }
                 if p.cl.regen != 0.0 { p.hp = (p.hp + p.cl.regen * dt).min(p.max_hp); }
+                if wet && p.cl.bless != 0.0 { p.hp = (p.hp + p.cl.bless * dt).min(p.max_hp); }   // River Blessing
             }
             let heal = self.players[pi].cl.heal_aura;
             if heal != 0.0 {
@@ -426,6 +439,17 @@ impl Sim {
                     for e in self.enemies.iter_mut() {
                         if !e.dead && dist2(e.x, e.y, px, py) < (60.0 + e.r) * (60.0 + e.r) { e.freeze_until = t + if e.boss { 0.8 } else { 2.0 }; }
                     }
+                }
+            }
+            let aura = self.players[pi].cl.aura;
+            if aura != 0.0 {                                                              // Drowning Aura: the enemies within 30 px take damage twice a second
+                self.players[pi].aura_acc += dt;
+                if self.players[pi].aura_acc >= 0.5 {
+                    self.players[pi].aura_acc -= 0.5;
+                    let (px, py) = (self.players[pi].x, self.players[pi].y);
+                    let ad = self.dmg_mul(pi) * aura * 0.5;
+                    let hits: Vec<usize> = (0..self.enemies.len()).filter(|&i| !self.enemies[i].dead && dist2(self.enemies[i].x, self.enemies[i].y, px, py) < (30.0 + self.enemies[i].r) * (30.0 + self.enemies[i].r)).collect();
+                    for ei in hits { self.hurt_enemy(ei, ad, Some(pi), true); }
                 }
             }
         }
@@ -499,7 +523,7 @@ impl Sim {
             if t >= st.at { self.spawn(alive, 6 + self.boss_n); self.boss_n += 1; self.emit(Ev::BossWarn(self.boss_n)); }
         }
         let ramp = tp.min(480.0) / 60.0;
-        let rate = (0.7 + 0.9 * ramp) * self.c_mul * self.dun.spawn * if self.enemies.iter().any(|e| e.boss && !e.dead) { 0.0 } else { 1.0 };   // no ordinary monsters while a boss lives: it brings its own helpers
+        let rate = (0.7 + 0.9 * ramp) * self.c_mul * self.dun.spawn * self.mods.spawn * if self.enemies.iter().any(|e| e.boss && !e.dead) { 0.0 } else { 1.0 };   // no ordinary monsters while a boss lives: it brings its own helpers
         let cap = js_round((60.0 + 22.0 * ramp) * (1.0 + 0.5 * (n as f64 - 1.0))) as usize;
         self.spawn_acc += rate * dt;
         while self.spawn_acc >= 1.0 {
@@ -531,12 +555,12 @@ impl Sim {
         let tpace = t * d.pace;
         let ts_hp = 1.0 + tpace / 60.0 * 0.6;
         let ts_dmg = 1.0 + tpace / 60.0 * 0.12;
-        let hp = hp_base * if boss { 1.0 } else { ts_hp } * self.e_mul * d.diff;
+        let hp = hp_base * if boss { 1.0 } else { ts_hp } * self.e_mul * d.diff * self.mods.hp;
         let (tx, ty) = (self.players[target].x, self.players[target].y);
         let id = self.nid; self.nid += 1;
-        let spd = arch.spd * if boss { 0.8 } else { 1.0 } * (1.0 + self.rnd.next() * 0.12);
+        let spd = arch.spd * if boss { 0.8 } else { 1.0 } * (1.0 + self.rnd.next() * 0.12) * self.mods.spd;
         let mut e = Enemy { id, typ: idx, beh: arch.beh.clone(), x: tx + a.cos() * dist, y: ty + a.sin() * dist, hp, max_hp: hp,
-            dmg: arch.dmg * if boss { 1.3 * bst.map_or(1.0, |b| b.dmg) } else if idx >= 10 { 1.4 } else { 1.0 } * ts_dmg * self.d_mul * d.diff.sqrt() * d.hit, spd, r: arch.r * scale, xp: arch.xp * if elite { 6.0 } else if idx >= 10 { 4.0 } else { 1.0 },
+            dmg: arch.dmg * if boss { 1.3 * bst.map_or(1.0, |b| b.dmg) } else if idx >= 10 { 1.4 } else { 1.0 } * ts_dmg * self.d_mul * (d.diff * self.mods.hp).sqrt() * d.hit * self.mods.dmg, spd, r: arch.r * scale, xp: arch.xp * if elite { 6.0 } else if idx >= 10 { 4.0 } else { 1.0 },
             t: self.rnd.next() * 3.0, boss, elite, big: arch.r * scale >= 8.0, arch_spd: arch.spd, ..Default::default() };
         if boss {
             e.beh = "boss".to_string(); e.bt = 3.0; e.bs = 2.0; e.xp = 0.0; e.stage = idx - 6;
@@ -675,7 +699,7 @@ impl Sim {
             }
         }
         if self.enemies[i].mv.as_ref().is_some_and(|m| m.drive) { return; }          // a movement move keeps the speed and direction it set
-        self.enemies[i].spd = if dist < 12.0 { 0.0 } else { self.enemies[i].arch_spd * 0.8 };
+        self.enemies[i].spd = if dist < 12.0 { 0.0 } else { self.enemies[i].arch_spd * 0.8 * self.mods.spd };
     }
 
     // ---------- boss moves ----------
@@ -781,7 +805,7 @@ impl Sim {
                 if mv.t > 0.0 { self.enemies[i].spd = 0.0; }
                 else if mv.left <= 0.0 { mv.done = true; self.enemies[i].spd = 0.0; }
                 else {
-                    let sp = m.spd * self.enemies[i].arch_spd * 0.8;
+                    let sp = m.spd * self.enemies[i].arch_spd * 0.8 * self.mods.spd;
                     self.enemies[i].spd = sp; mv.left -= sp * dt;
                 }
             }
@@ -1185,9 +1209,10 @@ impl Sim {
         let mut pool: Vec<Choice> = vec![];
         let p = &self.players[pi];
         for w in &p.weapons { if w.lvl < c.max_item_lvl { pool.push(Choice('w', data().weapons[w.wix].id.clone(), w.lvl + 1)); } }
-        if p.weapons.len() < c.max_weapons { for (wi, w) in data().weapons.iter().enumerate() { if !p.weapons.iter().any(|x| x.wix == wi) { pool.push(Choice('w', w.id.clone(), 1)); } } }
+        let room = p.weapons.len() + p.passives.len() < c.max_kinds;
+        if room { for (wi, w) in data().weapons.iter().enumerate() { if !p.weapons.iter().any(|x| x.wix == wi) { pool.push(Choice('w', w.id.clone(), 1)); } } }
         for &(k, l) in &p.passives { if l < c.max_item_lvl { pool.push(Choice('p', data().passives[k].clone(), l + 1)); } }
-        if p.passives.len() < c.max_passives { for (k, q) in data().passives.iter().enumerate() { if !p.passives.iter().any(|(x, _)| *x == k) { pool.push(Choice('p', q.clone(), 1)); } } }
+        if room { for (k, q) in data().passives.iter().enumerate() { if !p.passives.iter().any(|(x, _)| *x == k) { pool.push(Choice('p', q.clone(), 1)); } } }
         pool.retain(|c| !p.banned.contains(&format!("{}{}", c.0, c.1)));
         let mut out = vec![];
         while out.len() < 3 && !pool.is_empty() {
@@ -1312,12 +1337,12 @@ mod tests {
         SimPlayerIn { name: "bot".into(), cls: cls.into(), level, equip: if level > 1 { e } else { Equip::new() }, arms: std::collections::BTreeMap::from([(held.clone(), (k - 1).min(9))]), held }
     }
 
-    // the six new in-run weapons (indices 12..17) and the two new kinds they bring
-    const NEW_IDS: [&str; 6] = ["kosa", "luk", "duch", "kopi", "zvon", "prak"];
+    // the eight new in-run weapons (indices 12..19) and the two new kinds they bring
+    const NEW_IDS: [&str; 8] = ["kosa", "luk", "duch", "kopi", "zvon", "prak", "boure", "krvavylist"];
 
     /// A player who only ever holds one weapon, with two slimes standing next to him.
     fn one_weapon(id: &str, lvl: u32, dist: f64) -> Sim {
-        let mut sim = Sim::new(7, "s1", vec![input("bohatyr", 1)]);
+        let mut sim = Sim::new(7, "s1", vec![input("bohatyr", 1)], Mods::default());
         sim.players[0].weapons = vec![PWeapon { wix: weapon_idx(id), lvl, cd: 0.0, ang: 0.0 }];
         sim.enemies.clear();
         for dx in [dist, -dist] {
@@ -1331,15 +1356,16 @@ mod tests {
     fn fin(xs: &[f64]) -> bool { xs.iter().all(|v| v.is_finite()) }
 
     #[test]
-    fn the_six_new_weapons_are_appended_to_the_weapon_table() {
+    fn the_new_weapons_are_appended_to_the_weapon_table() {
         let w = &data().weapons;
-        assert_eq!(w.len(), 18);
+        assert_eq!(w.len(), 20);
         assert_eq!(w[12].id, "kosa"); assert_eq!(w[12].kind, "sweep");
         assert_eq!(w[13].id, "luk"); assert_eq!(w[13].kind, "proj");
         assert_eq!(w[14].id, "duch"); assert_eq!(w[14].kind, "homing");
         assert_eq!(w[15].id, "kopi"); assert_eq!(w[15].kind, "proj");
         assert_eq!(w[16].id, "zvon"); assert_eq!(w[16].kind, "pulse"); assert_eq!(w[16].stun, 0.6);
         assert_eq!(w[17].id, "prak"); assert_eq!(w[17].kind, "proj");
+        assert_eq!(w[18].id, "boure"); assert_eq!(w[18].kind, "proj"); assert_eq!(w[18].slow, 0.4);
         for i in 12..w.len() { assert_eq!(weapon_idx(&w[i].id), i); }
         assert_eq!(NEW_IDS.iter().filter(|id| w.iter().any(|x| x.id == **id)).count(), NEW_IDS.len());
     }
@@ -1440,7 +1466,7 @@ mod tests {
 
     #[test]
     fn the_level_up_pool_offers_every_weapon() {
-        let mut sim = Sim::new(3, "s1", vec![input("bohatyr", 1)]);
+        let mut sim = Sim::new(3, "s1", vec![input("bohatyr", 1)], Mods::default());
         sim.players[0].weapons.clear();                       // nothing owned: every weapon is a candidate
         let mut seen: Vec<String> = vec![];
         for _ in 0..300 { for c in sim.choices(0) { if c.0 == 'w' { seen.push(c.1.clone()); } } }
@@ -1451,7 +1477,7 @@ mod tests {
 
     #[test]
     fn reroll_and_banish_are_limited_and_banish_is_permanent() {
-        let mut sim = Sim::new(5, "s1", vec![input("bohatyr", 1)]);
+        let mut sim = Sim::new(5, "s1", vec![input("bohatyr", 1)], Mods::default());
         assert!(!sim.reroll(1), "nothing pending");
         let c = sim.choices(0); sim.players[0].pending.push(c);
         assert!(sim.reroll(1) && sim.reroll(1) && !sim.reroll(1), "two per run");
@@ -1494,7 +1520,7 @@ mod tests {
         sim.set_input(id, fx, fy);
     }
     fn run_bot(dun: &str, players: Vec<SimPlayerIn>, seed: u32) -> Sim {
-        let mut sim = Sim::new(seed, dun, players);
+        let mut sim = Sim::new(seed, dun, players, Mods::default());
         while sim.over.is_none() && (sim.tick as f64) * data().consts.dt < 900.0 { for pi in 0..sim.players.len() { bot_step(&mut sim, pi); } sim.step(); }
         sim
     }
@@ -1509,7 +1535,7 @@ mod tests {
 
     #[test]
     fn gems_and_coins_that_land_together_fuse() {
-        let mut sim = Sim::new(5, "s1", vec![input("bohatyr", 1)]);
+        let mut sim = Sim::new(5, "s1", vec![input("bohatyr", 1)], Mods::default());
         sim.picks.clear();
         sim.drop(100.0, 100.0, 0, 1.0); sim.drop(103.0, 101.0, 0, 1.0); sim.drop(101.0, 99.0, 0, 1.0); sim.drop(300.0, 300.0, 0, 1.0); sim.drop(100.0, 100.0, 3, 1.0); sim.drop(100.0, 100.0, 4, 0.0);
         assert_eq!(sim.picks.len(), 4);
@@ -1518,14 +1544,14 @@ mod tests {
     #[test]
     fn every_class_and_dungeon_runs() {
         for d in &data().dungeons { for c in &data().classes {
-            let mut sim = Sim::new(3, &d.id, vec![input(&c.id, 1)]);
+            let mut sim = Sim::new(3, &d.id, vec![input(&c.id, 1)], Mods::default());
             for i in 0..20 * 30 { if sim.over.is_some() { break; } sim.set_input(1, (i as f64 / 40.0).cos(), (i as f64 / 40.0).sin()); while !sim.players[0].pending.is_empty() { sim.choose(1, 0); } sim.step(); }
         } }
     }
 
     #[test]
     fn deterministic() {
-        let run = || { let mut s = Sim::new(42, "s2", vec![input("perun", 5), input("golem", 9)]);
+        let run = || { let mut s = Sim::new(42, "s2", vec![input("perun", 5), input("golem", 9)], Mods::default());
             for i in 0..20 * 90 { s.set_input(1, (i as f64 / 30.0).sin(), (i as f64 / 50.0).cos()); s.set_input(2, (i as f64 / 30.0).cos(), 0.3); for p in 0..2 { while !s.players[p].pending.is_empty() { s.choose(p as u32 + 1, 1); } } s.step(); }
             s.snapshot(1, None).to_string() };
         assert_eq!(run(), run());
@@ -1533,32 +1559,77 @@ mod tests {
 
     #[test]
     fn difficulty_follows_the_strongest_player() {
-        let low = Sim::new(1, "m1", vec![input("bohatyr", 1), input("bohatyr", 20)]);
-        let solo = Sim::new(1, "m1", vec![input("bohatyr", 1)]);
-        let strong = Sim::new(1, "m1", vec![input("bohatyr", 20)]);
+        let low = Sim::new(1, "m1", vec![input("bohatyr", 1), input("bohatyr", 20)], Mods::default());
+        let solo = Sim::new(1, "m1", vec![input("bohatyr", 1)], Mods::default());
+        let strong = Sim::new(1, "m1", vec![input("bohatyr", 20)], Mods::default());
         assert!(low.e_mul > solo.e_mul * 1.4 && low.e_mul > strong.e_mul);
         assert!(low.players[0].reward > 1.3 && low.players[0].reward > low.players[1].reward);
     }
 
     #[test]
+    fn custom_mods_scale_enemy_hp_damage_and_speed() {
+        let mut plain = Sim::new(5, "s1", vec![input("bohatyr", 1)], Mods::default());
+        let mut mods = Sim::new(5, "s1", vec![input("bohatyr", 1)], Mods::new(2.0, 0.5, 2.0, 1.0));
+        plain.spawn(&[0], 0); mods.spawn(&[0], 0);                       // the same seed spawns the same enemy
+        let (a, b) = (&plain.enemies[0], &mods.enemies[0]);
+        assert!((b.hp / a.hp - 2.0).abs() < 1e-9, "hp doubles: {} -> {}", a.hp, b.hp);
+        assert!((b.dmg / a.dmg - 2.0f64.sqrt() * 0.5).abs() < 1e-9, "dmg x sqrt(2) x 0.5: {} -> {}", a.dmg, b.dmg);
+        assert!((b.spd / a.spd - 2.0).abs() < 1e-9, "spd doubles: {} -> {}", a.spd, b.spd);
+        let fixed = Mods::new(0.1, 9.0, 1.0, 1.0);                       // the slider range is enforced
+        assert_eq!((fixed.hp, fixed.dmg), (0.5, 3.0));
+    }
+
+    #[test]
+    fn custom_mods_scale_boss_speed() {
+        let mk = |spd: f64| {
+            let mut sim = Sim::new(4, "s1", vec![input("bohatyr", 1)], Mods::new(1.0, 1.0, spd, 1.0));
+            sim.players[0].weapons.clear();
+            let id = sim.spawn(&[0], 6);                                  // the first boss of s1
+            for _ in 0..10 { sim.players[0].hp = sim.players[0].max_hp; sim.step(); }
+            sim.enemies.iter().find(|e| e.id == id).unwrap().spd         // boss_ai rewrites it every tick: the modifier must survive
+        };
+        let (plain, fast, slow) = (mk(1.0), mk(3.0), mk(0.5));
+        assert!((fast / plain - 3.0).abs() < 1e-9, "the boss chases x3: {} -> {}", plain, fast);
+        assert!((slow / plain - 0.5).abs() < 1e-9, "the boss chases x0.5: {} -> {}", plain, slow);
+    }
+
+    #[test]
+    fn custom_mods_scale_boss_charge_speed() {
+        let mk = |spd: f64| {
+            let mut sim = Sim::new(4, "s1", vec![input("bohatyr", 1)], Mods::new(1.0, 1.0, spd, 1.0));
+            sim.players[0].weapons.clear();
+            let id = sim.spawn(&[0], 6);
+            let bi = sim.enemies.iter().position(|e| e.id == id).unwrap();
+            let m = move_params("charge", &serde_json::json!({}));
+            sim.enemies[bi].mv = Some(MvState { id: "charge".to_string(), m, drive: true, t: 0.0, left: 500.0, ang: 0.0, ..Default::default() });
+            sim.players[0].hp = sim.players[0].max_hp;
+            sim.step();
+            sim.enemies.iter().find(|e| e.id == id).unwrap().spd     // move_tick charge sets it: the modifier must scale it
+        };
+        let (plain, fast, slow) = (mk(1.0), mk(3.0), mk(0.5));
+        assert!((fast / plain - 3.0).abs() < 1e-9, "the charge runs x3: {} -> {}", plain, fast);
+        assert!((slow / plain - 0.5).abs() < 1e-9, "the charge runs x0.5: {} -> {}", plain, slow);
+    }
+
+    #[test]
     fn revive_boss_and_failure() {
-        let mut s = Sim::new(9, "m1", vec![input("bohatyr", 1), input("bohatyr", 1)]);
+        let mut s = Sim::new(9, "m1", vec![input("bohatyr", 1), input("bohatyr", 1)], Mods::default());
         s.players[0].dead = true; s.players[0].hp = 0.0; s.players[0].x = 0.0; s.players[0].y = 0.0; s.players[1].x = 0.0; s.players[1].y = 0.0;
         for _ in 0..80 { s.step(); }
         assert!(!s.players[0].dead && s.players[0].hp > 0.0);
-        let mut b = Sim::new(2, "s1", vec![input("golem", 30)]);
+        let mut b = Sim::new(2, "s1", vec![input("golem", 30)], Mods::default());
         b.tick = 20 * 301; for _ in 0..3 { b.step(); }      // a late start spawns the three bosses one after another
         let bi = b.enemies.iter().position(|e| e.boss && e.stage == 2).expect("last boss spawned");
         b.hurt_enemy(bi, 1e9, Some(0), false);
         assert!(b.over.as_ref().unwrap().cleared);
-        let mut f = Sim::new(2, "s1", vec![input("bohatyr", 1)]);
+        let mut f = Sim::new(2, "s1", vec![input("bohatyr", 1)], Mods::default());
         f.players[0].dead = true; f.step();
         assert!(!f.over.as_ref().unwrap().cleared);
     }
 
     #[test]
     fn three_bosses_each_tougher_only_the_last_clears() {
-        let mut s = Sim::new(4, "s1", vec![input("golem", 30)]);
+        let mut s = Sim::new(4, "s1", vec![input("golem", 30)], Mods::default());
         let mut hp = vec![];
         for (i, at) in s.dun.stages().iter().map(|b| b.at).collect::<Vec<_>>().into_iter().enumerate() {
             s.tick = (at * 20.0).round() as u64 + 1; s.step();
@@ -1578,7 +1649,7 @@ mod tests {
         for d in &data().dungeons {
             for c in &data().classes {
                 for seed in [1u32, 2, 3] {
-                    let mut sim = Sim::new(seed, &d.id, vec![input(&c.id, 1)]);
+                    let mut sim = Sim::new(seed, &d.id, vec![input(&c.id, 1)], Mods::default());
                     for _ in 0..20 * 60 {
                         if sim.over.is_some() { break; }
                         sim.set_input(1, 0.0, 0.0);
@@ -1598,8 +1669,8 @@ mod tests {
 
     #[test]
     fn team_runs_last_ten_minutes_and_shrines_gate_the_boss() {
-        assert_eq!(Sim::new(1, "s1", vec![input("golem", 30)]).hard_end(), 480.0);
-        let mut s = Sim::new(5, "m1", vec![input("golem", 30), input("golem", 30)]);
+        assert_eq!(Sim::new(1, "s1", vec![input("golem", 30)], Mods::default()).hard_end(), 480.0);
+        let mut s = Sim::new(5, "m1", vec![input("golem", 30), input("golem", 30)], Mods::default());
         assert_eq!(s.hard_end(), 720.0);
         assert_eq!(s.shrines.len(), 3);
         s.tick = 20 * 121; s.step();
@@ -1628,7 +1699,7 @@ mod tests {
 
     #[test]
     fn bad_input_is_ignored_and_snapshots_stay_small() {
-        let mut s = Sim::new(1, "s1", vec![input("bohatyr", 1)]);
+        let mut s = Sim::new(1, "s1", vec![input("bohatyr", 1)], Mods::default());
         s.set_input(1, f64::NAN, 1.0); s.set_input(7, 1.0, 1.0); s.set_input(1, 1e9, 1e9);
         assert!(s.players[0].dx.hypot(s.players[0].dy) <= 1.0001);
         assert!(!s.choose(1, 0) && !s.choose(9, 0));
@@ -1649,7 +1720,7 @@ mod tests {
         boss_jump: f64, boss_path: f64, player_path: f64, min_gap: f64, max_gap_step: f64 }
     /// A boss of s1 with the given moves, one standing player kept alive, `secs` of game time.
     fn boss_move_run(moves: &[(&str, Value)], secs: u32, seed: u32) -> MoveRun {
-        let mut sim = Sim::new(seed, "s1", vec![input("bohatyr", 1)]);
+        let mut sim = Sim::new(seed, "s1", vec![input("bohatyr", 1)], Mods::default());
         sim.tick = 20 * 61; sim.step();                                  // the first boss spawns at 1:00
         let bi = sim.enemies.iter().position(|e| e.boss).expect("boss spawned");
         let list: Vec<(String, MoveParams)> = moves.iter().map(|(id, ov)| (id.to_string(), move_params(id, ov))).collect();
@@ -1726,7 +1797,7 @@ mod tests {
     fn all_eleven_moves_on_one_boss_for_60s() {
         let mut moves: Vec<(String, Value)> = data().boss_moves.keys().map(|id| (id.clone(), json!({}))).collect();
         moves.sort_by(|a, b| a.0.cmp(&b.0)); // deterministic order
-        let mut sim = Sim::new(13, "s1", vec![input("bohatyr", 1)]);
+        let mut sim = Sim::new(13, "s1", vec![input("bohatyr", 1)], Mods::default());
         sim.tick = 20 * 61; sim.step();                                  // the first boss spawns at 1:00
         let bi = sim.enemies.iter().position(|e| e.boss).expect("boss spawned");
         sim.players[0].weapons.clear();                                  // nobody shoots the boss, so all 11 moves get their turns
@@ -1753,7 +1824,7 @@ mod tests {
     #[test]
     fn hazards_hurt_only_players() {
         // an aoe hits a player inside its circle once, then it is gone
-        let mut s = Sim::new(3, "s1", vec![input("golem", 30)]);
+        let mut s = Sim::new(3, "s1", vec![input("golem", 30)], Mods::default());
         let p = &s.players[0];
         s.hazard(p.x, p.y, 20.0, 0.05, 30.0, AOE, HazardExtra::default());
         let hp0 = s.players[0].hp;
@@ -1761,7 +1832,7 @@ mod tests {
         assert!((s.players[0].hp - (hp0 - 30.0 * or1(s.players[0].cl.armor))).abs() < 1e-9, "the aoe hit through the normal player-hurt function");
         assert!(s.players[0].inv > 0.0 && s.hazards.is_empty(), "one hit and gone");
         // a zone keeps hurting every tick and never touches an enemy standing in it
-        let mut z = Sim::new(3, "s1", vec![input("golem", 30)]);
+        let mut z = Sim::new(3, "s1", vec![input("golem", 30)], Mods::default());
         z.players[0].weapons.clear();
         let e = z.spawn(&[0], 0);
         let ei = z.enemies.iter().position(|x| x.id == e).unwrap();
@@ -1781,7 +1852,7 @@ mod tests {
         let s = sim.snapshot(1, None);
         let hz = s["hz"].as_array().expect("hz is a list");
         assert!(hz.iter().all(|h| h.as_array().unwrap().len() == 6), "id, x, y, r, fuse, kind");
-        let mut plain = Sim::new(3, "s1", vec![input("bohatyr", 1)]);
+        let mut plain = Sim::new(3, "s1", vec![input("bohatyr", 1)], Mods::default());
         for _ in 0..20 * 5 { plain.step(); }
         assert_eq!(plain.snapshot(1, None)["hz"].as_array().unwrap().len(), 0, "empty when there are none");
         for b in plain.snapshot(1, None)["b"].as_array().unwrap() { assert_eq!(b.as_array().unwrap().len(), 4, "id, x, y, col"); }
@@ -1821,7 +1892,7 @@ mod tests {
     /// The same run as the JS side: seed 7, s1, one bohatyr holding staff1, a boss with `rain`, a standing player.
     #[test]
     fn the_same_snapshot_checksum_as_the_js_sim() {
-        let mut sim = Sim::new(7, "s1", vec![input("bohatyr", 1)]);
+        let mut sim = Sim::new(7, "s1", vec![input("bohatyr", 1)], Mods::default());
         sim.tick = 20 * 61; sim.step();
         let bi = sim.enemies.iter().position(|e| e.boss).expect("boss");
         { let e = &mut sim.enemies[bi]; e.mlist = vec![("rain".into(), move_params("rain", &json!({})))]; e.mt = vec![FIRST_MOVE]; e.mhold = 0.0; e.mv = None; }
@@ -1838,7 +1909,7 @@ mod tests {
     #[test]
     fn boss_moves_fire_on_their_own_timer() {
         // rain (6 hazards) and mines (5 hazards) on one boss: the first fires 4 s after the spawn, the second waits 1.5 s
-        let mut sim = Sim::new(7, "s1", vec![input("bohatyr", 1)]);
+        let mut sim = Sim::new(7, "s1", vec![input("bohatyr", 1)], Mods::default());
         sim.tick = 20 * 61; sim.step();
         let spawn = sim.tick;
         let bi = sim.enemies.iter().position(|e| e.boss).expect("boss");
@@ -1867,7 +1938,7 @@ mod tests {
     fn cost() {
         for (dun, lvls) in [("s1", vec![1u32]), ("s3", vec![18]), ("m3", vec![25, 25, 25, 25]), ("r1", vec![40, 40, 40, 40])] {
             let players = lvls.iter().enumerate().map(|(i, &l)| input(&data().classes[i * 3 % 12].id, l)).collect();
-            let mut sim = Sim::new(7, dun, players);
+            let mut sim = Sim::new(7, dun, players, Mods::default());
             let (mut st, mut sn, mut bytes, mut steps, mut snaps, mut maxe) = (0f64, 0f64, 0usize, 0u32, 0u32, 0usize);
             while sim.over.is_none() && (sim.tick as f64) * data().consts.dt < 300.0 {
                 for pi in 0..sim.players.len() { bot_step(&mut sim, pi); }
@@ -1895,13 +1966,13 @@ mod tests {
         let (seeds, seed0): (u32, u32) = (env("HORDE_SEEDS", "10").parse().unwrap_or(10), env("HORDE_SEED0", "0").parse().unwrap_or(0));
         let idle = env("HORDE_BOT", "normal") == "idle";
         assert!(!lvls.is_empty() && (fixed.is_empty() || fixed.len() == lvls.len()), "HORDE_CLASSES needs one class per level");
-        let parties: Vec<Vec<String>> = if fixed.is_empty() { (0..data().classes.len()).map(|ci| (0..lvls.len()).map(|i| data().classes[(ci + i * 3) % 12].id.clone()).collect()).collect() } else { vec![fixed.clone()] };
+        let parties: Vec<Vec<String>> = if fixed.is_empty() { (0..data().classes.len()).map(|ci| (0..lvls.len()).map(|i| data().classes[(ci + i * 3) % data().classes.len()].id.clone()).collect()).collect() } else { vec![fixed.clone()] };
         let (mut n, mut win, mut tt) = (0u32, 0u32, 0.0f64); let mut times: Vec<f64> = vec![]; let mut by_class = serde_json::Map::new(); let mut end_min = std::collections::BTreeMap::<u32, u32>::new();
         for party in &parties {
             let mut cw = 0u32;
             for seed in seed0 + 1..=seed0 + seeds {
                 let players = party.iter().zip(&lvls).map(|(c, &l)| input(c, l)).collect();
-                let mut sim = Sim::new(seed, &dun, players);
+                let mut sim = Sim::new(seed, &dun, players, Mods::default());
                 while sim.over.is_none() && (sim.tick as f64) * data().consts.dt < 900.0 { for pi in 0..sim.players.len() { if idle { let id = sim.players[pi].id; sim.set_input(id, 0.0, 0.0); } else { bot_step(&mut sim, pi); } } sim.step(); }
                 let o = sim.over.unwrap(); n += 1; tt += o.time; times.push(o.time);
                 if o.cleared { win += 1; cw += 1; } else { *end_min.entry((o.time / 60.0) as u32).or_insert(0) += 1; }

@@ -43,8 +43,19 @@ function weaponNow(id, lvl) {
 }
 const passiveTotal = (d, lvl) => d.replace(/\d+/, (n) => +n * lvl);      // '+12 % max HP' at level 3 -> '+36 % max HP'
 
+// DPS estimation per weapon kind from weaponStats output
+function weaponDps(id, lvl) {
+  const s = weaponStats(id, lvl), w = WEAPONS[WEAPON_IDX[id]], k = w.kind;
+  if (k === 'orbit') return s.dmg * s.count * (s.speed / 6.28);              // continuous rotation, hit every ~0.45 s per blade
+  if (k === 'pulse' || k === 'sweep') return s.dmg / s.cd;                    // area / arc once per cd
+  if (k === 'zone') return s.dmg * s.count / (s.tick || s.cd);                // ticks every tick seconds
+  if (k === 'turret') return s.dmg * s.count * (s.rate || 1);                 // turrets fire at rate
+  // proj, boomerang, homing, bomb, chain: projectiles per cd
+  return s.dmg * s.count / s.cd;
+}
+
 export class Run {
-  // opts: root, mode, dun, players [{id,name,cls}], meId, char (single), net (multi), onEnd(over, stats)
+  // opts: root, mode, dun, players [{id,name,cls}], meId, char (single), net (multi), mods (custom run), onEnd(over, stats)
   constructor(o) {
     Object.assign(this, o);
     this.dunData = DUNGEON[this.dun];
@@ -57,7 +68,7 @@ export class Run {
     const r = this.root;
     r.innerHTML = `<div class="play"><canvas class="cv"></canvas>
       <div class="hud"><div class="xpbar"><i></i></div>
-        <div class="toprow"><span class="lv"></span><span class="tm"></span><span class="bank"></span><button class="icon-btn pbtn" aria-label="${t('pause')}">II</button></div>
+        <div class="toprow"><span class="lv"></span><span class="tm"></span><span class="bank"></span>${this.mods ? `<span class="badge cust">${t('custom')}</span>` : ''}<button class="icon-btn pbtn" aria-label="${t('pause')}">II</button></div>
         <div class="prog"><i></i>${this.dunData.stages.map((b, n) => `<canvas class="bm" width="20" height="20" data-d="${this.dunData.boss.designs[n]}" style="left:${b.at / this.dunData.secs * 100}%"></canvas>`).join('')}</div>
         <div class="hpt"><span>♥</span> <b></b></div><div class="kills"><span>${t('kills')}</span> <b>0</b></div>${this.dunData.shrines ? '<div class="shr"></div>' : ''}<div class="bossbar"><i></i><b>${t('boss')}</b></div>
         <div class="hint">${this.dunData.shrines ? t('hint_team') : matchMedia('(pointer: coarse)').matches ? t('hint_move') : t('hint_move_kb')}</div><div class="toast"></div></div>
@@ -69,7 +80,7 @@ export class Run {
     this.bind(); this.resize();
     music(this.dunData.id);
     if (this.mode === 'single') {
-      this.sim = new Sim({ seed: (Math.random() * 2 ** 31) | 0, dungeonId: this.dun, players: [this.char] });
+      this.sim = new Sim({ seed: (Math.random() * 2 ** 31) | 0, dungeonId: this.dun, players: [this.char], mods: this.mods });
       this.push(this.sim.snapshot(1));
     }
     this.raf = requestAnimationFrame((n) => this.frame(n));
@@ -121,6 +132,7 @@ export class Run {
   togglePause() {
     if (this.ended) return;
     this.paused = !this.paused;
+    if (this.mode === 'multi' && this.net) this.net.send({ t: 'pause' });
     const b = this.q('.pausebox');
     b.hidden = !this.paused;
     if (this.paused) {
@@ -155,7 +167,7 @@ export class Run {
         }
       }
     } else {
-      const c = this.scene.cur, hold = c && c.me.pend > 0 && c.p.length === 1;   // a solo run waits for the upgrade pick, like the offline one
+      const c = this.scene.cur, hold = c && (c.me.pend > 0 || this.paused) && c.p.length === 1;   // a solo run waits for the upgrade pick or the menu, like the offline one
       this.sendInput(hold ? [0, 0] : dir, now);
       this.predict(hold ? [0, 0] : dir, dt, now);
     }
@@ -245,7 +257,21 @@ export class Run {
     this.shown = key; box.hidden = false; box.classList.toggle('mp', this.mode === 'multi');
     const cards = m.ch.map(([k, id, lvl], i) => {
       let name, desc, lv;
-      if (k === 'w') { const w = WEAPONS[WEAPON_IDX[id]]; name = nm(w); desc = lvl > 1 ? weaponGain(id, lvl) : `${dd(w)} (${weaponNow(id, 1)})`; lv = lvl; }
+      if (k === 'w') {
+        const w = WEAPONS[WEAPON_IDX[id]]; name = nm(w); lv = lvl;
+        const ndps = weaponDps(id, lvl);
+        if (lvl > 1) {
+          const odps = weaponDps(id, lvl - 1);
+          desc = `${weaponGain(id, lvl)} · DPS: ${Math.round(odps)} → ${Math.round(ndps)} (+${pct(ndps, odps)}%)`;
+        } else {
+          const cur = m.w[0];
+          const cdps = cur ? weaponDps(WEAPONS[cur[0]].id, cur[1]) : 0;
+          const dv = cdps > 0 ? pct(ndps, cdps) : 0;
+          desc = cdps > 0
+            ? `${dd(w)} (${weaponNow(id, 1)}) · DPS: ${Math.round(ndps)} (${dv >= 0 ? '+' : ''}${dv}% vs current)`
+            : `${dd(w)} (${weaponNow(id, 1)}) · DPS: ${Math.round(ndps)}`;
+        }
+      }
       else if (k === 'p') { const p = PASSIVE[id], d = dd(p); name = nm(p); desc = lvl > 1 ? `${d} (${t('total')} ${passiveTotal(d, lvl)})` : d; lv = lvl; }
       else { name = t('heal'); desc = t('heal_d'); lv = 0; }
       return `<button class="card" data-i="${i}">${m.bn > 0 && k !== 'h' ? `<span class="ban" data-ban="${i}" title="${t('banish')}">✕</span>` : ''}<span class="ic" data-k="${k === 'h' ? 'p' : k}" data-id="${k === 'h' ? 'srdce' : esc(id)}"></span><span class="ct"><b>${esc(name)}</b><small>${lv === 1 ? t('new') : lv ? 'Lv ' + lv : ''}</small></span><span class="cd">${esc(desc)}</span></button>`;

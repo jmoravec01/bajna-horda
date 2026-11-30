@@ -32,6 +32,8 @@ class Canvas {
   get height() { return this._h; }
   set height(v) { this._h = v | 0; this.ctx = new Ctx(this); }
   getContext(kind) { if (kind !== '2d') throw new Error('canvas stub: only 2d, got ' + kind); if (!this.ctx) this.ctx = new Ctx(this); return this.ctx; }
+  // a PNG stand-in: the raw RGBA buffer as bytes, so callers get a real Blob (the browser encodes a PNG)
+  toBlob(cb) { cb(new Blob([this.ctx.buf])); }
   // read the pixels as an ascii picture: '.' = transparent, one letter per colour (first seen first)
   ascii(blank = '.') {
     const rows = [], leg = new Map();
@@ -44,8 +46,8 @@ class Canvas {
 }
 class Ctx {
   constructor(cv) { this.cv = cv; this.buf = new Uint8ClampedArray(cv._w * cv._h * 4); this.m = I(); this.stack = []; this.fillStyle = '#000'; this.globalAlpha = 1; this.globalCompositeOperation = 'source-over'; this.imageSmoothingEnabled = false; this.font = ''; }
-  save() { this.stack.push(this.m); }
-  restore() { if (this.stack.length) this.m = this.stack.pop(); }
+  save() { this.stack.push({ m: this.m, fillStyle: this.fillStyle, globalAlpha: this.globalAlpha, font: this.font }); }   // the browser keeps the whole drawing state here, so the stub must too
+  restore() { const s = this.stack.pop(); if (s) { this.m = s.m; this.fillStyle = s.fillStyle; this.globalAlpha = s.globalAlpha; this.font = s.font; } }
   translate(x, y) { this.m = mul(this.m, { a: 1, b: 0, c: 0, d: 1, e: x, f: y }); }
   rotate(r) { this.m = mul(this.m, { a: Math.cos(r), b: Math.sin(r), c: -Math.sin(r), d: Math.cos(r), e: 0, f: 0 }); }
   scale(x, y) { this.m = mul(this.m, { a: x, b: 0, c: 0, d: y, e: 0, f: 0 }); }
@@ -76,12 +78,20 @@ class Ctx {
     }
   }
   createPattern(img) { return { size: img.width, img }; }
+  // text: a fixed advance per glyph, painted as a small filled box per character (enough for tests to see
+  // where text lands; the browser draws the real Jersey glyphs)
+  measureText(s) { return { width: String(s).length * 6, height: 12 }; }
+  fillText(s, x, y) { const t = String(s); for (let i = 0; i < t.length; i++) this.fillRect(Math.round(px(this.m, x + i * 6, y - 9)[0]), Math.round(px(this.m, x + i * 6, y - 9)[1]), 4, 9); }
 }
 // install the globals the sprite modules expect; returns a factory for offscreen canvases
+// (installCanvasStub.all = every canvas the modules created, for pixel assertions)
 export function installCanvasStub() {
-  globalThis.document ??= { createElement: (tag) => new Canvas(tag), addEventListener() {}, documentElement: {} };
+  installCanvasStub.all ??= [];
+  globalThis.document ??= { createElement: (tag) => { const c = new Canvas(tag); installCanvasStub.all.push(c); return c; }, addEventListener() {}, documentElement: {} };
   globalThis.window ??= globalThis;
-  return (w = 300, h = 150) => { const c = new Canvas('canvas'); c.width = w; c.height = h; return c; };
+  const factory = (w = 300, h = 150) => { const c = new Canvas('canvas'); c.width = w; c.height = h; return c; };
+  factory.all = installCanvasStub.all;          // the same list, also on the returned factory
+  return factory;
 }
 // pixels with alpha > 0
 export const painted = (cv) => { let n = 0; for (let i = 3; i < cv.ctx.buf.length; i += 4) if (cv.ctx.buf[i]) n++; return n; };
