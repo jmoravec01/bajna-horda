@@ -255,6 +255,7 @@ export const CURSES = [
   { id: 'dmg',   mods: { dmg: 1.5 },   bonus: 0.25 },
   { id: 'spd',   mods: { spd: 1.3 },   bonus: 0.15 },
   { id: 'spawn', mods: { spawn: 1.5 }, bonus: 0.25 },
+  { id: 'endless', mods: { endless: true }, bonus: 0.10 },
 ];
 
 // ---- weapon evolutions: a chest offers level MAX_ITEM_LVL + 1 for a maxed weapon whose partner passive is owned ----

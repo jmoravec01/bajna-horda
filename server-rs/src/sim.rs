@@ -159,6 +159,7 @@ pub struct Sim {
     pub e_mul: f64,
     d_mul: f64,
     c_mul: f64,
+    won: bool,
     louze: usize,
     shrines: Vec<Shrine>,
     siege_t: f64,
@@ -169,19 +170,19 @@ struct Shrine { x: f64, y: f64, prog: f64, held: bool }
 
 /// Custom-run multipliers on top of the dungeon numbers (1.0 = a normal run), kept in the 0.5..3.0 slider range.
 #[derive(Clone, Copy)]
-pub struct Mods { pub hp: f64, pub dmg: f64, pub spd: f64, pub spawn: f64 }
+pub struct Mods { pub hp: f64, pub dmg: f64, pub spd: f64, pub spawn: f64, pub endless: bool }
 impl Mods {
-    pub fn new(hp: f64, dmg: f64, spd: f64, spawn: f64) -> Self { Mods { hp, dmg, spd, spawn }.fixed() }
+    pub fn new(hp: f64, dmg: f64, spd: f64, spawn: f64) -> Self { Mods { hp, dmg, spd, spawn, endless: false }.fixed() }
     pub fn fixed(mut self) -> Self { let f = |v: f64| v.clamp(0.5, 3.0); self.hp = f(self.hp); self.dmg = f(self.dmg); self.spd = f(self.spd); self.spawn = f(self.spawn); self }
 }
-impl Default for Mods { fn default() -> Self { Mods { hp: 1.0, dmg: 1.0, spd: 1.0, spawn: 1.0 } } }
+impl Default for Mods { fn default() -> Self { Mods { hp: 1.0, dmg: 1.0, spd: 1.0, spawn: 1.0, endless: false } } }
 
 impl Sim {
     pub fn new(seed: u32, dungeon_id: &str, players: Vec<SimPlayerIn>, mods: Mods) -> Sim {
         let dun = dungeon(dungeon_id).expect("dungeon");
         let mut sim = Sim {
             rnd: Rng::new(seed), dun, tick: 0, nid: 1, players: vec![], enemies: vec![], objs: vec![], ebul: vec![], hazards: vec![], picks: vec![], ev: vec![], over: None,
-            spawn_acc: 0.0, elite_done: 0, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, mods: mods.fixed(),
+            spawn_acc: 0.0, elite_done: 0, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, mods: mods.fixed(),
         };
         for (i, c) in players.into_iter().enumerate() { let p = sim.make_player(i as u32 + 1, c); sim.players.push(p); }
         let k = dun.shrines;                                   // team dungeons: shrines on a ring; no RNG is used when there are none
@@ -334,7 +335,10 @@ impl Sim {
         if let Some(pi) = owner { self.players[pi].kills += 1; }
         if boss {
             for h in self.enemies.iter_mut() { if h.typ >= 10 { h.dead = true; } }     // the helpers leave with their boss
-            if stage + 1 == self.dun.stages().len() { self.finish(true); return; }      // the last boss clears the dungeon
+            if stage + 1 == self.dun.stages().len() {                                       // the last boss clears the dungeon
+                if !self.mods.endless { self.finish(true); return; }
+                self.won = true;
+            }
             self.drop(x, y, 6, 0.0);                                                       // the others pay with a chest and coins
             for i in 0..4 { let a = i as f64 * 1.6; self.drop(x + a.cos() * 8.0, y + a.sin() * 8.0, 3, 5.0); }
             return;
@@ -390,7 +394,7 @@ impl Sim {
         self.tick += 1; self.ev.clear();
         let t = self.now();
         let alive: Vec<usize> = (0..self.players.len()).filter(|&i| !self.players[i].dead).collect();
-        if alive.is_empty() { self.finish(false); return; }
+        if alive.is_empty() { self.finish(self.won); return; }
 
         for pi in 0..self.players.len() {
             {
@@ -465,7 +469,7 @@ impl Sim {
         self.update_objs(t);
         self.update_picks(&alive);
         self.enemies.retain(|e| !e.dead);
-        if self.over.is_none() && t >= self.hard_end() { self.finish(false); }
+        if self.over.is_none() && !self.mods.endless && t >= self.hard_end() { self.finish(false); }
     }
 
     pub fn finish_now(&mut self) { self.finish(false); }
@@ -523,7 +527,7 @@ impl Sim {
         if let Some(st) = self.dun.stages().get(self.boss_n) {
             if t >= st.at { self.spawn(alive, 6 + self.boss_n); self.boss_n += 1; self.emit(Ev::BossWarn(self.boss_n)); }
         }
-        let ramp = tp.min(480.0) / 60.0;
+        let ramp = tp.min(if self.mods.endless { 1200.0 } else { 480.0 }) / 60.0;
         let rate = (0.7 + 0.9 * ramp) * self.c_mul * self.dun.spawn * self.mods.spawn * if self.enemies.iter().any(|e| e.boss && !e.dead) { 0.0 } else { 1.0 };   // no ordinary monsters while a boss lives: it brings its own helpers
         let cap = js_round((60.0 + 22.0 * ramp) * (1.0 + 0.5 * (n as f64 - 1.0))) as usize;
         self.spawn_acc += rate * dt;
@@ -1651,6 +1655,19 @@ mod tests {
         let mut f = Sim::new(2, "s1", vec![input("bohatyr", 1)], Mods::default());
         f.players[0].dead = true; f.step();
         assert!(!f.over.as_ref().unwrap().cleared);
+    }
+
+    #[test]
+    fn endless_goes_on_after_last_boss() {
+        let mut m = Mods::default(); m.endless = true;
+        let mut s = Sim::new(2, "s1", vec![input("golem", 30)], m);
+        s.tick = 20 * 301; for _ in 0..3 { s.step(); }
+        let bi = s.enemies.iter().position(|e| e.boss && e.stage == 2).expect("last boss spawned");
+        s.hurt_enemy(bi, 1e9, Some(0), false);
+        assert!(s.over.is_none());
+        s.tick = 20 * 700; s.step(); assert!(s.over.is_none());
+        s.players[0].dead = true; s.step();
+        assert!(s.over.as_ref().unwrap().cleared);
     }
 
     #[test]
