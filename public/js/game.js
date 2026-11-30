@@ -104,7 +104,7 @@ export class Run {
     });
     const up = (e) => { if (this.touch && e.pointerId === this.touch.id) { this.touch = null; this.dir = [0, 0]; stick.classList.remove('on'); } };
     this.on(play, 'pointerup', up); this.on(play, 'pointercancel', up);
-    this.on(window, 'keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(k)) { this.keys.add(k); e.preventDefault(); } if (k === 'escape') this.togglePause(); });
+    this.on(window, 'keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(k)) { this.keys.add(k); e.preventDefault(); } if (k === 'escape') this.togglePause(); if (this.mode === 'multi' && this.net && /^[1-5]$/.test(k)) this.net.send({ t: 'mark', k: +k - 1 }); });
     this.on(window, 'keyup', (e) => this.keys.delete(e.key.toLowerCase()));
     this.on(window, 'blur', () => { this.keys.clear(); this.dir = [0, 0]; });
     this.on(document, 'visibilitychange', () => { if (document.hidden && prefs.autoPause && this.mode === 'single' && !this.paused) this.togglePause(); });   // co-op never pauses
@@ -232,6 +232,7 @@ export class Run {
       this.callAt[k] = now; roar(this.dunData.boss.designs[k - 1], k < n, Math.max(0.12, 0.6 - dist / 400), Math.max(-1, Math.min(1, dx / 90)));
     }
   }
+  mark(m) { const q = this.players?.find((p) => p.id === m.pid); this.toast(`${q?.name || ''}: ${t('ping_' + m.k)}`); sfx('click'); }
   toast(s) { const e = this.q('.toast'); if (!e || !s) return; e.textContent = s; e.classList.remove('show'); void e.offsetWidth; e.classList.add('show'); }
 
   updateHud(snap) {

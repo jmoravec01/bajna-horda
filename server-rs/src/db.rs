@@ -68,6 +68,7 @@ pub fn ct_eq(a: &[u8], b: &[u8]) -> bool {
 }
 /// HMAC-SHA256, base64url, first 32 characters (same as the JS `sign`).
 impl Db {
+    pub fn alive(&self) -> bool { self.c().query_row("SELECT 1", [], |r| r.get::<_, i64>(0)).is_ok() }
     pub fn open(path: &str) -> rusqlite::Result<Db> {
         let c = Connection::open(path)?;
         c.execute_batch("

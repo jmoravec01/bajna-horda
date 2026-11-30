@@ -105,6 +105,9 @@ test('co-op: host + guest + friend, run, snapshots, rewards, leaving', async () 
   const a = await H.next((m) => m.t === 's'), b = await H.next((m) => m.t === 's' && m.s.k > a.s.k + 6);
   assert.equal(a.s.p.length, 3); assert.ok(b.s.p.find((p) => p[0] === st.you)[1] > a.s.p.find((p) => p[0] === st.you)[1], 'host moved right');
   assert.ok(JSON.stringify(a).length < 8000);
+  F.send({ t: 'mark', k: 9 }); F.send({ t: 'mark', k: 2 }); F.send({ t: 'mark', k: 1 });          // ping wheel: bad index ignored, second within 2 s dropped
+  const mk = await H.next((m) => m.t === 'mark'); assert.equal(mk.k, 2); assert.ok(Number.isFinite(mk.x) && mk.pid >= 1);
+  await new Promise((r) => setTimeout(r, 150)); await assert.rejects(H.next((m) => m.t === 'mark', 200));
   G.ws.close();                                                                              // a guest drops mid-run
   await new Promise((r) => setTimeout(r, 300));
   assert.ok((await H.next((m) => m.t === 's' && m.s.p.some((p) => p[5] === 1))).s);         // his character is down

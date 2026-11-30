@@ -251,9 +251,10 @@ async fn handle(State(app): State<Arc<App>>, ConnectInfo(addr): ConnectInfo<Sock
     let origin = parts.headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()).map(|s| s.to_string());
     let mut res = if parts.method == Method::OPTIONS {
         Response::builder().status(204).body(Body::empty()).unwrap()
-    } else if path == "/health" {
+    } else if path == "/health" || path == "/healthz" {
         let (rooms, players) = app.hub.stats();
-        json_response(200, json!({"ok": true, "rooms": rooms, "players": players}), false)
+        let ok = app.db.alive();
+        json_response(if ok { 200 } else { 503 }, json!({"ok": ok, "rooms": rooms, "players": players}), false)
     } else if let Some(rest) = path.strip_prefix("/api/") {
         match api(&app, &parts.method, rest, &parts.headers, &addr, body).await {
             Ok(v) => json_response(200, v, true),
