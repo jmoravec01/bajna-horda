@@ -6,6 +6,7 @@ import { store, profile, Net, OFFLINE } from './net.js';
 import { Run } from './game.js';
 import { heroSprite, armSprite, armGlow, ground } from './sprites.js';
 import { drawHeld, generateResultImage } from './render.js';
+import { prefs } from './fx.js';
 import { sfx, music, setMuted, isMuted } from './audio.js';
 
 const $app = document.getElementById('app');
@@ -132,7 +133,12 @@ const SCREENS = {
       <div class="card"><h3>${t('auto_sell_common')}</h3><p>${t('auto_sell_common_d')}</p>
         <label class="tog"><input type="checkbox" id="autoSellCommon" ${store.d.autoSellCommon ? 'checked' : ''}><span></span></label>
       </div>
+      <div class="card"><h3>${t('shake')}</h3><input type="range" id="pf-shake" min="0" max="2" step="0.5" value="${prefs.shake}"></div>
+      ${[['reduce', 'reduce_motion'], ['cb', 'cb_bullets'], ['haptic', 'haptics'], ['autoPause', 'auto_pause']].map(([k, l]) => `<div class="card"><h3>${t(l)}</h3><label class="tog"><input type="checkbox" data-pf="${k}" ${prefs[k] ? 'checked' : ''}><span></span></label></div>`).join('')}
       </div>`, (root) => wire(root, (e) => {
+        const save = () => { store.d.prefs = { ...prefs }; store.save(); };
+        for (const i of root.querySelectorAll('[data-pf]')) i.onchange = () => { prefs[i.dataset.pf] = i.checked; save(); sfx('click'); };
+        const sh = root.querySelector('#pf-shake'); if (sh) sh.oninput = () => { prefs.shake = +sh.value; save(); };
         const cb = root.querySelector('#autoSellCommon');
         if (cb) {
           cb.onchange = async () => { await profile.setAutoSellCommon(cb.checked); sfx('click'); };
@@ -485,7 +491,7 @@ function onNet(m) {
 
 // ---------- boot ----------
 async function boot() {
-  store.load(); setLang(store.d.lang || detectLang()); setMuted(!!store.d.muted);
+  store.load(); setLang(store.d.lang || detectLang()); setMuted(!!store.d.muted); Object.assign(prefs, store.d.prefs);
   try { if (await profile.load()) { return afterLogin(); } } catch { /* server down: fall through to the title screen */ }
   go('title');
 }
