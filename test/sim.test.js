@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Sim, weaponStats } from '../shared/sim.js';
 import { LEGEND_OF, CLASSES, DUNGEON, DUNGEONS, WEAPONS, ARCH, DT, BOSS_STAGES, ARMS, ARM, ARM_TIERS, ARM_TYPES, MAX_PLUS, starterOf, BOSS_MOVES } from '../shared/data.js';
-import { newChar, power, charStats, applyRun, upgradeEquip, armError, armSell, armOf, armDmg, armUpCost, fixArms, createChar, newProfile, xpNeed, runReward, validName, unlocked } from '../shared/meta.js';
+import { newChar, power, charStats, applyRun, upgradeEquip, armError, armSell, armOf, armDmg, armUpCost, fixArms, createChar, newProfile, xpNeed, runReward, validName, unlocked, classUnlocked } from '../shared/meta.js';
 import { runBot } from '../tools/bot.js';
 
 // how many hazards the `rain` move creates in 10 s on a boss of s1 (seed 7, one standing player): the Rust test in
@@ -30,8 +30,8 @@ test('all weapons can be held and fire (kinds covered)', () => {
   assert.ok(sim.snapshot(1).me.w.length === WEAPONS.slice(10).length);
 });
 
-// the six new in-run weapons (indices 12..17 of WEAPONS) and the two new kinds they bring
-const NEW_IDS = ['kosa', 'luk', 'duch', 'kopi', 'zvon', 'prak'];
+// the seven new in-run weapons (indices 12..18 of WEAPONS) and the two new kinds they bring
+const NEW_IDS = ['kosa', 'luk', 'duch', 'kopi', 'zvon', 'prak', 'boure'];
 // a player who only ever holds one weapon, with two slimes standing next to him
 function soloWeapon(id, lvl, dist = 20) {
   const sim = new Sim({ seed: 7, dungeonId: 's1', players: [ch('bohatyr')] });
@@ -43,11 +43,11 @@ function soloWeapon(id, lvl, dist = 20) {
 }
 const finite = (xs) => xs.every((o) => Object.values(o).every((v) => typeof v !== 'number' || Number.isFinite(v)));
 
-test('WEAPONS keeps its first 12 and appends the six new ones (12..17) with the planned kinds', () => {
+test('WEAPONS keeps its first 12 and appends the new ones (12..18) with the planned kinds', () => {
   assert.deepEqual(WEAPONS.slice(0, 12).map((w) => w.id), ['hul', 'valaska', 'blesk', 'peklo', 'kyj', 'jed', 'louze', 'poledne', 'pest', 'cepice', 'led', 'chaloupka']);
   assert.deepEqual(WEAPONS.slice(12).map((w) => w.id), NEW_IDS);
   const byId = Object.fromEntries(WEAPONS.slice(12).map((w) => [w.id, w]));
-  assert.deepEqual(NEW_IDS.map((id) => byId[id].kind), ['sweep', 'proj', 'homing', 'proj', 'pulse', 'proj']);
+  assert.deepEqual(NEW_IDS.map((id) => byId[id].kind), ['sweep', 'proj', 'homing', 'proj', 'pulse', 'proj', 'proj']);
   assert.deepEqual([byId.kosa.dmg, byId.kosa.cd, byId.kosa.area, byId.kosa.knock, byId.kosa.grow], [12, 1.4, 30, 6, ['area']]);
   assert.deepEqual([byId.luk.dmg, byId.luk.cd, byId.luk.count, byId.luk.speed, byId.luk.dur, byId.luk.pierce, byId.luk.area], [10, 1.1, 1, 190, 1.2, 3, 3]);
   assert.deepEqual([byId.duch.dmg, byId.duch.cd, byId.duch.count, byId.duch.speed, byId.duch.dur, byId.duch.pierce], [6, 2.0, 2, 70, 3, 0]);
@@ -68,7 +68,7 @@ test('weaponStats grows with the level for every weapon (level 5 hits harder tha
   assert.ok(weaponStats('luk', 5).pierce > weaponStats('luk', 1).pierce);
 });
 
-test('each of the six new weapons deals damage and keeps the sim finite (levels 1 and 5)', () => {
+test('each of the new weapons deals damage and keeps the sim finite (levels 1 and 5)', () => {
   for (const id of NEW_IDS) for (const lvl of [1, 5]) {
     const { sim, p, slimes } = soloWeapon(id, lvl);
     for (let i = 0; i < 20 * 10; i++) { p.hp = p.maxHp; sim.step(); }
@@ -212,8 +212,8 @@ test('meta: rewards, levels, unlocks, equipment, character limits', () => {
   assert.ok(xpNeed(50) > xpNeed(10));
 });
 
-test('armory: 64 shop weapons + 10 legendary, unique ids, buy / equip / upgrade to +9, stronger weapon = stronger hero', () => {
-  assert.equal(ARMS.length, 74); assert.equal(new Set(ARMS.map((w) => w.id)).size, 74); assert.equal(ARMS.filter((w) => !w.legend).length, 64);
+test('armory: 68 shop weapons + 10 legendary, unique ids, buy / equip / upgrade to +9, stronger weapon = stronger hero', () => {
+  assert.equal(ARMS.length, 78); assert.equal(new Set(ARMS.map((w) => w.id)).size, 78); assert.equal(ARMS.filter((w) => !w.legend).length, 68);
   assert.ok(CLASSES.every((k) => ARM[starterOf(k.id)]?.tier === 1));                  // every class has a tier-1 starter
   assert.equal(new Set(CLASSES.map((k) => starterOf(k.id))).size, CLASSES.length);   // and no two share one
   assert.equal(starterOf('krakonos'), 'hammer1');                                     // the tank is not given a wooden staff
@@ -237,19 +237,19 @@ test('armory: 64 shop weapons + 10 legendary, unique ids, buy / equip / upgrade 
   assert.ok(ARM_TIERS.every((t, i) => !i || t.dmg > ARM_TIERS[i - 1].dmg));
 });
 
-// the four new armory types of B3: 16 items appended after the 48 old ones
-const NEW_ARM_TYPES = ['sabre', 'halberd', 'gusle', 'whip'];
+// the five new armory types: the four of B3 and the vodyanoy's trident, 20 items appended after the 48 old ones
+const NEW_ARM_TYPES = ['sabre', 'halberd', 'gusle', 'whip', 'trident'];
 const NEW_ARM_IDS = NEW_ARM_TYPES.flatMap((t) => [1, 2, 3, 4].map((i) => t + i));
 
-test('the armory appends four new types (16 items) and keeps the old 48 untouched', () => {
+test('the armory appends five new types (20 items) and keeps the old 48 untouched', () => {
   const types = Object.keys(ARM_TYPES);
   assert.deepEqual(types.slice(0, 12), ['sword', 'dagger', 'axe', 'hammer', 'mace', 'spear', 'staff', 'wand', 'scythe', 'club', 'bow', 'flail']);
-  assert.deepEqual(types.slice(-4), NEW_ARM_TYPES);                                   // appended, nothing reordered
+  assert.deepEqual(types.slice(-5), NEW_ARM_TYPES);                                   // appended, nothing reordered
   assert.deepEqual(ARMS.filter((w) => !w.legend).map((w) => w.id).slice(0, 48), types.slice(0, 12).flatMap((t) => [1, 2, 3, 4].map((i) => t + i)));
   assert.deepEqual(ARMS.filter((w) => !w.legend).map((w) => w.id).slice(48), NEW_ARM_IDS);
-  assert.deepEqual(CLASSES.map((c) => starterOf(c.id)), ['hammer1', 'dagger1', 'axe1', 'spear1', 'sword1', 'wand1', 'flail1', 'scythe1', 'mace1', 'bow1', 'staff1', 'club1']);
+  assert.deepEqual(CLASSES.map((c) => starterOf(c.id)), ['hammer1', 'dagger1', 'axe1', 'spear1', 'sword1', 'wand1', 'flail1', 'scythe1', 'mace1', 'bow1', 'staff1', 'club1', 'trident1']);
   for (const T of NEW_ARM_TYPES) {                                                    // the planned damage factor, perk and material
-    assert.deepEqual([ARM_TYPES[T].dmg, ARM_TYPES[T].perk, ARM_TYPES[T].mat], { sabre: [1.07, 'spd', 'metal'], halberd: [1.12, 'hp', 'metal'], gusle: [1.00, 'cd', 'wood'], whip: [1.03, 'magnet', 'wood'] }[T]);
+    assert.deepEqual([ARM_TYPES[T].dmg, ARM_TYPES[T].perk, ARM_TYPES[T].mat], { sabre: [1.07, 'spd', 'metal'], halberd: [1.12, 'hp', 'metal'], gusle: [1.00, 'cd', 'wood'], whip: [1.03, 'magnet', 'wood'], trident: [1.08, 'magnet', 'metal'] }[T]);
   }
 });
 
@@ -576,7 +576,7 @@ test('all 30 bosses have pairwise different move sets (ids + params)', () => {
   }
 });
 
-test('all 10 dungeons × 12 classes × 1 seed × 60s: no panic, finite state', () => {
+test('all 10 dungeons × 13 classes × 1 seed × 60s: no panic, finite state', () => {
   for (const d of [...DUNGEONS.single, ...DUNGEONS.multi]) {
     for (const c of CLASSES) {
       const sim = new Sim({ seed: 7, dungeonId: d.id, players: [ch(c.id)] });
@@ -596,3 +596,49 @@ test('all 10 dungeons × 12 classes × 1 seed × 60s: no panic, finite state', (
 });
 
 
+
+test('vodyanoy: drowning aura, river blessing, water walk and damped knockback', () => {
+  const sim = new Sim({ seed: 11, dungeonId: 's1', players: [ch('vodyanoy', 5)] });
+  const p = sim.players[0];
+  p.weapons = [];                                            // the traits alone, no weapon in the way
+  const mkZone = () => ({ id: -2, kind: 'z', wid: 'louze', wix: 8, x: p.x, y: p.y, r: 26, life: 60, tick: 0, every: 0.5, dmg: 0, slow: 0, owner: p });
+  const mkFoe = () => { const e = { id: -1, type: 0, arch: ARCH.slime, beh: 'chase', x: p.x + 10, y: p.y, hp: 1e6, maxHp: 1e6, dmg: 0, spd: 0, r: 5, xp: 0, kx: 0, ky: 0, t: 0, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss: false, elite: false, big: false, st: 0, dashX: 0, dashY: 0 }; sim.enemies.push(e); return e; };
+  p.x = 100; p.y = 100;
+  // the drowning aura: an enemy 10 px away takes aura damage twice a second, credited to the player
+  const foe = mkFoe(), hp0 = foe.hp, per = sim.dmgMul(p) * p.cl.aura * 0.5;   // per 0.5 s tick
+  for (let i = 0; i < 20; i++) sim.step();                   // the first second ticked at least once
+  const bitten = hp0 - foe.hp;
+  assert.ok(bitten > per * 0.5 && bitten <= per + 1e-6, `the aura tick did ${bitten} damage (per tick ${per})`);
+  assert.ok(p.dmgDone >= bitten, 'the aura credits the player');
+  for (let i = 0; i < 20; i++) sim.step();                   // the next second keeps ticking at the same rate
+  assert.ok(hp0 - foe.hp >= 2 * per - 1e-6 && hp0 - foe.hp <= 3 * per + 1e-6, 'the aura is a steady half-second tick');
+  // the river blessing: standing in his own water zone heals, outside it he does not
+  p.hp = p.maxHp - 5;
+  for (let i = 0; i < 20; i++) sim.step();
+  assert.equal(p.hp, p.maxHp - 5, 'no blessing outside water');
+  sim.objs.push(mkZone());
+  for (let i = 0; i < 20; i++) sim.step();
+  assert.ok(Math.abs(p.hp - (p.maxHp - 4)) < 0.01, `blessing healed to ${p.hp} of ${p.maxHp}`);
+  // water walk: inside his zone he moves 1.3x faster (and nothing slows him there)
+  sim.objs.length = 0; sim.setInput(1, 1, 0); sim.step();
+  const slowStep = p.x - 100;
+  sim.objs.push(mkZone()); sim.setInput(1, 1, 0); sim.step();
+  const fastStep = p.x - 100 - slowStep;
+  assert.ok(fastStep > slowStep * 1.2, `water walk: ${fastStep} vs ${slowStep}`);
+  assert.equal(p.cl.knock, 0.6, 'tide turn damps his knockback');
+});
+
+test('the vodyanoy class is locked until the s5 dungeon opens or the coins are paid', () => {
+  const prof = newProfile();
+  assert.equal(classUnlocked(prof, 'baba'), true);                       // a class without a need is always open
+  assert.equal(classUnlocked(prof, 'vodyanoy'), false);                  // a fresh profile only has s1
+  assert.equal(createChar(prof, 'Vod', 'vodyanoy', 2), 'locked');
+  assert.equal(prof.chars.length, 0, 'a locked class creates nothing');
+  prof.coins = 5000;
+  assert.equal(classUnlocked(prof, 'vodyanoy'), true);                   // the coin path
+  assert.equal(createChar(prof, 'Vod', 'vodyanoy', 2), null);
+  assert.equal(prof.chars[0].cls, 'vodyanoy');
+  const late = newProfile();
+  late.progress.single = 5;                                              // cleared through to the Hill Fort
+  assert.equal(classUnlocked(late, 'vodyanoy'), true);
+});

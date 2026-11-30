@@ -176,3 +176,14 @@ test('merchant and bag: the profile carries an empty bag, bad sales are refused,
   H.send({ t: 'start' }); assert.equal((await H.next((m) => m.t === 'start')).dun, 'm1');
   H.ws.close();
 });
+
+test('settings: auto-sell common is off by default, toggles, survives a re-login, needs a session', async () => {
+  const a = await reg('Nastavitel');
+  assert.equal((await api('GET', 'me', null, a.token)).j.profile.auto_sell_common, false);   // off by default
+  const on = await api('POST', 'settings', { autoSellCommon: true }, a.token);
+  assert.equal(on.status, 200); assert.equal(on.j.profile.auto_sell_common, true);
+  const again = await api('POST', 'login', { name: 'nastavitel', pass: 'secret1' });         // persisted server-side
+  assert.equal(again.j.profile.auto_sell_common, true);
+  assert.equal((await api('POST', 'settings', { autoSellCommon: false }, a.token)).j.profile.auto_sell_common, false);
+  assert.equal((await api('POST', 'settings', { autoSellCommon: true })).status, 401);       // no session
+});

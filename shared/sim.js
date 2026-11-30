@@ -34,9 +34,16 @@ export function weaponStats(id, L, extra = 0) {
 }
 
 export class Sim {
-  constructor({ seed = 1, dungeonId, players }) {
+  // mods: {hp, dmg, spd, spawn} for a custom run — enemy multipliers on top of the dungeon numbers; none = a normal run
+  constructor({ seed = 1, dungeonId, players, mods = null }) {
     this.rnd = mulberry32(seed);
     this.dun = DUNGEON[dungeonId];
+    this.spdMod = 1;
+    if (mods) {
+      const m = (v) => Math.min(3, Math.max(0.5, +v || 1));
+      this.spdMod = m(mods.spd);
+      this.dun = { ...this.dun, diff: this.dun.diff * m(mods.hp), hit: this.dun.hit * m(mods.dmg), spawn: this.dun.spawn * m(mods.spawn) };
+    }
     this.tick = 0; this.nid = 1;
     this.players = []; this.enemies = []; this.objs = []; this.ebul = []; this.picks = []; this.hazards = [];
     this.ev = []; this.over = null; this.spawnAcc = 0; this.eliteDone = 0; this.bossN = 0;
@@ -56,7 +63,7 @@ export class Sim {
   makePlayer(id, c) {
     const cl = CLASS[c.cls], st = charStats(c);
     const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0,
-      inv: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, coins: 0, weapons: [], passives: {}, pending: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, dmgDone: 0 };
+      inv: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, coins: 0, weapons: [], passives: {}, pending: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, dmgDone: 0, auraAcc: 0 };
     p.weapons.push({ id: cl.weapon, lvl: 1, cd: 0.4, ang: 0 });
     this.recalc(p); p.hp = p.maxHp;
     return p;
@@ -210,14 +217,21 @@ export class Sim {
         continue;
       }
       let sp = p.spd;
-      if (p.cl.swim && this.objs.some((o) => o.kind === 'z' && o.owner === p && o.wid === 'louze' && (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < o.r * o.r)) sp *= p.cl.swim;
+      // the player's own water zones: faster inside for swimmers, healing for the blessed
+      const wet = !!(p.cl.swim || p.cl.bless) && this.objs.some((o) => o.kind === 'z' && o.owner === p && o.wid === 'louze' && (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < o.r * o.r);
+      if (wet && p.cl.swim) sp *= p.cl.swim;
       p.x += p.dx * sp * DT; p.y += p.dy * sp * DT;
       if (p.dx) p.face = p.dx > 0 ? 1 : -1;
       if (p.cl.regen) p.hp = Math.min(p.maxHp, p.hp + p.cl.regen * DT);
+      if (wet && p.cl.bless) p.hp = Math.min(p.maxHp, p.hp + p.cl.bless * DT);   // River Blessing
       if (p.cl.healAura) for (const q of alive) if ((q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 70 * 70) q.hp = Math.min(q.maxHp, q.hp + p.cl.healAura * DT * (q === p ? 0.4 : 1));
       if (p.cl.freeze && (p.freezeCd -= DT) <= 0) {
         p.freezeCd = 10; this.emit('r', r1(p.x), r1(p.y), 60, 6);
         for (const e of this.enemies) if (!e.dead && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < (60 + e.r) ** 2) { e.freezeUntil = T + (e.boss ? 0.8 : 2); }
+      }
+      if (p.cl.aura) {                                    // Drowning Aura: the enemies within 30 px take damage twice a second
+        p.auraAcc += DT;
+        if (p.auraAcc >= 0.5) { p.auraAcc -= 0.5; const ad = this.dmgMul(p) * p.cl.aura * 0.5; this.near(p.x, p.y, 30, (e) => this.hurtEnemy(e, ad, p, true)); }
       }
     }
 
@@ -274,7 +288,7 @@ export class Sim {
     const Tp = T * PACE, tsHp = 1 + Tp / 60 * 0.6, tsDmg = 1 + Tp / 60 * 0.12;
     const hp = hpBase * (boss ? 1 : tsHp) * this.eMul * d.diff;
     const e = { id: this.nid++, type: idx, arch, beh: arch.beh, x: target.x + Math.cos(a) * dist, y: target.y + Math.sin(a) * dist,
-      hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : idx >= 10 ? 1.4 : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12), r: arch.r * scale, xp: arch.xp * (elite ? 6 : idx >= 10 ? 4 : 1),
+      hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : idx >= 10 ? 1.4 : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12) * this.spdMod, r: arch.r * scale, xp: arch.xp * (elite ? 6 : idx >= 10 ? 4 : 1),
       kx: 0, ky: 0, t: this.rnd() * 3, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss, elite, big: arch.r * scale >= 8, st: 0, dashX: 0, dashY: 0 };
     if (boss) {
       e.beh = 'boss'; e.bt = 3; e.bs = 2; e.xp = 0; e.stage = idx - 6;
@@ -348,7 +362,7 @@ export class Sim {
       for (let i = this.enemies.filter((h) => !h.dead && h.type === hid).length; i < st.minions; i++) { const m = this.spawn([tp], hid, false); m.x = e.x + Math.cos(i) * 20; m.y = e.y + Math.sin(i) * 20; }
     }
     if (e.mv && e.mv.drive) return;                          // a movement move keeps the speed and direction it set
-    if (dist < 12) e.spd = 0; else e.spd = ARCH[this.dun.boss.arch].spd * 0.8;
+    if (dist < 12) e.spd = 0; else e.spd = ARCH[this.dun.boss.arch].spd * 0.8 * this.spdMod;
   }
 
   // ---------- boss moves ----------
@@ -440,7 +454,7 @@ export class Sim {
         mv.dx = Math.cos(mv.ang); mv.dy = Math.sin(mv.ang);
         if (mv.t > 0) { e.spd = 0; return; }
         if (mv.left <= 0) { mv.done = true; e.spd = 0; return; }
-        const sp = m.spd * ARCH[this.dun.boss.arch].spd * 0.8;
+        const sp = m.spd * ARCH[this.dun.boss.arch].spd * 0.8 * this.spdMod;
         e.spd = sp; mv.left -= sp * DT;
         return;
       }

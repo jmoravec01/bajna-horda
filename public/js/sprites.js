@@ -227,6 +227,8 @@ const HERO = {
   rarasek: { hat: [[3, 1, 6, 2, '#c0392b'], [5, 0, 2, 1, '#c0392b'], [6, -1, 1, 1, '#c0392b']], extra: [[10, 11, 2, 1, '#c0392b'], [11, 10, 1, 1, '#c0392b'], [3, 6, 6, 1, '#7a3a1a']] },
   morana: { hat: [[3, 1, 6, 3, '#fff'], [3, 0, 1, 1, '#aee'], [5, 0, 1, 1, '#aee'], [8, 0, 1, 1, '#aee'], [2, 3, 1, 5, '#fff'], [9, 3, 1, 5, '#fff']], extra: [[3, 11, 6, 1, '#cff']] },
   baba: { hat: [[3, 1, 6, 2, '#bbb'], [2, 3, 1, 3, '#bbb'], [9, 3, 1, 3, '#bbb']], extra: [[6, 5, 2, 1, '#b08060'], [3, 11, 6, 1, '#c9a05a']] },
+  vodyanoy: { skin: '#8fd8c8', hat: [[3, 1, 6, 2, '#155e70'], [4, 0, 4, 1, '#2e8b9a']], extra: [[3, 11, 6, 1, '#4fc3d8'], [10, 10, 2, 1, '#9ff'], [11, 9, 1, 1, '#9ff']] },
+  strzyga: { skin: '#e0e0e0', hat: [], extra: [[3, 11, 6, 1, '#a0a0a0']] },
 };
 const shade = (hex, k) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k))).toString(16).padStart(2, '0')).join('');
 export const heroSkin = (cls) => HERO[cls].skin || SKIN;
@@ -252,7 +254,7 @@ export function heroSprite(cls, frame) {
   return s;
 }
 
-// ---------- held weapons: 16 kinds x 4 tiers (blade up, pivot = the grip) ----------
+// ---------- held weapons: 17 kinds x 4 tiers (blade up, pivot = the grip) ----------
 // art letters: b blade/head, e edge/highlight, g guard/fitting, h handle, k grip end, j gem
 // art is either one grid (the same shape for every tier) or four grids, tier 1..4, so a higher tier
 // can grow a wider guard, a gem and more fittings on top of the better material colours.
@@ -293,6 +295,7 @@ const ARM_ART = {
     ['....jk.', '...e...', '..e....', '.e.....', '..e....', '...e...', '...e...', '....e..', '.hgjgh.', '.kjkkj.'],
     ['...jjj.', '...e...', '..e....', '.e.....', '..e....', '...e...', '...e...', '....e..', '.jgjgj.', 'jkkkkkj'],
   ] },
+  trident: { pv: [3, 9], art: ['..b.b..', '..b.b..', '..b.b..', '.ebebe.', 'eeeeeee', 'ggggggg', '...g...', '...h...', '...h...', '...j...', '...h...', '...k...'] },
 };
 const ARM_METAL = [
   { b: '#8d949a', e: '#cfd5da', g: '#6b4a2a', h: '#8a5a2a', k: '#3a2a1a', j: '#6b4a2a' },
@@ -364,6 +367,7 @@ const O = {
     { e: '#eaf2fa', b: '#b8c4d0', g: '#8d949a', s: '#8a5a2a', k: '#3a2a1a' }, VOX),                                                                             // kopi: a long spear tip
   16: () => fromArt(['...c...', '..ccc..', '.ccccc..', '.ccccccc.', '.ccccc..', '.ccccc..', 'gccccccg', 'ggggggggg', '...c...'], { c: '#ffd23f', g: '#c98a1a' }, VOX), // zvon: a golden bell
   17: () => fromArt(['.www.', 'wwwwg', 'wwwwg', 'gwwgg', '.ggg.'], { w: '#a8a89c', g: '#7a7a72' }, VOX),                                                        // prak: a small stone
+  18: () => fromArt(['.bbbbb.', '.bwwwbb', 'bwwbbbb', 'bbbbbbb', 'bbababb', 'bbbbbbb', '.bbbbb.', '..bbb..'], { b: '#4aa8d8', w: '#cfeeff', a: '#eaf8ff' }, VOX), // boure: a water orb with a foam fleck
 };
 export function objSprite(wix) {
   let s = objCache.get(wix);

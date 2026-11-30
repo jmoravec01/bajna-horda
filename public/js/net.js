@@ -7,7 +7,7 @@ const BASE = OFFLINE ? '' : (META || location.origin + location.pathname.replace
 const KEY = 'bajnahorda.v1';
 
 export const store = {
-  d: { lang: null, muted: false, token: null, user: null, guest: null, active: null },
+  d: { lang: null, muted: false, token: null, user: null, guest: null, active: null, autoSellCommon: false },
   load() { try { Object.assign(this.d, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* private mode */ } return this; },
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.d)); } catch { /* ignore */ } },
 };
@@ -29,7 +29,7 @@ export const profile = {
   get isGuest() { return !store.d.token; },
   async load() {
     if (store.d.token) {
-      try { const j = await call('GET', 'me'); this.p = j.profile; this.room = j.room; this.user = j.user; return true; }
+      try { const j = await call('GET', 'me'); this.p = j.profile; this.room = j.room; this.user = j.user; if (this.p.auto_sell_common !== undefined) { store.d.autoSellCommon = this.p.auto_sell_common; store.save(); } return true; }
       catch (e) { if (e.message === 'unauthorized') { store.d.token = null; store.d.user = null; store.save(); } else throw e; }
     }
     if (store.d.guest) { store.d.guest.chars.forEach(fixArms); this.p = store.d.guest; this.user = null; this.room = null; return true; }
@@ -40,6 +40,7 @@ export const profile = {
     const j = await call('POST', kind, { name, pass });
     store.d.token = j.token; store.d.user = j.user; store.save();
     this.p = j.profile; this.room = j.room; this.user = j.user;
+    if (this.p.auto_sell_common !== undefined) { store.d.autoSellCommon = this.p.auto_sell_common; store.save(); }
   },
   async logout() { try { if (store.d.token) await call('POST', 'logout'); } catch { /* ignore */ } store.d.token = null; store.d.user = null; store.d.active = null; store.save(); this.p = null; this.room = null; this.user = null; },
   async create(name, cls) {
@@ -57,6 +58,10 @@ export const profile = {
   async arm(charId, op, id) {                    // buy | up | equip a held weapon
     if (this.isGuest) { const err = armError(this.p, charId, op, id); if (err) throw new Error(err); store.save(); return; }
     this.p = (await call('POST', 'arm', { charId, op, id })).profile;
+  },
+  async setAutoSellCommon(v) {                   // persist auto-sell setting (server for accounts)
+    if (this.isGuest) { store.d.autoSellCommon = v; store.save(); return; }
+    this.p = (await call('POST', 'settings', { autoSellCommon: v })).profile;
   },
   async bag(charId, op, i) {                    // take | sell | sellall on the bag of spare weapons (accounts only)
     this.p = (await call('POST', 'bag', { charId, op, i })).profile;

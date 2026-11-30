@@ -75,7 +75,8 @@ impl Db {
           PRAGMA foreign_keys = ON;
           CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, pass TEXT NOT NULL, created INTEGER NOT NULL,
-            room TEXT NOT NULL UNIQUE, coins INTEGER NOT NULL DEFAULT 0, prog_single INTEGER NOT NULL DEFAULT 1, prog_multi INTEGER NOT NULL DEFAULT 1
+            room TEXT NOT NULL UNIQUE, coins INTEGER NOT NULL DEFAULT 0, prog_single INTEGER NOT NULL DEFAULT 1, prog_multi INTEGER NOT NULL DEFAULT 1,
+            auto_sell_common INTEGER NOT NULL DEFAULT 0
           );
           CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
           CREATE TABLE IF NOT EXISTS chars (
@@ -90,11 +91,15 @@ impl Db {
         // armory columns (added after the first release); old rows are converted lazily by fix_arms
         let have_bag: bool = c.prepare("PRAGMA table_info(users)")?.query_map([], |r| r.get::<_, String>(1))?.flatten().any(|n| n == "bag");
         if !have_bag { c.execute_batch("ALTER TABLE users ADD COLUMN bag TEXT NOT NULL DEFAULT '[]'")?; }
+        let have_auto_sell: bool = c.prepare("PRAGMA table_info(users)")?.query_map([], |r| r.get::<_, String>(1))?.flatten().any(|n| n == "auto_sell_common");
+        if !have_auto_sell { c.execute_batch("ALTER TABLE users ADD COLUMN auto_sell_common INTEGER NOT NULL DEFAULT 0")?; }
         for col in ["arms", "held"] {
             let have: bool = c.prepare("PRAGMA table_info(chars)")?.query_map([], |r| r.get::<_, String>(1))?.flatten().any(|n| n == col);
             if !have { c.execute_batch(&format!("ALTER TABLE chars ADD COLUMN {col} TEXT NOT NULL DEFAULT ''"))?; }
         }
-        Ok(Db(Mutex::new(c)))
+        // Create runs table for seeded runs and leaderboards
+    c.execute_batch("CREATE TABLE IF NOT EXISTS runs (id INTEGER PRIMARY KEY, user_id INTEGER, seed TEXT NOT NULL, score INTEGER NOT NULL, class TEXT NOT NULL, dungeon TEXT NOT NULL, created INTEGER NOT NULL);").ok();
+    Ok(Db(Mutex::new(c)))
     }
     fn c(&self) -> std::sync::MutexGuard<'_, Connection> { self.0.lock().unwrap_or_else(|e| e.into_inner()) }
 
@@ -131,9 +136,9 @@ impl Db {
     }
     pub fn load_profile(&self, user_id: i64) -> Option<Profile> {
         let c = self.c();
-        let (coins, ps, pm, bag): (i64, i64, i64, String) = c.query_row("SELECT coins, prog_single, prog_multi, bag FROM users WHERE id = ?", [user_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).optional().ok().flatten()?;
+        let (coins, ps, pm, bag, auto_sell_common): (i64, i64, i64, String, bool) = c.query_row("SELECT coins, prog_single, prog_multi, bag, auto_sell_common FROM users WHERE id = ?", [user_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))).optional().ok().flatten()?;
         let mut p = new_profile();
-        p.coins = coins; p.single = ps as usize; p.multi = pm as usize; p.bag = serde_json::from_str(&bag).unwrap_or_default();
+        p.coins = coins; p.single = ps as usize; p.multi = pm as usize; p.bag = serde_json::from_str(&bag).unwrap_or_default(); p.auto_sell_common = auto_sell_common;
         let mut st = c.prepare("SELECT id, name, cls, level, xp, e_weapon, e_armor, e_ring, e_boots, arms, held FROM chars WHERE user_id = ? ORDER BY id").ok()?;
         let rows = st.query_map([user_id], |r| Ok(row_char(r))).ok()?;
         for r in rows.flatten() { p.chars.push(r); }
@@ -142,7 +147,7 @@ impl Db {
     pub fn save_profile(&self, user_id: i64, p: &Profile) -> rusqlite::Result<()> {
         let mut c = self.c();
         let tx = c.transaction()?;
-        tx.execute("UPDATE users SET coins = ?, prog_single = ?, prog_multi = ?, bag = ? WHERE id = ?", params![p.coins, p.single as i64, p.multi as i64, serde_json::to_string(&p.bag).unwrap_or_default(), user_id])?;
+        tx.execute("UPDATE users SET coins = ?, prog_single = ?, prog_multi = ?, bag = ?, auto_sell_common = ? WHERE id = ?", params![p.coins, p.single as i64, p.multi as i64, serde_json::to_string(&p.bag).unwrap_or_default(), p.auto_sell_common, user_id])?;
         for ch in &p.chars {
             tx.execute("UPDATE chars SET level = ?, xp = ?, e_armor = ?, e_ring = ?, e_boots = ?, arms = ?, held = ? WHERE id = ?", params![ch.level, ch.xp, ch.equip.armor, ch.equip.ring, ch.equip.boots, serde_json::to_string(&ch.arms).unwrap_or_default(), ch.held, ch.id])?;
         }

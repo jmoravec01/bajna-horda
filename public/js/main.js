@@ -1,22 +1,23 @@
 // Screens and navigation.
 import { CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf } from '../shared/data.js';
-import { charStats, power, xpNeed, upgradeCost, unlocked, validName, armOf, armDmg, armUpCost, armSell } from '../shared/meta.js';
+import { charStats, power, xpNeed, upgradeCost, unlocked, classUnlocked, validName, armOf, armDmg, armUpCost, armSell } from '../shared/meta.js';
 import { t, nm, ds, setLang, getLang, detectLang, errText } from './i18n.js';
 import { store, profile, Net, OFFLINE } from './net.js';
 import { Run } from './game.js';
 import { heroSprite, armSprite, armGlow, ground } from './sprites.js';
-import { drawHeld } from './render.js';
+import { drawHeld, generateResultImage } from './render.js';
 import { sfx, music, setMuted, isMuted } from './audio.js';
 
 const $app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const REC = { s1: 100, s2: 190, s3: 300, s4: 450, s5: 700, m1: 130, m2: 230, m3: 340, m4: 520, r1: 600 };      // recommended power
-const S = { screen: 'title', run: null, net: null, room: null, pick: 'bohatyr', msg: '', chest: null, wantDun: null };
+const S = { screen: 'title', run: null, net: null, room: null, pick: 'bohatyr', msg: '', chest: null, wantDun: null, mods: null, custDun: null };
+const MODS = [['hp', 'mod_hp'], ['dmg', 'mod_dmg'], ['spd', 'mod_spd'], ['spawn', 'mod_spawn']];   // custom-run sliders: key → label
 const perkText = (w, pl) => { const v = w.perkVal * (1 + pl / MAX_PLUS), k = { hp: 1, spd: 0.5, cd: 1, magnet: 3 }[w.perk]; return w.perk ? `+${(v * k * 100).toFixed(1).replace('.0', '')} % ${t('perk_' + w.perk)}` : t('perk_none'); };
 const wTile = (id, plus = 0) => `<div class="atile t${ARM[id].tier}">${armCv(id, plus, 3)}<small>${esc(nm(ARM[id]))}</small></div>`;      // a weapon icon with its name
 
 const activeChar = () => profile.p?.chars.find((c) => c.id === store.d.active) || profile.p?.chars[0] || null;
-// a world is found by three hero faces; the wire code is 3 letters, A..L = the class index
+// a world is found by three hero faces; the wire code is 3 letters, A..M = the class index
 const faces = (code, scale = 4) => [...code].map((ch) => heroCv(CLASSES[ch.charCodeAt(0) - 65].id, scale)).join('');
 const heroCv = (cls, scale = 3, arm) => `<canvas class="hero" data-hero="${cls}" data-s="${scale}"${arm ? ` data-arm="${arm[0].id}" data-plus="${arm[1]}"` : ''}></canvas>`;
 const armCv = (id, plus, scale = 4) => `<canvas class="armcv" data-armid="${id}" data-plus="${plus}" data-s="${scale}"></canvas>`;
@@ -104,7 +105,7 @@ const SCREENS = {
       <button class="btn big playbtn" data-act="play" ${c ? '' : 'disabled'}>▶ ${t('play')}<small>${esc(nm(ld))}</small></button>
       <div class="row"><button class="btn alt" data-go="single" ${c ? '' : 'disabled'}>${t('single')}</button><button class="btn alt" data-go="multi" ${c && !OFFLINE ? '' : 'disabled'}>${t('multi')}</button></div>
       <div class="row"><button class="btn ghost" data-go="chars">${t('chars')} (${profile.p.chars.length}/${MAX_CHARS})</button><button class="btn ghost" data-go="inv" ${c ? '' : 'disabled'}>${t('inventory')}${(profile.p.bag || []).length ? ` · ${profile.p.bag.length}` : ''}</button></div>
-      <button class="btn ghost small" data-act="logout">${t('logout')}</button></div></div></div>`, (root) => wire(root, async (e) => {
+      <div class="row"><button class="btn ghost small" data-go="settings">${t('settings')}</button><button class="btn ghost small" data-act="logout">${t('logout')}</button></div></div></div>`, (root) => wire(root, async (e) => {
       if (e.target.closest('[data-act=play]')) return withHelp(() => startSingle(ld.id));
       if (e.target.closest('[data-act=logout]')) { await profile.logout(); go('title'); }
     }));
@@ -122,6 +123,20 @@ const SCREENS = {
       S.screen = S.from && S.from !== 'help' ? S.from : 'home';      // the run that follows has no screen of its own
       if (f) f(); else go(S.from && S.from !== 'help' ? S.from : 'home', ...(S.fromArgs || []));
     }));
+  },
+
+  settings() {
+    S.args = [];
+    view(`<div class="screen help"><div class="top"><button class="icon-btn" data-go="home">‹</button><span class="who">${t('settings')}</span><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
+      <div class="card"><h3>${t('auto_sell_common')}</h3><p>${t('auto_sell_common_d')}</p>
+        <label class="tog"><input type="checkbox" id="autoSellCommon" ${store.d.autoSellCommon ? 'checked' : ''}><span></span></label>
+      </div>
+      </div>`, (root) => wire(root, (e) => {
+        const cb = root.querySelector('#autoSellCommon');
+        if (cb) {
+          cb.onchange = async () => { await profile.setAutoSellCommon(cb.checked); sfx('click'); };
+        }
+      }));
   },
 
   chars() {
@@ -163,13 +178,15 @@ const SCREENS = {
 
   create() {
     S.args = [];
-    const tiles = CLASSES.map((c) => `<button class="tile ${c.id === S.pick ? 'sel' : ''}" data-cls="${c.id}">${heroCv(c.id, 3)}<b>${esc(nm(c))}</b></button>`).join('');
+    const tiles = CLASSES.map((c) => { const open = classUnlocked(profile.p, c.id);
+      return `<button class="tile ${c.id === S.pick ? 'sel' : ''} ${open ? '' : 'lock'}" data-cls="${c.id}" ${open ? '' : 'disabled'}>${heroCv(c.id, 3)}<b>${esc(nm(c))}</b>${open ? '' : `<small>${t('class_lock')}</small>`}</button>`; }).join('');
     const cl = CLASS[S.pick];
     view(`<div class="screen create">${topbar('chars')}<h2>${t('newchar')}</h2><input id="cname" maxlength="16" placeholder="${t('name')}" value="${esc(S.cname || '')}">
       <p class="sub">${t('pick_class')}</p><div class="tiles">${tiles}</div><div class="card desc"><b>${esc(nm(cl))}</b><p>${esc(ds(cl))}</p></div>
       <p class="msg"></p><button class="btn big" data-act="make">${t('create')}</button></div>`, (root) => wire(root, async (e) => {
       S.cname = root.querySelector('#cname').value;
-      const tile = e.target.closest('[data-cls]'); if (tile) { S.pick = tile.dataset.cls; sfx('click'); return SCREENS.create(); }
+      const tile = e.target.closest('[data-cls]'); if (tile && !tile.disabled) { S.pick = tile.dataset.cls; sfx('click'); return SCREENS.create(); }
+      if (e.target.closest('[data-act=make]') && !classUnlocked(profile.p, S.pick)) return note(t('class_lock'));
       if (e.target.closest('[data-act=make]')) {
         if (!validName(S.cname)) return note(t('err_name'));
         try { await profile.create(S.cname.trim(), S.pick); const ch = profile.p.chars[profile.p.chars.length - 1]; store.d.active = ch.id; store.save(); S.cname = ''; const h = location.hash.match(/^#\/room\/([A-Za-z0-9]+)/); if (h && !OFFLINE) joinRoom(h[1].toUpperCase()); else go('chars'); } catch (er) { note(errText(er)); }
@@ -180,9 +197,34 @@ const SCREENS = {
   single() {
     S.args = []; const c = activeChar(), pw = power(c);
     const cards = DUNGEONS.single.map((d) => dunCard(d, unlocked(profile.p, d), pw, t('locked'))).join('');
-    view(`<div class="screen single">${topbar('home')}<h2>${t('single')}: ${t('dungeons')}</h2>${charCard(c, true)}<div class="duns">${cards}</div><p class="msg">${esc(S.msg)}</p></div>`, (root) => wire(root, (e) => {
+    view(`<div class="screen single">${topbar('home')}<h2>${t('single')}: ${t('dungeons')}</h2>${charCard(c, true)}<div class="duns">${cards}</div>
+      <div class="row"><button class="btn alt" data-go="custom">${t('custom')}</button></div><p class="msg">${esc(S.msg)}</p></div>`, (root) => wire(root, (e) => {
       const d = e.target.closest('[data-d]'); if (d) { S.msg = ''; withHelp(() => startSingle(d.dataset.d)); }
     }));
+  },
+
+  custom() {
+    S.args = []; const c = activeChar(), pw = power(c);
+    if (!c) return go('chars');
+    const dun = DUNGEONS.single.find((d) => d.id === S.custDun && unlocked(profile.p, d)) || lastDun();   // the picked dungeon, else the last played
+    S.mods ||= { hp: 1, dmg: 1, spd: 1, spawn: 1 };
+    const m = S.mods;
+    const sliders = MODS.map(([k, lab]) => `<label class="sld"><span>${t(lab)}</span><input type="range" id="m_${k}" min="0.5" max="3" step="0.1" value="${m[k]}"><b id="mv_${k}">×${m[k].toFixed(1)}</b></label>`).join('');
+    const cards = DUNGEONS.single.map((d) => dunCard(d, unlocked(profile.p, d), pw, t('locked'))).join('');
+    view(`<div class="screen custom">${topbar('single')}<h2>${t('custom')}</h2><p class="note">${t('custom_note')}</p>${charCard(c, true)}
+      <div class="mods">${sliders}</div>
+      <h3>${t('dungeons')}</h3><div class="duns">${cards}</div>
+      <button class="btn big" data-act="go">${t('custom_start')}</button></div>`, (root) => {
+      wire(root, (e) => {
+        const d = e.target.closest('[data-d]');
+        if (d) { S.custDun = d.dataset.d; sfx('click'); return SCREENS.custom(); }
+        if (e.target.closest('[data-act=go]')) withHelp(() => startCustom(dun.id, { ...m }));
+      });
+      for (const [k] of MODS) {                                     // the label next to each slider follows the value
+        const inp = root.querySelector('#m_' + k), out = root.querySelector('#mv_' + k);
+        inp.oninput = () => { m[k] = +inp.value; out.textContent = '×' + m[k].toFixed(1); };
+      }
+    });
   },
 
   multi() {
@@ -273,14 +315,18 @@ const SCREENS = {
 
   result(res) {
     S.args = [res];
-    const rw = res.reward || {}, di = DUNGEONS.single.findIndex((d) => d.id === res.dun), nx = res.cleared && di >= 0 ? DUNGEONS.single[di + 1] : null, nxt = nx && unlocked(profile.p, nx) ? nx : null;   // 'next dungeon' only once it is open
-    view(`<div class="screen result"><h1 class="${res.cleared ? 'win' : 'lose'}">${res.cleared ? t('win') : t('lose')}</h1>
+    const rw = res.reward || {}, di = DUNGEONS.single.findIndex((d) => d.id === res.dun), nx = res.cleared && di >= 0 ? DUNGEONS.single[di + 1] : null, nxt = res.custom ? null : nx && unlocked(profile.p, nx) ? nx : null;   // 'next dungeon' only once it is open; a custom run has none
+    const modList = res.custom ? MODS.map(([k, lab]) => `${t(lab)} ×${res.mods[k].toFixed(1)}`).join(' · ') : '';   // which modifiers the run used
+    view(`<div class="screen result"><h1 class="${res.cleared ? 'win' : 'lose'}">${res.cleared ? t('win') : t('lose')}</h1>${res.custom ? `<h2 class="crun">${t('custom_run')}</h2>` : ''}
       <div class="card stats"><div><span>${t('time')}</span><b>${Math.floor(res.time / 60)}:${String(Math.floor(res.time % 60)).padStart(2, '0')}</b></div><div><span>${t('kills')}</span><b>${res.kills ?? 0}</b></div>
-      <div><span>${t('coins')}</span><b>+${rw.coins ?? 0} ◆</b></div><div><span>${t('xp')}</span><b>+${rw.xp ?? 0}</b></div>
+      ${res.custom ? `<div><span>${t('mods')}</span><b>${esc(modList)}</b></div><p class="note">${t('custom_note')}</p>` : `<div><span>${t('coins')}</span><b>+${rw.coins ?? 0} ◆</b></div><div><span>${t('xp')}</span><b>+${rw.xp ?? 0}</b></div>`}
       ${res.drops?.length ? `<div class="loot"><span>${t('boss_drops')}</span>${res.drops.map((id) => wTile(id)).join('')}</div>` : ''}${res.carry > 1.05 ? `<div><span>${t('carry')}</span><b>×${res.carry.toFixed(1)}</b></div>` : ''}${res.levelUp > 0 ? `<div class="up"><span>${t('lvlup')}</span><b>${res.level}</b></div>` : ''}</div>
-      ${res.chest ? chestBox() : ''}${res.multi ? `<button class="btn big" data-act="back">${t('back')}</button>` : `<button class="btn big" data-act="again">${t('again')}</button>${nxt ? `<button class="btn alt" data-act="next">${t('next_dun')}: ${esc(nm(nxt))}</button>` : ''}<button class="btn ghost" data-act="back">${t('menu')}</button>`}</div>`, (root) => wire(root, (e) => {
-      if (e.target.closest('[data-act=again]') || e.target.closest('[data-act=next]')) { if (leaveOk()) startSingle(e.target.closest('[data-act=next]') ? nxt.id : res.dun); return; }
+      ${res.chest ? chestBox() : ''}${res.multi ? `<button class="btn big" data-act="back">${t('back')}</button>` : `<button class="btn big" data-act="again">${t('again')}</button>${nxt ? `<button class="btn alt" data-act="next">${t('next_dun')}: ${esc(nm(nxt))}</button>` : ''}<button class="btn ghost" data-act="back">${t('menu')}</button>`}
+      <button class="btn alt" data-act="share">↗ ${t('share')}</button></div>`, (root) => wire(root, (e) => {
+      if (e.target.closest('[data-act=again]')) { if (!leaveOk()) return; if (res.custom) return go('custom'); return startSingle(res.dun); }   // 'again' in a custom run goes back to the modifiers
+      if (e.target.closest('[data-act=next]')) { if (leaveOk()) startSingle(nxt.id); return; }
       if (e.target.closest('[data-act=loot]')) { S.net?.send({ t: 'loot' }); e.target.closest('button').disabled = true; return; }
+      if (e.target.closest('[data-act=share]')) return shareRun(res);
       if (!e.target.closest('[data-act=back]') || !leaveOk()) return;
       if (!res.multi) { const n = S.net; S.net = null; n?.close(); }      // a single run kept its connection only for the chest
       if (res.multi && S.net?.open) { S.room ? go('lobby') : go('home'); } else go(res.multi ? 'multi' : 'home');
@@ -295,6 +341,43 @@ function chestBox() {
   const tiles = (ids) => `<div class="loot">${ids.map((id) => wTile(id)).join('')}</div>`;
   if (ch.taken) return `<div class="card chest taken"><h3>${t('chest')}</h3>${tiles(ch.taken.items)}<p class="${ch.taken.mine ? 'gold' : 'note'}">${ch.taken.mine ? `${t('chest_mine')}!` : `${t('chest_by')} ${esc(ch.taken.by)} · ${t('chest_other')}`}</p></div>`;
   return `<div class="card chest"><h3>${t('chest')}</h3>${tiles(ch.items)}<button class="btn big gold" data-act="loot" ${profile.isGuest ? 'disabled' : ''}>${t('chest_open')}</button><small>${profile.isGuest ? t('need_login_d') : t('chest_hint')}</small></div>`;
+}
+
+// ---------- share the run result as an image ----------
+const shareCard = async (res) => {
+  const c = activeChar(), aw = c ? armOf(c) : null;
+  return generateResultImage(res, c ? { name: c.name, cls: c.cls, level: c.level, arm: { id: aw[0].id, plus: aw[1] } } : null, res.dun ? DUNGEON[res.dun] : null);
+};
+const toast = (s) => { const el = document.createElement('div'); el.className = 'stoast'; el.textContent = s; $app.append(el); setTimeout(() => el.remove(), 2400); };
+async function shareRun(res) {
+  let blob;
+  try { blob = await shareCard(res); } catch { return toast(t('share_err')); }
+  const url = await new Promise((done) => { const f = new FileReader(); f.onload = () => done(f.result); f.readAsDataURL(blob); });   // a data URL: the Pages CSP (img-src 'self' data:) blocks blob: previews
+  const file = () => new File([blob], 'bajna-horda.png', { type: 'image/png' });
+  const native = navigator.share && navigator.canShare?.({ files: [file()] });
+  const el = document.createElement('div'); el.className = 'popup sharebox';
+  el.innerHTML = `<div class="card"><h3>${t('share')}</h3><img class="shareimg" src="${url}" alt="result">
+    <div class="row">${native ? `<button class="btn" data-act="native">${t('share')}</button>` : ''}<button class="btn alt" data-act="save">${t('save')}</button></div>
+    <button class="btn ghost small" data-act="close">${t('close')}</button></div>`;
+  const close = () => el.remove();
+  el.onclick = async (e) => {
+    if (e.target === el || e.target.closest('[data-act=close]')) return close();
+    if (e.target.closest('[data-act=native]')) {
+      try { await navigator.share({ title: 'BÁJNÁ HORDA', text: 'Play at jmoravec01.github.io/bajna-horda', files: [file()] }); close(); }   // the native share sheet (mobile)
+      catch (err) { if (err?.name !== 'AbortError') savePng(url, blob); }                                                               // failed (or cancelled): fall back to the download
+      return;
+    }
+    if (e.target.closest('[data-act=save]')) savePng(url, blob);
+  };
+  $app.append(el); sfx('click');
+}
+async function savePng(url, blob) {
+  const a = document.createElement('a'); a.href = url; a.download = 'bajna-horda.png'; a.click(); a.remove();
+  toast(await copyImage(blob) ? t('copied') : t('saved'));      // the download always runs; the clipboard copy is the bonus
+}
+async function copyImage(blob) {
+  if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') return false;
+  try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); return true; } catch { return false; }
 }
 
 function charCard(c, compact) {
@@ -326,7 +409,17 @@ async function startSingle(dunId) {
   S.run = new Run({ root: $app, mode: 'single', dun: dunId, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, char: { ...c }, onEnd: (over, st) => {
     S.run = null;
     const j = profile.runFinishLocal(c.id, { dungeonId: dunId, kills: st.kills, coinsPicked: st.coinsPicked, timeSec: st.timeSec, cleared: st.cleared });
-    go('result', { dun: dunId, cleared: st.cleared, time: st.timeSec, kills: st.kills, reward: j.reward, levelUp: j.levelUp, level: activeChar().level });
+    go('result', { dun: dunId, cleared: st.cleared, time: st.timeSec, kills: st.kills, reward: j.reward, levelUp: j.levelUp, level: activeChar().level, party: [{ name: c.name, cls: c.cls, level: c.level }] });
+  } });
+  S.run.start();
+}
+
+// a custom run: the same local sim with enemy modifiers. Nothing is earned or saved: no XP, coins, chest, level-up, best time or profile progress.
+function startCustom(dunId, mods) {
+  const c = activeChar(); S.curDun = dunId;
+  S.run = new Run({ root: $app, mode: 'single', dun: dunId, mods, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, char: { ...c }, onEnd: (over, st) => {
+    S.run = null;
+    go('result', { dun: dunId, custom: true, mods, cleared: st.cleared, time: st.timeSec, kills: st.kills, reward: null, party: [{ name: c.name, cls: c.cls, level: c.level }] });
   } });
   S.run.start();
 }
@@ -383,7 +476,7 @@ function onNet(m) {
       const run = S.run; S.run = null; run?.destroy();
       const solo = S.solo; S.chest = m.chest ? { items: m.chest.items, taken: null } : null;
       if (solo) { S.solo = false; if (!S.chest) { const n = S.net; S.net = null; n?.close(); } }      // a chest keeps the connection until it is opened
-      profile.load().catch(() => {}).finally(() => go('result', { multi: !solo, dun: solo ? S.curDun : null, cleared: m.over.cleared, time: m.over.time, kills: m.kills, reward: m.reward, levelUp: m.levelUp || 0, level: m.level, carry: m.carry, drops: m.drops, chest: !!m.chest }));
+      profile.load().catch(() => {}).finally(() => go('result', { multi: !solo, dun: solo ? S.curDun : S.room?.dun, cleared: m.over.cleared, time: m.over.time, kills: m.kills, reward: m.reward, levelUp: m.levelUp || 0, level: m.level, carry: m.carry, drops: m.drops, chest: !!m.chest, party: (S.room?.members || []).map((q) => ({ name: q.name, cls: q.cls, level: q.level })) }));
       break;
     }
   }

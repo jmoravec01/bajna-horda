@@ -85,7 +85,7 @@ impl App {
     fn profile_json(p: &Profile) -> Value {
         let chars: Vec<Value> = p.chars.iter().map(|c| json!({"id": c.id, "name": c.name, "cls": c.cls, "level": c.level, "xp": c.xp,
             "equip": {"armor": c.equip.armor, "ring": c.equip.ring, "boots": c.equip.boots}, "arms": c.arms, "held": c.held})).collect();
-        json!({"coins": p.coins, "chars": chars, "progress": {"single": p.single, "multi": p.multi}, "bag": p.bag})
+        json!({"coins": p.coins, "chars": chars, "progress": {"single": p.single, "multi": p.multi}, "bag": p.bag, "auto_sell_common": p.auto_sell_common})
     }
     fn profile(&self, uid: i64) -> Result<Profile, ApiErr> { self.db.load_profile(uid).ok_or(ApiErr(500, "server")) }
     fn session(&self, id: i64) -> ApiResult {
@@ -164,6 +164,13 @@ async fn api(app: &Arc<App>, method: &Method, path: &str, headers: &HeaderMap, a
             app.db.save_profile(u.id, &p).map_err(|_| ApiErr(500, "server"))?;
             Ok(json!({"profile": App::profile_json(&p)}))
         }
+        ("POST", "settings") => {                  // update profile settings
+            let u = app.need(headers)?; let b = read_json(body).await?;
+            let mut p = app.profile(u.id)?;
+            if let Some(v) = b.get("autoSellCommon").and_then(|v| v.as_bool()) { p.auto_sell_common = v; }
+            app.db.save_profile(u.id, &p).map_err(|_| ApiErr(500, "server"))?;
+            Ok(json!({"profile": App::profile_json(&p)}))
+        }
         ("POST", "bag") => {                      // take | sell | sellall: the bag of spare weapons
             let u = app.need(headers)?; let b = read_json(body).await?;
             let mut p = app.profile(u.id)?;
@@ -174,6 +181,72 @@ async fn api(app: &Arc<App>, method: &Method, path: &str, headers: &HeaderMap, a
             app.db.save_profile(u.id, &p).map_err(|_| ApiErr(500, "server"))?;
             Ok(json!({"profile": App::profile_json(&p)}))
         }
+        ("GET", "daily/seed") => {
+            // daily seed based on UTC date (days since epoch)
+            let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+            let days = secs / 86_400;
+            Ok(json!({"seed": format!("daily-{}", days)}))
+        },
+        ("GET", "weekly/seed") => {
+            // weekly seed based on UTC week number (weeks since epoch)
+            let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+            let weeks = secs / (86_400 * 7);
+            Ok(json!({"seed": format!("weekly-{}", weeks)}))
+        },
+        ("POST", "daily/submit") => {
+            let u = app.need(headers)?;
+            let b = read_json(body).await?;
+            let seed = match b.get("seed") { Some(Value::String(s)) => s.clone(), _ => return Err(ApiErr(400, "seed")) };
+            let class = match b.get("class") { Some(Value::String(s)) => s.clone(), _ => return Err(ApiErr(400, "class")) };
+            let dungeon = match b.get("dungeon") { Some(Value::String(s)) => s.clone(), _ => return Err(ApiErr(400, "dungeon")) };
+            let score = match b.get("score") { Some(Value::Number(n)) => n.as_i64().ok_or(ApiErr(400, "score"))?, _ => return Err(ApiErr(400, "score")) };
+            app.db.c().execute("INSERT INTO runs (user_id, seed, score, class, dungeon, created) VALUES (?, ?, ?, ?, ?, ?)",
+                params![u.id, seed, score, class, dungeon, std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64])
+                .map_err(|_| ApiErr(500, "db"))?;
+            Ok(json!({"ok": true}))
+        },
+        ("POST", "weekly/submit") => {
+            let u = app.need(headers)?;
+            let b = read_json(body).await?;
+            let seed = match b.get("seed") { Some(Value::String(s)) => s.clone(), _ => return Err(ApiErr(400, "seed")) };
+            let class = match b.get("class") { Some(Value::String(s)) => s.clone(), _ => return Err(ApiErr(400, "class")) };
+            let dungeon = match b.get("dungeon") { Some(Value::String(s)) => s.clone(), _ => return Err(ApiErr(400, "dungeon")) };
+            let score = match b.get("score") { Some(Value::Number(n)) => n.as_i64().ok_or(ApiErr(400, "score"))?, _ => return Err(ApiErr(400, "score")) };
+            app.db.c().execute("INSERT INTO runs (user_id, seed, score, class, dungeon, created) VALUES (?, ?, ?, ?, ?, ?)",
+                params![u.id, seed, score, class, dungeon, std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64])
+                .map_err(|_| ApiErr(500, "db"))?;
+            Ok(json!({"ok": true}))
+        },
+        ("GET", "daily/leaderboard") => {
+            let b = read_json(body).await?; // body may contain query params via POST, but we use GET with query string; for simplicity read from body
+            let class = match b.get("class") { Some(Value::String(s)) => s.clone(), _ => return Err(ApiErr(400, "class")) };
+            let dungeon = match b.get("dungeon") { Some(Value::String(s)) => s.clone(), _ => return Err(ApiErr(400, "dungeon")) };
+            let limit = match b.get("limit") { Some(Value::Number(n)) => n.as_u64().unwrap_or(100) as i64, _ => 100 };
+            let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+            let days = secs / 86_400;
+            let seed = format!("daily-{}", days);
+            let mut stmt = app.db.c().prepare("SELECT user_id, score FROM runs WHERE seed = ?1 AND class = ?2 AND dungeon = ?3 ORDER BY score DESC LIMIT ?4").map_err(|_| ApiErr(500, "db"))?;
+            let rows = stmt.query_map(params![seed, class, dungeon, limit], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))
+                .map_err(|_| ApiErr(500, "db"))?;
+            let mut list = Vec::new();
+            for row in rows { let (uid, sc) = row.map_err(|_| ApiErr(500, "db"))?; list.push(json!({"user_id": uid, "score": sc})); }
+            Ok(json!({"leaderboard": list}))
+        },
+        ("GET", "weekly/leaderboard") => {
+            let b = read_json(body).await?;
+            let class = match b.get("class") { Some(Value::String(s)) => s.clone(), _ => return Err(ApiErr(400, "class")) };
+            let dungeon = match b.get("dungeon") { Some(Value::String(s)) => s.clone(), _ => return Err(ApiErr(400, "dungeon")) };
+            let limit = match b.get("limit") { Some(Value::Number(n)) => n.as_u64().unwrap_or(100) as i64, _ => 100 };
+            let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+            let weeks = secs / (86_400 * 7);
+            let seed = format!("weekly-{}", weeks);
+            let mut stmt = app.db.c().prepare("SELECT user_id, score FROM runs WHERE seed = ?1 AND class = ?2 AND dungeon = ?3 ORDER BY score DESC LIMIT ?4").map_err(|_| ApiErr(500, "db"))?;
+            let rows = stmt.query_map(params![seed, class, dungeon, limit], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))
+                .map_err(|_| ApiErr(500, "db"))?;
+            let mut list = Vec::new();
+            for row in rows { let (uid, sc) = row.map_err(|_| ApiErr(500, "db"))?; list.push(json!({"user_id": uid, "score": sc})); }
+            Ok(json!({"leaderboard": list}))
+        },
         _ => Err(ApiErr(404, "not_found")),
     }
 }

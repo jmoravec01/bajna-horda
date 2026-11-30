@@ -32,6 +32,7 @@ pub struct Char {
     pub equip: Equip,
     pub arms: BTreeMap<String, u32>,   // armory: weapon id -> upgrade (+0..+9)
     pub held: String,
+    pub asc: BTreeMap<String, u32>,    // the account's ascension tree, attached to every character (empty = no bonus)
 }
 
 #[derive(Clone, Debug)]
@@ -41,6 +42,10 @@ pub struct Profile {
     pub single: usize,
     pub multi: usize,
     pub bag: Vec<String>,          // spare weapons (boss drops, chest loot), sold or handed to a character
+    pub auto_sell_common: bool,    // auto-sell common (tier 1, non-legendary) weapons on pickup
+    pub asc_points: i64,           // unspent Ascension Points
+    pub prestige_level: u32,       // how many times the account has prestiged
+    pub asc_tree: BTreeMap<String, u32>,   // stat id -> bought percent (+1 % per rank)
 }
 impl Profile {
     pub fn progress(&self, mode: &str) -> usize { if mode == "single" { self.single } else { self.multi } }
@@ -52,7 +57,7 @@ pub fn new_char(id: i64, name: &str, cls: &str) -> Char {
         arms: BTreeMap::from([(starter_of(cls), 0)]), held: starter_of(cls) }
 }
 pub fn new_profile() -> Profile {
-    Profile { coins: 0, chars: vec![], single: 1, multi: 1, bag: vec![] }
+    Profile { coins: 0, chars: vec![], single: 1, multi: 1, bag: vec![], auto_sell_common: false }
 }
 
 pub fn valid_name(s: &str) -> bool {
@@ -88,6 +93,20 @@ pub fn arm_up_cost(w: &Arm, plus: u32) -> i64 { js_round(18.0 * w.tier as f64 * 
 /// A sale pays a quarter of the shop price plus 30 % of what was spent on upgrades: a bad rate on purpose.
 pub fn arm_sell(w: &Arm, plus: u32) -> i64 { js_round(0.25 * w.price as f64 + 0.3 * (0..plus).map(|k| arm_up_cost(w, k) as f64).sum::<f64>()) as i64 }
 pub const BAG_MAX: usize = 60;
+
+/// Check if a weapon is common (tier 1, non-legendary) and should be auto-sold.
+pub fn is_common_weapon(id: &str) -> bool {
+    arm(id).is_some_and(|w| w.tier == 1 && w.legend.is_none())
+}
+
+/// Auto-sell a fresh drop (boss drop, chest loot) when the setting is on: a drop is not owned by a
+/// character yet, so it is sold at the drop rate (no upgrades). Returns true when it was sold.
+pub fn auto_sell_drop(p: &mut Profile, id: &str) -> bool {
+    if !p.auto_sell_common || !is_common_weapon(id) { return false; }
+    p.coins += arm_sell(arm(id).unwrap(), 0);
+    true
+}
+
 /// Puts a dropped weapon in the bag; a full bag sells it on the spot. Returns false when it was sold.
 pub fn add_to_bag(p: &mut Profile, id: &str) -> bool {
     if p.bag.len() >= BAG_MAX { if let Some(w) = arm(id) { p.coins += arm_sell(w, 0); } return false; }
@@ -251,7 +270,11 @@ pub fn upgrade_equip(p: &mut Profile, char_id: i64, slot: &str) -> Option<&'stat
 
 pub fn create_char(p: &mut Profile, name: &str, cls: &str, id: i64) -> Option<&'static str> {
     if !valid_name(name) { return Some("name"); }
-    if class(cls).is_none() { return Some("class"); }
+    let cl = match class(cls) { Some(c) => c, None => return Some("class") };
+    if let Some(n) = cl.need.as_ref() {          // a locked class: its dungeon open or the coin price
+        let open = dungeon(&n.dun).map_or(false, |d| dungeon_index(d) < p.progress(&d.mode));
+        if !open && (p.coins as f64) < n.coins { return Some("locked"); }
+    }
     if p.chars.len() >= data().consts.max_chars { return Some("full"); }
     p.chars.push(new_char(id, name.trim(), cls));
     None
@@ -303,6 +326,22 @@ mod tests {
         assert!(paid_new > 0 && paid_new < arm("sabre1").unwrap().price / 2);
         let c2 = p.coins; assert_eq!(arm_error(&mut p, 1, "sell", "sabre1"), None); assert_eq!(p.coins, c2 + paid_new);
         assert!(!p.chars[0].arms.contains_key("sabre1"));
+    }
+    #[test]
+    fn auto_sell_common_sells_fresh_drops_only() {
+        let mut p = profile();
+        let coins = p.coins;
+        // off by default: every drop waits in the bag
+        assert!(!auto_sell_drop(&mut p, "axe1"));
+        assert_eq!(p.bag, ["axe1"]); assert_eq!(p.coins, coins);
+        p.bag.clear();
+        p.auto_sell_common = true;
+        // a tier-1 non-legendary drop is sold on the spot: coins, no bag slot
+        assert!(auto_sell_drop(&mut p, "axe1"));
+        assert!(p.bag.is_empty()); assert_eq!(p.coins, coins + arm_sell(arm("axe1").unwrap(), 0));
+        // tier 2+ and legendary drops still go to the bag
+        assert!(!auto_sell_drop(&mut p, "sword2")); assert!(!auto_sell_drop(&mut p, "club5"));
+        assert_eq!(p.bag, ["sword2", "club5"]);
     }
     #[test]
     fn class_starters_and_old_staff_migration() {

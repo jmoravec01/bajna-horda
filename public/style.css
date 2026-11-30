@@ -30,6 +30,17 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 .btn.big { font-size: 20px; padding: 15px; } .btn.small { font-size: 14px; padding: 7px 10px; }
 .btn:disabled { opacity: .4; cursor: default; }
 input, select { font: inherit; font-size: 16px; color: var(--text); background: #120d1d; border: 0; padding: 11px; box-shadow: 0 -2px 0 var(--edge), 0 2px 0 var(--edge), -2px 0 0 var(--edge), 2px 0 0 var(--edge); width: 100%; margin: 3px 0; }
+.tog { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+.mods .sld { display: flex; align-items: center; gap: 12px; padding: 7px 2px; }
+.mods .sld span { flex: 1; }
+.mods .sld input { flex: 2; accent-color: var(--gold); }
+.mods .sld b { width: 46px; text-align: right; font-variant-numeric: tabular-nums; }
+.result .crun { text-align: center; color: #b18cd9; text-shadow: 2px 2px 0 var(--edge); }
+.tog input { position: absolute; opacity: 0; width: 0; height: 0; }
+.tog span { position: relative; width: 44px; height: 24px; background: #3a2a5a; box-shadow: inset 0 0 0 2px var(--edge), inset 0 2px 4px #0008; border-radius: 12px; transition: background .15s; }
+.tog span::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; background: var(--gold); border-radius: 50%; box-shadow: 0 0 0 2px var(--edge); transition: transform .15s; }
+.tog input:checked + span { background: var(--green); }
+.tog input:checked + span::after { transform: translateX(20px); }
 .row { display: flex; gap: 8px; align-items: center; justify-content: center; } .row .btn { flex: 1; }
 .card { background: var(--panel); padding: 10px; box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge); margin: 3px; }
 .card.empty { text-align: center; color: var(--dim); }
@@ -108,6 +119,9 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
 
 .btn.locked { background: #4a4560; color: #8a85a0; box-shadow: 0 -3px 0 #2c2840, 0 3px 0 #2c2840, -3px 0 0 #2c2840, 3px 0 0 #2c2840; cursor: not-allowed; }
 .popup { position: fixed; inset: 0; background: #000b; display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 50; } .popup .card { max-width: 340px; text-align: center; display: flex; flex-direction: column; gap: 10px; } .popup h3 { color: var(--gold); font-size: 20px; margin: 0; } .popup p { color: var(--text); margin: 0; font-size: 15px; }
+/* the share card preview: the generated PNG, pixel-crisp, next to the share/save buttons */
+.sharebox .card { max-width: 420px; } .shareimg { width: 100%; height: auto; background: var(--bg); box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge); }
+.stoast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: var(--panel); color: var(--text); font-size: 14px; padding: 10px 16px; box-shadow: 0 -2px 0 var(--edge), 0 2px 0 var(--edge), -2px 0 0 var(--edge), 2px 0 0 var(--edge); z-index: 60; }
 [data-act=snd] { font-size: 26px; line-height: 1; } [data-act=snd] .mute { inset: 6px; } [data-act=snd] .mute::before, [data-act=snd] .mute::after { opacity: .9; }
 
 /* team dungeons, merchant, chest */
@@ -128,7 +142,7 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
 .homegrid, .homecol { display: flex; flex-direction: column; gap: 10px; }
 .btn.playbtn { font-size: 26px; padding: 20px 15px; display: flex; flex-direction: column; align-items: center; gap: 2px; } .btn.playbtn small { font-size: 15px; font-weight: 500; opacity: .75; }
 .dl { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
-.badge { font-style: normal; font-size: 13px; padding: 1px 7px; color: #fff; background: #3a78b0; } .badge.easy { background: #3c8a3c; } .badge.hard { background: #c07a1a; } .badge.deadly { background: #b02a2a; }
+.badge { font-style: normal; font-size: 13px; padding: 1px 7px; color: #fff; background: #3a78b0; } .badge.easy { background: #3c8a3c; } .badge.hard { background: #c07a1a; } .badge.deadly { background: #b02a2a; } .badge.cust { background: #6a3d9a; }
 .dl .armcv { margin: -2px; }
 .help .card p { color: var(--dim); font-size: 15px; margin-top: 4px; line-height: 1.35; }
 .faces-join { background: var(--panel); padding: 8px 10px; } .faces-join summary { cursor: pointer; color: var(--dim); } .faces-join[open] summary { margin-bottom: 6px; }

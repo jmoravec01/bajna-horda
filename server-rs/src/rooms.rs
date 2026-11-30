@@ -1,8 +1,8 @@
 // Co-op rooms (port of server/rooms.js). Every account owns one room (its code); friends connect to it over a WebSocket.
 use crate::data::{data, dungeon};
 use crate::db::Db;
-use crate::meta::{add_to_bag, apply_run, boss_drops, chest_items, new_char, power, valid_name, Char, RunResult};
-use crate::sim::{Ev, Sim, SimPlayerIn};
+use crate::meta::{add_to_bag, apply_run, auto_sell_drop, boss_drops, chest_items, new_char, power, valid_name, Char, RunResult};
+use crate::sim::{Ev, Mods, Sim, SimPlayerIn};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use rand::RngCore;
@@ -216,7 +216,7 @@ impl Hub {
         let players: Vec<SimPlayerIn> = members.iter().map(|m| { let c = s.members[m].ch.as_ref().unwrap(); SimPlayerIn { name: c.name.clone(), cls: c.cls.clone(), level: c.level, equip: c.equip.clone(), arms: c.arms.clone(), held: c.held.clone() } }).collect();
         let seed: u32 = rand::random::<u32>() >> 1;
         let dun = s.rooms[code].dun.clone();
-        let sim = Sim::new(seed, &dun, players);
+        let sim = Sim::new(seed, &dun, players, Mods::default());
         let list: Vec<Value> = members.iter().enumerate().map(|(i, m)| { let c = s.members[m].ch.as_ref().unwrap(); let (w, plus) = crate::meta::arm_of(c); json!({"id": i + 1, "name": c.name, "cls": c.cls, "arm": w.id, "plus": plus}) }).collect();
         for (i, m) in members.iter().enumerate() {
             let mm = s.members.get_mut(m).unwrap(); mm.pid = i as u32 + 1; mm.left = false;
@@ -284,7 +284,7 @@ impl Hub {
                         let cleared = over.cleared && r.kills > 0;     // an idle alt does not get the clear
                         if let Some(rw) = apply_run(&mut prof, c.id, &RunResult { dungeon_id: &dun, kills: r.kills as f64, coins_picked: r.coins, time_sec: over.time, cleared, reward_mul: r.reward }) {
                             reward = json!({"xp": rw.xp, "coins": rw.coins});
-                            if cleared { drops = boss_drops(d); for w in &drops { add_to_bag(&mut prof, w); } }
+                            if cleared { drops = boss_drops(d); for w in &drops { if !auto_sell_drop(&mut prof, w) { add_to_bag(&mut prof, w); } } }
                             if self.db.save_profile(uid, &prof).is_ok() {
                                 level = prof.chars.iter().find(|q| q.id == c.id).map(|q| q.level as i64).unwrap_or(before);
                                 level_up = level - before;
@@ -316,7 +316,7 @@ impl Hub {
         };
         let (items, members) = (chest.items.clone(), chest.members.clone());
         let Some(mut prof) = self.db.load_profile(uid) else { return };
-        for w in &items { add_to_bag(&mut prof, w); }
+        for w in &items { if !auto_sell_drop(&mut prof, w) { add_to_bag(&mut prof, w); } }
         if self.db.save_profile(uid, &prof).is_err() { return; }
         let by = s.members[&id].name.clone();
         s.chests.get_mut(&cid).unwrap().by = Some(by.clone());
@@ -365,5 +365,38 @@ mod tests {
         { let mut s = hub.lock(); s.chests.insert(1, Chest { items: vec!["club5".into()], members: vec![g], by: None, born: Instant::now() }); s.members.get_mut(&g).unwrap().chest = Some(1); }
         hub.handle(g, r#"{"t":"loot"}"#);
         assert_eq!(texts(&mut rx)[0]["code"], "need_account"); assert!(hub.lock().chests[&1].by.is_none());
+    }
+
+    /// A real cleared solo run (the same end_run every mode goes through): the tier-1 boss drop is
+    /// sold on the spot when the setting is on and waits in the bag when it is off.
+    #[tokio::test]
+    async fn a_cleared_solo_run_auto_sells_the_common_boss_drop_when_the_setting_is_on() {
+        let tier1_sell: Vec<i64> = data().arms.iter().filter(|a| a.tier == 1 && a.legend.is_none()).map(|a| crate::meta::arm_sell(a, 0)).collect();
+        for auto_sell in [true, false] {
+            let db = Arc::new(Db::open(":memory:").unwrap()); let hub = Hub::new(db.clone());
+            let (id, uid, _rx) = player(&hub, &db, "Seller");
+            { let mut p = db.load_profile(uid).unwrap(); p.auto_sell_common = auto_sell; db.save_profile(uid, &p).unwrap(); }
+            hub.handle(id, r#"{"t":"solo","dun":"s1"}"#);                      // a real private one-player room, the sim runs on the server
+            let before = db.load_profile(uid).unwrap();
+            let code = format!("~{id}");
+            { let mut s = hub.lock();
+              let room = s.rooms.get_mut(&code).unwrap();
+              room.sim.as_mut().unwrap().over = Some(crate::sim::Over { cleared: true, time: 61.0,     // the last boss is down: the run counts as cleared
+                  players: vec![crate::sim::OverPlayer { kills: 7, coins: 12.0, reward: 1.0 }] });
+              hub.end_run(&mut s, &code);
+            }
+            let after = db.load_profile(uid).unwrap();
+            let rew = crate::meta::run_reward(&RunResult { dungeon_id: "s1", kills: 7.0, coins_picked: 12.0, time_sec: 61.0, cleared: true, reward_mul: 1.0 });
+            let sold = after.coins - before.coins - rew.coins;                // the drop's share of the payout
+            let drop = after.bag.first().cloned();
+            if auto_sell {
+                assert!(after.bag.is_empty(), "ON: the tier-1 drop was sold, no bag slot");
+                assert!(tier1_sell.contains(&sold), "ON: coins += the drop rate, got {sold}");
+            } else {
+                assert_eq!(after.bag.len(), 1, "OFF: the same drop waits in the bag");
+                assert!(crate::meta::is_common_weapon(drop.as_deref().unwrap()), "OFF: the tier-1 drop that ON would sell");
+                assert_eq!(sold, 0, "OFF: only the run reward, no sale");
+            }
+        }
     }
 }

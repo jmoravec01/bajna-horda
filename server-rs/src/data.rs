@@ -70,6 +70,15 @@ pub struct Class {
     pub blink: f64,
     pub freeze: f64,
     pub extra: f64,
+    pub aura: f64,
+    pub bless: f64,
+    pub need: Option<Need>,
+}
+
+#[derive(Deserialize, Debug, Default)]
+pub struct Need {
+    pub dun: String,
+    pub coins: f64,
 }
 
 #[derive(Deserialize, Debug, Default)]
@@ -147,6 +156,18 @@ pub struct Dungeon {
 }
 
 #[derive(Deserialize, Debug)]
+pub struct TreeNode {
+    pub ap: u32,
+    pub max: u32,
+}
+
+/// The prestige (ascension) tree: stat id -> AP per +1 % and the cap in %.
+#[derive(Deserialize, Debug)]
+pub struct Prestige {
+    pub tree: HashMap<String, TreeNode>,
+}
+
+#[derive(Deserialize, Debug)]
 pub struct Data {
     pub consts: Consts,
     pub classes: Vec<Class>,
@@ -159,6 +180,7 @@ pub struct Data {
     pub boss_stages: HashMap<String, Vec<BossStage>>,
     pub legend_of: HashMap<String, String>,
     pub arms: Vec<Arm>,
+    pub prestige: Prestige,
 }
 
 pub fn data() -> &'static Data {

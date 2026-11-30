@@ -1,8 +1,10 @@
 // Meta progression: character stats, levels, equipment, run rewards. Pure functions shared by the server and the offline (guest) store.
-import { CLASS, DUNGEON, DUNGEONS, MAX_CHARS, MAX_LEVEL, MAX_EQUIP, SLOTS, ARM, starterOf, MAX_PLUS } from './data.js';
+import { CLASS, DUNGEON, DUNGEONS, MAX_CHARS, MAX_LEVEL, MAX_EQUIP, SLOTS, ARM, starterOf, MAX_PLUS, PRESTIGE } from './data.js';
 
-export const newChar = (id, name, cls) => ({ id, name, cls, level: 1, xp: 0, equip: { armor: 1, ring: 1, boots: 1 }, arms: { [starterOf(cls)]: 0 }, held: starterOf(cls) });
-export const newProfile = () => ({ coins: 0, chars: [], progress: { single: 1, multi: 1 } });
+export const newChar = (id, name, cls) => ({ id, name, cls, level: 1, xp: 0, equip: { armor: 1, ring: 1, boots: 1 }, arms: { [starterOf(cls)]: 0 }, held: starterOf(cls), asc: {} });
+export const newProfile = () => ({ coins: 0, chars: [], progress: { single: 1, multi: 1 }, ascensionPoints: 0, prestigeLevel: 0, ascensionTree: {} });
+// legacy profiles (saved before prestige) have no tree yet; a missing tree means no bonuses
+const ascInit = (p) => { p.ascensionPoints ||= 0; p.prestigeLevel ||= 0; p.ascensionTree ||= {}; for (const c of p.chars) c.asc = p.ascensionTree; return p; };
 
 export const validName = (s) => typeof s === 'string' && /^[\p{L}\p{N} _.-]{2,16}$/u.test(s.trim());
 export const xpNeed = (level) => Math.round(60 + 30 * Math.pow(level - 1, 1.25));
@@ -71,6 +73,11 @@ export function charStats(c) {
   };
   const v = w.perkVal * (1 + plus / MAX_PLUS);          // the weapon's perk grows with the upgrade
   if (w.perk === 'hp') st.hp *= 1 + v; else if (w.perk === 'spd') st.spd *= 1 + v / 2; else if (w.perk === 'cd') st.cd *= 1 - v; else if (w.perk === 'magnet') st.magnet *= 1 + 3 * v;
+  const A = c.asc || {};                                // permanent ascension tree (empty = no bonus)
+  st.hp *= 1 + (A.hp || 0) / 100;
+  st.dmg *= 1 + (A.dmg || 0) / 100;
+  st.spd *= 1 + (A.spd || 0) / 100;
+  st.magnet *= 1 + (A.magnet || 0) / 100;
   return st;
 }
 
@@ -90,11 +97,21 @@ export function addXp(c, xp) {
 
 export const unlocked = (profile, d) => d.mode === 'single' || d.mode === 'multi' ? DUNGEONS[d.mode].indexOf(d) < profile.progress[d.mode] : false;
 
+// a class with `need` stays locked until its dungeon is open (cleared through to it) or the coin price is paid
+export const classUnlocked = (profile, cls) => {
+  const n = CLASS[cls]?.need;
+  if (!n) return true;
+  const i = DUNGEONS.single.findIndex((d) => d.id === n.dun);
+  return (i >= 0 && profile.progress.single > i) || profile.coins >= n.coins;
+};
+
 // applies a finished run to the profile; returns the reward
 export function applyRun(profile, charId, r) {
   const c = profile.chars.find((x) => x.id === charId);
   if (!c) return null;
-  const d = DUNGEON[r.dungeonId], rew = runReward(r);
+  const d = DUNGEON[r.dungeonId], rew = runReward(r), A = profile.ascensionTree || {};
+  rew.xp = Math.floor(rew.xp * (1 + (A.xp || 0) / 100));            // ascension tree: permanent run-reward bonuses
+  rew.coins = Math.floor(rew.coins * (1 + (A.gold || 0) / 100));
   addXp(c, rew.xp);
   profile.coins += rew.coins;
   if (r.cleared) {
@@ -118,7 +135,40 @@ export function upgradeEquip(profile, charId, slot) {
 export function createChar(profile, name, cls, id) {
   if (!validName(name)) return 'name';
   if (typeof cls !== 'string' || !Object.hasOwn(CLASS, cls)) return 'class';
+  if (!classUnlocked(profile, cls)) return 'locked';
   if (profile.chars.length >= MAX_CHARS) return 'full';
   profile.chars.push(newChar(id, name.trim(), cls));
+  return null;
+}
+
+// ---- prestige / ascension ----
+// the endgame dungeons: the last single one and the raid. Clearing either (or reaching max level) opens prestige.
+const endIds = [DUNGEONS.single[DUNGEONS.single.length - 1].id, DUNGEONS.multi.find((d) => d.raid)?.id].filter(Boolean);
+export const prestigeOpen = (profile, c) => !!c && (c.level >= MAX_LEVEL || endIds.some((id) => unlocked(profile, DUNGEON[id])));
+// AP a prestige grants: one per character level plus ten for every earlier prestige
+export const apFor = (level, prestige) => level + 10 * (prestige || 0);
+// prestige a character: it goes back to level 1 and the account gains Ascension Points (AP)
+export function doPrestige(profile, charId) {
+  ascInit(profile);
+  const c = profile.chars.find((x) => x.id === charId);
+  if (!c) return 'bad';
+  if (!prestigeOpen(profile, c)) return 'locked';
+  profile.ascensionPoints += apFor(c.level, profile.prestigeLevel);
+  profile.prestigeLevel += 1;
+  c.level = 1; c.xp = 0;
+  for (const q of profile.chars) q.asc = profile.ascensionTree;
+  return null;
+}
+// buy one tree rank (+1 % of one stat) with Ascension Points
+export function ascError(profile, key) {
+  ascInit(profile);
+  const spec = PRESTIGE.tree[key];
+  if (!spec) return 'bad';
+  const cur = profile.ascensionTree[key] || 0;
+  if (cur >= spec.max) return 'max';
+  if (profile.ascensionPoints < spec.ap) return 'poor';
+  profile.ascensionPoints -= spec.ap;
+  profile.ascensionTree[key] = cur + 1;
+  for (const c of profile.chars) c.asc = profile.ascensionTree;
   return null;
 }
