@@ -454,6 +454,28 @@ mod tests {
         assert!(!hub.lock().members.contains_key(&b2)); let _ = texts(&mut ra);
     }
 
+    /// Two clients: join, play 60 s of real server ticks, one leaves. Slow, so `cargo test -- --ignored`.
+    #[tokio::test]
+    #[ignore]
+    async fn two_clients_join_play_60_seconds_and_leave() {
+        let db = Arc::new(Db::open(":memory:").unwrap()); let hub = Hub::new(db.clone());
+        let (a, _, mut ra) = player(&hub, &db, "Anna"); let (b, _, mut rb) = player(&hub, &db, "Bara");
+        hub.handle(a, r#"{"t":"open"}"#);
+        let code = hub.lock().members[&a].room.clone().unwrap();
+        hub.handle(b, &format!(r#"{{"t":"join","code":"{code}"}}"#));
+        hub.handle(a, r#"{"t":"start"}"#);
+        let (mut sa, mut sb) = (0, 0);
+        for _ in 0..60 {
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+            hub.handle(a, r#"{"t":"in","dx":1,"dy":0}"#); hub.handle(b, r#"{"t":"in","dx":-1,"dy":0}"#);
+            sa += texts(&mut ra).iter().filter(|m| m["t"] == "s").count(); sb += texts(&mut rb).iter().filter(|m| m["t"] == "s").count();
+        }
+        assert!(sa > 600 && sb > 600, "snapshots flow to both: {sa} {sb}");      // 20 Hz nominal, allow for slack
+        hub.handle(b, r#"{"t":"leave"}"#);
+        assert_eq!(hub.lock().rooms[&code].members, vec![a]);
+        hub.handle(a, r#"{"t":"leave"}"#); assert_eq!(hub.stats(), (0, 0));
+    }
+
     /// A real cleared solo run (the same end_run every mode goes through): the tier-1 boss drop is
     /// sold on the spot when the setting is on and waits in the bag when it is off.
     #[tokio::test]

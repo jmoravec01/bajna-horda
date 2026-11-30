@@ -6,3 +6,4 @@
 - 30 Nov 23:45 Phase 2 deployed, smoke 200, healthy.
 - 30 Nov 23:58 Phase 3 partial merged: revive already existed; added ping wheel (keys 1-5, server relay, 2 s cooldown), room-open 3 s limit, /health + /healthz DB check. Left: shared chest roll, 30 s reconnect slot, 2-client 60 s test. JS 145/145, Rust 41/41.
 - 1 Dec 00:55 Phase 3 reconnect merged: chest roll was already one shared roll per run; added 30 s slot hold for a dropped co-op player (rejoin gets the start message again, input zeroed, slot freed by heartbeat). Rust test added. Left: 2-client 60 s test. JS 145/145, Rust 42/42.
+- 1 Dec 01:10 Phase 3 done: 2-client 60 s test added (ignored by default, run with --ignored, passes). Next: Phase 4. JS 145/145, Rust 42/42 (+1 ignored slow).
