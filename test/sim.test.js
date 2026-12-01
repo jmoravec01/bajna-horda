@@ -227,7 +227,7 @@ test('meta: rewards, levels, unlocks, equipment, character limits', () => {
 test('armory: 76 shop weapons + 14 legendary, unique ids, buy / equip / upgrade to +9, stronger weapon = stronger hero', () => {
   assert.equal(ARMS.length, 90); assert.equal(new Set(ARMS.map((w) => w.id)).size, 90); assert.equal(ARMS.filter((w) => !w.legend).length, 76);
   assert.ok(CLASSES.every((k) => ARM[starterOf(k.id)]?.tier === 1));                  // every class has a tier-1 starter
-  assert.equal(new Set(CLASSES.map((k) => starterOf(k.id))).size, CLASSES.length - 1);   // Strzyga shares dagger with Zbojník
+  assert.equal(new Set(CLASSES.map((k) => starterOf(k.id))).size, CLASSES.length - 2);   // Strzyga and Licho share dagger with Zbojník
   assert.equal(starterOf('krakonos'), 'hammer1');                                     // the tank is not given a wooden staff
   const p = newProfile(); createChar(p, 'Kuba', 'perun', 1); const c = p.chars[0];
   assert.deepEqual([c.held, c.arms], ['axe1', { axe1: 0 }]);
@@ -259,7 +259,7 @@ test('the armory appends five new types (20 items) and keeps the old 48 untouche
   assert.deepEqual(types.slice(12, 17), NEW_ARM_TYPES);                                   // appended, nothing reordered
   assert.deepEqual(ARMS.filter((w) => !w.legend).map((w) => w.id).slice(0, 48), types.slice(0, 12).flatMap((t) => [1, 2, 3, 4].map((i) => t + i)));
   assert.deepEqual(ARMS.filter((w) => !w.legend).map((w) => w.id).slice(48, 68), NEW_ARM_IDS);
-  assert.deepEqual(CLASSES.map((c) => starterOf(c.id)), ['hammer1', 'dagger1', 'axe1', 'spear1', 'sword1', 'wand1', 'flail1', 'scythe1', 'mace1', 'bow1', 'staff1', 'club1', 'trident1', 'dagger1']);
+  assert.deepEqual(CLASSES.map((c) => starterOf(c.id)), ['hammer1', 'dagger1', 'axe1', 'spear1', 'sword1', 'wand1', 'flail1', 'scythe1', 'mace1', 'bow1', 'staff1', 'club1', 'trident1', 'dagger1', 'dagger1']);
   for (const T of NEW_ARM_TYPES) {                                                    // the planned damage factor, perk and material
     assert.deepEqual([ARM_TYPES[T].dmg, ARM_TYPES[T].perk, ARM_TYPES[T].mat], { sabre: [1.07, 'spd', 'metal'], halberd: [1.12, 'hp', 'metal'], gusle: [1.00, 'cd', 'wood'], whip: [1.03, 'magnet', 'wood'], trident: [1.08, 'magnet', 'metal'] }[T]);
   }

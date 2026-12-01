@@ -139,6 +139,7 @@ const HERO = {
   morana: { hat: [[3, 1, 6, 3, '#fff'], [3, 0, 1, 1, '#aee'], [5, 0, 1, 1, '#aee'], [8, 0, 1, 1, '#aee'], [2, 3, 1, 5, '#fff'], [9, 3, 1, 5, '#fff']], extra: [[3, 11, 6, 1, '#cff']] },
   baba: { hat: [[3, 1, 6, 2, '#bbb'], [2, 3, 1, 3, '#bbb'], [9, 3, 1, 3, '#bbb']], extra: [[6, 5, 2, 1, '#b08060'], [3, 11, 6, 1, '#c9a05a']] },
   vodyanoy: { skin: '#8fd8c8', hat: [[3, 1, 6, 2, '#155e70'], [4, 0, 4, 1, '#2e8b9a']], extra: [[3, 11, 6, 1, '#4fc3d8'], [10, 10, 2, 1, '#9ff'], [11, 9, 1, 1, '#9ff']] },
+  licho: { skin: '#b9c79a', hat: [[3, 1, 6, 1, '#3b4a1e'], [4, 0, 4, 1, '#3b4a1e']], extra: [[4, 5, 1, 1, '#000'], [3, 11, 6, 1, '#556b2f']] },
   strzyga: { skin: '#e0e0e0', hat: [], extra: [[3, 11, 6, 1, '#a0a0a0']] },
 };
 const shade = (hex, k) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k))).toString(16).padStart(2, '0')).join('');
