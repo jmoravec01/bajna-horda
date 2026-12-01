@@ -139,6 +139,9 @@ export const DUNGEONS = {
     dun({ id: 's7', mode: 'single', cs: 'Bouřná hora', en: 'Thunder Peak', diff: 3.9, xp: 3.8, hit: 1.9, bg: ['#2e3550', '#262c44', '#3a4262', '#1e2338'], deco: 'storm',
       roster: [['imp', ['#6a9aff', '#1a2a7a', '#ff0'], 0, 5], ['bat', ['#aab0c8', '#4a5070', '#ff0'], 30, 4], ['wolf', ['#6a7090', '#2a2e48', '#8ef'], 80, 3], ['spider', ['#40466a', '#141830', '#8ef'], 150, 2.5], ['ogre', ['#7a8098', '#2a3048', '#ff0'], 240, 1.8]],
       elite: ['ogre', ['#4a6ad8', '#1a2a6a', '#ff0']], boss: { arch: 'ogre', pal: ['#dfe8ff', '#3a4a8a', '#ff3'], names: ['Ratibor', 'Zdeslav', 'Perun'], designs: ['sokol', 'kamzik', 'hromoptak'], hp: 6800, scale: 3.2, moves: [[['fan', { n: 10, cd: 4, speed: 60, col: 0 }], ['mines', { col: 4 }]], [['charge', { dist: 160, cd: 5, col: 2 }], ['blink', { dist: 80, cd: 7, col: 2 }]], [['slam', { r: 60, fuse: 1.0, cd: 4, f: 1.6, col: 1 }], ['vortex', { col: 2 }], ['rain', { n: 9, cd: 6, col: 1 }]]] } }),
+    dun({ id: 's8', mode: 'single', cs: 'Zapomenutý hřbitov', en: 'Forgotten Graveyard', diff: 4.2, xp: 4.2, hit: 1.95, bg: ['#2c2a34', '#24222c', '#383542', '#1a1920'], deco: 'graves',
+      roster: [['skel', ['#d8d4c0', '#7a7668', '#e33'], 0, 5], ['ghost', ['#b8c8e8', '#5a6a8a', '#fff'], 30, 4], ['bat', ['#3a3048', '#120c1a', '#f6f'], 70, 3], ['spider', ['#4a3a5a', '#160e20', '#ee3'], 150, 2.5], ['ogre', ['#6a6a78', '#22222e', '#ee5'], 240, 1.8]],
+      elite: ['ogre', ['#8a8aa0', '#2a2a3a', '#ff0']], boss: { arch: 'ogre', pal: ['#c8c0d8', '#3a3250', '#f6f'], names: ['Dobroslav', 'Svatoboj', 'Přemysl'], designs: ['lasice', 'jezek', 'kuna'], hp: 7400, scale: 3.1, moves: [[['spiral', { arms: 2, dur: 4, col: 2 }], ['mines', { n: 8, col: 0 }]], [['trail', { dur: 5, col: 3 }], ['charge', { dist: 130, cd: 5, col: 0 }], ['gapring', { col: 1 }]], [['slam', { r: 55, fuse: 1.2, cd: 4, col: 3 }], ['vortex', { pull: 36, col: 4 }], ['blink', { dist: 90, cd: 6, col: 2 }], ['fan', { n: 14, cd: 5, arc: 2, col: 1 }]]] } }),
   ],
   multi: [
     dun({ id: 'm1', mode: 'multi', cs: 'Jeskyně', en: 'Cave', diff: 1.25, xp: 1.2, hit: 1.6, bg: ['#453c34', '#3a322c', '#51473d', '#2c2722'], deco: 'rocks',
@@ -183,7 +186,7 @@ export const BOSS_MOVES = {
 export const SLOTS = ['armor', 'ring', 'boots'];      // the weapon slot is the armory below
 export const MAX_EQUIP = 20;
 
-// ---- held weapons (the armory): 17 kinds x 4 tiers = 68. Each character owns some, holds one, and upgrades each to +9 ----
+// ---- held weapons (the armory): 18 kinds x 4 tiers = 72. Each character owns some, holds one, and upgrades each to +9 ----
 export const MAX_PLUS = 9;
 // type: dmg factor, perk stat (hp | spd | cd | magnet | null), mat = what the blade is made of (sprite palette)
 export const ARM_TYPES = {
@@ -195,7 +198,7 @@ export const ARM_TYPES = {
   bow:    { dmg: 1.02, perk: 'spd',    mat: 'wood' },   flail:  { dmg: 1.04, perk: 'spd',    mat: 'metal' },
   sabre:  { dmg: 1.07, perk: 'spd',    mat: 'metal' },  halberd:{ dmg: 1.12, perk: 'hp',     mat: 'metal' },
   gusle:  { dmg: 1.00, perk: 'cd',     mat: 'wood' },   whip:   { dmg: 1.03, perk: 'magnet', mat: 'wood' },
-  trident:{ dmg: 1.08, perk: 'magnet', mat: 'metal' },
+  trident:{ dmg: 1.08, perk: 'magnet', mat: 'metal' },  pick:   { dmg: 1.09, perk: 'hp',     mat: 'metal' },
 };
 // tier: base damage, character level needed, price (coins), perk strength
 export const ARM_TIERS = [
@@ -222,6 +225,7 @@ const ARM_NAMES = {      // [cs, en] for tiers 1..4
   gusle:  [['Jednostruná gusle', 'One-String Gusle'], ['Poutníkovy gusle', "Pilgrim's Gusle"], ['Rapsodovy gusle', "Rhapsode's Gusle"], ['Velesovy gusle', "Veles' Gusle"]],
   whip:   [['Kožený bič', 'Leather Whip'], ['Pastýřský bič', "Shepherd's Whip"], ['Bohatýrský bič', "Hero's Whip"], ['Moranin bič', "Morana's Whip"]],
   trident:[['Rybářský trojzubec', "Fisherman's Trident"], ['Vodnický trojzubec', "Water Goblin's Trident"], ['Vodyanoyův trojzubec', "Vodyanoy's Trident"], ['Trojzubec mořského vládce', "Sea Lord's Trident"]],
+  pick:   [['Rolnický čekan', "Farmer's Pick"], ['Valašský čekan', 'Highland Pick'], ['Bojový čekan', 'War Pick'], ['Čekan Svatovíta', "Svantevit's Pick"]],
 };
 export const ARMS = Object.entries(ARM_NAMES).flatMap(([type, names]) => names.map(([cs, en], i) => {
   const T = ARM_TIERS[i], Y = ARM_TYPES[type];
@@ -242,6 +246,7 @@ const LEGENDS = [
   ['r1', 'scythe', 2.90, 0.14, 15000, 'Kosa Černoboha', "Chernobog's Scythe"],
   ['s6', 'whip',   2.60, 0.12, 12000, 'Bič Polednice', "Noon Witch's Whip"],
   ['s7', 'mace',   2.70, 0.13, 13000, 'Perunova bulava', "Perun's Mace"],
+  ['s8', 'pick',   2.80, 0.13, 14000, 'Čekan Mrtvého krále', "Dead King's Pick"],
 ];
 for (const [dun, type, dmg, perkVal, price, cs, en] of LEGENDS) ARMS.push({ id: type + '5', type, tier: 5, legend: dun, cs, en, dmg, perk: ARM_TYPES[type].perk, perkVal, need: 1, price });
 export const ARM = Object.fromEntries(ARMS.map((w) => [w.id, w]));

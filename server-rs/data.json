@@ -1155,6 +1155,129 @@
    }
   },
   {
+   "id": "s8",
+   "mode": "single",
+   "diff": 4.2,
+   "xp": 4.2,
+   "secs": 300,
+   "shrines": 0,
+   "pace": 1.1,
+   "spawn": 1.25,
+   "hit": 1.95,
+   "raid": false,
+   "stages": "single",
+   "roster": [
+    {
+     "arch": "skel",
+     "at": 0,
+     "weight": 5
+    },
+    {
+     "arch": "ghost",
+     "at": 30,
+     "weight": 4
+    },
+    {
+     "arch": "bat",
+     "at": 70,
+     "weight": 3
+    },
+    {
+     "arch": "spider",
+     "at": 150,
+     "weight": 2.5
+    },
+    {
+     "arch": "ogre",
+     "at": 240,
+     "weight": 1.8
+    }
+   ],
+   "elite": "ogre",
+   "boss": {
+    "arch": "ogre",
+    "hp": 7400,
+    "scale": 3.1,
+    "moves": [
+     [
+      [
+       "spiral",
+       {
+        "arms": 2,
+        "dur": 4,
+        "col": 2
+       }
+      ],
+      [
+       "mines",
+       {
+        "n": 8,
+        "col": 0
+       }
+      ]
+     ],
+     [
+      [
+       "trail",
+       {
+        "dur": 5,
+        "col": 3
+       }
+      ],
+      [
+       "charge",
+       {
+        "dist": 130,
+        "cd": 5,
+        "col": 0
+       }
+      ],
+      [
+       "gapring",
+       {
+        "col": 1
+       }
+      ]
+     ],
+     [
+      [
+       "slam",
+       {
+        "r": 55,
+        "fuse": 1.2,
+        "cd": 4,
+        "col": 3
+       }
+      ],
+      [
+       "vortex",
+       {
+        "pull": 36,
+        "col": 4
+       }
+      ],
+      [
+       "blink",
+       {
+        "dist": 90,
+        "cd": 6,
+        "col": 2
+       }
+      ],
+      [
+       "fan",
+       {
+        "n": 14,
+        "cd": 5,
+        "arc": 2,
+        "col": 1
+       }
+      ]
+     ]
+    ]
+   }
+  },
+  {
    "id": "m1",
    "mode": "multi",
    "diff": 1.25,
@@ -1792,7 +1915,8 @@
   "m4": "dagger5",
   "r1": "scythe5",
   "s6": "whip5",
-  "s7": "mace5"
+  "s7": "mace5",
+  "s8": "pick5"
  },
  "slots": [
   "armor",
@@ -2536,6 +2660,46 @@
    "legend": null
   },
   {
+   "id": "pick1",
+   "tier": 1,
+   "dmg": 1.09,
+   "perk": "hp",
+   "perk_val": 0.02,
+   "need": 1,
+   "price": 120,
+   "legend": null
+  },
+  {
+   "id": "pick2",
+   "tier": 2,
+   "dmg": 1.308,
+   "perk": "hp",
+   "perk_val": 0.035,
+   "need": 8,
+   "price": 600,
+   "legend": null
+  },
+  {
+   "id": "pick3",
+   "tier": 3,
+   "dmg": 1.5805,
+   "perk": "hp",
+   "perk_val": 0.05,
+   "need": 20,
+   "price": 2200,
+   "legend": null
+  },
+  {
+   "id": "pick4",
+   "tier": 4,
+   "dmg": 1.9075000000000002,
+   "perk": "hp",
+   "perk_val": 0.07,
+   "need": 40,
+   "price": 6000,
+   "legend": null
+  },
+  {
    "id": "club5",
    "tier": 5,
    "dmg": 2.05,
@@ -2654,6 +2818,16 @@
    "need": 1,
    "price": 13000,
    "legend": "s7"
+  },
+  {
+   "id": "pick5",
+   "tier": 5,
+   "dmg": 2.8,
+   "perk": "hp",
+   "perk_val": 0.13,
+   "need": 1,
+   "price": 14000,
+   "legend": "s8"
   }
  ]
 }

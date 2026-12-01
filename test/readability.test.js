@@ -19,7 +19,7 @@ const { BULLET_COL, Scene, render } = await import('../public/js/render.js');
 const { DUNGEONS, DUNGEON, ARCH } = await import('../shared/data.js');
 
 const ALL = [...DUNGEONS.single, ...DUNGEONS.multi];
-assert.equal(ALL.length, 12, 'twelve dungeons');
+assert.equal(ALL.length, 13, 'thirteen dungeons');
 const HAZARD_RED = '#ff3030';                            // render.js: the aoe hazard disc + ring
 const COLS = [...BULLET_COL, '#fff', ...PICK_COLS, HAZARD_RED];   // bullets + their hot core + gems + hazard
 
@@ -173,8 +173,8 @@ const cornerAscii = (cv, ox, oy) => {
   return { pic: rows.join('\n'), legend: [...leg].map(([c, l]) => l + '=' + c).join(' ') };
 };
 
-test('the review dump: one 32x32 corner of each of the 12 ground tiles', () => {
-  const out = ['Ground tiles: one 32x32 corner of each of the 12 dungeons (the corner with the most colours, so the decorations show).',
+test('the review dump: one 32x32 corner of each of the 13 ground tiles', () => {
+  const out = ['Ground tiles: one 32x32 corner of each of the 13 dungeons (the corner with the most colours, so the decorations show).',
     '8x8 blocks: a = lit top-left edge, the shaded bottom-right edge, +-6 % variation per block, occasional raised 2x2 slabs,',
     'decorations as small stacked cubes. Letters mark colours (first seen first), the legend lists them.',
     ''];
