@@ -115,10 +115,10 @@ const SCREENS = {
 
   help() {
     S.args = [];
-    view(`<div class="screen help"><div class="top"><button class="icon-btn" data-act="helpok">‹</button><span class="who"></span><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
+    view(`<div class="screen help fit"><div class="top"><button class="icon-btn" data-act="helpok">‹</button><span class="who"></span><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
       <h2>${t('help_title')}</h2>
-      <div class="card"><h3>${t('help_touch')}</h3><p>${t('help_touch_d')}</p></div><div class="card"><h3>${t('help_kb')}</h3><p>${t('help_kb_d')}</p></div>
-      <div class="card"><h3>${t('help_goal')}</h3><p>${t('help_goal_d')}</p></div><div class="card"><h3>${t('help_team')}</h3><p>${t('help_team_d')}</p></div>
+      <div class="grow"><div class="card"><h3>${t('help_touch')}</h3><p>${t('help_touch_d')}</p></div><div class="card"><h3>${t('help_kb')}</h3><p>${t('help_kb_d')}</p></div>
+      <div class="card"><h3>${t('help_goal')}</h3><p>${t('help_goal_d')}</p></div><div class="card"><h3>${t('help_team')}</h3><p>${t('help_team_d')}</p></div></div>
       <button class="btn big" data-act="helpok">${S.afterHelp ? t('help_go') : t('back')}</button></div>`, (root) => wire(root, (e) => {
       if (!e.target.closest('[data-act=helpok]')) return;
       const f = S.afterHelp; S.afterHelp = null;
@@ -129,13 +129,13 @@ const SCREENS = {
 
   settings() {
     S.args = [];
-    view(`<div class="screen help"><div class="top"><button class="icon-btn" data-go="home">‹</button><span class="who">${t('settings')}</span><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
-      <div class="card"><h3>${t('auto_sell_common')}</h3><p>${t('auto_sell_common_d')}</p>
+    view(`<div class="screen help fit"><div class="top"><button class="icon-btn" data-go="home">‹</button><span class="who">${t('settings')}</span><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
+      <div class="grow"><div class="card"><h3>${t('auto_sell_common')}</h3><p>${t('auto_sell_common_d')}</p>
         <label class="tog"><input type="checkbox" id="autoSellCommon" ${store.d.autoSellCommon ? 'checked' : ''}><span></span></label>
       </div>
       <div class="card"><h3>${t('shake')}</h3><input type="range" id="pf-shake" min="0" max="2" step="0.5" value="${prefs.shake}"></div>
       ${[['reduce', 'reduce_motion'], ['cb', 'cb_bullets'], ['haptic', 'haptics'], ['autoPause', 'auto_pause']].map(([k, l]) => `<div class="card"><h3>${t(l)}</h3><label class="tog"><input type="checkbox" data-pf="${k}" ${prefs[k] ? 'checked' : ''}><span></span></label></div>`).join('')}
-      </div>`, (root) => wire(root, (e) => {
+      </div></div>`, (root) => wire(root, (e) => {
         const save = () => { store.d.prefs = { ...prefs }; store.save(); };
         for (const i of root.querySelectorAll('[data-pf]')) i.onchange = () => { prefs[i.dataset.pf] = i.checked; save(); sfx('click'); };
         const sh = root.querySelector('#pf-shake'); if (sh) sh.oninput = () => { prefs.shake = +sh.value; save(); };
@@ -155,8 +155,8 @@ const SCREENS = {
       const lvl = c.equip[s], cost = upgradeCost(lvl);
       return `<div class="eq"><span class="en"><b>${t(s)}</b><small>${t(s + '_d')}</small></span><span class="lvl">${lvl}/${MAX_EQUIP}</span>${lvl >= MAX_EQUIP ? `<span class="maxed">${t('maxed')}</span>` : `<button class="btn small" data-up="${s}" ${p.coins >= cost ? '' : 'disabled'}>${cost} ◆</button>`}</div>`;
     }).join('') : '';
-    view(`<div class="screen chars">${topbar('home')}<h2>${t('slots')} ${p.chars.length}/${MAX_CHARS}</h2><div class="tiles">${list}${p.chars.length < MAX_CHARS ? `<button class="tile add" data-go="create">+<small>${t('newchar')}</small></button>` : ''}</div>
-      ${c ? `${charCard(c, false)}<div class="eqs">${eq}</div><p class="msg"></p><div class="row"><button class="btn go" data-act="go">▶ ${t('go_play')}</button><button class="btn danger small" data-act="del">${t('del')}</button></div>` : `<p>${t('no_char')}</p>`}</div>`, (root) => wire(root, async (e) => {
+    view(`<div class="screen chars fit">${topbar('home')}<h2>${t('slots')} ${p.chars.length}/${MAX_CHARS}</h2><div class="grow"><div class="tiles">${list}${p.chars.length < MAX_CHARS ? `<button class="tile add" data-go="create">+<small>${t('newchar')}</small></button>` : ''}</div>
+      ${c ? `${charCard(c, false)}<div class="eqs">${eq}</div></div><p class="msg"></p><div class="row"><button class="btn go" data-act="go">▶ ${t('go_play')}</button><button class="btn danger small" data-act="del">${t('del')}</button></div>` : `</div><p>${t('no_char')}</p>`}</div>`, (root) => wire(root, async (e) => {
       const tile = e.target.closest('.tile[data-id]'); if (tile) { store.d.active = +tile.dataset.id; store.save(); sfx('click'); return SCREENS.chars(); }
       const up = e.target.closest('[data-up]'); if (up) { try { await profile.upgrade(c.id, up.dataset.up); sfx('level'); SCREENS.chars(); } catch (er) { note(errText(er)); } return; }
       if (e.target.closest('[data-act=go]')) return withHelp(() => startSingle(lastDun().id));      // straight into the last (or first) dungeon
@@ -173,10 +173,10 @@ const SCREENS = {
       : `${plus >= MAX_PLUS ? `<span class="maxed">${t('maxed')}</span>` : `<button class="btn" data-op="up" ${p.coins >= cost ? '' : 'disabled'}>${t('upgrade')} +${plus + 1} · ${cost} ◆</button>`}${held ? `<span class="maxed">${t('held')}</span>` : `<button class="btn alt" data-op="equip">${t('equip')}</button>`}`;
     const grid = Object.keys(ARM_TYPES).map((ty) => `<div class="armrow"><span class="ty">${t('type_' + ty)}</span>${ARMS.filter((w) => w.type === ty && (!w.legend || c.arms[w.id] !== undefined)).map((w) => {
       const o = c.arms[w.id]; return `<button class="atile ${w.id === sel.id ? 'sel' : ''} ${o === undefined ? 'locked' : ''} t${w.tier}" data-arm="${w.id}">${armCv(w.id, o ?? 0, 3)}<b>${o === undefined ? (c.level < w.need ? '🔒' : '') : '+' + o}</b>${armOf(c)[0].id === w.id ? '<i>✓</i>' : ''}</button>`; }).join('')}</div>`).join('');
-    view(`<div class="screen arms">${topbar('chars')}<h2>${t('armory')}</h2>
+    view(`<div class="screen arms fit">${topbar('chars')}<h2>${t('armory')}</h2>
       <div class="card armdetail t${sel.tier}">${armCv(sel.id, plus, 6)}<div class="info"><b>${esc(nm(sel))}${has ? ` +${plus}` : ''}</b><small>${t('type_' + sel.type)} · ${t('t' + sel.tier)}</small>
         <small>${t('dmg_mul')} ×${armDmg(sel, plus).toFixed(2)}${plus < MAX_PLUS && has ? ` → ×${armDmg(sel, plus + 1).toFixed(2)}` : ''}</small><small>${pr(sel, plus)}</small><small>${t('level')} ${sel.need}+</small></div></div>
-      <div class="acts">${action}</div><p class="msg"></p><div class="armgrid">${grid}</div></div>`, (root) => wire(root, async (e) => {
+      <div class="acts">${action}</div><p class="msg"></p><div class="grow"><div class="armgrid">${grid}</div></div></div>`, (root) => wire(root, async (e) => {
       const tile = e.target.closest('[data-arm]'); if (tile) { S.armSel = tile.dataset.arm; sfx('click'); return SCREENS.arms(); }
       const op = e.target.closest('[data-op]')?.dataset.op; if (!op) return;
       try { await profile.arm(c.id, op, sel.id); sfx(op === 'up' ? 'level' : 'click'); SCREENS.arms(); } catch (er) { note(errText(er)); }
@@ -188,8 +188,8 @@ const SCREENS = {
     const tiles = CLASSES.map((c) => { const open = classUnlocked(profile.p, c.id);
       return `<button class="tile ${c.id === S.pick ? 'sel' : ''} ${open ? '' : 'lock'}" data-cls="${c.id}" ${open ? '' : 'disabled'}>${heroCv(c.id, 3)}<b>${esc(nm(c))}</b>${open ? '' : `<small>${t('class_lock')}</small>`}</button>`; }).join('');
     const cl = CLASS[S.pick];
-    view(`<div class="screen create">${topbar('chars')}<h2>${t('newchar')}</h2><input id="cname" maxlength="16" placeholder="${t('name')}" value="${esc(S.cname || '')}">
-      <p class="sub">${t('pick_class')}</p><div class="tiles">${tiles}</div><div class="card desc"><b>${esc(nm(cl))}</b><p>${esc(ds(cl))}</p></div>
+    view(`<div class="screen create fit">${topbar('chars')}<h2>${t('newchar')}</h2><input id="cname" maxlength="16" placeholder="${t('name')}" value="${esc(S.cname || '')}">
+      <div class="grow"><p class="sub">${t('pick_class')}</p><div class="tiles">${tiles}</div><div class="card desc"><b>${esc(nm(cl))}</b><p>${esc(ds(cl))}</p></div></div>
       <p class="msg"></p><button class="btn big" data-act="make">${t('create')}</button></div>`, (root) => wire(root, async (e) => {
       S.cname = root.querySelector('#cname').value;
       const tile = e.target.closest('[data-cls]'); if (tile && !tile.disabled) { S.pick = tile.dataset.cls; sfx('click'); return SCREENS.create(); }
@@ -204,9 +204,9 @@ const SCREENS = {
   single() {
     S.args = []; const c = activeChar(), pw = power(c);
     const cards = DUNGEONS.single.map((d) => dunCard(d, unlocked(profile.p, d), pw, t('locked'))).join('');
-    view(`<div class="screen single">${topbar('home')}<h2>${t('single')}: ${t('dungeons')}</h2>${charCard(c, true)}<div class="duns">${cards}</div>
+    view(`<div class="screen single fit">${topbar('home')}<h2>${t('single')}: ${t('dungeons')}</h2><div class="grow">${charCard(c, true)}<div class="duns">${cards}</div>
       <div class="curses"><span>☠ ${t('curses')}</span>${CURSES.map((c) => `<button class="chip${S.curses.includes(c.id) ? ' on' : ''}" data-curse="${c.id}">${t('curse_' + c.id)} +${Math.round(c.bonus * 100)}%</button>`).join('')}</div>
-      <div class="row"><button class="btn alt" data-go="custom">${t('custom')}</button></div><p class="msg">${esc(S.msg)}</p></div>`, (root) => wire(root, (e) => {
+      <div class="row"><button class="btn alt" data-go="custom">${t('custom')}</button></div></div><p class="msg">${esc(S.msg)}</p></div>`, (root) => wire(root, (e) => {
       const k = e.target.closest('[data-curse]'); if (k) { const i = S.curses.indexOf(k.dataset.curse); if (i < 0) S.curses.push(k.dataset.curse); else S.curses.splice(i, 1); sfx('click'); return SCREENS.single(); }
       const d = e.target.closest('[data-d]'); if (d) { S.msg = ''; withHelp(() => startSingle(d.dataset.d)); }
     }));
@@ -220,9 +220,9 @@ const SCREENS = {
     const m = S.mods;
     const sliders = MODS.map(([k, lab]) => `<label class="sld"><span>${t(lab)}</span><input type="range" id="m_${k}" min="0.5" max="3" step="0.1" value="${m[k]}"><b id="mv_${k}">×${m[k].toFixed(1)}</b></label>`).join('');
     const cards = DUNGEONS.single.map((d) => dunCard(d, unlocked(profile.p, d), pw, t('locked'))).join('');
-    view(`<div class="screen custom">${topbar('single')}<h2>${t('custom')}</h2><p class="note">${t('custom_note')}</p>${charCard(c, true)}
+    view(`<div class="screen custom fit">${topbar('single')}<h2>${t('custom')}</h2><div class="grow"><p class="note">${t('custom_note')}</p>${charCard(c, true)}
       <div class="mods">${sliders}</div>
-      <h3>${t('dungeons')}</h3><div class="duns">${cards}</div>
+      <h3>${t('dungeons')}</h3><div class="duns">${cards}</div></div>
       <button class="btn big" data-act="go">${t('custom_start')}</button></div>`, (root) => {
       wire(root, (e) => {
         const d = e.target.closest('[data-d]');
@@ -238,12 +238,12 @@ const SCREENS = {
 
   multi() {
     S.args = []; S.combo ||= []; const c = activeChar();
-    view(`<div class="screen multi">${topbar('home')}<h2>${t('multi')}</h2>${charCard(c, true)}
+    view(`<div class="screen multi fit">${topbar('home')}<h2>${t('multi')}</h2><div class="grow">${charCard(c, true)}
       <button class="btn big ${profile.room ? '' : 'locked'}" data-act="mine" ${profile.room ? '' : 'aria-disabled="true"'}>${t('mp_create')}</button>${profile.room ? '' : `<p class="note">${t('guest_mp')}</p>`}
       <h3>${t('join')}</h3><div class="row"><input id="jcode" placeholder="${t('join_ph')}" autocomplete="off" autocapitalize="off"><button class="btn small" data-act="joinlink">${t('join_go')}</button></div>
       <details class="faces-join" ${S.combo.length ? 'open' : ''}><summary>${t('join_faces')}</summary><p class="note">${t('faces_pick')}</p>
         <div class="slots">${[0, 1, 2].map((i) => `<button class="slot" data-slot="${i}">${S.combo[i] != null ? heroCv(CLASSES[S.combo[i]].id, 4) : '?'}</button>`).join('')}</div>
-        <div class="picker">${CLASSES.map((c, i) => `<button class="face" data-face="${i}">${heroCv(c.id, 3)}</button>`).join('')}</div></details>
+        <div class="picker">${CLASSES.map((c, i) => `<button class="face" data-face="${i}">${heroCv(c.id, 3)}</button>`).join('')}</div></details></div>
       <p class="msg">${esc(S.msg)}</p></div>`, (root) => wire(root, (e) => {
       S.msg = '';
       if (e.target.closest('[data-act=mine]')) { if (!profile.room) return popup(t('need_login'), t('need_login_d')); S.combo = []; return go('mpcreate'); }
@@ -265,8 +265,8 @@ const SCREENS = {
   mpcreate() {
     S.args = []; const c = activeChar(), pr = profile.p.progress.multi;
     const pw = power(c), cards = DUNGEONS.multi.map((d, i) => dunCard(d, i < pr, pw, d.raid ? t('raid_lock') : t('locked'))).join('');
-    view(`<div class="screen multi">${topbar('multi')}<h2>${t('mp_create')}</h2>${charCard(c, true)}<p class="note">${t('team_rules')}</p><p class="note">${t('raid_rules')}</p>
-      <h3>${t('mp_pick')}</h3><div class="duns">${cards}</div><p class="note">${t('mp_pick_d')}</p></div>`, (root) => wire(root, (e) => {
+    view(`<div class="screen multi fit">${topbar('multi')}<h2>${t('mp_create')}</h2><div class="grow">${charCard(c, true)}<p class="note">${t('team_rules')}</p><p class="note">${t('raid_rules')}</p>
+      <h3>${t('mp_pick')}</h3><div class="duns">${cards}</div><p class="note">${t('mp_pick_d')}</p></div></div>`, (root) => wire(root, (e) => {
       const d = e.target.closest('[data-d]'); if (d) withHelp(() => { joinRoom(''); S.wantDun = d.dataset.d; });
     }));
   },
@@ -280,10 +280,10 @@ const SCREENS = {
     const sellable = bag.filter((id) => !ARM[id].legend), total = sellable.reduce((a, id) => a + armSell(ARM[id], 0), 0);
     const bagTiles = bag.map((id, i) => `<button class="atile ${S.invSel?.src === 'bag' && S.invSel.i === i ? 'sel' : ''} t${ARM[id].tier}" data-src="bag" data-i="${i}">${armCv(id, 0, 3)}</button>`).join('');
     const own = Object.entries(c.arms).filter(([id]) => ARM[id]).map(([id, pl]) => `<button class="atile ${S.invSel?.src === 'char' && S.invSel.id === id ? 'sel' : ''} t${ARM[id].tier}" data-src="char" data-id="${id}">${armCv(id, pl, 3)}<b>+${pl}</b>${armOf(c)[0].id === id ? '<i>✓</i>' : ''}</button>`).join('');
-    view(`<div class="screen inv">${topbar('home')}<h2>${t('merchant')}</h2><p class="note">${t('sell_note')}</p>${detail}<p class="msg"></p>
+    view(`<div class="screen inv fit">${topbar('home')}<h2>${t('merchant')}</h2><div class="grow"><p class="note">${t('sell_note')}</p>${detail}<p class="msg"></p>
       <h3>${t('bag')} ${bag.length}/60</h3><div class="baggrid">${bagTiles || `<p class="note">${t('bag_empty')}</p>`}</div>
       ${sellable.length ? `<button class="btn small alt" data-op="sellall">${t('sell_all')} · ${total} ◆</button>` : ''}
-      <h3>${t('chars_arms')}: ${esc(c.name)}</h3><div class="baggrid">${own}</div></div>`, (root) => wire(root, async (e) => {
+      <h3>${t('chars_arms')}: ${esc(c.name)}</h3><div class="baggrid">${own}</div></div></div>`, (root) => wire(root, async (e) => {
       const tile = e.target.closest('[data-src]');
       if (tile) { S.invSel = tile.dataset.src === 'bag' ? { src: 'bag', i: +tile.dataset.i } : { src: 'char', id: tile.dataset.id }; sfx('click'); return SCREENS.inv(); }
       const op = e.target.closest('[data-op]')?.dataset.op; if (!op) return;
@@ -326,12 +326,12 @@ const SCREENS = {
     S.args = [res];
     const rw = res.reward || {}, di = DUNGEONS.single.findIndex((d) => d.id === res.dun), nx = res.cleared && di >= 0 ? DUNGEONS.single[di + 1] : null, nxt = res.custom ? null : nx && unlocked(profile.p, nx) ? nx : null;   // 'next dungeon' only once it is open; a custom run has none
     const modList = res.custom ? MODS.map(([k, lab]) => `${t(lab)} ×${res.mods[k].toFixed(1)}`).join(' · ') : '';   // which modifiers the run used
-    view(`<div class="screen result"><h1 class="${res.cleared ? 'win' : 'lose'}">${res.cleared ? t('win') : t('lose')}</h1>${res.custom ? `<h2 class="crun">${t('custom_run')}</h2>` : ''}
-      <div class="card stats"><div><span>${t('time')}</span><b>${mmss(res.time)}</b></div>${!res.custom && res.cleared && profile.p.best?.[res.dun] ? `<div><span>${t('best')}</span><b>${res.time <= profile.p.best[res.dun] ? '🏆 ' : ''}${mmss(profile.p.best[res.dun])}</b></div>` : ''}<div><span>${t('kills')}</span><b>${res.kills ?? 0}</b></div>
+    view(`<div class="screen result fit"><h1 class="${res.cleared ? 'win' : 'lose'}">${res.cleared ? t('win') : t('lose')}</h1>${res.custom ? `<h2 class="crun">${t('custom_run')}</h2>` : ''}
+      <div class="grow"><div class="card stats"><div><span>${t('time')}</span><b>${mmss(res.time)}</b></div>${!res.custom && res.cleared && profile.p.best?.[res.dun] ? `<div><span>${t('best')}</span><b>${res.time <= profile.p.best[res.dun] ? '🏆 ' : ''}${mmss(profile.p.best[res.dun])}</b></div>` : ''}<div><span>${t('kills')}</span><b>${res.kills ?? 0}</b></div>
       ${res.custom ? `<div><span>${t('mods')}</span><b>${esc(modList)}</b></div><p class="note">${t('custom_note')}</p>` : `<div><span>${t('coins')}</span><b>+${rw.coins ?? 0} ◆</b></div><div><span>${t('xp')}</span><b>+${rw.xp ?? 0}</b></div>`}
       ${res.drops?.length ? `<div class="loot"><span>${t('boss_drops')}</span>${res.drops.map((id) => wTile(id)).join('')}</div>` : ''}${res.carry > 1.05 ? `<div><span>${t('carry')}</span><b>×${res.carry.toFixed(1)}</b></div>` : ''}${res.levelUp > 0 ? `<div class="up"><span>${t('lvlup')}</span><b>${res.level}</b></div>` : ''}</div>
-      ${res.chest ? chestBox() : ''}${res.multi ? `<button class="btn big" data-act="back">${t('back')}</button>` : `<button class="btn big" data-act="again">${t('again')}</button>${nxt ? `<button class="btn alt" data-act="next">${t('next_dun')}: ${esc(nm(nxt))}</button>` : ''}<button class="btn ghost" data-act="back">${t('menu')}</button>`}
-      <button class="btn alt" data-act="share">↗ ${t('share')}</button></div>`, (root) => wire(root, (e) => {
+      ${res.chest ? chestBox() : ''}</div><div class="acts">${res.multi ? `<button class="btn big" data-act="back">${t('back')}</button>` : `<button class="btn big" data-act="again">${t('again')}</button>${nxt ? `<button class="btn alt" data-act="next">${t('next_dun')}: ${esc(nm(nxt))}</button>` : ''}<button class="btn ghost" data-act="back">${t('menu')}</button>`}
+      <button class="btn alt" data-act="share">↗ ${t('share')}</button></div></div>`, (root) => wire(root, (e) => {
       if (e.target.closest('[data-act=again]')) { if (!leaveOk()) return; if (res.custom) return go('custom'); return startSingle(res.dun); }   // 'again' in a custom run goes back to the modifiers
       if (e.target.closest('[data-act=next]')) { if (leaveOk()) startSingle(nxt.id); return; }
       if (e.target.closest('[data-act=loot]')) { S.net?.send({ t: 'loot' }); e.target.closest('button').disabled = true; return; }
