@@ -17,3 +17,5 @@
 - 1 Dec 23:50 Plan 2 Phase 2 merged: class detail panel (portrait, 3 stat bars, start weapon, playstyle, unlock text), padlock on locked tiles, 44 px tap targets, UI scale 100/125/150 % in settings, tooltips on CS/music, focus ring. JS 151/151. Shots docs/shots/p2-*.
 - 2 Dec 00:10 Plan 2 Phase 3 merged: bigger level-up cards (56 px icon, level/NEW badge), reroll + banish counters, taller boss bar, prefers-reduced-motion CSS. Parked: result build list, telegraph label. JS 151/151. Shots p3-*.
 - 2 Dec 00:35 Plan 2 Phase 4 merged: cached per-dungeon vignette tinted with ground colour + hero light pool (one drawImage per frame, stronger in dark dungeons). JS 151/151. Deploy started. Shot p4-*.
+- 2 Dec 00:45 Plan 2 Phase 4 deployed, smoke 200, healthy.
+- 2 Dec 01:05 Plan 2 Phase 5 merged: design tokens, kroj cross-stitch band on framed panels/dialogs/titles, parchment dialogs, ornament divider, dev/ui.html gallery. JS 151/151. Shot p5-gallery.
