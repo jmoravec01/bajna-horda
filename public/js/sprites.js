@@ -206,6 +206,7 @@ const ARM_ART = {
     ['....jk.', '...e...', '..e....', '.e.....', '..e....', '...e...', '...e...', '....e..', '.hgjgh.', '.kjkkj.'],
     ['...jjj.', '...e...', '..e....', '.e.....', '..e....', '...e...', '...e...', '....e..', '.jgjgj.', 'jkkkkkj'],
   ] },
+  pick: { pv: [4.5, 9.5], art: ['..eeb..', '.eebbb.', 'ebbbbbh', '...bb.h', '.....gh', '.....h.', '.....h.', '.....j.', '.....h.', '.....h.', '.....k.'] },
   trident: { pv: [3, 9], art: ['..b.b..', '..b.b..', '..b.b..', '.ebebe.', 'eeeeeee', 'ggggggg', '...g...', '...h...', '...h...', '...j...', '...h...', '...k...'] },
 };
 const ARM_METAL = [
@@ -331,6 +332,7 @@ export function ground(ctx, d) {
     ruins: (px, py) => { x.fillStyle = '#5a5a5a'; x.fillRect(px, py, 2, 6); x.fillRect(px + 4, py, 2, 5); x.fillStyle = '#4a4a4a'; x.fillRect(px + 1, py + 6, 4, 2); x.fillRect(px + 2, py + 3, 1, 3); x.fillStyle = '#c0392b'; x.fillRect(px + 6, py + 1, 1, 4); x.fillRect(px + 6, py + 1, 2, 1); x.fillRect(px + 7, py + 2, 1, 2); },
     crystals: (px, py) => { x.fillStyle = '#6cf'; x.fillRect(px, py, 2, 4); x.fillRect(px + 3, py + 1, 2, 3); x.fillStyle = '#a8f'; x.fillRect(px + 1, py, 1, 2); x.fillRect(px + 4, py + 1, 1, 2); x.fillStyle = '#fff'; x.fillRect(px, py, 1, 1); x.fillRect(px + 4, py + 1, 1, 1); x.fillStyle = '#5a8'; x.fillRect(px + 6, py + 2, 3, 1); x.fillRect(px + 6, py + 3, 1, 1); },
     wheat: (px, py) => { x.fillStyle = '#b89a38'; x.fillRect(px, py + 2, 1, 5); x.fillRect(px + 3, py + 3, 1, 4); x.fillStyle = '#f0d060'; x.fillRect(px, py - 2, 1, 4); x.fillRect(px - 1, py - 1, 1, 1); x.fillRect(px + 1, py, 1, 1); x.fillRect(px + 3, py - 1, 1, 4); x.fillRect(px + 2, py, 1, 1); x.fillRect(px + 4, py + 1, 1, 1); x.fillStyle = '#d03a2a'; x.fillRect(px + 6, py + 4, 2, 2); x.fillStyle = '#1a1a1a'; x.fillRect(px + 7, py + 5, 1, 1); },
+    graves: (px, py) => { x.fillStyle = '#6a6878'; x.fillRect(px, py + 1, 4, 5); x.fillRect(px + 1, py, 2, 1); x.fillStyle = '#8a889a'; x.fillRect(px + 1, py + 1, 1, 3); x.fillStyle = '#3a3a46'; x.fillRect(px - 1, py + 6, 6, 1); x.fillStyle = '#c8c0d8'; x.fillRect(px + 6, py + 2, 1, 3); x.fillRect(px + 5, py + 3, 3, 1); },
     storm: (px, py) => { x.fillStyle = '#566080'; x.fillRect(px, py + 2, 4, 4); x.fillStyle = '#6a7498'; x.fillRect(px + 1, py, 2, 3); x.fillStyle = '#7a86a8'; x.fillRect(px + 1, py, 1, 2); x.fillStyle = '#ffe94a'; x.fillRect(px + 6, py, 1, 2); x.fillRect(px + 5, py + 2, 1, 2); x.fillRect(px + 6, py + 4, 1, 2); },
   }[d.deco];
   for (let i = 0; i < 26; i++) deco(4 + Math.floor(rnd() * (S - 10)), 4 + Math.floor(rnd() * (S - 10)));

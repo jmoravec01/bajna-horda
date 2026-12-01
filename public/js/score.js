@@ -38,6 +38,9 @@ export const SCORES = {
   // Bouřná hora / Thunder Peak (single): fast minor storm, Perun's mountain
   s7: { bpm: 140, u: 4, w: { lead: 'sawtooth', bass: 'triangle' }, bass: 4, drums: 'k.h.s.h.k.h.s.hh', chords: 'Am F C G Am F E Am',
     lead: 'a4:2 c5:2 e5:4 a5:4 e5:4  f4:2 a4:2 c5:4 f5:4 c5:4  c5:2 e5:2 g5:4 c6:4 g5:4  g4:2 b4:2 d5:4 g5:4 d5:4  a4:2 c5:2 e5:4 a5:4 e5:4  f4:2 a4:2 c5:4 f5:4 c5:4  e4:2 g#4:2 b4:4 e5:4 b4:4  a4:8 -:8' },
+  // Zapomenutý hřbitov / Forgotten Graveyard (single): slow minor dirge
+  s8: { bpm: 72, u: 4, w: { lead: 'triangle', bass: 'sine' }, bass: 2, chords: 'Dm Bb Gm A Dm Bb A Dm',
+    lead: 'd4:4 f4:4 a4:4 d5:4  bb3:4 d4:4 f4:4 bb4:4  g4:4 bb4:4 d5:4 bb4:4  e4:4 a4:4 c#5:4 e5:4  d5:4 a4:4 f4:4 a4:4  bb4:4 f4:4 d4:4 f4:4  e4:4 a4:4 c#5:4 a4:4  d4:8 -:8' },
   // Důl / Mine (team): Grieg, In the Hall of the Mountain King (variation)
   m4: { bpm: 110, u: 2, bar: 12, harm: -12, chorus: 6, w: { lead: 'sawtooth', harm: 'square', bass: 'triangle', arp: 'sawtooth', pad: 'triangle' }, bass: 8, pad: true, arp: { p: [0, 1, 2, 1], e: 2 },
     drums: 'k.hh.s.h.khk', chords: 'Em D Em D Em D Em D',

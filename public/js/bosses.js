@@ -1,4 +1,4 @@
-// Boss sprites: 27 animals of the Slavic lands, one per boss (three per dungeon, small to big), drawn from ellipses and rectangles on a 32x26 grid, facing right.
+// Boss sprites: 30 animals of the Slavic lands, one per boss (three per dungeon, small to big), drawn from ellipses and rectangles on a 32x26 grid, facing right.
 import { make } from './sprites.js';
 
 const K = '#111', W = '#fff';
@@ -188,6 +188,18 @@ const ART = {
     E(x, 16, 13, 7, 5, a); T(x, 1, 0, 15, 12, b); T(x, 4, 2, 10, 8, d); T(x, 17, 0, 13, 10, b); T(x, 19, 2, 9, 7, d);
     R(x, 0, 14, 10, 2, b); R(x, 1, 16, 7, 2, d); E(x, 25, 12, 4, 3, a); R(x, 28, 12, 4, 2, c); R(x, 29, 14, 2, 1, c); eye(x, 24, 10, c);
     R(x, 17, 19, 3, 2, c); R(x, 15, 21, 3, 2, c); R(x, 17, 23, 3, 2, c); R(x, 11, 18, 2, 2, c); R(x, 9, 20, 2, 2, c); R(x, 12, 22, 2, 2, c);
+  }],
+  lasice: [['#d8c8b8', '#8a7058', '#ff3030', '#fff4e8'], (x, a, b, c, d) => {
+    E(x, 14, 17, 11, 4, a); E(x, 14, 19, 9, 2, d); R(x, 0, 18, 6, 2, b); E(x, 25, 15, 4, 3, a); R(x, 28, 15, 3, 2, d); R(x, 30, 15, 2, 1, K);
+    R(x, 23, 11, 2, 3, a); R(x, 27, 11, 2, 3, a); legs(x, [9, 12, 19, 22], 20, 4, 2, b); eye(x, 25, 13, c); R(x, 6, 16, 3, 1, b);
+  }],
+  jezek: [['#8a6a4a', '#3a2818', '#ff3030', '#e8d0b0', '#5a4230'], (x, a, b, c, d, e) => {
+    E(x, 14, 14, 11, 8, e); for (let i = 0; i < 7; i++) T(x, 5 + i * 3, 3 - (i % 2), 3, 5, b); E(x, 25, 17, 5, 4, d); R(x, 29, 18, 3, 2, d); R(x, 31, 18, 1, 1, K);
+    legs(x, [10, 14, 19], 21, 3, 2, b); eye(x, 25, 15, c); R(x, 24, 13, 3, 1, a); R(x, 5, 20, 6, 1, b);
+  }],
+  kuna: [['#6a4a30', '#2a1a0e', '#ff3030', '#f4d890'], (x, a, b, c, d) => {
+    E(x, 13, 16, 10, 4, a); E(x, 22, 17, 4, 3, d); R(x, 0, 15, 6, 4, b); E(x, 25, 13, 4, 3, a); R(x, 28, 13, 3, 2, d); R(x, 30, 13, 2, 1, K);
+    R(x, 23, 9, 2, 3, a); R(x, 27, 9, 2, 3, a); legs(x, [8, 11, 17, 20], 19, 5, 2, b); eye(x, 25, 11, c); R(x, 6, 14, 2, 3, b);
   }],
 };
 export const BOSS_DESIGNS = Object.keys(ART);
