@@ -327,7 +327,27 @@ export function render(ctx, W, H, sc, now, lastDir) {
       case 'crack': drawCrack(ctx, f, now, sx, sy); break;
     }
   }
+  const hx = sx(lerp(pme[1], me[1], a)), hy = sy(lerp(pme[2], me[2], a));
+  const lt = lightLayer(d, gp, W, H); ctx.drawImage(lt, Math.round(hx - lt.width / 2), Math.round(hy - lt.height / 2));      // vignette + hero light: one drawImage
   return [cx, cy];
+}
+
+// A soft darkness, tinted with the dungeon's own ground colour, with a clear pool of light around the hero.
+// Cached per dungeon and canvas size; darker dungeons get a stronger vignette.
+const lightCache = new Map();
+function lightLayer(d, gp, W, H) {
+  const key = `${d.id}:${W}x${H}`; let cv = lightCache.get(key);
+  if (cv) return cv;
+  const [r, g, b] = groundAvg(d, gp), lum = (r * 0.3 + g * 0.59 + b * 0.11) / 255, dark = lum < 0.28;
+  const S = Math.ceil(Math.hypot(W, H) * 1.3) * 2, h = S / 2, rad = Math.min(W, H) * (dark ? 0.42 : 0.62);
+  cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const x = cv.getContext('2d'), tint = `${Math.round(r * 0.25)},${Math.round(g * 0.25)},${Math.round(b * 0.3)}`, edge = dark ? 0.62 : 0.34;
+  if (x.createRadialGradient) {      // the unit-test canvas stub has no gradients
+    const gr = x.createRadialGradient(h, h, rad, h, h, Math.max(W, H) * 0.9);
+    gr.addColorStop(0, `rgba(${tint},0)`); gr.addColorStop(1, `rgba(${tint},${edge})`);
+    x.fillStyle = gr; x.fillRect(0, 0, S, S);
+  }
+  lightCache.set(key, cv); return cv;
 }
 
 // ---------- the share card: the whole run result as one PNG (800x1000) ----------
