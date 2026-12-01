@@ -1,4 +1,4 @@
-// Boss sprites: 30 animals of the Slavic lands, one per boss (three per dungeon, small to big), drawn from ellipses and rectangles on a 32x26 grid, facing right.
+// Boss sprites: 33 animals of the Slavic lands, one per boss (three per dungeon, small to big), drawn from ellipses and rectangles on a 32x26 grid, facing right.
 import { make } from './sprites.js';
 
 const K = '#111', W = '#fff';
@@ -200,6 +200,18 @@ const ART = {
   kuna: [['#6a4a30', '#2a1a0e', '#ff3030', '#f4d890'], (x, a, b, c, d) => {
     E(x, 13, 16, 10, 4, a); E(x, 22, 17, 4, 3, d); R(x, 0, 15, 6, 4, b); E(x, 25, 13, 4, 3, a); R(x, 28, 13, 3, 2, d); R(x, 30, 13, 2, 1, K);
     R(x, 23, 9, 2, 3, a); R(x, 27, 9, 2, 3, a); legs(x, [8, 11, 17, 20], 19, 5, 2, b); eye(x, 25, 11, c); R(x, 6, 14, 2, 3, b);
+  }],
+  kamzicek: [['#c8b090', '#5a4630', '#ff3030', '#f4ecd8', '#3a2a1a'], (x, a, b, c, d, e) => {
+    E(x, 12, 16, 9, 5, a); legs(x, [6, 9, 16, 19], 19, 6, 2, b); R(x, 18, 8, 4, 9, a); E(x, 24, 7, 4, 3, d); R(x, 27, 8, 4, 3, d); R(x, 31, 9, 1, 1, K);
+    R(x, 23, 1, 1, 4, e); R(x, 22, 1, 2, 1, e); R(x, 26, 1, 1, 4, e); R(x, 27, 1, 2, 1, e); R(x, 22, 6, 6, 1, K); eye(x, 24, 5, c); R(x, 2, 14, 3, 2, b);
+  }],
+  rys2: [['#b8a888', '#4a3a28', '#ffd030', '#f0e8d8', '#1a1a1a'], (x, a, b, c, d, e) => {
+    E(x, 13, 16, 9, 5, a); legs(x, [7, 10, 17, 20], 19, 5, 3, b); R(x, 1, 16, 5, 2, b); E(x, 24, 12, 5, 4, a); T(x, 21, 4, 3, 6, a); T(x, 27, 4, 3, 6, a);
+    R(x, 22, 3, 1, 2, e); R(x, 28, 3, 1, 2, e); R(x, 28, 13, 3, 2, d); R(x, 21, 15, 3, 3, d); R(x, 28, 15, 3, 3, d); eye(x, 25, 10, c); R(x, 10, 13, 1, 2, e); R(x, 15, 14, 1, 2, e);
+  }],
+  orlice: [['#6a5a48', '#2a2018', '#ffd030', '#f4f0e0', '#e8e0c8'], (x, a, b, c, d, e) => {
+    E(x, 16, 14, 7, 5, a); T(x, 1, 0, 15, 12, b); T(x, 4, 2, 10, 8, a); T(x, 17, 0, 14, 11, b); T(x, 19, 2, 9, 8, a); R(x, 0, 13, 9, 2, b); R(x, 2, 15, 5, 2, e);
+    E(x, 25, 11, 4, 3, e); R(x, 28, 11, 4, 3, c); R(x, 30, 13, 2, 1, c); eye(x, 24, 9, c); R(x, 22, 8, 5, 1, b); R(x, 15, 19, 1, 4, c); R(x, 14, 23, 3, 1, c); R(x, 20, 19, 1, 4, c); R(x, 19, 23, 3, 1, c);
   }],
 };
 export const BOSS_DESIGNS = Object.keys(ART);

@@ -224,8 +224,8 @@ test('meta: rewards, levels, unlocks, equipment, character limits', () => {
   assert.ok(xpNeed(50) > xpNeed(10));
 });
 
-test('armory: 72 shop weapons + 13 legendary, unique ids, buy / equip / upgrade to +9, stronger weapon = stronger hero', () => {
-  assert.equal(ARMS.length, 85); assert.equal(new Set(ARMS.map((w) => w.id)).size, 85); assert.equal(ARMS.filter((w) => !w.legend).length, 72);
+test('armory: 76 shop weapons + 14 legendary, unique ids, buy / equip / upgrade to +9, stronger weapon = stronger hero', () => {
+  assert.equal(ARMS.length, 90); assert.equal(new Set(ARMS.map((w) => w.id)).size, 90); assert.equal(ARMS.filter((w) => !w.legend).length, 76);
   assert.ok(CLASSES.every((k) => ARM[starterOf(k.id)]?.tier === 1));                  // every class has a tier-1 starter
   assert.equal(new Set(CLASSES.map((k) => starterOf(k.id))).size, CLASSES.length - 1);   // Strzyga shares dagger with Zbojník
   assert.equal(starterOf('krakonos'), 'hammer1');                                     // the tank is not given a wooden staff
@@ -352,13 +352,13 @@ test('team dungeons: 10-minute runs with three shielded bosses, the raid is a mu
 
 test('every boss has its own Czech first name, three per dungeon', () => {
   const all = Object.values(DUNGEON).flatMap((d) => { assert.equal(d.boss.names.length, d.stages.length); return d.boss.names; });
-  assert.equal(new Set(all).size, 39); assert.ok(all.every((n) => /^\p{Lu}\p{L}+$/u.test(n)));
+  assert.equal(new Set(all).size, 42); assert.ok(all.every((n) => /^\p{Lu}\p{L}+$/u.test(n)));
 });
 
 test('every boss has its own animal design', async () => {
   const { BOSS_DESIGNS } = { BOSS_DESIGNS: [...(await import('node:fs')).readFileSync(new URL('../public/js/bosses.js', import.meta.url), 'utf8').matchAll(/^  (\w+): \[\[/gm)].map((m) => m[1]) };
   const all = Object.values(DUNGEON).flatMap((d) => d.boss.designs);
-  assert.equal(all.length, 39); assert.equal(new Set(all).size, 39);
+  assert.equal(all.length, 42); assert.equal(new Set(all).size, 42);
   // Original 21 designs have sprite implementations; the 9 new ones (A2) are string IDs only, art in A4
   const newDesigns = ['jelen', 'rosomak', 'zubr', 'orel', 'pes', 'bazilisek', 'jezevec', 'krysa', 'krtek'];
   for (const id of all) {
@@ -572,7 +572,7 @@ test('boss moves fire on their own timer: 4 s after the spawn, a second move wai
   assert.ok(clusters[3][0] >= clusters[1][0] + 199 && clusters[3][0] <= clusters[1][0] + 203 && clusters[3][1] === 5, 'mines again 10 s later');
 });
 
-test('all 39 bosses have pairwise different move sets (ids + params)', () => {
+test('all 42 bosses have pairwise different move sets (ids + params)', () => {
   const allMoves = [];
   for (const d of Object.values(DUNGEON)) {
     for (const stage of d.boss.moves) {
@@ -580,7 +580,7 @@ test('all 39 bosses have pairwise different move sets (ids + params)', () => {
       allMoves.push({ dungeon: d.id, stage: d.boss.moves.indexOf(stage), key });
     }
   }
-  assert.equal(allMoves.length, 39, 'should have 39 boss stages');
+  assert.equal(allMoves.length, 42, 'should have 42 boss stages');
   const seen = new Set();
   for (const m of allMoves) {
     assert.ok(!seen.has(m.key), `duplicate move set: ${m.dungeon} stage ${m.stage} -> ${m.key}`);
@@ -588,7 +588,7 @@ test('all 39 bosses have pairwise different move sets (ids + params)', () => {
   }
 });
 
-test('all 13 dungeons × 14 classes × 1 seed × 60s: no panic, finite state', () => {
+test('all 14 dungeons × 14 classes × 1 seed × 60s: no panic, finite state', () => {
   for (const d of [...DUNGEONS.single, ...DUNGEONS.multi]) {
     for (const c of CLASSES) {
       const sim = new Sim({ seed: 7, dungeonId: d.id, players: [ch(c.id)] });

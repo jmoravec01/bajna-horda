@@ -1278,6 +1278,115 @@
    }
   },
   {
+   "id": "s9",
+   "mode": "single",
+   "diff": 4.6,
+   "xp": 4.8,
+   "secs": 300,
+   "shrines": 0,
+   "pace": 1.1,
+   "spawn": 1.25,
+   "hit": 2,
+   "raid": false,
+   "stages": "single",
+   "roster": [
+    {
+     "arch": "wolf",
+     "at": 0,
+     "weight": 5
+    },
+    {
+     "arch": "bat",
+     "at": 30,
+     "weight": 4
+    },
+    {
+     "arch": "ghost",
+     "at": 70,
+     "weight": 3
+    },
+    {
+     "arch": "boar",
+     "at": 140,
+     "weight": 2.5
+    },
+    {
+     "arch": "ogre",
+     "at": 230,
+     "weight": 2
+    }
+   ],
+   "elite": "ogre",
+   "boss": {
+    "arch": "ogre",
+    "hp": 8000,
+    "scale": 3.3,
+    "moves": [
+     [
+      [
+       "fan",
+       {
+        "n": 12,
+        "cd": 3,
+        "speed": 70,
+        "col": 2
+       }
+      ],
+      [
+       "blink",
+       {
+        "dist": 100,
+        "cd": 6,
+        "col": 2
+       }
+      ]
+     ],
+     [
+      [
+       "charge",
+       {
+        "dist": 170,
+        "cd": 5,
+        "col": 4
+       }
+      ],
+      [
+       "trail",
+       {
+        "dur": 4,
+        "r": 13,
+        "col": 2
+       }
+      ]
+     ],
+     [
+      [
+       "vortex",
+       {
+        "pull": 40,
+        "col": 4
+       }
+      ],
+      [
+       "rain",
+       {
+        "n": 12,
+        "cd": 5,
+        "col": 2
+       }
+      ],
+      [
+       "leap",
+       {
+        "r": 30,
+        "col": 4
+       }
+      ]
+     ]
+    ]
+   }
+  },
+  {
    "id": "m1",
    "mode": "multi",
    "diff": 1.25,
@@ -1916,7 +2025,8 @@
   "r1": "scythe5",
   "s6": "whip5",
   "s7": "mace5",
-  "s8": "pick5"
+  "s8": "pick5",
+  "s9": "glaive5"
  },
  "slots": [
   "armor",
@@ -2700,6 +2810,46 @@
    "legend": null
   },
   {
+   "id": "glaive1",
+   "tier": 1,
+   "dmg": 1.1,
+   "perk": "spd",
+   "perk_val": 0.02,
+   "need": 1,
+   "price": 120,
+   "legend": null
+  },
+  {
+   "id": "glaive2",
+   "tier": 2,
+   "dmg": 1.32,
+   "perk": "spd",
+   "perk_val": 0.035,
+   "need": 8,
+   "price": 600,
+   "legend": null
+  },
+  {
+   "id": "glaive3",
+   "tier": 3,
+   "dmg": 1.595,
+   "perk": "spd",
+   "perk_val": 0.05,
+   "need": 20,
+   "price": 2200,
+   "legend": null
+  },
+  {
+   "id": "glaive4",
+   "tier": 4,
+   "dmg": 1.9250000000000003,
+   "perk": "spd",
+   "perk_val": 0.07,
+   "need": 40,
+   "price": 6000,
+   "legend": null
+  },
+  {
    "id": "club5",
    "tier": 5,
    "dmg": 2.05,
@@ -2828,6 +2978,16 @@
    "need": 1,
    "price": 14000,
    "legend": "s8"
+  },
+  {
+   "id": "glaive5",
+   "tier": 5,
+   "dmg": 2.95,
+   "perk": "spd",
+   "perk_val": 0.14,
+   "need": 1,
+   "price": 15500,
+   "legend": "s9"
   }
  ]
 }
