@@ -12,3 +12,4 @@
 - 1 Dec 02:15 Phase 4 s9 merged: Šumavské hřebeny / Šumava Peaks (3 bosses, peaks ground, music, legendary Windlord's Glaive = new type 'glaive'). JS 151/151, Rust 42/42. Next: class Licho, daily dungeon, then Phase 5 (deploy).
 - 1 Dec 02:45 Phase 4 class Licho merged: crit +25 %, dodge 10 %, heartLuck 0.3 (all existing sim traits, no sim change; weapon prak, dagger arm). JS 151/151, Rust 42/42. Next: daily seeded dungeon, then Phase 5 (deploy).
 - 1 Dec 03:05 Phase 5: README + CHANGELOG, daily dungeon parked, backup then deploy.
+- 1 Dec 03:35 Phase 5 deployed, smoke 200, /health ok. Plan done except parked items.
