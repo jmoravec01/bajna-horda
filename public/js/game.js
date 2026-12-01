@@ -86,6 +86,12 @@ export class Run {
     }
     this.raf = requestAnimationFrame((n) => this.frame(n));
     setTimeout(() => this.q('.hint')?.classList.add('gone'), this.dunData.shrines ? 10000 : 6000);
+    const h = this.q('.hint');
+    if (this.tips && h) {      // first run: a short tip sequence, a tap on the hint skips it
+      const T = ['tip_cards', 'tip_gems', 'tip_boss'].flatMap((k, i) => [setTimeout(() => { h.textContent = t(k); h.classList.remove('gone'); }, (14 + i * 14) * 1000), setTimeout(() => h.classList.add('gone'), (22 + i * 14) * 1000)]);
+      T.push(setTimeout(() => this.onTips?.(), 58000));
+      h.onclick = () => { T.forEach(clearTimeout); h.classList.add('gone'); this.onTips?.(); };
+    }
   }
 
   bind() {

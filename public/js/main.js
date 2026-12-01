@@ -107,9 +107,8 @@ const SCREENS = {
     const card = c ? charCard(c, true).replace('class="card char"', 'class="card char tap" data-go="chars" role="button"') : `<div class="card empty">${t('no_char')}</div>`;   // tap the hero card: character details
     view(`<div class="screen home">${topbar()}<div class="homegrid"><div class="homecol">${card}</div><div class="homecol">
       <button class="btn big playbtn" data-act="play" ${c ? '' : 'disabled'}>▶ ${t('play')}<small>${esc(nm(ld))}</small></button>
-      <div class="row"><button class="btn alt" data-go="single" ${c ? '' : 'disabled'}>${t('single')}</button><button class="btn alt" data-go="multi" ${c && !OFFLINE ? '' : 'disabled'}>${t('multi')}</button></div>
-      <div class="row"><button class="btn ghost" data-go="chars">${t('chars')} (${profile.p.chars.length}/${MAX_CHARS})</button><button class="btn ghost" data-go="inv" ${c ? '' : 'disabled'}>${t('inventory')}${(profile.p.bag || []).length ? ` · ${profile.p.bag.length}` : ''}</button></div>
-      <div class="row"><button class="btn ghost small" data-go="settings">${t('settings')}</button><button class="btn ghost small" data-act="logout">${t('logout')}</button></div></div></div>`, (root) => wire(root, async (e) => {
+      <div class="row"><button class="btn ghost small" data-act="logout">${t('logout')}</button></div></div></div>
+      <nav class="tabbar"><button data-go="single" ${c ? '' : 'disabled'}><i>⚔</i>${t('single')}</button><button data-go="multi" ${c && !OFFLINE ? '' : 'disabled'}><i>♜</i>${t('multi')}</button><button data-go="chars"><i>☺</i>${t('chars')}</button><button data-go="inv" ${c ? '' : 'disabled'}><i>◆</i>${t('inventory')}${(profile.p.bag || []).length ? ` · ${profile.p.bag.length}` : ''}</button><button data-go="settings"><i>⚙</i>${t('settings')}</button></nav>`, (root) => wire(root, async (e) => {
       if (e.target.closest('[data-act=play]')) return withHelp(() => startSingle(ld.id));
       if (e.target.closest('[data-act=logout]')) { await profile.logout(); go('title'); }
     }));
@@ -420,7 +419,7 @@ async function startSingle(dunId) {
   const c = activeChar(); S.curDun = dunId; store.d.lastDun = dunId; store.save();
   if (!profile.isGuest && !OFFLINE) return startSolo(dunId);
   // guest / offline: the run is simulated here and the result stays in this browser
-  S.run = new Run({ root: $app, mode: 'single', dun: dunId, curses: [...S.curses], players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, char: { ...c }, onEnd: (over, st) => {
+  S.run = new Run({ root: $app, mode: 'single', dun: dunId, curses: [...S.curses], tips: !store.d.tipsDone, onTips: () => { store.d.tipsDone = 1; store.save(); }, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, char: { ...c }, onEnd: (over, st) => {
     S.run = null;
     const j = profile.runFinishLocal(c.id, { dungeonId: dunId, kills: st.kills, coinsPicked: st.coinsPicked, timeSec: st.timeSec, cleared: st.cleared, curses: S.curses });
     go('result', { dun: dunId, cleared: st.cleared, time: st.timeSec, kills: st.kills, reward: j.reward, levelUp: j.levelUp, level: activeChar().level, party: [{ name: c.name, cls: c.cls, level: c.level }] });
