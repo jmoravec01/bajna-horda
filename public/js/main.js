@@ -40,6 +40,7 @@ function view(html, bind) {
   $app.innerHTML = html;
   for (const e of $app.querySelectorAll('[data-w]')) e.style.width = e.dataset.w + '%';
   fillHeroes();
+  for (const e of $app.querySelectorAll('[data-act=lang],[data-act=snd]')) e.title = e.ariaLabel = t(e.dataset.act === 'lang' ? 'tip_lang' : 'tip_snd');
   S.bind = bind;
   bind?.($app);
 }
@@ -76,6 +77,7 @@ function popup(title, text) {
   el.onclick = (e) => { if (e.target === el || e.target.closest('.btn')) el.remove(); };
   $app.append(el); sfx('click');
 }
+const applyUi = () => document.documentElement.style.setProperty('--ui', prefs.ui);
 const note = (s) => { const el = $app.querySelector('.msg'); if (el) el.textContent = s; };
 
 const SCREENS = {
@@ -130,13 +132,15 @@ const SCREENS = {
   settings() {
     S.args = [];
     view(`<div class="screen help fit"><div class="top"><button class="icon-btn" data-go="home">‹</button><span class="who">${t('settings')}</span><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
-      <div class="grow"><div class="card"><h3>${t('auto_sell_common')}</h3><p>${t('auto_sell_common_d')}</p>
+      <div class="grow"><div class="card"><h3>${t('ui_scale')}</h3><div class="row">${[1, 1.25, 1.5].map((v) => `<button class="btn small ${prefs.ui === v ? '' : 'ghost'}" data-ui="${v}">${v * 100} %</button>`).join('')}</div></div>
+      <div class="card"><h3>${t('auto_sell_common')}</h3><p>${t('auto_sell_common_d')}</p>
         <label class="tog"><input type="checkbox" id="autoSellCommon" ${store.d.autoSellCommon ? 'checked' : ''}><span></span></label>
       </div>
       <div class="card"><h3>${t('shake')}</h3><input type="range" id="pf-shake" min="0" max="2" step="0.5" value="${prefs.shake}"></div>
       ${[['reduce', 'reduce_motion'], ['cb', 'cb_bullets'], ['haptic', 'haptics'], ['autoPause', 'auto_pause']].map(([k, l]) => `<div class="card"><h3>${t(l)}</h3><label class="tog"><input type="checkbox" data-pf="${k}" ${prefs[k] ? 'checked' : ''}><span></span></label></div>`).join('')}
       </div></div>`, (root) => wire(root, (e) => {
         const save = () => { store.d.prefs = { ...prefs }; store.save(); };
+        const ui = e.target.closest('[data-ui]'); if (ui) { prefs.ui = +ui.dataset.ui; save(); applyUi(); sfx('click'); return SCREENS.settings(); }
         for (const i of root.querySelectorAll('[data-pf]')) i.onchange = () => { prefs[i.dataset.pf] = i.checked; save(); sfx('click'); };
         const sh = root.querySelector('#pf-shake'); if (sh) sh.oninput = () => { prefs.shake = +sh.value; save(); };
         const cb = root.querySelector('#autoSellCommon');
@@ -186,13 +190,14 @@ const SCREENS = {
   create() {
     S.args = [];
     const tiles = CLASSES.map((c) => { const open = classUnlocked(profile.p, c.id);
-      return `<button class="tile ${c.id === S.pick ? 'sel' : ''} ${open ? '' : 'lock'}" data-cls="${c.id}" ${open ? '' : 'disabled'}>${heroCv(c.id, 3)}<b>${esc(nm(c))}</b>${open ? '' : `<small>${t('class_lock')}</small>`}</button>`; }).join('');
-    const cl = CLASS[S.pick];
+      return `<button class="tile ${c.id === S.pick ? 'sel' : ''} ${open ? '' : 'lock'}" data-cls="${c.id}">${heroCv(c.id, 3)}<b>${esc(nm(c))}</b>${open ? '' : '<i class="padlock">🔒</i>'}</button>`; }).join('');
+    const cl = CLASS[S.pick], cOpen = classUnlocked(profile.p, S.pick), cw = ARM[starterOf(S.pick)] || ARM[cl.weapon];
+    const bar = (k, v) => `<div class="stbar"><span>${t(k)}</span><div class="mini"><i data-w="${Math.min(100, Math.round(v / 1.5 * 100))}"></i></div></div>`;
     view(`<div class="screen create fit">${topbar('chars')}<h2>${t('newchar')}</h2><input id="cname" maxlength="16" placeholder="${t('name')}" value="${esc(S.cname || '')}">
-      <div class="grow"><p class="sub">${t('pick_class')}</p><div class="tiles">${tiles}</div><div class="card desc"><b>${esc(nm(cl))}</b><p>${esc(ds(cl))}</p></div></div>
-      <p class="msg"></p><button class="btn big" data-act="make">${t('create')}</button></div>`, (root) => wire(root, async (e) => {
+      <div class="card detail">${heroCv(cl.id, 6)}<div class="info"><b>${esc(nm(cl))}</b><p>${esc(ds(cl))}</p>${bar('st_hp', cl.hp)}${bar('st_spd', cl.spd)}${bar('st_dmg', cl.dmg)}${cw ? `<div class="sw">${armCv(cw.id, 0, 2)}<small>${t('start_weapon')}: ${esc(nm(cw))}</small></div>` : ''}${cOpen ? '' : `<p class="lockinfo">🔒 ${t('class_lock')}</p>`}</div></div><div class="grow"><p class="sub">${t('pick_class')}</p><div class="tiles">${tiles}</div></div>
+      <p class="msg"></p><button class="btn big ${cOpen ? '' : 'locked'}" data-act="make">${t('create')}</button></div>`, (root) => wire(root, async (e) => {
       S.cname = root.querySelector('#cname').value;
-      const tile = e.target.closest('[data-cls]'); if (tile && !tile.disabled) { S.pick = tile.dataset.cls; sfx('click'); return SCREENS.create(); }
+      const tile = e.target.closest('[data-cls]'); if (tile) { S.pick = tile.dataset.cls; sfx('click'); return SCREENS.create(); }
       if (e.target.closest('[data-act=make]') && !classUnlocked(profile.p, S.pick)) return note(t('class_lock'));
       if (e.target.closest('[data-act=make]')) {
         if (!validName(S.cname)) return note(t('err_name'));
@@ -494,7 +499,7 @@ function onNet(m) {
 
 // ---------- boot ----------
 async function boot() {
-  store.load(); setLang(store.d.lang || detectLang()); setMuted(!!store.d.muted); Object.assign(prefs, store.d.prefs);
+  store.load(); setLang(store.d.lang || detectLang()); setMuted(!!store.d.muted); Object.assign(prefs, store.d.prefs); applyUi();
   try { if (await profile.load()) { return afterLogin(); } } catch { /* server down: fall through to the title screen */ }
   go('title');
 }
