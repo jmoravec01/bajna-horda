@@ -155,6 +155,17 @@
    "crit": 0.15,
    "lifesteal": 0.15,
    "flight": 1.2
+  },
+  {
+   "id": "licho",
+   "weapon": "prak",
+   "arm": "dagger",
+   "hp": 0.9,
+   "spd": 1.05,
+   "dmg": 1,
+   "crit": 0.25,
+   "dodge": 0.1,
+   "heartLuck": 0.3
   }
  ],
  "weapons": [

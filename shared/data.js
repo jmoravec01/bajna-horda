@@ -53,6 +53,8 @@ export const CLASSES = [
   { id: 'vodyanoy', cs: 'Vodyanoy', en: 'Vodyanoy', weapon: 'boure', arm: 'trident', hp: 1.1, spd: 1, dmg: 0.95, armor: 0.9, swim: 1.3, zoneSlow: 0.3, aura: 2, bless: 1, knock: 0.6, need: { dun: 's5', coins: 5000 }, col: '#2e8b9a',
     cs_d: 'Vodní duch. Po vodních zónách chodí bez zpomalení a je v nich rychlejší, okolní nepřátele topí, příboj tlumí odhození a ve vodě se léčí.', en_d: 'Water spirit. Walks water zones unhindered and faster, drowns nearby enemies, the tide damps knockback, and heals while in water.' },
   { id: 'strzyga', cs: 'Strzyga', en: 'Strzyga', weapon: 'krvavylist', arm: 'dagger', hp: 0.8, spd: 1.25, dmg: 1.1, crit: 0.15, lifesteal: 0.15, flight: 1.2, col: '#a0a0a0', cs_d: 'Vampirská netopýří hybrid. Lifestal, vidí ve tmě, dash, max HP klesá.', en_d: 'Vampire bat hybrid. Lifesteal, night vision, dash, max HP decays.' },
+  { id: 'licho', cs: 'Licho', en: 'Licho', weapon: 'prak', arm: 'dagger', hp: 0.9, spd: 1.05, dmg: 1, crit: 0.25, dodge: 0.1, heartLuck: 0.3, col: '#556b2f',
+    cs_d: 'Jednooké neštěstí. +25 % šance na krit a 10 % úhyb, ale srdíčka padají málokdy.', en_d: 'One-eyed misfortune. +25 % crit chance and 10 % dodge, but hearts rarely drop.' },
 ];
 export const CLASS = Object.fromEntries(CLASSES.map((c) => [c.id, c]));
 
