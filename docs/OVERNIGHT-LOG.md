@@ -20,3 +20,4 @@
 - 2 Dec 00:45 Plan 2 Phase 4 deployed, smoke 200, healthy.
 - 2 Dec 01:05 Plan 2 Phase 5 merged: design tokens, kroj cross-stitch band on framed panels/dialogs/titles, parchment dialogs, ornament divider, dev/ui.html gallery. JS 151/151. Shot p5-gallery.
 - 2 Dec 01:40 Plan 2 Phase 6 merged: home bottom tab bar (Single/Co-op/Characters/Inventory/Settings), first-run tip sequence (skippable by tap, flag tipsDone), dungeon cards already show locked state. JS 151/151. Shots p6-*. Plan 2 done; deploy next.
+- 2 Dec 01:50 Plan 2 Phase 6 deployed, smoke 200, healthy. Plan 2 done.
