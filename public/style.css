@@ -199,3 +199,12 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
 .screen.fit > .grow { padding: 3px; }
 .card.detail { padding: 6px 10px; } .card.detail .hero { zoom: .7; }
 @media (max-height: 520px) { .detail .info p, .detail .sw { display: none; } .card.detail .hero { zoom: .5; } }
+
+/* level-up cards: bigger icon, clear level badge, reroll/banish counters */
+.lvlup button.card { grid-template-columns: 56px 1fr; padding: 12px; } button.card .ic canvas { width: 56px; height: 56px; } button.card .ct { font-size: 18px; } button.card .cd { font-size: 14px; line-height: 1.25; }
+button.card .ct small { background: #0006; padding: 1px 7px; } button.card .ct small.new { background: var(--green); color: #052a0c; }
+.lvtools { display: flex; justify-content: center; align-items: center; gap: 12px; } .lvbn { color: var(--dim); font-size: 15px; }
+.lvlup .ban { width: 32px; height: 32px; line-height: 32px; font-size: 16px; }
+.bossbar { height: 20px; } .bossbar b { font-size: 14px; line-height: 20px; }
+@media (max-height: 520px) { .lvlup button.card { padding: 6px 10px; } button.card .ic canvas { width: 40px; height: 40px; } .lvlup button.card { grid-template-columns: 40px 1fr; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }

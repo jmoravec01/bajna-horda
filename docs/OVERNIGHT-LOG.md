@@ -15,3 +15,4 @@
 - 1 Dec 03:35 Phase 5 deployed, smoke 200, /health ok. Plan done except parked items.
 - 1 Dec 23:25 Plan 2 Phase 1 merged: every menu screen is one viewport high, only inner lists scroll (.fit/.grow), compact landscape layout; audited 360x640, 780x437, 1280x720 with zero overflow (result screen not run-tested). JS 151/151. Shots docs/shots/p1-*.
 - 1 Dec 23:50 Plan 2 Phase 2 merged: class detail panel (portrait, 3 stat bars, start weapon, playstyle, unlock text), padlock on locked tiles, 44 px tap targets, UI scale 100/125/150 % in settings, tooltips on CS/music, focus ring. JS 151/151. Shots docs/shots/p2-*.
+- 2 Dec 00:10 Plan 2 Phase 3 merged: bigger level-up cards (56 px icon, level/NEW badge), reroll + banish counters, taller boss bar, prefers-reduced-motion CSS. Parked: result build list, telegraph label. JS 151/151. Shots p3-*.
