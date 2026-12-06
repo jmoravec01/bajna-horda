@@ -223,6 +223,7 @@ export class Sim {
       // the player's own water zones: faster inside for swimmers, healing for the blessed
       const wet = !!(p.cl.swim || p.cl.bless) && this.objs.some((o) => o.kind === 'z' && o.owner === p && o.wid === 'louze' && (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < o.r * o.r);
       if (wet && p.cl.swim) sp *= p.cl.swim;
+      for (const h of this.hazards) if (h.slow > 0 && (p.x - h.x) ** 2 + (p.y - h.y) ** 2 < h.r * h.r) sp *= 1 - h.slow;   // inside a peat pool: slower, no damage
       p.x += p.dx * sp * DT; p.y += p.dy * sp * DT;
       if (p.dx) p.face = p.dx > 0 ? 1 : -1;
       if (p.cl.regen) p.hp = Math.min(p.maxHp, p.hp + p.cl.regen * DT);
@@ -262,6 +263,12 @@ export class Sim {
     if (this.eliteDone < 2 && T >= 120 + this.eliteDone * 120) { this.eliteDone++; this.spawn(alive, 5, true); }
     const st = BOSS_STAGES[this.bossN];
     if (st && T >= st.at) { this.spawn(alive, 6 + this.bossN, true); this.bossN++; this.emit('B', this.bossN); }
+    // s10 Rasel: every 6 s one peat pool near a random player (3 rnd calls), at most 3 alive; a pool slows, it never hurts
+    if (d.mech === 'peat' && this.tick % 120 === 0 && this.hazards.filter((h) => h.slow > 0).length < 3) {
+      const tp = alive[Math.floor(this.rnd() * alive.length)];
+      const x = tp.x + (this.rnd() * 2 - 1) * 260, y = tp.y + (this.rnd() * 2 - 1) * 260;
+      this.hazard(x, y, 22, 0, 0, 'zone', { life: 8, every: 1, slow: 0.4 });
+    }
     const ramp = Math.min(Tp, this.endless ? 1200 : 480) / 60;
     let rate = (0.7 + 0.9 * ramp) * this.cMul * d.spawn * (this.enemies.some((e) => e.boss && !e.dead) ? 0 : 1)   // no ordinary monsters while a boss lives: it brings its own helpers;
     const cap = Math.round((60 + 22 * ramp) * (1 + 0.5 * (n - 1)));
@@ -372,7 +379,7 @@ export class Sim {
   eb(x, y, a, spd, dmg, col) { const id = this.nid++; this.ebul.push({ id, x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, dmg, life: 5, col }); }
   // aoe = telegraph then one hit; zone = hurts every tick for its life. Both only ever hurt players.
   hazard(x, y, r, fuse, dmg, kind, extra) {
-    const h = { id: this.nid++, x, y, r, fuse, dmg, kind, life: 0, tick: 0, tc: 0, ring: 0, bx: 0, by: 0, bdmg: 0, bcol: 0, ...extra };
+    const h = { id: this.nid++, x, y, r, fuse, dmg, kind, life: 0, tick: 0, tc: 0, ring: 0, bx: 0, by: 0, bdmg: 0, bcol: 0, slow: 0, ...extra };   // slow: peat pools slow the players inside
     if (kind === 'zone') { h.life = extra.life; h.tick = h.tc = extra.every; }   // extra: {life, every}
     this.hazards.push(h);
   }
@@ -509,7 +516,7 @@ export class Sim {
         continue;
       }
       h.life -= DT; h.tc -= DT;
-      if (h.tc <= 0) { h.tc += h.tick; for (const p of alive) if ((p.x - h.x) ** 2 + (p.y - h.y) ** 2 < h.r * h.r) this.hurtPlayer(p, h.dmg, h.x, h.y); }
+      if (h.tc <= 0) { h.tc += h.tick; if (h.dmg) for (const p of alive) if ((p.x - h.x) ** 2 + (p.y - h.y) ** 2 < h.r * h.r) this.hurtPlayer(p, h.dmg, h.x, h.y); }
       if (h.life > 0) keep.push(h);
     }
     this.hazards = keep;
@@ -795,7 +802,7 @@ export class Sim {
     for (const e of this.enemies) if (!e.dead && near(e.x, e.y)) s.e.push([e.id, e.type, r1(e.x), r1(e.y), e.maxHp ? Math.max(1, Math.round(e.hp / e.maxHp * 100)) : 100, (e.flash ? 1 : 0) | (e.freezeUntil > this.tick * DT ? 2 : 0) | (e.burnUntil > this.tick * DT ? 4 : 0) | (e.slowUntil > this.tick * DT ? 8 : 0)]);
     for (const o of this.objs) if (near(o.x, o.y)) s.o.push([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang || 0), r1(o.r), o.kind === 'z' ? Math.round(o.life * 10) / 10 : 0]);
     for (const b of this.ebul) if (near(b.x, b.y)) s.b.push([b.id, r1(b.x), r1(b.y), b.col || 0]);
-    for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.kind === 'aoe' ? 0 : 1]);
+    for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.kind === 'aoe' ? 0 : h.slow > 0 ? 2 : 1]);
     for (const g of this.picks) if (near(g.x, g.y)) s.g.push([g.id, g.tier, r1(g.x), r1(g.y)]);
     s.me = { xp: Math.floor(me.xp), need: lvlNeed(me.level), level: me.level, coins: Math.floor(me.coins), kills: me.kills, spd: r1(me.spd), pend: me.pending.length, rr: me.rr, bn: me.bn, ch: me.pending[0] || null,
       w: me.weapons.map((w) => [WEAPON_IDX[w.id], w.lvl]), ps: me.passives, dead: me.dead, boss: ((b) => (b ? Math.max(1, Math.round(b.hp / b.maxHp * 100)) : 0))(this.enemies.find((e) => e.boss && !e.dead)) };

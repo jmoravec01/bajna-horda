@@ -44,6 +44,9 @@ export const SCORES = {
   // Šumavské hřebeny / Šumava Peaks (single): cold wind, sparse high notes
   s9: { bpm: 96, u: 4, w: { lead: 'sine', bass: 'triangle' }, bass: 2, chords: 'Em C G D Em C D Em',
     lead: 'e5:4 g5:4 b5:4 e6:4  c5:4 e5:4 g5:4 c6:4  g4:4 b4:4 d5:4 g5:4  d5:4 f#5:4 a5:4 d6:4  e5:4 b4:4 g4:4 b4:4  c5:4 g4:4 e4:4 g4:4  d5:4 a4:4 f#4:4 a4:4  e4:8 -:8' },
+  // Rašeliniště / Rasel Peat Bog (single): slow minor drone, a will-o'-the-wisp melody
+  s10: { bpm: 84, u: 4, w: { lead: 'triangle', bass: 'sine' }, bass: 2, chords: 'Am G F E Am G F E',
+    lead: 'a4:4 c5:4 e5:4 a4:4  g4:4 b4:4 d5:4 g4:4  f4:4 a4:4 c5:4 f5:4  e4:4 g#4:4 b4:4 e5:4  a4:4 c5:4 e5:4 c5:4  g4:4 b4:4 d5:4 b4:4  f4:4 a4:4 c5:4 a4:4  e4:8 -:8' },
   // Důl / Mine (team): Grieg, In the Hall of the Mountain King (variation)
   m4: { bpm: 110, u: 2, bar: 12, harm: -12, chorus: 6, w: { lead: 'sawtooth', harm: 'square', bass: 'triangle', arp: 'sawtooth', pad: 'triangle' }, bass: 8, pad: true, arp: { p: [0, 1, 2, 1], e: 2 },
     drums: 'k.hh.s.h.khk', chords: 'Em D Em D Em D Em D',

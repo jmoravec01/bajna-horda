@@ -147,6 +147,11 @@ export const DUNGEONS = {
     dun({ id: 's9', mode: 'single', cs: 'Šumavské hřebeny', en: 'Šumava Peaks', diff: 4.6, xp: 4.8, hit: 2.0, bg: ['#4a5a6a', '#3e4e5e', '#5a6a7a', '#2e3c4a'], deco: 'peaks',
       roster: [['wolf', ['#dce8f4', '#7a8a9a', '#8ef'], 0, 5], ['bat', ['#8a9ab0', '#3a4a60', '#8ef'], 30, 4], ['ghost', ['#e8f4ff', '#8aa4c0', '#fff'], 70, 3], ['boar', ['#7a7a8a', '#2a2a3a', '#fff'], 140, 2.5], ['ogre', ['#aab8c8', '#4a5a6a', '#8ef'], 230, 2]],
       elite: ['ogre', ['#7ab0e0', '#1a3a6a', '#fff']], boss: { arch: 'ogre', pal: ['#eaf6ff', '#4a6a9a', '#8ef'], names: ['Větroslav', 'Mrazimír', 'Šumislav'], designs: ['kamzicek', 'rys2', 'orlice'], hp: 8000, scale: 3.3, moves: [[['fan', { n: 12, cd: 3, speed: 70, col: 2 }], ['blink', { dist: 100, cd: 6, col: 2 }]], [['charge', { dist: 170, cd: 5, col: 4 }], ['trail', { dur: 4, r: 13, col: 2 }]], [['vortex', { pull: 40, col: 4 }], ['rain', { n: 12, cd: 5, col: 2 }], ['leap', { r: 30, col: 4 }]]] } }),
+
+    // s10 (Nov 2026 plan): peat pools slow the players inside them (mech 'peat'); fog is the client's vignette
+    dun({ id: 's10', mode: 'single', cs: 'Rašeliniště', en: 'Rasel Peat Bog', diff: 4.8, xp: 5.0, hit: 2.05, spawn: 1.25, mech: 'peat', bg: ['#3b3a22', '#33321d', '#4a4a2e', '#22210f'], deco: 'peat',
+      roster: [['slime', ['#5a7a3a', '#2a3a10', '#ff0'], 0, 4], ['ghost', ['#9af0c0', '#2e7a5a', '#fff'], 30, 4], ['spider', ['#4a4a2a', '#1a1a0a', '#ee3'], 60, 3], ['boar', ['#5a4030', '#25180e', '#fff'], 120, 3], ['ogre', ['#5a5a3a', '#22220f', '#ee5'], 220, 1.5]],
+      elite: ['ogre', ['#4a6a3a', '#1a2a10', '#ff0']], boss: { arch: 'ogre', pal: ['#8a9a50', '#3a4a1a', '#f33'], names: ['Blažej', 'Ondřej', 'Matouš'], designs: ['volavka', 'los', 'bobr'], hp: 8600, scale: 3.4, moves: [[['fan', { n: 8, cd: 4, col: 0 }], ['blink', { dist: 60, col: 2 }]], [['charge', { dist: 130, cd: 6, col: 1 }], ['trail', { dur: 4, r: 10, col: 3 }]], [['mines', { n: 6, r: 11, col: 3 }], ['vortex', { pull: 30, col: 2 }]]] } }),
   ],
   multi: [
     dun({ id: 'm1', mode: 'multi', cs: 'Jeskyně', en: 'Cave', diff: 1.25, xp: 1.2, hit: 1.6, bg: ['#453c34', '#3a322c', '#51473d', '#2c2722'], deco: 'rocks',
@@ -255,6 +260,7 @@ const LEGENDS = [
   ['s7', 'mace',   2.70, 0.13, 13000, 'Perunova bulava', "Perun's Mace"],
   ['s8', 'pick',   2.80, 0.13, 14000, 'Čekan Mrtvého krále', "Dead King's Pick"],
   ['s9', 'glaive', 2.95, 0.14, 15500, 'Glejt Větrníka', "Windlord's Glaive"],
+  ['s10', 'gusle', 2.70, 0.12, 12500, 'Gusle bludiček', "Will-o'-the-Wisp Gusle"],
 ];
 for (const [dun, type, dmg, perkVal, price, cs, en] of LEGENDS) ARMS.push({ id: type + '5', type, tier: 5, legend: dun, cs, en, dmg, perk: ARM_TYPES[type].perk, perkVal, need: 1, price });
 export const ARM = Object.fromEntries(ARMS.map((w) => [w.id, w]));

@@ -107,10 +107,10 @@ struct MvState { id: String, m: MoveParams, left: f64, acc: f64, ang: f64, t: f6
 
 /// aoe: fuse counts down, then one hit and it is gone. zone: lives, hurts every tick. Neither hurts enemies.
 #[derive(Clone)]
-struct Hazard { id: i64, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, life: f64, tick: f64, tc: f64, ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64 }
+struct Hazard { id: i64, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, life: f64, tick: f64, tc: f64, ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, slow: f64 }
 
 #[derive(Default, Clone, Copy)]
-struct HazardExtra { ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, life: f64, every: f64 }
+struct HazardExtra { ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, life: f64, every: f64, slow: f64 }
 
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
 enum OK { #[default] P, B, H, X, Z, T, O }
@@ -417,6 +417,10 @@ impl Sim {
             let swim = self.players[pi].cl.swim;
             if wet && swim != 0.0 { sp *= swim; }
             {
+                let (px0, py0) = (self.players[pi].x, self.players[pi].y);
+                for h in &self.hazards { if h.slow > 0.0 && dist2(px0, py0, h.x, h.y) < h.r * h.r { sp *= 1.0 - h.slow; } }   // inside a peat pool: slower, no damage
+            }
+            {
                 let p = &mut self.players[pi];
                 p.x += p.dx * sp * dt; p.y += p.dy * sp * dt;
                 if p.dx != 0.0 { p.face = if p.dx > 0.0 { 1 } else { -1 }; }
@@ -525,6 +529,13 @@ impl Sim {
         if self.elite_done < 2 && t >= 120.0 + self.elite_done as f64 * 120.0 { self.elite_done += 1; self.spawn(alive, 5); }
         if let Some(st) = self.dun.stages().get(self.boss_n) {
             if t >= st.at { self.spawn(alive, 6 + self.boss_n); self.boss_n += 1; self.emit(Ev::BossWarn(self.boss_n)); }
+        }
+        // s10 Rasel: every 6 s one peat pool near a random player (3 rnd calls), at most 3 alive; a pool slows, it never hurts
+        if self.dun.mech == "peat" && self.tick % 120 == 0 && self.hazards.iter().filter(|h| h.slow > 0.0).count() < 3 {
+            let tpi = alive[(self.rnd.next() * alive.len() as f64).floor() as usize % alive.len()];
+            let x = self.players[tpi].x + (self.rnd.next() * 2.0 - 1.0) * 260.0;
+            let y = self.players[tpi].y + (self.rnd.next() * 2.0 - 1.0) * 260.0;
+            self.hazard(x, y, 22.0, 0.0, 0.0, ZONE, HazardExtra { life: 8.0, every: 1.0, slow: 0.4, ..Default::default() });
         }
         let ramp = tp.min(if self.mods.endless { 1200.0 } else { 480.0 }) / 60.0;
         let rate = (0.7 + 0.9 * ramp) * self.c_mul * self.dun.spawn * self.mods.spawn * if self.enemies.iter().any(|e| e.boss && !e.dead) { 0.0 } else { 1.0 };   // no ordinary monsters while a boss lives: it brings its own helpers
@@ -713,7 +724,7 @@ impl Sim {
     }
     fn hazard(&mut self, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, ex: HazardExtra) {
         let id = self.nid; self.nid += 1;
-        let mut h = Hazard { id, x, y, r, fuse, dmg, kind, life: 0.0, tick: 0.0, tc: 0.0, ring: 0, bx: 0.0, by: 0.0, bdmg: 0.0, bcol: 0 };
+        let mut h = Hazard { id, x, y, r, fuse, dmg, kind, life: 0.0, tick: 0.0, tc: 0.0, ring: 0, bx: 0.0, by: 0.0, bdmg: 0.0, bcol: 0, slow: ex.slow };
         if kind == ZONE { h.life = ex.life; h.tick = ex.every; h.tc = ex.every; }
         if ex.ring > 0 { h.ring = ex.ring; h.bx = ex.bx; h.by = ex.by; h.bdmg = ex.bdmg; h.bcol = ex.bcol; }
         self.hazards.push(h);
@@ -879,7 +890,7 @@ impl Sim {
             }
             let life = h.life - dt;
             let mut tc = h.tc - dt;
-            if tc <= 0.0 { tc += h.tick; hurt(self, hx, hy, hr, hdmg); }
+            if tc <= 0.0 { tc += h.tick; if hdmg > 0.0 { hurt(self, hx, hy, hr, hdmg); } }
             if life > 0.0 { keep.push(Hazard { life, tc, ..h }); }
         }
         self.hazards = keep;
@@ -1309,7 +1320,7 @@ impl Sim {
         }
         let os: Vec<Value> = self.objs.iter().filter(|o| near(o.x, o.y)).map(|o| json!([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang), r1(o.r), if o.kind == OK::Z { js_round(o.life * 10.0) / 10.0 } else { 0.0 }])).collect();
         let bs: Vec<Value> = self.ebul.iter().filter(|b| near(b.x, b.y)).map(|b| json!([b.id, r1(b.x), r1(b.y), b.col])).collect();
-        let hs: Vec<Value> = self.hazards.iter().filter(|h| near(h.x, h.y)).map(|h| json!([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), if h.kind == AOE { 0 } else { 1 }])).collect();
+        let hs: Vec<Value> = self.hazards.iter().filter(|h| near(h.x, h.y)).map(|h| json!([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), if h.kind == AOE { 0 } else if h.slow > 0.0 { 2 } else { 1 }])).collect();
         let gs: Vec<Value> = self.picks.iter().filter(|g| near(g.x, g.y)).map(|g| json!([g.id, g.tier, r1(g.x), r1(g.y)])).collect();
         let mut ps = serde_json::Map::new();
         for &(k, l) in &me.passives { ps.insert(data().passives[k].clone(), json!(l)); }
@@ -1531,7 +1542,7 @@ mod tests {
         for h in &sim.hazards {
             let (dx, dy) = (px - h.x, py - h.y);
             let d2 = dx * dx + dy * dy;
-            let r = h.r + 8.0;
+            let r = if h.slow > 0.0 { 40.0 } else { h.r + 8.0 };   // peat: keep 40 units away
             if h.kind == AOE && h.fuse >= 1.6 { continue; } // only flee aoe when fuse < 1.6s
             if d2 < r * r && d2 > 0.01 { let d = d2.sqrt(); let w = (r - d) / r; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; }
         }
@@ -2029,8 +2040,10 @@ mod tests {
     #[test]
     #[ignore]
     fn balance() {
-        let scen: [(&str, &str, &[u32]); 8] = [("s1 lvl1", "s1", &[1]), ("s2 lvl8", "s2", &[8]), ("s3 lvl18", "s3", &[18]), ("m1 2x lvl5", "m1", &[5, 5]), ("m2 3x lvl12", "m2", &[12, 12, 12]), ("m3 4x lvl25", "m3", &[25, 25, 25, 25]), ("r1 4x lvl40", "r1", &[40, 40, 40, 40]), ("m1 lvl1+lvl20", "m1", &[1, 20])];
+        let scen: [(&str, &str, &[u32]); 9] = [("s1 lvl1", "s1", &[1]), ("s2 lvl8", "s2", &[8]), ("s3 lvl18", "s3", &[18]), ("s10 lvl100", "s10", &[100]), ("m1 2x lvl5", "m1", &[5, 5]), ("m2 3x lvl12", "m2", &[12, 12, 12]), ("m3 4x lvl25", "m3", &[25, 25, 25, 25]), ("r1 4x lvl40", "r1", &[40, 40, 40, 40]), ("m1 lvl1+lvl20", "m1", &[1, 20])];
+        let only = std::env::var("HORDE_ONLY").ok();   // HORDE_ONLY=s10 runs only the rows whose label starts with it
         for (label, dun, lvls) in scen {
+            if only.as_deref().is_some_and(|o| !label.starts_with(o)) { continue; }
             let (mut win, mut n, mut tt) = (0, 0, 0.0);
             let seeds: u32 = std::env::var("HORDE_SEEDS").ok().and_then(|v| v.parse().ok()).unwrap_or(2);   // HORDE_SEEDS=25 -> 25 runs per class
             let seed0: u32 = std::env::var("HORDE_SEED0").ok().and_then(|v| v.parse().ok()).unwrap_or(0);   // HORDE_SEED0=100: seeds 101.. (parallel workers use different ranges)
@@ -2045,8 +2058,22 @@ mod tests {
         let _ = new_char(1, "x", "perun");
     }
 
+    /// Same as test/sim.test.js `s10 peat`: the first two pools (x and y times 100) with no shots fired.
     #[test]
-    fn all_42_bosses_have_pairwise_different_move_sets() {
+    fn peat_pools_match_js() {
+        let mut sim = Sim::new(7, "s10", vec![input("bohatyr", 1)], Mods::default());   // same setup as the JS test (a staff in hand, no shots)
+        sim.players[0].weapons.clear();
+        let mut at: Vec<Vec<(i64, i64)>> = vec![];
+        for i in 1..=240 {
+            sim.set_input(1, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp; sim.step();
+            if i == 120 || i == 240 { at.push(sim.hazards.iter().filter(|h| h.slow > 0.0).map(|h| ((h.x * 100.0).round() as i64, (h.y * 100.0).round() as i64)).collect()); }
+        }
+        assert_eq!(at[0], vec![(6324, 9365)]);
+        assert_eq!(at[1][1], (23946, 17574));
+    }
+
+    #[test]
+    fn all_bosses_have_pairwise_different_move_sets() {
         use std::collections::HashSet;
         let mut seen = HashSet::new();
         let mut count = 0;
@@ -2057,6 +2084,6 @@ mod tests {
                 assert!(seen.insert(key), "duplicate move set in dungeon {}", d.id);
             }
         }
-        assert_eq!(count, 42, "should have 42 boss stages");
+        assert_eq!(count, 45, "should have 45 boss stages");
     }
 }

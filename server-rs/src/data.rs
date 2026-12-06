@@ -152,6 +152,8 @@ pub struct Dungeon {
     pub hit: f64,
     pub raid: bool,
     pub stages: String,
+    #[serde(default)]
+    pub mech: String,   // the signature mechanic of the dungeon: "" = none
     pub roster: Vec<RosterEntry>,
     pub elite: String,
     pub boss: BossDef,

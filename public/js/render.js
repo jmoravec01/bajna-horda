@@ -299,6 +299,9 @@ export function render(ctx, W, H, sc, now, lastDir) {
       ring(ctx, px, py, r + 1, '#ffffff', alpha);               // 2px outline: white outside, red inside
       ring(ctx, px, py, r, '#ff3030', alpha);
       if (seen > fuse) disc(ctx, px, py, Math.round(r * (1 - fuse / seen)), '#ff3030', 0.45);   // the telegraph
+    } else if (h[5] === 2) { // peat pool (s10): dark green, slows the players inside
+      disc(ctx, px, py, r, '#2a3a14', 0.55);
+      ring(ctx, px, py, r, '#6a8a3a', 0.8);
     } else { // zone
       disc(ctx, px, py, r, '#8a4a8a', 0.25);
       ring(ctx, px, py, r, '#e0b0ff', 0.7);
@@ -328,8 +331,26 @@ export function render(ctx, W, H, sc, now, lastDir) {
     }
   }
   const hx = sx(lerp(pme[1], me[1], a)), hy = sy(lerp(pme[2], me[2], a));
+  // s10 peat: standing in a pool fogs the screen, clear within 120 px of the hero
+  if ((c.hz || []).some((h) => h[5] === 2 && (me[1] - h[1]) ** 2 + (me[2] - h[2]) ** 2 < h[3] * h[3])) { const fg = fogLayer(W, H); ctx.drawImage(fg, Math.round(hx - fg.width / 2), Math.round(hy - fg.height / 2)); }
   const lt = lightLayer(d, gp, W, H); ctx.drawImage(lt, Math.round(hx - lt.width / 2), Math.round(hy - lt.height / 2));      // vignette + hero light: one drawImage
   return [cx, cy];
+}
+
+// peat fog: a clear disc of 120 px around the hero, thick murk beyond it
+const fogCache = new Map();
+function fogLayer(W, H) {
+  const key = `${W}x${H}`; let cv = fogCache.get(key);
+  if (cv) return cv;
+  const S = Math.ceil(Math.hypot(W, H)) * 2, h = S / 2;
+  cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const x = cv.getContext('2d');
+  if (x.createRadialGradient) {      // the unit-test canvas stub has no gradients
+    const gr = x.createRadialGradient(h, h, 120, h, h, h);
+    gr.addColorStop(0, 'rgba(30,36,20,0)'); gr.addColorStop(1, 'rgba(30,36,20,0.8)');
+    x.fillStyle = gr; x.fillRect(0, 0, S, S);
+  }
+  fogCache.set(key, cv); return cv;
 }
 
 // A soft darkness, tinted with the dungeon's own ground colour, with a clear pool of light around the hero.

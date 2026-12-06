@@ -531,6 +531,7 @@
    "spawn": 1.25,
    "hit": 1.5,
    "raid": false,
+   "mech": "",
    "stages": "single",
    "roster": [
     {
@@ -609,6 +610,7 @@
    "spawn": 1.25,
    "hit": 1.5,
    "raid": false,
+   "mech": "",
    "stages": "single",
    "roster": [
     {
@@ -691,6 +693,7 @@
    "spawn": 1.25,
    "hit": 1.5,
    "raid": false,
+   "mech": "",
    "stages": "single",
    "roster": [
     {
@@ -779,6 +782,7 @@
    "spawn": 1.25,
    "hit": 1.5,
    "raid": false,
+   "mech": "",
    "stages": "single",
    "roster": [
     {
@@ -863,6 +867,7 @@
    "spawn": 1.25,
    "hit": 1.98,
    "raid": false,
+   "mech": "",
    "stages": "single",
    "roster": [
     {
@@ -959,6 +964,7 @@
    "spawn": 1.25,
    "hit": 1.75,
    "raid": false,
+   "mech": "",
    "stages": "single",
    "roster": [
     {
@@ -1067,6 +1073,7 @@
    "spawn": 1.25,
    "hit": 1.9,
    "raid": false,
+   "mech": "",
    "stages": "single",
    "roster": [
     {
@@ -1176,6 +1183,7 @@
    "spawn": 1.25,
    "hit": 1.95,
    "raid": false,
+   "mech": "",
    "stages": "single",
    "roster": [
     {
@@ -1299,6 +1307,7 @@
    "spawn": 1.25,
    "hit": 2,
    "raid": false,
+   "mech": "",
    "stages": "single",
    "roster": [
     {
@@ -1398,6 +1407,107 @@
    }
   },
   {
+   "id": "s10",
+   "mode": "single",
+   "diff": 4.8,
+   "xp": 5,
+   "secs": 300,
+   "shrines": 0,
+   "pace": 1.1,
+   "spawn": 1.25,
+   "hit": 2.05,
+   "raid": false,
+   "mech": "peat",
+   "stages": "single",
+   "roster": [
+    {
+     "arch": "slime",
+     "at": 0,
+     "weight": 4
+    },
+    {
+     "arch": "ghost",
+     "at": 30,
+     "weight": 4
+    },
+    {
+     "arch": "spider",
+     "at": 60,
+     "weight": 3
+    },
+    {
+     "arch": "boar",
+     "at": 120,
+     "weight": 3
+    },
+    {
+     "arch": "ogre",
+     "at": 220,
+     "weight": 1.5
+    }
+   ],
+   "elite": "ogre",
+   "boss": {
+    "arch": "ogre",
+    "hp": 8600,
+    "scale": 3.4,
+    "moves": [
+     [
+      [
+       "fan",
+       {
+        "n": 8,
+        "cd": 4,
+        "col": 0
+       }
+      ],
+      [
+       "blink",
+       {
+        "dist": 60,
+        "col": 2
+       }
+      ]
+     ],
+     [
+      [
+       "charge",
+       {
+        "dist": 130,
+        "cd": 6,
+        "col": 1
+       }
+      ],
+      [
+       "trail",
+       {
+        "dur": 4,
+        "r": 10,
+        "col": 3
+       }
+      ]
+     ],
+     [
+      [
+       "mines",
+       {
+        "n": 6,
+        "r": 11,
+        "col": 3
+       }
+      ],
+      [
+       "vortex",
+       {
+        "pull": 30,
+        "col": 2
+       }
+      ]
+     ]
+    ]
+   }
+  },
+  {
    "id": "m1",
    "mode": "multi",
    "diff": 1.25,
@@ -1408,6 +1518,7 @@
    "spawn": 1.2,
    "hit": 1.6,
    "raid": false,
+   "mech": "",
    "stages": "team",
    "roster": [
     {
@@ -1490,6 +1601,7 @@
    "spawn": 1.2,
    "hit": 1.5,
    "raid": false,
+   "mech": "",
    "stages": "team",
    "roster": [
     {
@@ -1571,6 +1683,7 @@
    "spawn": 1.4,
    "hit": 2.1,
    "raid": false,
+   "mech": "",
    "stages": "team",
    "roster": [
     {
@@ -1669,6 +1782,7 @@
    "spawn": 1.5,
    "hit": 2.5,
    "raid": false,
+   "mech": "",
    "stages": "team",
    "roster": [
     {
@@ -1766,6 +1880,7 @@
    "spawn": 1.55,
    "hit": 2.5,
    "raid": true,
+   "mech": "",
    "stages": "team",
    "roster": [
     {
@@ -2037,7 +2152,8 @@
   "s6": "whip5",
   "s7": "mace5",
   "s8": "pick5",
-  "s9": "glaive5"
+  "s9": "glaive5",
+  "s10": "gusle5"
  },
  "slots": [
   "armor",
@@ -2999,6 +3115,16 @@
    "need": 1,
    "price": 15500,
    "legend": "s9"
+  },
+  {
+   "id": "gusle5",
+   "tier": 5,
+   "dmg": 2.7,
+   "perk": "cd",
+   "perk_val": 0.12,
+   "need": 1,
+   "price": 12500,
+   "legend": "s10"
   }
  ]
 }

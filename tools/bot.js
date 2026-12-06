@@ -21,7 +21,7 @@ export function botStep(sim, p) {
   }
   for (const b of sim.ebul) { const dx = p.x - b.x, dy = p.y - b.y, d2 = dx * dx + dy * dy; if (d2 < 900 && d2 > 0.01) { const d = Math.sqrt(d2), w = (30 - d) / 30; fx += dx / d * w * w * 2; fy += dy / d * w * w * 2; } }
   for (const h of sim.hazards) {
-    const dx = p.x - h.x, dy = p.y - h.y, d2 = dx * dx + dy * dy, R = h.r + 8;
+    const dx = p.x - h.x, dy = p.y - h.y, d2 = dx * dx + dy * dy, R = h.slow > 0 ? 40 : h.r + 8;   // peat: keep 40 units away
     if (h.kind === 'aoe' && h.fuse >= 1.6) continue; // only flee aoe when fuse < 1.6s
     if (d2 < R * R && d2 > 0.01) { const d = Math.sqrt(d2), w = (R - d) / R; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; }
   }

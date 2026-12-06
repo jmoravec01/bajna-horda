@@ -225,7 +225,7 @@ test('meta: rewards, levels, unlocks, equipment, character limits', () => {
 });
 
 test('armory: 76 shop weapons + 14 legendary, unique ids, buy / equip / upgrade to +9, stronger weapon = stronger hero', () => {
-  assert.equal(ARMS.length, 90); assert.equal(new Set(ARMS.map((w) => w.id)).size, 90); assert.equal(ARMS.filter((w) => !w.legend).length, 76);
+  assert.equal(ARMS.length, 91); assert.equal(new Set(ARMS.map((w) => w.id)).size, 91); assert.equal(ARMS.filter((w) => !w.legend).length, 76);
   assert.ok(CLASSES.every((k) => ARM[starterOf(k.id)]?.tier === 1));                  // every class has a tier-1 starter
   assert.equal(new Set(CLASSES.map((k) => starterOf(k.id))).size, CLASSES.length - 2);   // Strzyga and Licho share dagger with Zbojník
   assert.equal(starterOf('krakonos'), 'hammer1');                                     // the tank is not given a wooden staff
@@ -352,13 +352,13 @@ test('team dungeons: 10-minute runs with three shielded bosses, the raid is a mu
 
 test('every boss has its own Czech first name, three per dungeon', () => {
   const all = Object.values(DUNGEON).flatMap((d) => { assert.equal(d.boss.names.length, d.stages.length); return d.boss.names; });
-  assert.equal(new Set(all).size, 42); assert.ok(all.every((n) => /^\p{Lu}\p{L}+$/u.test(n)));
+  assert.equal(new Set(all).size, 45); assert.ok(all.every((n) => /^\p{Lu}\p{L}+$/u.test(n)));
 });
 
 test('every boss has its own animal design', async () => {
   const { BOSS_DESIGNS } = { BOSS_DESIGNS: [...(await import('node:fs')).readFileSync(new URL('../public/js/bosses.js', import.meta.url), 'utf8').matchAll(/^  (\w+): \[\[/gm)].map((m) => m[1]) };
   const all = Object.values(DUNGEON).flatMap((d) => d.boss.designs);
-  assert.equal(all.length, 42); assert.equal(new Set(all).size, 42);
+  assert.equal(all.length, 45); assert.equal(new Set(all).size, 45);
   // Original 21 designs have sprite implementations; the 9 new ones (A2) are string IDs only, art in A4
   const newDesigns = ['jelen', 'rosomak', 'zubr', 'orel', 'pes', 'bazilisek', 'jezevec', 'krysa', 'krtek'];
   for (const id of all) {
@@ -580,7 +580,7 @@ test('all 42 bosses have pairwise different move sets (ids + params)', () => {
       allMoves.push({ dungeon: d.id, stage: d.boss.moves.indexOf(stage), key });
     }
   }
-  assert.equal(allMoves.length, 42, 'should have 42 boss stages');
+  assert.equal(allMoves.length, 45, 'should have 45 boss stages');
   const seen = new Set();
   for (const m of allMoves) {
     assert.ok(!seen.has(m.key), `duplicate move set: ${m.dungeon} stage ${m.stage} -> ${m.key}`);
@@ -663,4 +663,42 @@ test('endless: the last boss does not end the run, no hard end, dying afterwards
   sim.tick = 20 * 700; sim.players[0].inv = 1e9; sim.step(); assert.equal(sim.over, null);
   sim.players[0].dead = true; sim.step();
   assert.equal(sim.over.cleared, true);
+});
+
+// s10 Rasel: a peat pool every 6 s near a random player (3 rnd calls each), at most 3 alive; a pool slows, it never hurts.
+// The Rust test `peat_pools_match_js` holds the same centres (x and y times 100, rounded).
+test('s10 peat: a pool every 6 s, at most three, slows the players inside by 40 % and never hurts', () => {
+  // the same character as the Rust test (a staff, no shots fired): the same enemies and rnd calls in both sims
+  const sim = new Sim({ seed: 7, dungeonId: 's10', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
+  sim.players[0].weapons = [];
+  const at = {};
+  let most = 0;
+  for (let i = 1; i <= 20 * 60; i++) {
+    sim.setInput(1, 0, 0); sim.players[0].hp = sim.players[0].maxHp; sim.step();
+    const pools = sim.hazards.filter((h) => h.slow > 0);
+    most = Math.max(most, pools.length);
+    if (i === 120 || i === 240) at[i] = pools.map((h) => [Math.round(h.x * 100), Math.round(h.y * 100)]);
+    for (const h of pools) assert.ok(h.kind === 'zone' && h.dmg === 0 && h.slow === 0.4 && h.r === 22, 'a pool is a zone with dmg 0');
+  }
+  assert.equal(most, 2, 'at most two pools alive: life 8 s, one every 6 s (the cap of three never binds)');
+  assert.equal(at[120].length, 1);
+  assert.deepEqual(at[120][0], [6324, 9365], 'the first pool (6 s) sits at the same spot in the Rust sim');
+  assert.deepEqual(at[240][1], [23946, 17574], "the second pool (12 s) too");
+  // the slow: the same walk covers 60 % of the distance inside a pool
+  const walk = (withPool) => {
+    const s = new Sim({ seed: 3, dungeonId: 's10', players: [ch('bohatyr')] });
+    s.dun = { ...s.dun, spawn: 0 };
+    const p = s.players[0]; p.x = 0; p.y = 0;
+    if (withPool) s.hazard(0, 0, 50, 0, 0, 'zone', { life: 100, every: 1, slow: 0.4 });
+    const x0 = p.x;
+    for (let i = 0; i < 20; i++) { s.setInput(1, 1, 0); s.step(); }
+    return p.x - x0;
+  };
+  assert.ok(Math.abs(walk(true) / walk(false) - 0.6) < 0.02, 'inside a pool: speed × 0.6');
+  // no damage: standing in a pool for 20 s costs no hp and no invulnerability
+  const s = new Sim({ seed: 3, dungeonId: 's10', players: [ch('bohatyr')] });
+  s.dun = { ...s.dun, spawn: 0 };
+  s.hazard(s.players[0].x, s.players[0].y, 50, 0, 0, 'zone', { life: 30, every: 0.5, slow: 0.4 });
+  for (let i = 0; i < 20 * 20; i++) { s.setInput(1, 0, 0); s.step(); assert.equal(s.players[0].inv, 0); }
+  assert.equal(s.players[0].hp, s.players[0].maxHp, 'no damage from peat');
 });
