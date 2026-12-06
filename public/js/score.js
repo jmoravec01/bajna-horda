@@ -47,6 +47,9 @@ export const SCORES = {
   // Rašeliniště / Rasel Peat Bog (single): slow minor drone, a will-o'-the-wisp melody
   s10: { bpm: 84, u: 4, w: { lead: 'triangle', bass: 'sine' }, bass: 2, chords: 'Am G F E Am G F E',
     lead: 'a4:4 c5:4 e5:4 a4:4  g4:4 b4:4 d5:4 g4:4  f4:4 a4:4 c5:4 f5:4  e4:4 g#4:4 b4:4 e5:4  a4:4 c5:4 e5:4 c5:4  g4:4 b4:4 d5:4 b4:4  f4:4 a4:4 c5:4 a4:4  e4:8 -:8' },
+  // Kostnice Sedlec / Sedlec Ossuary (single): a dance of the dead, minor and rattling
+  s11: { bpm: 100, u: 4, w: { lead: 'square', bass: 'triangle' }, bass: 2, chords: 'Dm Bb F C Dm Bb C Dm',
+    lead: 'd4:4 f4:2 a4:2 d5:4 c5:4  bb4:4 d5:2 f5:2 bb5:4 a4:4  f4:4 a4:2 c5:2 f5:4 e5:4  c4:4 e4:2 g4:2 c5:4 g4:4  d4:4 f4:2 a4:2 d5:4 c5:4  bb4:4 d5:2 f5:2 bb5:4 a4:4  c4:4 e4:2 g4:2 c5:4 b4:4  d4:8 -:8' },
   // Důl / Mine (team): Grieg, In the Hall of the Mountain King (variation)
   m4: { bpm: 110, u: 2, bar: 12, harm: -12, chorus: 6, w: { lead: 'sawtooth', harm: 'square', bass: 'triangle', arp: 'sawtooth', pad: 'triangle' }, bass: 8, pad: true, arp: { p: [0, 1, 2, 1], e: 2 },
     drums: 'k.hh.s.h.khk', chords: 'Em D Em D Em D Em D',

@@ -225,7 +225,7 @@ test('meta: rewards, levels, unlocks, equipment, character limits', () => {
 });
 
 test('armory: 76 shop weapons + 14 legendary, unique ids, buy / equip / upgrade to +9, stronger weapon = stronger hero', () => {
-  assert.equal(ARMS.length, 91); assert.equal(new Set(ARMS.map((w) => w.id)).size, 91); assert.equal(ARMS.filter((w) => !w.legend).length, 76);
+  assert.equal(ARMS.length, 92); assert.equal(new Set(ARMS.map((w) => w.id)).size, 92); assert.equal(ARMS.filter((w) => !w.legend).length, 76);
   assert.ok(CLASSES.every((k) => ARM[starterOf(k.id)]?.tier === 1));                  // every class has a tier-1 starter
   assert.equal(new Set(CLASSES.map((k) => starterOf(k.id))).size, CLASSES.length - 2);   // Strzyga and Licho share dagger with Zbojník
   assert.equal(starterOf('krakonos'), 'hammer1');                                     // the tank is not given a wooden staff
@@ -352,13 +352,13 @@ test('team dungeons: 10-minute runs with three shielded bosses, the raid is a mu
 
 test('every boss has its own Czech first name, three per dungeon', () => {
   const all = Object.values(DUNGEON).flatMap((d) => { assert.equal(d.boss.names.length, d.stages.length); return d.boss.names; });
-  assert.equal(new Set(all).size, 45); assert.ok(all.every((n) => /^\p{Lu}\p{L}+$/u.test(n)));
+  assert.equal(new Set(all).size, 48); assert.ok(all.every((n) => /^\p{Lu}\p{L}+$/u.test(n)));
 });
 
 test('every boss has its own animal design', async () => {
   const { BOSS_DESIGNS } = { BOSS_DESIGNS: [...(await import('node:fs')).readFileSync(new URL('../public/js/bosses.js', import.meta.url), 'utf8').matchAll(/^  (\w+): \[\[/gm)].map((m) => m[1]) };
   const all = Object.values(DUNGEON).flatMap((d) => d.boss.designs);
-  assert.equal(all.length, 45); assert.equal(new Set(all).size, 45);
+  assert.equal(all.length, 48); assert.equal(new Set(all).size, 48);
   // Original 21 designs have sprite implementations; the 9 new ones (A2) are string IDs only, art in A4
   const newDesigns = ['jelen', 'rosomak', 'zubr', 'orel', 'pes', 'bazilisek', 'jezevec', 'krysa', 'krtek'];
   for (const id of all) {
@@ -580,7 +580,7 @@ test('all 42 bosses have pairwise different move sets (ids + params)', () => {
       allMoves.push({ dungeon: d.id, stage: d.boss.moves.indexOf(stage), key });
     }
   }
-  assert.equal(allMoves.length, 45, 'should have 45 boss stages');
+  assert.equal(allMoves.length, 48, 'should have 48 boss stages');
   const seen = new Set();
   for (const m of allMoves) {
     assert.ok(!seen.has(m.key), `duplicate move set: ${m.dungeon} stage ${m.stage} -> ${m.key}`);
@@ -701,4 +701,31 @@ test('s10 peat: a pool every 6 s, at most three, slows the players inside by 40 
   s.hazard(s.players[0].x, s.players[0].y, 50, 0, 0, 'zone', { life: 30, every: 0.5, slow: 0.4 });
   for (let i = 0; i < 20 * 20; i++) { s.setInput(1, 0, 0); s.step(); assert.equal(s.players[0].inv, 0); }
   assert.equal(s.players[0].hp, s.players[0].maxHp, 'no damage from peat');
+});
+
+// s11 Sedlec: a non-boss death may leave a bone pile (1 rnd per death, 15 %, at most six); a pile raises a skel with half
+// hp after 5 s, and a player within 20 clears it for 2 xp. The same run in server-rs/src/sim.rs (`piles_match_js`).
+test('s11 piles: a death may leave a pile, a pile raises a half-hp skel after 5 s, a player clears it', () => {
+  const sim = new Sim({ seed: 3, dungeonId: 's11', players: [ch('bohatyr')] });
+  sim.dun = { ...sim.dun, spawn: 0 };
+  sim.players[0].weapons = [];
+  const p = sim.players[0]; p.x = 0; p.y = 0;
+  sim.piles.push({ x: 150, y: 0, t: 5 });
+  for (let i = 0; i < 20 * 5 + 2 && sim.piles.length; i++) { sim.setInput(1, 0, 0); p.hp = p.maxHp; sim.step(); }
+  assert.equal(sim.piles.length, 0, 'the pile is gone after 5 s');
+  const m = sim.enemies.at(-1);
+  assert.equal(m.type, 0, 'a skel rose');
+  assert.ok(Math.abs(m.maxHp - sim.spawn([p], 0, false).maxHp / 2) / m.maxHp < 0.02, 'with half the hp of a fresh skel');
+  // a player standing on the pile clears it: no skel, +2 xp
+  const before = sim.enemies.filter((e) => e.type === 0).length, xp0 = p.xp;
+  sim.piles.push({ x: 0, y: 0, t: 5 });
+  sim.setInput(1, 0, 0); p.hp = p.maxHp; sim.step();
+  assert.equal(sim.piles.length, 0);
+  assert.ok(p.xp > xp0, 'the clearing player gets xp');
+  assert.equal(sim.enemies.filter((e) => e.type === 0 && !e.dead).length, before + 0, 'no skel from a cleared pile');
+  // a run with a staff: the same ids and kills in both sims (pinned, see the Rust test). 25 s: longer runs with weapons drift
+  // by ulps between V8 and libm (atan2 / sin / cos), which is not a rule difference
+  const run = new Sim({ seed: 7, dungeonId: 's11', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
+  for (let i = 1; i <= 20 * 25; i++) { run.setInput(1, 0, 0); run.players[0].hp = run.players[0].maxHp; run.step(); }
+  assert.equal(run.nid, 38); assert.equal(run.players[0].kills, 11);
 });

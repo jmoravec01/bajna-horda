@@ -124,6 +124,8 @@ struct Obj {
 
 struct EBul { id: i64, x: f64, y: f64, vx: f64, vy: f64, dmg: f64, life: f64, col: i64 }
 struct Pick { id: i64, tier: u8, x: f64, y: f64, v: f64, mag: bool }
+/// s11 bone pile: a player within 20 clears it, after `t` seconds it raises a skel with half hp
+struct Pile { x: f64, y: f64, t: f64 }
 
 #[derive(Clone)]
 pub enum Ev {
@@ -162,6 +164,7 @@ pub struct Sim {
     shrines: Vec<Shrine>,
     siege_t: f64,
     mods: Mods,
+    piles: Vec<Pile>,
 }
 
 struct Shrine { x: f64, y: f64, prog: f64, held: bool }
@@ -181,7 +184,7 @@ impl Sim {
         let dun = dungeon(dungeon_id).expect("dungeon");
         let mut sim = Sim {
             rnd: Rng::new(seed), dun, tick: 0, nid: 1, players: vec![], enemies: vec![], objs: vec![], ebul: vec![], hazards: vec![], picks: vec![], ev: vec![], over: None,
-            spawn_acc: 0.0, elite_done: 0, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, mods: mods.fixed(),
+            spawn_acc: 0.0, elite_done: 0, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, mods: mods.fixed(), piles: vec![],
         };
         for (i, c) in players.into_iter().enumerate() { let p = sim.make_player(i as u32 + 1, c); sim.players.push(p); }
         let k = dun.shrines;                                   // team dungeons: shrines on a ring; no RNG is used when there are none
@@ -225,7 +228,7 @@ impl Sim {
         if id == 0 || id as usize > self.players.len() || !dx.is_finite() || !dy.is_finite() { return; }
         let p = &mut self.players[id as usize - 1];
         let (mut dx, mut dy) = (dx, dy);
-        let l = dx.hypot(dy);
+        let l = ((dx) * (dx) + (dy) * (dy)).sqrt();
         if l > 1.0 { dx /= l; dy /= l; }
         p.dx = dx; p.dy = dy;
     }
@@ -322,7 +325,7 @@ impl Sim {
         let e = &mut self.enemies[ei];
         if e.boss || amt == 0.0 { return; }
         let (dx, dy) = (e.x - fx, e.y - fy);
-        let l = dx.hypot(dy);
+        let l = ((dx) * (dx) + (dy) * (dy)).sqrt();
         let l = if l == 0.0 { 1.0 } else { l };
         let k = if e.big { 0.4 } else { 1.0 };
         e.kx += dx / l * amt * k * 6.0; e.ky += dy / l * amt * k * 6.0;
@@ -345,6 +348,7 @@ impl Sim {
         let oi = owner.unwrap_or(0);
         let xp = exp * (1.0 + 0.15 * (self.now() * self.dun.pace / 120.0).min(4.0));
         self.drop(x, y, if xp < 3.0 { 0 } else if xp < 8.0 { 1 } else { 2 }, xp);
+        if self.dun.mech == "piles" { let rp = self.rnd.next(); if rp < 0.15 && self.piles.len() < 6 { self.piles.push(Pile { x, y, t: 5.0 }); } }   // s11 Sedlec: a bone pile may rise where it fell
         if elite { self.drop(x + 4.0, y, 6, 0.0); return; }
         let r = self.rnd.next();
         let luck = or1(self.players[oi].cl.heart_luck);
@@ -467,6 +471,7 @@ impl Sim {
         self.update_shrines(&alive);
         self.grid_build();
         self.update_enemies(t, &alive);
+        self.update_piles(&alive);
         self.update_hazards(t, &alive);
         for pi in 0..self.players.len() { if !self.players[pi].dead { self.fire(pi, t); } }
         self.update_objs(t);
@@ -869,6 +874,25 @@ impl Sim {
         }
         if clear { self.enemies[i].mv = None; } else { self.enemies[i].mv = Some(mv); }
     }
+    /// s11 piles: a player within 20 clears a pile (+2 xp); after 5 s it raises a skel with half hp (no rnd of its own)
+    fn update_piles(&mut self, alive: &[usize]) {
+        if self.piles.is_empty() { return; }
+        let dt = data().consts.dt;
+        let mut keep: Vec<Pile> = Vec::with_capacity(self.piles.len());
+        for mut pl in std::mem::take(&mut self.piles) {
+            let taker = alive.iter().copied().find(|&pi| dist2(self.players[pi].x, self.players[pi].y, pl.x, pl.y) < 400.0);
+            if let Some(pi) = taker { self.add_xp(pi, 2.0); continue; }
+            pl.t -= dt;
+            if pl.t <= 0.0 {
+                let _ = self.spawn(alive, 0);
+                let m = self.enemies.len() - 1;
+                self.enemies[m].x = pl.x; self.enemies[m].y = pl.y; self.enemies[m].hp *= 0.5; self.enemies[m].max_hp *= 0.5;
+                continue;
+            }
+            keep.push(pl);
+        }
+        self.piles = keep;
+    }
     fn update_hazards(&mut self, _t: f64, alive: &[usize]) {
         if self.hazards.is_empty() { return; }
         let dt = data().consts.dt;
@@ -1077,7 +1101,7 @@ impl Sim {
                 OK::H => {                                     // homing orb: turns toward the nearest target, never faster than HOMING_TURN
                     o.life -= dt;
                     if let Some(tg) = self.nearest(o.x, o.y, HOMING_RANGE, 1, &[]).first().copied() {
-                        let sp = o.vx.hypot(o.vy);
+                        let sp = ((o.vx) * (o.vx) + (o.vy) * (o.vy)).sqrt();
                         let have = o.vy.atan2(o.vx);
                         let want = (self.enemies[tg].y - o.y).atan2(self.enemies[tg].x - o.x);
                         let turn = (want - have).sin().atan2((want - have).cos()).clamp(-HOMING_TURN * dt, HOMING_TURN * dt);
@@ -1098,8 +1122,8 @@ impl Sim {
                     o.life -= dt;
                     if o.life < o.max / 2.0 {
                         let (dx, dy) = (self.players[o.owner].x - o.x, self.players[o.owner].y - o.y);
-                        let l = { let l = dx.hypot(dy); if l == 0.0 { 1.0 } else { l } };
-                        let sp = o.vx.hypot(o.vy);
+                        let l = { let l = ((dx) * (dx) + (dy) * (dy)).sqrt(); if l == 0.0 { 1.0 } else { l } };
+                        let sp = ((o.vx) * (o.vx) + (o.vy) * (o.vy)).sqrt();
                         o.vx = dx / l * sp * 1.1; o.vy = dy / l * sp * 1.1;
                         if l < 6.0 { live = false; }
                     }
@@ -1140,7 +1164,7 @@ impl Sim {
                 OK::T => {
                     o.life -= dt;
                     let (hx, hy) = (self.players[o.owner].x - o.x, self.players[o.owner].y - o.y);
-                    let hd = hx.hypot(hy);
+                    let hd = ((hx) * (hx) + (hy) * (hy)).sqrt();
                     if hd > 40.0 { o.x += hx / hd * 40.0 * dt; o.y += hy / hd * 40.0 * dt; }
                     o.cd -= dt;
                     if o.cd <= 0.0 {
@@ -1322,12 +1346,13 @@ impl Sim {
         let bs: Vec<Value> = self.ebul.iter().filter(|b| near(b.x, b.y)).map(|b| json!([b.id, r1(b.x), r1(b.y), b.col])).collect();
         let hs: Vec<Value> = self.hazards.iter().filter(|h| near(h.x, h.y)).map(|h| json!([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), if h.kind == AOE { 0 } else if h.slow > 0.0 { 2 } else { 1 }])).collect();
         let gs: Vec<Value> = self.picks.iter().filter(|g| near(g.x, g.y)).map(|g| json!([g.id, g.tier, r1(g.x), r1(g.y)])).collect();
+        let pls: Vec<Value> = self.piles.iter().filter(|q| near(q.x, q.y)).map(|q| json!([r1(q.x), r1(q.y), js_round(q.t * 2.0) / 2.0])).collect();
         let mut ps = serde_json::Map::new();
         for &(k, l) in &me.passives { ps.insert(data().passives[k].clone(), json!(l)); }
         let boss_pct = match self.enemies.iter().find(|e| e.boss && !e.dead) { Some(b) => js_round(b.hp / b.max_hp * 100.0).max(1.0), None => 0.0 };
         let ch = me.pending.first().map(|c| c.iter().map(|Choice(k, id, l)| json!([k.to_string(), id, l])).collect::<Vec<_>>());
         let mut s = json!({
-            "k": self.tick, "T": r1(now), "p": players, "e": es, "o": os, "b": bs, "g": gs, "hz": hs, "v": v,
+            "k": self.tick, "T": r1(now), "p": players, "e": es, "o": os, "b": bs, "g": gs, "hz": hs, "pl": pls, "v": v,
             "me": { "xp": me.xp.floor(), "need": lvl_need(me.level), "level": me.level, "coins": me.coins.floor(), "kills": me.kills, "spd": r1(me.spd), "pend": me.pending.len(), "rr": me.rr, "bn": me.bn,
                     "ch": ch, "w": me.weapons.iter().map(|w| json!([w.wix, w.lvl])).collect::<Vec<_>>(), "ps": ps, "dead": me.dead, "boss": boss_pct, "shield": self.enemies.iter().any(|e| e.boss && !e.dead && self.shielded(e.stage)) },
         });
@@ -2040,7 +2065,7 @@ mod tests {
     #[test]
     #[ignore]
     fn balance() {
-        let scen: [(&str, &str, &[u32]); 9] = [("s1 lvl1", "s1", &[1]), ("s2 lvl8", "s2", &[8]), ("s3 lvl18", "s3", &[18]), ("s10 lvl100", "s10", &[100]), ("m1 2x lvl5", "m1", &[5, 5]), ("m2 3x lvl12", "m2", &[12, 12, 12]), ("m3 4x lvl25", "m3", &[25, 25, 25, 25]), ("r1 4x lvl40", "r1", &[40, 40, 40, 40]), ("m1 lvl1+lvl20", "m1", &[1, 20])];
+        let scen: [(&str, &str, &[u32]); 10] = [("s1 lvl1", "s1", &[1]), ("s2 lvl8", "s2", &[8]), ("s3 lvl18", "s3", &[18]), ("s10 lvl100", "s10", &[100]), ("s11 lvl100", "s11", &[100]), ("m1 2x lvl5", "m1", &[5, 5]), ("m2 3x lvl12", "m2", &[12, 12, 12]), ("m3 4x lvl25", "m3", &[25, 25, 25, 25]), ("r1 4x lvl40", "r1", &[40, 40, 40, 40]), ("m1 lvl1+lvl20", "m1", &[1, 20])];
         let only = std::env::var("HORDE_ONLY").ok();   // HORDE_ONLY=s10 runs only the rows whose label starts with it
         for (label, dun, lvls) in scen {
             if only.as_deref().is_some_and(|o| !label.starts_with(o)) { continue; }
@@ -2072,6 +2097,39 @@ mod tests {
         assert_eq!(at[1][1], (23946, 17574));
     }
 
+    /// Same as test/sim.test.js `s11 piles`: a pile raises a half-hp skel after 5 s, a player on it clears it.
+    #[test]
+    fn a_pile_raises_a_half_hp_skel_and_a_player_clears_it() {
+        let mut sim = Sim::new(3, "s11", vec![input("bohatyr", 1)], Mods::default());
+        sim.spawn_acc = -1e9;                                           // no ordinary spawns (the JS test sets spawn 0)
+        sim.players[0].weapons.clear();
+        sim.players[0].x = 0.0; sim.players[0].y = 0.0;
+        sim.piles.push(Pile { x: 150.0, y: 0.0, t: 5.0 });
+        for _ in 0..(20 * 5 + 2) { if sim.piles.is_empty() { break; } sim.set_input(1, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp; sim.step(); }
+        assert!(sim.piles.is_empty(), "the pile is gone after 5 s");
+        let m_hp = { let m = sim.enemies.last().unwrap(); assert_eq!(m.typ, 0, "a skel rose"); m.max_hp };
+        let fresh = sim.spawn(&[0], 0);
+        let fresh_hp = sim.enemies.iter().find(|e| e.id == fresh).unwrap().max_hp;
+        assert!((m_hp - fresh_hp / 2.0).abs() / m_hp < 0.02, "with half the hp of a fresh skel");
+        let before = sim.enemies.iter().filter(|e| e.typ == 0 && !e.dead).count();
+        let xp0 = sim.players[0].xp;
+        sim.piles.push(Pile { x: 0.0, y: 0.0, t: 5.0 });
+        sim.set_input(1, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp; sim.step();
+        assert!(sim.piles.is_empty());
+        assert!(sim.players[0].xp > xp0, "the clearing player gets xp");
+        assert_eq!(sim.enemies.iter().filter(|e| e.typ == 0 && !e.dead).count(), before, "no skel from a cleared pile");
+    }
+
+    /// Same run as test/sim.test.js `s11 piles` (seed 7, a staff in hand, 25 s, standing): nid and kills pinned.
+    /// Longer runs with weapons drift by ulps (atan2 / sin / cos differ between V8 and libm), so the pin stops at 25 s.
+    #[test]
+    fn piles_match_js() {
+        let mut run = Sim::new(7, "s11", vec![input("bohatyr", 1)], Mods::default());
+        for _ in 0..(20 * 25) { run.set_input(1, 0.0, 0.0); run.players[0].hp = run.players[0].max_hp; run.step(); }
+        assert_eq!(run.nid, 38);
+        assert_eq!(run.players[0].kills, 11);
+    }
+
     #[test]
     fn all_bosses_have_pairwise_different_move_sets() {
         use std::collections::HashSet;
@@ -2084,6 +2142,6 @@ mod tests {
                 assert!(seen.insert(key), "duplicate move set in dungeon {}", d.id);
             }
         }
-        assert_eq!(count, 45, "should have 45 boss stages");
+        assert_eq!(count, 48, "should have 48 boss stages");
     }
 }

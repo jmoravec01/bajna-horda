@@ -152,6 +152,10 @@ export const DUNGEONS = {
     dun({ id: 's10', mode: 'single', cs: 'Rašeliniště', en: 'Rasel Peat Bog', diff: 4.8, xp: 5.0, hit: 2.05, spawn: 1.25, mech: 'peat', bg: ['#3b3a22', '#33321d', '#4a4a2e', '#22210f'], deco: 'peat',
       roster: [['slime', ['#5a7a3a', '#2a3a10', '#ff0'], 0, 4], ['ghost', ['#9af0c0', '#2e7a5a', '#fff'], 30, 4], ['spider', ['#4a4a2a', '#1a1a0a', '#ee3'], 60, 3], ['boar', ['#5a4030', '#25180e', '#fff'], 120, 3], ['ogre', ['#5a5a3a', '#22220f', '#ee5'], 220, 1.5]],
       elite: ['ogre', ['#4a6a3a', '#1a2a10', '#ff0']], boss: { arch: 'ogre', pal: ['#8a9a50', '#3a4a1a', '#f33'], names: ['Blažej', 'Ondřej', 'Matouš'], designs: ['volavka', 'los', 'bobr'], hp: 8600, scale: 3.4, moves: [[['fan', { n: 8, cd: 4, col: 0 }], ['blink', { dist: 60, col: 2 }]], [['charge', { dist: 130, cd: 6, col: 1 }], ['trail', { dur: 4, r: 10, col: 3 }]], [['mines', { n: 6, r: 11, col: 3 }], ['vortex', { pull: 30, col: 2 }]]] } }),
+    // s11 (Nov 2026 plan): bone piles may raise a skel where a monster fell (mech 'piles')
+    dun({ id: 's11', mode: 'single', cs: 'Kostnice Sedlec', en: 'Sedlec Ossuary', diff: 5.0, xp: 5.4, hit: 2.1, spawn: 1.25, mech: 'piles', bg: ['#2e2a26', '#26221f', '#3a342e', '#1c1917'], deco: 'skulls',
+      roster: [['skel', ['#e8e0c8', '#8a8270', '#e33'], 0, 5], ['ghost', ['#d8d0f0', '#6a5a8a', '#fff'], 30, 3], ['bat', ['#4a4048', '#1a1418', '#f6f'], 60, 3], ['spider', ['#5a5048', '#1e1a16', '#e3e'], 140, 2.5], ['ogre', ['#8a8070', '#2a261e', '#ee5'], 230, 1.8]],
+      elite: ['ogre', ['#c0b8a0', '#4a4438', '#ff0']], boss: { arch: 'skel', pal: ['#f0e8d0', '#5a5040', '#f33'], names: ['Lubomír', 'Vilém', 'Mikuláš'], designs: ['lebka', 'kostrec', 'kostnik'], hp: 9200, scale: 3.0, moves: [[['spiral', { arms: 3, dur: 3, col: 4 }]], [['gapring', { n: 24, gap: 0.6, cd: 5, col: 4 }], ['charge', { dist: 120, cd: 7, col: 0 }]], [['rain', { n: 8, cd: 7, col: 1 }], ['leap', { r: 24, col: 0 }]]] } }),
   ],
   multi: [
     dun({ id: 'm1', mode: 'multi', cs: 'Jeskyně', en: 'Cave', diff: 1.25, xp: 1.2, hit: 1.6, bg: ['#453c34', '#3a322c', '#51473d', '#2c2722'], deco: 'rocks',
@@ -261,6 +265,7 @@ const LEGENDS = [
   ['s8', 'pick',   2.80, 0.13, 14000, 'Čekan Mrtvého krále', "Dead King's Pick"],
   ['s9', 'glaive', 2.95, 0.14, 15500, 'Glejt Větrníka', "Windlord's Glaive"],
   ['s10', 'gusle', 2.70, 0.12, 12500, 'Gusle bludiček', "Will-o'-the-Wisp Gusle"],
+  ['s11', 'halberd', 2.80, 0.12, 13500, 'Kostěná halapartna', "Ossuary Halberd"],
 ];
 for (const [dun, type, dmg, perkVal, price, cs, en] of LEGENDS) ARMS.push({ id: type + '5', type, tier: 5, legend: dun, cs, en, dmg, perk: ARM_TYPES[type].perk, perkVal, need: 1, price });
 export const ARM = Object.fromEntries(ARMS.map((w) => [w.id, w]));

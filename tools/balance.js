@@ -6,7 +6,7 @@ const mk = (cls, lvl, i = 1) => geared(cls, lvl, i);
 // single player only: the team dungeons (shrines, 10 minutes) are balanced by the Rust balance test
 const SCEN = [
   ['s1 lvl1', 's1', [1]], ['s2 lvl8', 's2', [8]], ['s3 lvl18', 's3', [18]],
-  ['s10 lvl100', 's10', [100]],
+  ['s10 lvl100', 's10', [100]], ['s11 lvl100', 's11', [100]],
 ];
 const seeds = Number(process.argv[2] || 2), only = process.argv[3];
 for (const [label, dun, lvls] of SCEN) {

@@ -204,6 +204,12 @@ export function render(ctx, W, H, sc, now, lastDir) {
     ctx.drawImage(s, sx(q ? lerp(q[2], g[2], a) : g[2]) - (s.width >> 1), sy(q ? lerp(q[3], g[3], a) : g[3]) - (s.height >> 1) + bob);
   }
 
+  // s11 piles: bones on the ground, the red ring shrinks as the 5 s run out (then a skel rises)
+  for (const pl of c.pl || []) if (vis(pl[0], pl[1], 10)) {
+    const px = sx(pl[0]), py = sy(pl[1]);
+    disc(ctx, px, py, 6, '#d8d2c0', 0.6); ring(ctx, px, py, 6, '#e33', 0.3 + 0.7 * pl[2] / 5);
+    ctx.fillStyle = '#2a2418'; ctx.fillRect(px - 2, py - 1, 1, 1); ctx.fillRect(px + 1, py - 1, 1, 1);
+  }
   // sortable things: enemies + players
   const list = [];
   for (const e of c.e) {

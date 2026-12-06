@@ -9,3 +9,4 @@ Rule applied: a dungeon is tuned only when a bot clears it 0 % or more than 90 %
 | dungeon | scenario | JS bot clear | Rust bot clear | note |
 |---|---|---|---|---|
 | s10 Rasel | lvl 100 | 6 % (144 runs) | 45 % (180 runs) | design target ~22 %; no tuning (inside 0..90 %) |
+| s11 Sedlec | lvl 100 | 7 % (144 runs) | 48 % (180 runs) | design target ~16 %; no tuning |

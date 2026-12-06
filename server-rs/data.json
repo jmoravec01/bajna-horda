@@ -1508,6 +1508,101 @@
    }
   },
   {
+   "id": "s11",
+   "mode": "single",
+   "diff": 5,
+   "xp": 5.4,
+   "secs": 300,
+   "shrines": 0,
+   "pace": 1.1,
+   "spawn": 1.25,
+   "hit": 2.1,
+   "raid": false,
+   "mech": "piles",
+   "stages": "single",
+   "roster": [
+    {
+     "arch": "skel",
+     "at": 0,
+     "weight": 5
+    },
+    {
+     "arch": "ghost",
+     "at": 30,
+     "weight": 3
+    },
+    {
+     "arch": "bat",
+     "at": 60,
+     "weight": 3
+    },
+    {
+     "arch": "spider",
+     "at": 140,
+     "weight": 2.5
+    },
+    {
+     "arch": "ogre",
+     "at": 230,
+     "weight": 1.8
+    }
+   ],
+   "elite": "ogre",
+   "boss": {
+    "arch": "skel",
+    "hp": 9200,
+    "scale": 3,
+    "moves": [
+     [
+      [
+       "spiral",
+       {
+        "arms": 3,
+        "dur": 3,
+        "col": 4
+       }
+      ]
+     ],
+     [
+      [
+       "gapring",
+       {
+        "n": 24,
+        "gap": 0.6,
+        "cd": 5,
+        "col": 4
+       }
+      ],
+      [
+       "charge",
+       {
+        "dist": 120,
+        "cd": 7,
+        "col": 0
+       }
+      ]
+     ],
+     [
+      [
+       "rain",
+       {
+        "n": 8,
+        "cd": 7,
+        "col": 1
+       }
+      ],
+      [
+       "leap",
+       {
+        "r": 24,
+        "col": 0
+       }
+      ]
+     ]
+    ]
+   }
+  },
+  {
    "id": "m1",
    "mode": "multi",
    "diff": 1.25,
@@ -2153,7 +2248,8 @@
   "s7": "mace5",
   "s8": "pick5",
   "s9": "glaive5",
-  "s10": "gusle5"
+  "s10": "gusle5",
+  "s11": "halberd5"
  },
  "slots": [
   "armor",
@@ -3125,6 +3221,16 @@
    "need": 1,
    "price": 12500,
    "legend": "s10"
+  },
+  {
+   "id": "halberd5",
+   "tier": 5,
+   "dmg": 2.8,
+   "perk": "hp",
+   "perk_val": 0.12,
+   "need": 1,
+   "price": 13500,
+   "legend": "s11"
   }
  ]
 }

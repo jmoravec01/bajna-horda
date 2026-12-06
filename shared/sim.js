@@ -46,7 +46,7 @@ export class Sim {
     }
     this.tick = 0; this.nid = 1;
     this.players = []; this.enemies = []; this.objs = []; this.ebul = []; this.picks = []; this.hazards = [];
-    this.ev = []; this.over = null; this.spawnAcc = 0; this.eliteDone = 0; this.bossN = 0;
+    this.ev = []; this.over = null; this.spawnAcc = 0; this.eliteDone = 0; this.bossN = 0; this.piles = [];
     this.grid = new Map();
     for (const [i, c] of players.entries()) this.players.push(this.makePlayer(i + 1, c));
     const n = this.players.length, top = Math.max(...this.players.map((p) => p.power));
@@ -80,7 +80,7 @@ export class Sim {
   setInput(id, dx, dy) {
     const p = this.players[id - 1];
     if (!p || !Number.isFinite(dx) || !Number.isFinite(dy)) return;
-    const l = Math.hypot(dx, dy);
+    const l = Math.sqrt((dx) * (dx) + (dy) * (dy));
     if (l > 1) { dx /= l; dy /= l; }
     p.dx = dx; p.dy = dy;
   }
@@ -147,7 +147,7 @@ export class Sim {
   slow(e, f, secs) { if (e.boss) f *= 0.4; e.slowF = Math.max(e.slowUntil > this.tick * DT ? e.slowF : 0, f); e.slowUntil = this.tick * DT + secs; }
   knock(e, fromX, fromY, amt) {
     if (e.boss || !amt) return;
-    const dx = e.x - fromX, dy = e.y - fromY, l = Math.hypot(dx, dy) || 1;
+    const dx = e.x - fromX, dy = e.y - fromY, l = Math.sqrt((dx) * (dx) + (dy) * (dy)) || 1;
     e.kx += dx / l * amt * (e.big ? 0.4 : 1) * 6; e.ky += dy / l * amt * (e.big ? 0.4 : 1) * 6;
   }
   kill(e, p) {
@@ -166,6 +166,7 @@ export class Sim {
     const owner = p || this.players[0];
     const xp = e.xp * (1 + 0.15 * Math.min(4, this.tick * DT * PACE / 120));
     this.drop(e.x, e.y, xp < 3 ? 0 : xp < 8 ? 1 : 2, xp);
+    if (this.dun.mech === 'piles') { const rp = this.rnd(); if (rp < 0.15 && this.piles.length < 6) this.piles.push({ x: e.x, y: e.y, t: 5 }); }   // s11 Sedlec: a bone pile may rise where it fell
     if (e.elite) { this.drop(e.x + 4, e.y, 6, 0); return; }
     const r = this.rnd();
     if (r < 0.10) this.drop(e.x + 3, e.y + 3, 3, 1);
@@ -243,6 +244,7 @@ export class Sim {
     this.director(T, alive);
     this.gridBuild();
     this.updateEnemies(T, alive);
+    this.updatePiles(alive);
     this.updateHazards(T, alive);
     for (const p of this.players) if (!p.dead) this.fire(p, T);
     this.updateObjs(T);
@@ -373,6 +375,20 @@ export class Sim {
     }
     if (e.mv && e.mv.drive) return;                          // a movement move keeps the speed and direction it set
     if (dist < 12) e.spd = 0; else e.spd = ARCH[this.dun.boss.arch].spd * 0.8 * this.spdMod;
+  }
+
+  // s11 piles: a player within 20 clears a pile (+2 xp); after 5 s it raises a skel with half hp (no rnd of its own)
+  updatePiles(alive) {
+    if (!this.piles.length) return;
+    const keep = [];
+    for (const pl of this.piles) {
+      const taker = alive.find((p) => (p.x - pl.x) ** 2 + (p.y - pl.y) ** 2 < 400);
+      if (taker) { this.addXp(taker, 2); continue; }
+      pl.t -= DT;
+      if (pl.t <= 0) { const m = this.spawn(alive, 0, false); m.x = pl.x; m.y = pl.y; m.hp *= 0.5; m.maxHp *= 0.5; continue; }
+      keep.push(pl);
+    }
+    this.piles = keep;
   }
 
   // ---------- boss moves ----------
@@ -660,7 +676,7 @@ export class Sim {
           o.life -= DT;
           const t = this.nearest(o.x, o.y, HOMING_RANGE, 1)[0];
           if (t) {
-            const sp = Math.hypot(o.vx, o.vy), have = Math.atan2(o.vy, o.vx), want = Math.atan2(t.y - o.y, t.x - o.x);
+            const sp = Math.sqrt((o.vx) * (o.vx) + (o.vy) * (o.vy)), have = Math.atan2(o.vy, o.vx), want = Math.atan2(t.y - o.y, t.x - o.x);
             const turn = Math.max(-HOMING_TURN * DT, Math.min(HOMING_TURN * DT, Math.atan2(Math.sin(want - have), Math.cos(want - have))));
             const a = have + turn;
             o.vx = Math.cos(a) * sp; o.vy = Math.sin(a) * sp; o.ang = a;
@@ -677,7 +693,7 @@ export class Sim {
         case 'b': {
           o.life -= DT;
           const back = o.life < o.max / 2;
-          if (back) { const dx = o.owner.x - o.x, dy = o.owner.y - o.y, l = Math.hypot(dx, dy) || 1, sp = Math.hypot(o.vx, o.vy); o.vx = dx / l * sp * 1.1; o.vy = dy / l * sp * 1.1; if (l < 6) live = false; }
+          if (back) { const dx = o.owner.x - o.x, dy = o.owner.y - o.y, l = Math.sqrt((dx) * (dx) + (dy) * (dy)) || 1, sp = Math.sqrt((o.vx) * (o.vx) + (o.vy) * (o.vy)); o.vx = dx / l * sp * 1.1; o.vy = dy / l * sp * 1.1; if (l < 6) live = false; }
           o.x += o.vx * DT; o.y += o.vy * DT; o.ang += 0.6;
           this.near(o.x, o.y, o.r, (e) => { if ((o.hm.get(e) || 0) > T) return; o.hm.set(e, T + 0.4); this.hurtEnemy(e, o.dmg, o.owner); });
           if (o.life <= -0.5) live = false; break;
@@ -696,7 +712,7 @@ export class Sim {
           if (o.life <= 0) live = false; break;
         case 't': {
           o.life -= DT;
-          const hx = o.owner.x - o.x, hy = o.owner.y - o.y, hd = Math.hypot(hx, hy);
+          const hx = o.owner.x - o.x, hy = o.owner.y - o.y, hd = Math.sqrt((hx) * (hx) + (hy) * (hy));
           if (hd > 40) { o.x += hx / hd * 40 * DT; o.y += hy / hd * 40 * DT; }
           if ((o.cd -= DT) <= 0) {
             const t = this.nearest(o.x, o.y, 110, 1)[0];
@@ -797,13 +813,14 @@ export class Sim {
     const s = {
       k: this.tick, T: r1(this.tick * DT),
       p: this.players.map((p) => [p.id, r1(p.x), r1(p.y), Math.ceil(p.hp), p.maxHp, p.dead ? 1 : 0, p.face, p.inv > 0 ? 1 : 0, r1(p.rev)]),
-      e: [], o: [], b: [], g: [], hz: [], v: evs.filter((v) => PERSONAL.has(v[0]) ? v[1] === pid : v[0] === 'B' ? true : v[0] === 'c' ? near(v[1][0], v[1][1]) : near(v[1], v[2])),
+      e: [], o: [], b: [], g: [], hz: [], pl: [], v: evs.filter((v) => PERSONAL.has(v[0]) ? v[1] === pid : v[0] === 'B' ? true : v[0] === 'c' ? near(v[1][0], v[1][1]) : near(v[1], v[2])),
     };
     for (const e of this.enemies) if (!e.dead && near(e.x, e.y)) s.e.push([e.id, e.type, r1(e.x), r1(e.y), e.maxHp ? Math.max(1, Math.round(e.hp / e.maxHp * 100)) : 100, (e.flash ? 1 : 0) | (e.freezeUntil > this.tick * DT ? 2 : 0) | (e.burnUntil > this.tick * DT ? 4 : 0) | (e.slowUntil > this.tick * DT ? 8 : 0)]);
     for (const o of this.objs) if (near(o.x, o.y)) s.o.push([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang || 0), r1(o.r), o.kind === 'z' ? Math.round(o.life * 10) / 10 : 0]);
     for (const b of this.ebul) if (near(b.x, b.y)) s.b.push([b.id, r1(b.x), r1(b.y), b.col || 0]);
     for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.kind === 'aoe' ? 0 : h.slow > 0 ? 2 : 1]);
     for (const g of this.picks) if (near(g.x, g.y)) s.g.push([g.id, g.tier, r1(g.x), r1(g.y)]);
+    for (const pl of this.piles) if (near(pl.x, pl.y)) s.pl.push([r1(pl.x), r1(pl.y), Math.round(pl.t * 2) / 2]);
     s.me = { xp: Math.floor(me.xp), need: lvlNeed(me.level), level: me.level, coins: Math.floor(me.coins), kills: me.kills, spd: r1(me.spd), pend: me.pending.length, rr: me.rr, bn: me.bn, ch: me.pending[0] || null,
       w: me.weapons.map((w) => [WEAPON_IDX[w.id], w.lvl]), ps: me.passives, dead: me.dead, boss: ((b) => (b ? Math.max(1, Math.round(b.hp / b.maxHp * 100)) : 0))(this.enemies.find((e) => e.boss && !e.dead)) };
     if (this.over) s.over = this.over;
