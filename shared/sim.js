@@ -47,7 +47,7 @@ export class Sim {
     }
     this.tick = 0; this.nid = 1;
     this.players = []; this.enemies = []; this.objs = []; this.ebul = []; this.picks = []; this.hazards = [];
-    this.ev = []; this.over = null; this.spawnAcc = 0; this.eliteDone = 0; this.bossN = 0; this.piles = []; this.gust = null;
+    this.ev = []; this.over = null; this.spawnAcc = 0; this.eliteDone = 0; this.bossN = 0; this.piles = []; this.gust = null; this.mark = null;   // r2: the horn's mark { pid, until }
     this.grid = new Map();
     for (const [i, c] of players.entries()) this.players.push(this.makePlayer(i + 1, c));
     const n = this.players.length, top = Math.max(...this.players.map((p) => p.power));
@@ -198,6 +198,7 @@ export class Sim {
       p.x += Math.cos(a) * 30; p.y += Math.sin(a) * 30;
       this.emit('r', r1(p.x), r1(p.y), 14, 5); return;
     }
+    if (this.mark && this.mark.pid === p.id && this.tick * DT < this.mark.until) dmg *= 1.3;   // r2: the marked player takes 30 % more
     dmg *= (p.cl.armor || 1);
     p.hp -= dmg; p.inv = 0.5; p.lastHurt = this.tick * DT;
     this.emit('u', p.id);
@@ -274,6 +275,14 @@ export class Sim {
     if (this.eliteDone < 2 && T >= 120 + this.eliteDone * 120) { this.eliteDone++; this.spawn(alive, 5, true); }
     const st = BOSS_STAGES[this.bossN];
     if (st && T >= st.at) { this.spawn(alive, 6 + this.bossN, true); this.bossN++; this.emit('B', this.bossN); }
+    // r2 Wild Hunt: every 20 s the horn picks one alive player (one rnd, always); marked for 6 s, six hounds come out on a 260 ring round him
+    if (d.mech === 'mark' && this.tick % 400 === 0) {
+      const pick = alive[Math.floor(this.rnd() * alive.length)];
+      if (!(this.mark && T < this.mark.until)) {
+        this.mark = { pid: pick.id, until: T + 6 };
+        for (let k = 0; k < 6; k++) { const m = this.spawn(alive, 0, false); const a = k / 6 * 6.283; m.x = pick.x + Math.cos(a) * 260; m.y = pick.y + Math.sin(a) * 260; }
+      }
+    }
     // s12 Krakonoš: a gust every 9 s (one rnd for its angle), 3 s long, 46 units/s; it lasts until its time is up
     if (this.gust && (this.gust.left -= DT) <= 1e-9) this.gust = null;
     if (d.mech === 'gust' && this.tick % 180 === 0) { const a = this.rnd() * 6.283; this.gust = { dx: Math.cos(a) * 46, dy: Math.sin(a) * 46, left: 3 }; }
@@ -317,7 +326,8 @@ export class Sim {
     const hp = hpBase * (boss ? 1 : tsHp) * this.eMul * d.diff;
     const e = { id: this.nid++, type: idx, arch, beh: arch.beh, x: spx, y: spy,
       hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : idx >= 10 ? 1.4 : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12) * this.spdMod, r: arch.r * scale, xp: arch.xp * (elite ? 6 : idx >= 10 ? 4 : 1),
-      kx: 0, ky: 0, t: this.rnd() * 3, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss, elite, big: arch.r * scale >= 8, st: 0, dashX: 0, dashY: 0 };
+      kx: 0, ky: 0, t: this.rnd() * 3, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss, elite, big: arch.r * scale >= 8, st: 0, dashX: 0, dashY: 0,
+      hunt: !!(this.mark && T < this.mark.until && idx < d.roster.length && d.roster[idx][0] === 'wolf') };   // a hound that comes during the mark hunts the marked player
     if (boss) {
       e.beh = 'boss'; e.bt = 3; e.bs = 2; e.xp = 0; e.stage = idx - 6;
       e.mlist = (d.boss.moves?.[e.stage] || []).map(([id, ov]) => [id, { ...BOSS_MOVES[id], ...ov }]);   // the moves of this stage, defaults filled in
@@ -341,6 +351,7 @@ export class Sim {
       // nearest living player
       let tp = alive[0], bd = Infinity;
       for (const p of alive) { const d = (p.x - e.x) ** 2 + (p.y - e.y) ** 2; if (d < bd) { bd = d; tp = p; } }
+      if (e.hunt && this.mark && T < this.mark.until) { const mp = alive.find((p) => p.id === this.mark.pid); if (mp) { tp = mp; bd = (mp.x - e.x) ** 2 + (mp.y - e.y) ** 2; } }
       const dist = Math.sqrt(bd) || 1, ux = (tp.x - e.x) / dist, uy = (tp.y - e.y) / dist;
       if (dist > 340 && !e.boss) { const a = this.rnd() * 6.283; e.x = tp.x + Math.cos(a) * 245; e.y = tp.y + Math.sin(a) * 245; continue; }
       let sp = e.spd * (e.slowUntil > T ? 1 - e.slowF : 1), mx = ux, my = uy;
@@ -839,6 +850,7 @@ export class Sim {
     for (const g of this.picks) if (near(g.x, g.y)) s.g.push([g.id, g.tier, r1(g.x), r1(g.y)]);
     for (const pl of this.piles) if (near(pl.x, pl.y)) s.pl.push([r1(pl.x), r1(pl.y), Math.round(pl.t * 2) / 2]);
     if (this.dun.mech === 'gates') s.gt = GATES;
+    if (this.dun.mech === 'mark') s.mk = this.mark && this.tick * DT < this.mark.until ? this.mark.pid : 0;
     if (this.dun.mech === 'tide') s.tr = Math.round(this.arenaR(this.tick * DT));
     if (this.gust) s.wd = [r1(this.gust.dx), r1(this.gust.dy), r1(this.gust.left)];   // the wind, only while it blows
     s.me = { xp: Math.floor(me.xp), need: lvlNeed(me.level), level: me.level, coins: Math.floor(me.coins), kills: me.kills, spd: r1(me.spd), pend: me.pending.length, rr: me.rr, bn: me.bn, ch: me.pending[0] || null,

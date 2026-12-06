@@ -187,6 +187,10 @@ export const DUNGEONS = {
     dun({ id: 'm5', mode: 'multi', cs: 'Rusalčí jezero', en: 'Rusalka Lake', diff: 3.6, xp: 2.7, hit: 2.6, spawn: 1.5, mech: 'tide', bg: ['#2a4a5a', '#22404e', '#33596a', '#1a303c'], deco: 'lake',
       roster: [['slime', ['#5ad0c0', '#1a6a6a', '#fff'], 0, 5], ['ghost', ['#c8f0ff', '#4a8aa8', '#fff'], 25, 4], ['skel', ['#b8c8c8', '#4a6a6a', '#8ef'], 60, 3], ['boar', ['#4a6a6a', '#1a3a3a', '#fff'], 150, 2.5], ['ogre', ['#3a6a7a', '#102a34', '#8ef'], 240, 1.5]],
       elite: ['ogre', ['#2a8aa0', '#0a3a4a', '#ff0']], boss: { arch: 'slime', pal: ['#7ae0d0', '#1a6a6a', '#f33'], names: ['Radovan', 'Ctislav', 'Zbyněk'], designs: ['lin', 'labut', 'uhor'], hp: 31000, scale: 3.4, moves: [[['vortex', { pull: 26, dur: 1.4, col: 2 }], ['fan', { n: 6, cd: 5, col: 0 }]], [['gapring', { n: 20, gap: 0.7, speed: 38, cd: 6, col: 2 }], ['leap', { r: 20, cd: 9, col: 0 }]], [['spiral', { arms: 3, dur: 3, speed: 35, cd: 9, col: 3 }], ['trail', { dur: 7, r: 12, cd: 11, col: 3 }]]] } }),
+    // r2 Wild Hunt (raid, Nov 2026 plan): the horn marks one player for 6 s every 20 s; hounds come for the marked one (mech 'mark')
+    dun({ id: 'r2', mode: 'multi', raid: true, cs: 'Divoký lov', en: 'Wild Hunt', diff: 4.2, xp: 4.6, spawn: 1.6, hit: 2.7, pace: 1.0, shrines: 4, mech: 'mark', bg: ['#2c2a3e', '#24223a', '#3a3650', '#1a1828'], deco: 'hunt',
+      roster: [['wolf', ['#4a4a5a', '#20202a', '#ee5'], 0, 5], ['ghost', ['#b0b8d8', '#4a5278', '#fff'], 40, 3], ['boar', ['#5a4a3a', '#25190e', '#f80'], 90, 3], ['skel', ['#c0c0c8', '#5a5a66', '#f33'], 150, 3], ['ogre', ['#5a4a6a', '#1e1428', '#ff0'], 220, 2]],
+      elite: ['ogre', ['#6a5a9a', '#241a40', '#ff3']], boss: { arch: 'ogre', pal: ['#c8c0e8', '#3a3260', '#f33'], names: ['Hubert', 'Eustach', 'Vlastimil'], designs: ['hon', 'kanec', 'vlkodlak'], hp: 36000, scale: 3.4, moves: [[['charge', { dist: 150, spd: 3.6, cd: 5, col: 0 }], ['mines', { n: 6, cd: 8, col: 3 }]], [['fan', { n: 12, arc: 1.1, speed: 65, cd: 4, col: 0 }], ['blink', { dist: 80, cd: 6, col: 2 }]], [['slam', { r: 52, fuse: 1.0, cd: 4, f: 1.7, col: 1 }], ['gapring', { n: 28, gap: 0.45, cd: 3, col: 4 }]]] } }),
   ],
 };
 export const DUNGEON = Object.fromEntries([...DUNGEONS.single, ...DUNGEONS.multi].map((d) => [d.id, d]));
@@ -227,6 +231,7 @@ export const ARM_TYPES = {
   gusle:  { dmg: 1.00, perk: 'cd',     mat: 'wood' },   whip:   { dmg: 1.03, perk: 'magnet', mat: 'wood' },
   trident:{ dmg: 1.08, perk: 'magnet', mat: 'metal' },  pick:   { dmg: 1.09, perk: 'hp',     mat: 'metal' },
   glaive: { dmg: 1.10, perk: 'spd',    mat: 'metal' },
+  javelin: { dmg: 1.06, perk: 'spd', mat: 'wood' },    // r2 Wild Hunt: the 20th armory type (appended)
 };
 // tier: base damage, character level needed, price (coins), perk strength
 export const ARM_TIERS = [
@@ -254,7 +259,7 @@ const ARM_NAMES = {      // [cs, en] for tiers 1..4
   whip:   [['Kožený bič', 'Leather Whip'], ['Pastýřský bič', "Shepherd's Whip"], ['Bohatýrský bič', "Hero's Whip"], ['Moranin bič', "Morana's Whip"]],
   trident:[['Rybářský trojzubec', "Fisherman's Trident"], ['Vodnický trojzubec', "Water Goblin's Trident"], ['Vodyanoyův trojzubec', "Vodyanoy's Trident"], ['Trojzubec mořského vládce', "Sea Lord's Trident"]],
   pick:   [['Rolnický čekan', "Farmer's Pick"], ['Valašský čekan', 'Highland Pick'], ['Bojový čekan', 'War Pick'], ['Čekan Svatovíta', "Svantevit's Pick"]],
-  glaive: [['Kosa na tyči', 'Pole Scythe'], ['Horalský glejt', 'Highlander Glaive'], ['Rytířský glejt', "Knight's Glaive"], ['Glejt Svarožiče', "Svarozic's Glaive"]],
+  glaive: [['Kosa na tyči', 'Pole Scythe'], ['Horalský glejt', 'Highlander Glaive'], ['Rytířský glejt', "Knight's Glaive"], ['Glejt Svarožiče', "Svarozic's Glaive"]],  javelin: [['Pastýřský oštěp', "Shepherd's Javelin"], ['Lovecký oštěp', 'Hunting Javelin'], ['Hajného oštěp', "Gamekeeper's Javelin"], ['Hromový oštěp', 'Thunder Javelin']],
 };
 export const ARMS = Object.entries(ARM_NAMES).flatMap(([type, names]) => names.map(([cs, en], i) => {
   const T = ARM_TIERS[i], Y = ARM_TYPES[type];
@@ -282,6 +287,7 @@ const LEGENDS = [
   ['s12', 'staff', 2.90, 0.13, 14500, 'Krakonošova zimní hůl', "Krakonoš's Winter Staff"],
   ['s13', 'sabre', 3.00, 0.13, 16000, 'Šavle pekelné brány', 'Hellgate Sabre'],
   ['m5', 'trident', 3.05, 0.14, 17000, 'Rusalčin trojzubec', "Rusalka's Trident"],
+  ['r2', 'javelin', 3.25, 0.15, 22000, 'Oštěp Divokého lovce', "Wild Hunter's Javelin"],
 ];
 for (const [dun, type, dmg, perkVal, price, cs, en] of LEGENDS) ARMS.push({ id: type + '5', type, tier: 5, legend: dun, cs, en, dmg, perk: ARM_TYPES[type].perk, perkVal, need: 1, price });
 export const ARM = Object.fromEntries(ARMS.map((w) => [w.id, w]));

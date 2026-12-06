@@ -2403,6 +2403,115 @@
      ]
     ]
    }
+  },
+  {
+   "id": "r2",
+   "mode": "multi",
+   "diff": 4.2,
+   "xp": 4.6,
+   "secs": 600,
+   "shrines": 4,
+   "pace": 1,
+   "spawn": 1.6,
+   "hit": 2.7,
+   "raid": true,
+   "mech": "mark",
+   "stages": "team",
+   "roster": [
+    {
+     "arch": "wolf",
+     "at": 0,
+     "weight": 5
+    },
+    {
+     "arch": "ghost",
+     "at": 40,
+     "weight": 3
+    },
+    {
+     "arch": "boar",
+     "at": 90,
+     "weight": 3
+    },
+    {
+     "arch": "skel",
+     "at": 150,
+     "weight": 3
+    },
+    {
+     "arch": "ogre",
+     "at": 220,
+     "weight": 2
+    }
+   ],
+   "elite": "ogre",
+   "boss": {
+    "arch": "ogre",
+    "hp": 36000,
+    "scale": 3.4,
+    "moves": [
+     [
+      [
+       "charge",
+       {
+        "dist": 150,
+        "spd": 3.6,
+        "cd": 5,
+        "col": 0
+       }
+      ],
+      [
+       "mines",
+       {
+        "n": 6,
+        "cd": 8,
+        "col": 3
+       }
+      ]
+     ],
+     [
+      [
+       "fan",
+       {
+        "n": 12,
+        "arc": 1.1,
+        "speed": 65,
+        "cd": 4,
+        "col": 0
+       }
+      ],
+      [
+       "blink",
+       {
+        "dist": 80,
+        "cd": 6,
+        "col": 2
+       }
+      ]
+     ],
+     [
+      [
+       "slam",
+       {
+        "r": 52,
+        "fuse": 1,
+        "cd": 4,
+        "f": 1.7,
+        "col": 1
+       }
+      ],
+      [
+       "gapring",
+       {
+        "n": 28,
+        "gap": 0.45,
+        "cd": 3,
+        "col": 4
+       }
+      ]
+     ]
+    ]
+   }
   }
  ],
  "boss_stages": {
@@ -2574,7 +2683,8 @@
   "s11": "halberd5",
   "s12": "staff5",
   "s13": "sabre5",
-  "m5": "trident5"
+  "m5": "trident5",
+  "r2": "javelin5"
  },
  "slots": [
   "armor",
@@ -3398,6 +3508,46 @@
    "legend": null
   },
   {
+   "id": "javelin1",
+   "tier": 1,
+   "dmg": 1.06,
+   "perk": "spd",
+   "perk_val": 0.02,
+   "need": 1,
+   "price": 120,
+   "legend": null
+  },
+  {
+   "id": "javelin2",
+   "tier": 2,
+   "dmg": 1.272,
+   "perk": "spd",
+   "perk_val": 0.035,
+   "need": 8,
+   "price": 600,
+   "legend": null
+  },
+  {
+   "id": "javelin3",
+   "tier": 3,
+   "dmg": 1.537,
+   "perk": "spd",
+   "perk_val": 0.05,
+   "need": 20,
+   "price": 2200,
+   "legend": null
+  },
+  {
+   "id": "javelin4",
+   "tier": 4,
+   "dmg": 1.855,
+   "perk": "spd",
+   "perk_val": 0.07,
+   "need": 40,
+   "price": 6000,
+   "legend": null
+  },
+  {
    "id": "club5",
    "tier": 5,
    "dmg": 2.05,
@@ -3586,6 +3736,16 @@
    "need": 1,
    "price": 17000,
    "legend": "m5"
+  },
+  {
+   "id": "javelin5",
+   "tier": 5,
+   "dmg": 3.25,
+   "perk": "spd",
+   "perk_val": 0.15,
+   "need": 1,
+   "price": 22000,
+   "legend": "r2"
   }
  ]
 }

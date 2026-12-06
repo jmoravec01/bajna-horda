@@ -96,7 +96,7 @@ pub struct Enemy {
     id: i64, typ: usize, beh: String, x: f64, y: f64, hp: f64, max_hp: f64, dmg: f64, spd: f64, r: f64, xp: f64,
     kx: f64, ky: f64, t: f64, dead: bool, flash: i32, slow_until: f64, slow_f: f64, freeze_until: f64,
     burn_until: f64, burn_dps: f64, burn_owner: Option<usize>, hm: HashMap<i64, f64>,
-    boss: bool, stage: usize, elite: bool, big: bool, st: f64, dash_x: f64, dash_y: f64, bt: f64, bs: f64, arch_spd: f64,
+    boss: bool, stage: usize, elite: bool, big: bool, st: f64, dash_x: f64, dash_y: f64, bt: f64, bs: f64, arch_spd: f64, hunt: bool,
     mlist: Vec<(String, MoveParams)>, mt: Vec<f64>, mhold: f64, mv: Option<MvState>,
 }
 
@@ -171,6 +171,7 @@ pub struct Sim {
     mods: Mods,
     piles: Vec<Pile>,
     gust: Option<Gust>,
+    mark: Option<(u32, f64)>,   // r2: the horn's mark: (player id, until)
 }
 
 struct Shrine { x: f64, y: f64, prog: f64, held: bool }
@@ -190,7 +191,7 @@ impl Sim {
         let dun = dungeon(dungeon_id).expect("dungeon");
         let mut sim = Sim {
             rnd: Rng::new(seed), dun, tick: 0, nid: 1, players: vec![], enemies: vec![], objs: vec![], ebul: vec![], hazards: vec![], picks: vec![], ev: vec![], over: None,
-            spawn_acc: 0.0, elite_done: 0, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, mods: mods.fixed(), piles: vec![], gust: None,
+            spawn_acc: 0.0, elite_done: 0, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, mods: mods.fixed(), piles: vec![], gust: None, mark: None,
         };
         for (i, c) in players.into_iter().enumerate() { let p = sim.make_player(i as u32 + 1, c); sim.players.push(p); }
         let k = dun.shrines;                                   // team dungeons: shrines on a ring; no RNG is used when there are none
@@ -389,6 +390,7 @@ impl Sim {
             self.emit(Ev::Ring(x, y, 14.0, 5));
             return;
         }
+        let dmg = match self.mark { Some((pid, until)) if pid == self.players[pi].id && self.now() < until => dmg * 1.3, _ => dmg };   // r2: the marked player takes 30 % more
         let p = &mut self.players[pi];
         p.hp -= dmg * or1(p.cl.armor); p.inv = 0.5;
         let id = p.id;
@@ -550,6 +552,21 @@ impl Sim {
         if let Some(st) = self.dun.stages().get(self.boss_n) {
             if t >= st.at { self.spawn(alive, 6 + self.boss_n); self.boss_n += 1; self.emit(Ev::BossWarn(self.boss_n)); }
         }
+        // r2 Wild Hunt: every 20 s the horn picks one alive player (one rnd, always); marked for 6 s, six hounds come out on a 260 ring round him
+        if self.dun.mech == "mark" && self.tick % 400 == 0 {
+            let pick = alive[(self.rnd.next() * alive.len() as f64).floor() as usize % alive.len()];
+            let active = self.mark.is_some_and(|(_, until)| t < until);
+            if !active {
+                let (pid, px, py) = (self.players[pick].id, self.players[pick].x, self.players[pick].y);
+                self.mark = Some((pid, t + 6.0));
+                for k in 0..6 {
+                    let _ = self.spawn(alive, 0);
+                    let m = self.enemies.len() - 1;
+                    let a = k as f64 / 6.0 * 6.283;
+                    self.enemies[m].x = px + a.cos() * 260.0; self.enemies[m].y = py + a.sin() * 260.0;
+                }
+            }
+        }
         // s12 Krakonoš: a gust every 9 s (one rnd for its angle), 3 s long, 46 units/s; it lasts until its time is up
         let gust_done = match self.gust.as_mut() { Some(g) => { g.left -= dt; g.left <= 1e-9 } None => false };
         if gust_done { self.gust = None; }
@@ -604,7 +621,8 @@ impl Sim {
         let spd = arch.spd * if boss { 0.8 } else { 1.0 } * (1.0 + self.rnd.next() * 0.12) * self.mods.spd;
         let mut e = Enemy { id, typ: idx, beh: arch.beh.clone(), x: spx, y: spy, hp, max_hp: hp,
             dmg: arch.dmg * if boss { 1.3 * bst.map_or(1.0, |b| b.dmg) } else if idx >= 10 { 1.4 } else { 1.0 } * ts_dmg * self.d_mul * (d.diff * self.mods.hp).sqrt() * d.hit * self.mods.dmg, spd, r: arch.r * scale, xp: arch.xp * if elite { 6.0 } else if idx >= 10 { 4.0 } else { 1.0 },
-            t: self.rnd.next() * 3.0, boss, elite, big: arch.r * scale >= 8.0, arch_spd: arch.spd, ..Default::default() };
+            t: self.rnd.next() * 3.0, boss, elite, big: arch.r * scale >= 8.0, arch_spd: arch.spd,
+            hunt: self.mark.is_some_and(|(_, until)| t < until) && idx < d.roster.len() && d.roster[idx].arch == "wolf", ..Default::default() };   // a hound that comes during the mark hunts the marked player
         if boss {
             e.beh = "boss".to_string(); e.bt = 3.0; e.bs = 2.0; e.xp = 0.0; e.stage = idx - 6;
             e.mlist = d.boss.moves.get(e.stage).map(|l| l.iter().map(|(id, ov)| (id.clone(), move_params(id, ov))).collect()).unwrap_or_default();
@@ -636,6 +654,7 @@ impl Sim {
             let (ex, ey) = (self.enemies[i].x, self.enemies[i].y);
             let mut tp = alive[0]; let mut bd = f64::INFINITY;
             for &p in alive { let d = dist2(self.players[p].x, self.players[p].y, ex, ey); if d < bd { bd = d; tp = p; } }
+            if self.enemies[i].hunt { if let Some((pid, until)) = self.mark { if t < until { if let Some(&mp) = alive.iter().find(|&&p| self.players[p].id == pid) { tp = mp; bd = dist2(self.players[mp].x, self.players[mp].y, ex, ey); } } } }
             let dist = { let d = bd.sqrt(); if d == 0.0 { 1.0 } else { d } };
             let (tpx, tpy) = (self.players[tp].x, self.players[tp].y);
             let (ux, uy) = ((tpx - ex) / dist, (tpy - ey) / dist);
@@ -1384,6 +1403,7 @@ impl Sim {
         });
         if let Some(g) = self.gust { s["wd"] = json!([r1(g.dx), r1(g.dy), r1(g.left)]); }   // the wind, only while it blows
         if self.dun.mech == "tide" { s["tr"] = json!(js_round(self.arena_r(now))); }
+        if self.dun.mech == "mark" { s["mk"] = json!(match self.mark { Some((pid, until)) if now < until => pid, _ => 0 }); }
         if self.dun.mech == "gates" { s["gt"] = json!([[GATES[0].0, GATES[0].1], [GATES[1].0, GATES[1].1]]); }
         if !self.shrines.is_empty() {
             s["sh"] = json!(self.shrines.iter().map(|h| json!([js_round(h.x) as i64, js_round(h.y) as i64, js_round(h.prog * 100.0) as i64, if h.held { 1 } else { 0 }])).collect::<Vec<_>>());
@@ -2101,7 +2121,7 @@ mod tests {
     #[test]
     #[ignore]
     fn balance() {
-        let scen: [(&str, &str, &[u32]); 13] = [("s1 lvl1", "s1", &[1]), ("s2 lvl8", "s2", &[8]), ("s3 lvl18", "s3", &[18]), ("s10 lvl100", "s10", &[100]), ("s11 lvl100", "s11", &[100]), ("s12 lvl100", "s12", &[100]), ("s13 lvl100", "s13", &[100]), ("m5 3x lvl40", "m5", &[40, 40, 40]), ("m1 2x lvl5", "m1", &[5, 5]), ("m2 3x lvl12", "m2", &[12, 12, 12]), ("m3 4x lvl25", "m3", &[25, 25, 25, 25]), ("r1 4x lvl40", "r1", &[40, 40, 40, 40]), ("m1 lvl1+lvl20", "m1", &[1, 20])];
+        let scen: [(&str, &str, &[u32]); 14] = [("s1 lvl1", "s1", &[1]), ("s2 lvl8", "s2", &[8]), ("s3 lvl18", "s3", &[18]), ("s10 lvl100", "s10", &[100]), ("s11 lvl100", "s11", &[100]), ("s12 lvl100", "s12", &[100]), ("s13 lvl100", "s13", &[100]), ("m5 3x lvl40", "m5", &[40, 40, 40]), ("r2 4x lvl60", "r2", &[60, 60, 60, 60]), ("m1 2x lvl5", "m1", &[5, 5]), ("m2 3x lvl12", "m2", &[12, 12, 12]), ("m3 4x lvl25", "m3", &[25, 25, 25, 25]), ("r1 4x lvl40", "r1", &[40, 40, 40, 40]), ("m1 lvl1+lvl20", "m1", &[1, 20])];
         let only = std::env::var("HORDE_ONLY").ok();   // HORDE_ONLY=s10 runs only the rows whose label starts with it
         for (label, dun, lvls) in scen {
             if only.as_deref().is_some_and(|o| !label.starts_with(o)) { continue; }
@@ -2245,6 +2265,27 @@ mod tests {
         assert_eq!(dry.players[0].hp, dry.players[0].max_hp, "dry land: no water damage");
     }
 
+    /// Same run as test/sim.test.js `r2 Wild Hunt`: the horn at 20 s (one rnd, six hounds), the x1.3 hit, the mark's end.
+    #[test]
+    fn horn_matches_js() {
+        let hero = || SimPlayerIn { name: "t".into(), cls: "bohatyr".into(), level: 40, equip: crate::meta::Equip { armor: 7, ring: 7, boots: 7 }, arms: std::collections::BTreeMap::from([("sword4".to_string(), 8)]), held: "sword4".into() };
+        let mut sim = Sim::new(3, "r2", vec![hero()], Mods::default());
+        sim.players[0].weapons.clear();
+        sim.tick = 399; sim.set_input(1, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp; sim.step();   // the horn at 20 s, first thing in the run
+        assert_eq!(sim.nid, 7, "the horn spends one rnd, then six hounds");
+        assert_eq!(sim.mark, Some((1, 26.0)));
+        assert_eq!(sim.enemies.iter().filter(|e| e.hunt && !e.dead).count(), 6, "the horn hounds hunt the marked player");
+        sim.players[0].inv = 0.0; sim.players[0].hp = 1000.0; sim.hurt_player(0, 10.0, 0.0, 0.0);
+        assert!((1000.0 - sim.players[0].hp - 13.0).abs() < 1e-9, "the marked player takes 30 % more");
+        sim.mark = None; sim.players[0].inv = 0.0; sim.players[0].hp = 1000.0; sim.hurt_player(0, 10.0, 0.0, 0.0);
+        assert!((1000.0 - sim.players[0].hp - 10.0).abs() < 1e-9);
+        let mut late = Sim::new(3, "r2", vec![hero()], Mods::default());
+        late.players[0].weapons.clear(); late.spawn_acc = -1e9;   // only the mark is looked at: no monsters
+        let mut marks = vec![];
+        for i in 1..=540 { late.set_input(1, 0.0, 0.0); late.players[0].hp = late.players[0].max_hp; late.step(); if i == 500 || i == 530 { marks.push(late.snapshot(1, None)["mk"].as_u64().unwrap()); } }
+        assert_eq!(marks, vec![1, 0], "shown while it lasts, gone after 6 s");
+    }
+
     #[test]
     fn all_bosses_have_pairwise_different_move_sets() {
         use std::collections::HashSet;
@@ -2257,6 +2298,6 @@ mod tests {
                 assert!(seen.insert(key), "duplicate move set in dungeon {}", d.id);
             }
         }
-        assert_eq!(count, 57, "should have 57 boss stages");
+        assert_eq!(count, 60, "should have 60 boss stages");
     }
 }

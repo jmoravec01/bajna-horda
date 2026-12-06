@@ -225,7 +225,7 @@ test('meta: rewards, levels, unlocks, equipment, character limits', () => {
 });
 
 test('armory: 76 shop weapons + 14 legendary, unique ids, buy / equip / upgrade to +9, stronger weapon = stronger hero', () => {
-  assert.equal(ARMS.length, 95); assert.equal(new Set(ARMS.map((w) => w.id)).size, 95); assert.equal(ARMS.filter((w) => !w.legend).length, 76);
+  assert.equal(ARMS.length, 100); assert.equal(new Set(ARMS.map((w) => w.id)).size, 100); assert.equal(ARMS.filter((w) => !w.legend).length, 80);
   assert.ok(CLASSES.every((k) => ARM[starterOf(k.id)]?.tier === 1));                  // every class has a tier-1 starter
   assert.equal(new Set(CLASSES.map((k) => starterOf(k.id))).size, CLASSES.length - 2);   // Strzyga and Licho share dagger with Zbojník
   assert.equal(starterOf('krakonos'), 'hammer1');                                     // the tank is not given a wooden staff
@@ -260,6 +260,8 @@ test('the armory appends five new types (20 items) and keeps the old 48 untouche
   assert.deepEqual(ARMS.filter((w) => !w.legend).map((w) => w.id).slice(0, 48), types.slice(0, 12).flatMap((t) => [1, 2, 3, 4].map((i) => t + i)));
   assert.deepEqual(ARMS.filter((w) => !w.legend).map((w) => w.id).slice(48, 68), NEW_ARM_IDS);
   assert.deepEqual(CLASSES.map((c) => starterOf(c.id)), ['hammer1', 'dagger1', 'axe1', 'spear1', 'sword1', 'wand1', 'flail1', 'scythe1', 'mace1', 'bow1', 'staff1', 'club1', 'trident1', 'dagger1', 'dagger1']);
+  assert.equal(types.length, 20); assert.equal(types[19], 'javelin');                    // r2's javelin: the 20th type, appended last
+  assert.deepEqual(ARMS.filter((w) => !w.legend).map((w) => w.id).slice(76, 80), ['javelin1', 'javelin2', 'javelin3', 'javelin4']);
   for (const T of NEW_ARM_TYPES) {                                                    // the planned damage factor, perk and material
     assert.deepEqual([ARM_TYPES[T].dmg, ARM_TYPES[T].perk, ARM_TYPES[T].mat], { sabre: [1.07, 'spd', 'metal'], halberd: [1.12, 'hp', 'metal'], gusle: [1.00, 'cd', 'wood'], whip: [1.03, 'magnet', 'wood'], trident: [1.08, 'magnet', 'metal'] }[T]);
   }
@@ -348,18 +350,18 @@ test('team dungeons: 10-minute runs with three shielded bosses, the raid is a mu
   for (const d of DUNGEONS.single) { assert.equal(d.secs, 300); assert.equal(d.shrines, 0); }
   const raid = DUNGEON.r1; assert.ok(raid.raid && raid.shrines === 4 && raid.diff > 1.5 * DUNGEON.m3.diff && raid.spawn > DUNGEON.m3.spawn);
   assert.equal(DUNGEONS.multi[4], raid);                                                      // after the four ordinary ones (m5 opens after the raid)
-  assert.equal(DUNGEONS.multi.at(-1), DUNGEON.m5);
+  assert.equal(DUNGEONS.multi.at(-1), DUNGEON.r2);                                            // the raid's sequel opens last: m1..m4, r1, m5, r2
 });
 
 test('every boss has its own Czech first name, three per dungeon', () => {
   const all = Object.values(DUNGEON).flatMap((d) => { assert.equal(d.boss.names.length, d.stages.length); return d.boss.names; });
-  assert.equal(new Set(all).size, 57); assert.ok(all.every((n) => /^\p{Lu}\p{L}+$/u.test(n)));
+  assert.equal(new Set(all).size, 60); assert.ok(all.every((n) => /^\p{Lu}\p{L}+$/u.test(n)));
 });
 
 test('every boss has its own animal design', async () => {
   const { BOSS_DESIGNS } = { BOSS_DESIGNS: [...(await import('node:fs')).readFileSync(new URL('../public/js/bosses.js', import.meta.url), 'utf8').matchAll(/^  (\w+): \[\[/gm)].map((m) => m[1]) };
   const all = Object.values(DUNGEON).flatMap((d) => d.boss.designs);
-  assert.equal(all.length, 57); assert.equal(new Set(all).size, 57);
+  assert.equal(all.length, 60); assert.equal(new Set(all).size, 60);
   // Original 21 designs have sprite implementations; the 9 new ones (A2) are string IDs only, art in A4
   const newDesigns = ['jelen', 'rosomak', 'zubr', 'orel', 'pes', 'bazilisek', 'jezevec', 'krysa', 'krtek'];
   for (const id of all) {
@@ -581,7 +583,7 @@ test('all 42 bosses have pairwise different move sets (ids + params)', () => {
       allMoves.push({ dungeon: d.id, stage: d.boss.moves.indexOf(stage), key });
     }
   }
-  assert.equal(allMoves.length, 57, 'should have 57 boss stages');
+  assert.equal(allMoves.length, 60, 'should have 60 boss stages');
   const seen = new Set();
   for (const m of allMoves) {
     assert.ok(!seen.has(m.key), `duplicate move set: ${m.dungeon} stage ${m.stage} -> ${m.key}`);
@@ -804,4 +806,25 @@ test('m5 tide: the shore breathes between 320 and 880, the water hurts every 0.5
   const dry = new Sim({ seed: 7, dungeonId: 'm5', players: [ch('bohatyr')] });
   dry.dun = { ...dry.dun, spawn: 0 }; for (let i = 0; i < 40; i++) { dry.setInput(1, 0, 0); dry.step(); }
   assert.equal(dry.players[0].hp, dry.players[0].maxHp);
+});
+
+// r2 Wild Hunt: every 20 s the horn picks one alive player (one rnd) and marks him for 6 s: he takes x1.3 damage, and the six
+// hounds of the horn (and any hound that comes during the mark) hunt him. The same numbers in server-rs/src/sim.rs (`horn_matches_js`).
+test('r2 Wild Hunt: the horn marks one player for 6 s (x1.3 damage), hounds during the mark hunt him', () => {
+  const sim = new Sim({ seed: 3, dungeonId: 'r2', players: [{ ...newChar(1, 't', 'bohatyr'), level: 40, equip: { armor: 7, ring: 7, boots: 7 }, arms: { sword4: 8 }, held: 'sword4' }] });
+  sim.players[0].weapons = [];
+  sim.tick = 399; sim.setInput(1, 0, 0); sim.players[0].hp = sim.players[0].maxHp; sim.step();   // the horn at 20 s, first thing in the run
+  assert.equal(sim.nid, 7, 'the horn spends one rnd, then six hounds');
+  assert.deepEqual(sim.mark, { pid: 1, until: 26 });
+  assert.equal(sim.enemies.filter((e) => e.hunt && !e.dead).length, 6, 'the horn hounds hunt the marked player');
+  const p = sim.players[0];
+  p.inv = 0; p.hp = 1000; sim.hurtPlayer(p, 10, 0, 0);
+  assert.equal(1000 - p.hp, 13, 'the marked player takes 30 % more');
+  sim.mark = null; p.inv = 0; p.hp = 1000; sim.hurtPlayer(p, 10, 0, 0);
+  assert.equal(1000 - p.hp, 10);
+  const late = new Sim({ seed: 3, dungeonId: 'r2', players: [{ ...newChar(1, 't', 'bohatyr'), level: 40, equip: { armor: 7, ring: 7, boots: 7 }, arms: { sword4: 8 }, held: 'sword4' }] });
+  late.players[0].weapons = []; late.dun = { ...late.dun, spawn: 0 };   // only the mark is looked at: no monsters
+  const marks = {};
+  for (let i = 1; i <= 540; i++) { late.setInput(1, 0, 0); late.players[0].hp = late.players[0].maxHp; late.step(); if (i === 500 || i === 530) marks[i] = late.snapshot(1).mk; }
+  assert.deepEqual(marks, { 500: 1, 530: 0 }, 'shown while it lasts, gone after 6 s');
 });
