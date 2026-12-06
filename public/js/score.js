@@ -56,6 +56,10 @@ export const SCORES = {
   // Houska / Houska Hell Gate (single): a low, dark march with a rising tritone
   s13: { bpm: 104, u: 4, w: { lead: 'sawtooth', bass: 'square' }, bass: 2, chords: 'Dm Ab Bb Dm Dm Ab Gm A',
     lead: 'd4:4 f4:4 a4:4 d5:4  ab4:4 c5:4 eb5:4 ab5:4  bb4:4 d5:4 f5:4 bb5:4  d4:4 f4:4 a4:4 d5:4  d4:4 f4:4 ab4:4 d5:4  ab4:4 c5:4 eb5:4 ab5:4  g4:4 bb4:4 d5:4 g5:4  a4:4 c#5:4 e5:4 a4:4' },
+  // Rusalčí jezero / Rusalka Lake (team): a slow water-hymn in 6/8, rising and falling like the shore
+  m5: { bpm: 80, u: 2, bar: 12, harm: -12, chorus: 6, w: { lead: 'triangle', harm: 'sine', bass: 'sine', arp: 'triangle', pad: 'triangle' }, bass: 8, pad: true, arp: { p: [0, 1, 2, 1], e: 2 },
+    chords: 'Dm Bb Gm A Dm Bb C Dm',
+    lead: 'd4:6 f4:6  a4:6 d5:6  c5:6 bb4:6  a4:6 f4:6  g4:6 bb4:6  d5:6 c5:6  bb4:6 a4:6  d4:12' },
   // Důl / Mine (team): Grieg, In the Hall of the Mountain King (variation)
   m4: { bpm: 110, u: 2, bar: 12, harm: -12, chorus: 6, w: { lead: 'sawtooth', harm: 'square', bass: 'triangle', arp: 'sawtooth', pad: 'triangle' }, bass: 8, pad: true, arp: { p: [0, 1, 2, 1], e: 2 },
     drums: 'k.hh.s.h.khk', chords: 'Em D Em D Em D Em D',

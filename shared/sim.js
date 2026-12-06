@@ -1,6 +1,6 @@
 // Deterministic game simulation. One Sim = one run (1..6 players). The same file runs in the browser (single player)
 // and on the server (co-op). Everything random goes through this.rnd(), never Math.random().
-import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_KINDS, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES, EVOLUTIONS } from './data.js';
+import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_KINDS, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES, EVOLUTIONS, WATER_DMG } from './data.js';
 import { charStats, power } from './meta.js';
 
 export const CULL = 290;            // entities farther than this from a player are not sent to him (the Rust server uses the same 290)
@@ -113,10 +113,12 @@ export class Sim {
     }
   }
   // the movement moves never leave the ring: same clamp for the pulled players and for the boss landings
-  arena(x, y) {
+  arena(x, y, r = ARENA_R) {
     const d = Math.sqrt(x * x + y * y);
-    return d > ARENA_R ? [x / d * ARENA_R, y / d * ARENA_R] : [x, y];
+    return d > r ? [x / d * r, y / d * r] : [x, y];
   }
+  // m5 Rusalka Lake: the shore radius at time T (600 + 280 cos, 90 s period, 320..880); every other dungeon keeps ARENA_R
+  arenaR(T) { return this.dun.mech === 'tide' ? 600 + 280 * Math.cos(2 * Math.PI * T / 90) : ARENA_R; }
   nearest(x, y, maxR, k, skip) {
     const out = [];
     for (const e of this.enemies) {
@@ -246,6 +248,7 @@ export class Sim {
     }
 
     if (this.gust) for (const p of alive) { p.x += this.gust.dx * DT; p.y += this.gust.dy * DT; }   // s12: the wind pushes every living player
+    if (this.dun.mech === 'tide' && this.tick % 10 === 0) { const R = this.arenaR(T); for (const p of alive) if (Math.sqrt(p.x * p.x + p.y * p.y) > R) { p.inv = 0; this.hurtPlayer(p, WATER_DMG, p.x, p.y); } }   // m5: the water hurts every 0.5 s (its own hits ignore the 0.5 s invulnerability, so they land on time)
     this.objs = this.objs.filter((o) => !o.dummy);   // orbit blades are rebuilt every step
     this.director(T, alive);
     this.gridBuild();
@@ -302,6 +305,7 @@ export class Sim {
     const a = this.rnd() * 6.283, dist = 235 + this.rnd() * 20;
     const gr = d.mech === 'gates' ? this.rnd() : 1;       // s13: one rnd per spawn; below 0.5 the spawn comes out of the nearer gate (jitter 12 on the same angle)
     let spx = target.x + Math.cos(a) * dist, spy = target.y + Math.sin(a) * dist;
+    if (d.mech === 'tide') { const R = this.arenaR(T) - 20, dd = Math.sqrt(spx * spx + spy * spy); if (dd > R) { spx *= R / dd; spy *= R / dd; } }   // m5: no spawns in the water
     if (gr < 0.5) { const g = GATES.reduce((b, q) => ((q[0] - target.x) ** 2 + (q[1] - target.y) ** 2 < (b[0] - target.x) ** 2 + (b[1] - target.y) ** 2 ? q : b)); spx = g[0] + Math.cos(a) * 12; spy = g[1] + Math.sin(a) * 12; }
     let arch, pal, hpBase, scale = 1, elite = false, boss = false;
     const bst = BOSS_STAGES[idx - 6];   // undefined for ordinary monsters, elites and helpers
@@ -467,7 +471,7 @@ export class Sim {
         break;
       case 'blink': {        // a circle `dist` behind the player, the boss appears there and fires a fan
         const a = Math.atan2(tp.y - e.y, tp.x - e.x);
-        const [bx, by] = this.arena(tp.x + Math.cos(a) * m.dist, tp.y + Math.sin(a) * m.dist);
+        const [bx, by] = this.arena(tp.x + Math.cos(a) * m.dist, tp.y + Math.sin(a) * m.dist, this.arenaR(T));
         this.hazard(bx, by, 14, m.fuse, 0, 'aoe');                                    // visual only (dmg 0)
         e.mv = { id, m, dx: 0, dy: 0, drive: true, t: m.fuse, tx: bx, ty: by, px: tp.x, py: tp.y };
         break;
@@ -500,7 +504,7 @@ export class Sim {
       case 'leap': {           // a circle on the player, then the boss stands there
         mv.t -= DT; mv.dx = 0; mv.dy = 0; e.spd = 0;
         if (mv.t > 0) return;
-        [e.x, e.y] = this.arena(mv.tx, mv.ty); mv.done = true;
+        [e.x, e.y] = this.arena(mv.tx, mv.ty, this.arenaR(T)); mv.done = true;
         return;
       }
       case 'vortex': {         // pulls every living player inside r toward the boss, then an immediate slam
@@ -509,7 +513,7 @@ export class Sim {
           if (p.dead) continue;
           const dx = e.x - p.x, dy = e.y - p.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
           if (d > m.r) continue;
-          [p.x, p.y] = this.arena(p.x + dx / d * m.pull * DT, p.y + dy / d * m.pull * DT);
+          [p.x, p.y] = this.arena(p.x + dx / d * m.pull * DT, p.y + dy / d * m.pull * DT, this.arenaR(T));
         }
         if (mv.t > 0) return;
         const s = BOSS_MOVES.slam;                                          // the slam with its default params
@@ -526,7 +530,7 @@ export class Sim {
       case 'blink': {          // the boss appears on the marked point and fires a fan at the player
         mv.t -= DT; mv.dx = 0; mv.dy = 0; e.spd = 0;
         if (mv.t > 0) return;
-        [e.x, e.y] = this.arena(mv.tx, mv.ty);
+        [e.x, e.y] = this.arena(mv.tx, mv.ty, this.arenaR(T));
         const fan = BOSS_MOVES.fan, n = fan.n | 0, base = Math.atan2(mv.py - e.y, mv.px - e.x), f = e.dmg * (fan.f || 0);
         for (let i = 0; i < n; i++) this.eb(e.x, e.y, base + (n > 1 ? i / (n - 1) - 0.5 : 0) * fan.arc, fan.speed, f, m.col);
         mv.done = true;
@@ -835,6 +839,7 @@ export class Sim {
     for (const g of this.picks) if (near(g.x, g.y)) s.g.push([g.id, g.tier, r1(g.x), r1(g.y)]);
     for (const pl of this.piles) if (near(pl.x, pl.y)) s.pl.push([r1(pl.x), r1(pl.y), Math.round(pl.t * 2) / 2]);
     if (this.dun.mech === 'gates') s.gt = GATES;
+    if (this.dun.mech === 'tide') s.tr = Math.round(this.arenaR(this.tick * DT));
     if (this.gust) s.wd = [r1(this.gust.dx), r1(this.gust.dy), r1(this.gust.left)];   // the wind, only while it blows
     s.me = { xp: Math.floor(me.xp), need: lvlNeed(me.level), level: me.level, coins: Math.floor(me.coins), kills: me.kills, spd: r1(me.spd), pend: me.pending.length, rr: me.rr, bn: me.bn, ch: me.pending[0] || null,
       w: me.weapons.map((w) => [WEAPON_IDX[w.id], w.lvl]), ps: me.passives, dead: me.dead, boss: ((b) => (b ? Math.max(1, Math.round(b.hp / b.maxHp * 100)) : 0))(this.enemies.find((e) => e.boss && !e.dead)) };

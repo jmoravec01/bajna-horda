@@ -174,6 +174,12 @@ export function render(ctx, W, H, sc, now, lastDir) {
   const sx = (x) => Math.round(x - camX), sy = (y) => Math.round(y - camY);
   const vis = (x, y, m = 20) => x > camX - m && x < camX + W + m && y > camY - m && y < camY + H + m;
 
+  // m5 tide: the water outside the shore is a flat blue wash, the shore a pale ring (tr = shore radius)
+  if (c.tr) {
+    const cx0 = sx(0), cy0 = sy(0);
+    ctx.save(); ctx.globalAlpha = 0.45; ctx.fillStyle = '#1f5a7a'; ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(cx0, cy0, c.tr, 0, Math.PI * 2, true); ctx.fill('evenodd'); ctx.restore();
+    ring(ctx, cx0, cy0, c.tr, '#bfeaff', 0.8);
+  }
   // zones under everything
   for (const o of c.o) if (o[1] === 5 || o[1] === 6) {
     const p0 = sc.pm.o.get(o[0]) || o, x = lerp(p0[2], o[2], a), y = lerp(p0[3], o[3], a);

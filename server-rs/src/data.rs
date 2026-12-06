@@ -13,6 +13,8 @@ pub struct Consts {
     #[allow(dead_code)]   // serde-only: loaded from data.json
     pub run_seconds: f64,
     pub max_level: u32,
+    #[serde(default)]
+    pub water_dmg: f64,   // m5 Rusalka Lake: damage per 0.5 s in the water
     pub max_kinds: usize,
     pub max_item_lvl: u32,
     pub max_equip: u32,

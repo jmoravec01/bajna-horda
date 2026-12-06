@@ -5,6 +5,7 @@
   "MAX_PLAYERS": 6,
   "RUN_SECONDS": 300,
   "MAX_LEVEL": 100,
+  "WATER_DMG": 2,
   "MAX_KINDS": 6,
   "MAX_ITEM_LVL": 8,
   "MAX_EQUIP": 20,
@@ -2294,6 +2295,114 @@
      ]
     ]
    }
+  },
+  {
+   "id": "m5",
+   "mode": "multi",
+   "diff": 3.6,
+   "xp": 2.7,
+   "secs": 600,
+   "shrines": 3,
+   "pace": 0.9,
+   "spawn": 1.5,
+   "hit": 2.6,
+   "raid": false,
+   "mech": "tide",
+   "stages": "team",
+   "roster": [
+    {
+     "arch": "slime",
+     "at": 0,
+     "weight": 5
+    },
+    {
+     "arch": "ghost",
+     "at": 25,
+     "weight": 4
+    },
+    {
+     "arch": "skel",
+     "at": 60,
+     "weight": 3
+    },
+    {
+     "arch": "boar",
+     "at": 150,
+     "weight": 2.5
+    },
+    {
+     "arch": "ogre",
+     "at": 240,
+     "weight": 1.5
+    }
+   ],
+   "elite": "ogre",
+   "boss": {
+    "arch": "slime",
+    "hp": 31000,
+    "scale": 3.4,
+    "moves": [
+     [
+      [
+       "vortex",
+       {
+        "pull": 26,
+        "dur": 1.4,
+        "col": 2
+       }
+      ],
+      [
+       "fan",
+       {
+        "n": 6,
+        "cd": 5,
+        "col": 0
+       }
+      ]
+     ],
+     [
+      [
+       "gapring",
+       {
+        "n": 20,
+        "gap": 0.7,
+        "speed": 38,
+        "cd": 6,
+        "col": 2
+       }
+      ],
+      [
+       "leap",
+       {
+        "r": 20,
+        "cd": 9,
+        "col": 0
+       }
+      ]
+     ],
+     [
+      [
+       "spiral",
+       {
+        "arms": 3,
+        "dur": 3,
+        "speed": 35,
+        "cd": 9,
+        "col": 3
+       }
+      ],
+      [
+       "trail",
+       {
+        "dur": 7,
+        "r": 12,
+        "cd": 11,
+        "col": 3
+       }
+      ]
+     ]
+    ]
+   }
   }
  ],
  "boss_stages": {
@@ -2464,7 +2573,8 @@
   "s10": "gusle5",
   "s11": "halberd5",
   "s12": "staff5",
-  "s13": "sabre5"
+  "s13": "sabre5",
+  "m5": "trident5"
  },
  "slots": [
   "armor",
@@ -3466,6 +3576,16 @@
    "need": 1,
    "price": 16000,
    "legend": "s13"
+  },
+  {
+   "id": "trident5",
+   "tier": 5,
+   "dmg": 3.05,
+   "perk": "magnet",
+   "perk_val": 0.14,
+   "need": 1,
+   "price": 17000,
+   "legend": "m5"
   }
  ]
 }

@@ -36,9 +36,9 @@ impl Rng {
 
 fn r1(v: f64) -> f64 { js_round(v * 10.0) / 10.0 }
 /// The movement moves never leave the ring: same clamp for the pulled players and for the boss landings.
-fn arena(x: f64, y: f64) -> (f64, f64) {
+fn arena(x: f64, y: f64, r: f64) -> (f64, f64) {
     let d = (x * x + y * y).sqrt();
-    if d > ARENA_R { (x / d * ARENA_R, y / d * ARENA_R) } else { (x, y) }
+    if d > r { (x / d * r, y / d * r) } else { (x, y) }
 }
 fn r2(v: f64) -> f64 { js_round(v * 100.0) / 100.0 }      // radians, two decimals
 fn lvl_need(l: u32) -> f64 { js_round(7.0 + 5.0 * ((l - 1) as f64).powf(1.15)) }
@@ -254,6 +254,8 @@ impl Sim {
         (p.st.cd * (1.0 - 0.06 * Self::pl(p, "spech") as f64)).max(0.4)
     }
     fn now(&self) -> f64 { self.tick as f64 * data().consts.dt }
+    /// m5 Rusalka Lake: the shore radius at time t (600 + 280 cos, 90 s period); every other dungeon keeps ARENA_R
+    fn arena_r(&self, t: f64) -> f64 { if self.dun.mech == "tide" { 600.0 + 280.0 * (2.0 * std::f64::consts::PI * t / 90.0).cos() } else { ARENA_R } }
     fn held(&self) -> usize { self.shrines.iter().filter(|s| s.held).count() }
     /// A boss cannot be hurt until enough shrines are held: all of them for the last one.
     fn shielded(&self, stage: usize) -> bool {
@@ -478,6 +480,7 @@ impl Sim {
         }
 
         if let Some(g) = self.gust { for &pi in &alive { self.players[pi].x += g.dx * dt; self.players[pi].y += g.dy * dt; } }   // s12: the wind pushes every living player
+        if self.dun.mech == "tide" && self.tick % 10 == 0 { let rr = self.arena_r(t); for &pi in &alive { let (x, y) = (self.players[pi].x, self.players[pi].y); if (x * x + y * y).sqrt() > rr { self.players[pi].inv = 0.0; self.hurt_player(pi, data().consts.water_dmg, x, y); } } }   // m5: the water hurts every 0.5 s (its own hits ignore the 0.5 s invulnerability)
         self.objs.retain(|o| !o.dummy);
         self.director(t, &alive);
         self.update_shrines(&alive);
@@ -595,6 +598,7 @@ impl Sim {
         let hp = hp_base * if boss { 1.0 } else { ts_hp } * self.e_mul * d.diff * self.mods.hp;
         let (tx, ty) = (self.players[target].x, self.players[target].y);
         let (mut spx, mut spy) = (tx + a.cos() * dist, ty + a.sin() * dist);
+        if self.dun.mech == "tide" { let rr = self.arena_r(t) - 20.0; let dd = (spx * spx + spy * spy).sqrt(); if dd > rr { spx *= rr / dd; spy *= rr / dd; } }   // m5: no spawns in the water
         if gr < 0.5 { let g = GATES.iter().fold(GATES[0], |b, q| if dist2(q.0, q.1, tx, ty) < dist2(b.0, b.1, tx, ty) { *q } else { b }); spx = g.0 + a.cos() * 12.0; spy = g.1 + a.sin() * 12.0; }
         let id = self.nid; self.nid += 1;
         let spd = arch.spd * if boss { 0.8 } else { 1.0 } * (1.0 + self.rnd.next() * 0.12) * self.mods.spd;
@@ -768,7 +772,7 @@ impl Sim {
         }
         if self.enemies[i].mv.is_some() { self.move_tick(i, t); }
     }
-    fn start_move(&mut self, i: usize, id: &str, m: MoveParams, _t: f64, tp: usize) {
+    fn start_move(&mut self, i: usize, id: &str, m: MoveParams, t: f64, tp: usize) {
         let (bx, by, bdmg) = { let e = &self.enemies[i]; (e.x, e.y, e.dmg) };
         let f = bdmg * m.f;
         let col = m.col as i64;
@@ -814,15 +818,16 @@ impl Sim {
             "trail" => self.enemies[i].mv = Some(MvState { id: id.to_string(), m, t: m.dur, ..Default::default() }),               // zones under itself every tick s; the boss keeps chasing, so it leaves a trail
             "blink" => {                                                  // a circle `dist` behind the player, the boss appears there and fires a fan
                 let a = (tpy - by).atan2(tpx - bx);
-                let (bxl, byl) = arena(tpx + a.cos() * m.dist, tpy + a.sin() * m.dist);
+                let (bxl, byl) = arena(tpx + a.cos() * m.dist, tpy + a.sin() * m.dist, self.arena_r(t));
                 self.hazard(bxl, byl, 14.0, m.fuse, 0.0, AOE, HazardExtra::default());        // visual only (dmg 0)
                 self.enemies[i].mv = Some(MvState { id: id.to_string(), m, drive: true, t: m.fuse, tx: bxl, ty: byl, px: tpx, py: tpy, ..Default::default() });
             }
             _ => {}
         }
     }
-    fn move_tick(&mut self, i: usize, _t: f64) {
+    fn move_tick(&mut self, i: usize, t: f64) {
         let dt = data().consts.dt;
+        let rr = self.arena_r(t);
         let mut mv = match self.enemies[i].mv.clone() { Some(m) => m, None => return };
         if mv.done { self.enemies[i].mv = None; return; }                 // a move steers its last tick, then clears itself
         let m = mv.m;
@@ -853,7 +858,7 @@ impl Sim {
             "leap" => {                                                   // a circle on the player, then the boss stands there
                 mv.t -= dt; mv.dx = 0.0; mv.dy = 0.0;
                 self.enemies[i].spd = 0.0;
-                if mv.t <= 0.0 { let (x, y) = arena(mv.tx, mv.ty); self.enemies[i].x = x; self.enemies[i].y = y; mv.done = true; }
+                if mv.t <= 0.0 { let (x, y) = arena(mv.tx, mv.ty, rr); self.enemies[i].x = x; self.enemies[i].y = y; mv.done = true; }
             }
             "vortex" => {                                                 // pulls every living player inside r toward the boss, then an immediate slam
                 mv.t -= dt; mv.dx = 0.0; mv.dy = 0.0;
@@ -863,7 +868,7 @@ impl Sim {
                     let (dx, dy) = (bx - self.players[pi].x, by - self.players[pi].y);
                     let d = (dx * dx + dy * dy).sqrt();
                     if d == 0.0 || d > m.r { continue; }
-                    let (x, y) = arena(self.players[pi].x + dx / d * m.pull * dt, self.players[pi].y + dy / d * m.pull * dt);
+                    let (x, y) = arena(self.players[pi].x + dx / d * m.pull * dt, self.players[pi].y + dy / d * m.pull * dt, rr);
                     self.players[pi].x = x; self.players[pi].y = y;
                 }
                 if mv.t <= 0.0 {
@@ -881,7 +886,7 @@ impl Sim {
                 mv.t -= dt; mv.dx = 0.0; mv.dy = 0.0;
                 self.enemies[i].spd = 0.0;
                 if mv.t <= 0.0 {
-                    let (x, y) = arena(mv.tx, mv.ty);
+                    let (x, y) = arena(mv.tx, mv.ty, rr);
                     self.enemies[i].x = x; self.enemies[i].y = y;
                     let fan = move_params("fan", &serde_json::json!({}));
                     let n = fan.n as usize;
@@ -1378,6 +1383,7 @@ impl Sim {
                     "ch": ch, "w": me.weapons.iter().map(|w| json!([w.wix, w.lvl])).collect::<Vec<_>>(), "ps": ps, "dead": me.dead, "boss": boss_pct, "shield": self.enemies.iter().any(|e| e.boss && !e.dead && self.shielded(e.stage)) },
         });
         if let Some(g) = self.gust { s["wd"] = json!([r1(g.dx), r1(g.dy), r1(g.left)]); }   // the wind, only while it blows
+        if self.dun.mech == "tide" { s["tr"] = json!(js_round(self.arena_r(now))); }
         if self.dun.mech == "gates" { s["gt"] = json!([[GATES[0].0, GATES[0].1], [GATES[1].0, GATES[1].1]]); }
         if !self.shrines.is_empty() {
             s["sh"] = json!(self.shrines.iter().map(|h| json!([js_round(h.x) as i64, js_round(h.y) as i64, js_round(h.prog * 100.0) as i64, if h.held { 1 } else { 0 }])).collect::<Vec<_>>());
@@ -1596,6 +1602,10 @@ mod tests {
         }
         let mut best: Option<(f64, f64)> = None; let mut bd = 1e9;
         for g in &sim.picks { let d = dist2(g.x, g.y, px, py); if d < bd && d < 90.0 * 90.0 { bd = d; best = Some((g.x, g.y)); } }
+        if sim.dun.mech == "tide" {          // m5: near the shore the bot keeps its centre-seeking move
+            let (rr, d) = (sim.arena_r(sim.now()), (px * px + py * py).sqrt());
+            if d > rr - 25.0 { fx -= px / d * 0.9; fy -= py / d * 0.9; }
+        }
         if sim.players[pi].gate_cd > 0.0 {   // s13: keep 34 units away from the gate it just came out of, for the rest
             for g in GATES.iter() { let (dx, dy) = (px - g.0, py - g.1); let d2 = dx * dx + dy * dy; let r = 34.0; if d2 < r * r && d2 > 0.01 { let d = d2.sqrt(); let w = (r - d) / r; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; } }
         }
@@ -2091,7 +2101,7 @@ mod tests {
     #[test]
     #[ignore]
     fn balance() {
-        let scen: [(&str, &str, &[u32]); 12] = [("s1 lvl1", "s1", &[1]), ("s2 lvl8", "s2", &[8]), ("s3 lvl18", "s3", &[18]), ("s10 lvl100", "s10", &[100]), ("s11 lvl100", "s11", &[100]), ("s12 lvl100", "s12", &[100]), ("s13 lvl100", "s13", &[100]), ("m1 2x lvl5", "m1", &[5, 5]), ("m2 3x lvl12", "m2", &[12, 12, 12]), ("m3 4x lvl25", "m3", &[25, 25, 25, 25]), ("r1 4x lvl40", "r1", &[40, 40, 40, 40]), ("m1 lvl1+lvl20", "m1", &[1, 20])];
+        let scen: [(&str, &str, &[u32]); 13] = [("s1 lvl1", "s1", &[1]), ("s2 lvl8", "s2", &[8]), ("s3 lvl18", "s3", &[18]), ("s10 lvl100", "s10", &[100]), ("s11 lvl100", "s11", &[100]), ("s12 lvl100", "s12", &[100]), ("s13 lvl100", "s13", &[100]), ("m5 3x lvl40", "m5", &[40, 40, 40]), ("m1 2x lvl5", "m1", &[5, 5]), ("m2 3x lvl12", "m2", &[12, 12, 12]), ("m3 4x lvl25", "m3", &[25, 25, 25, 25]), ("r1 4x lvl40", "r1", &[40, 40, 40, 40]), ("m1 lvl1+lvl20", "m1", &[1, 20])];
         let only = std::env::var("HORDE_ONLY").ok();   // HORDE_ONLY=s10 runs only the rows whose label starts with it
         for (label, dun, lvls) in scen {
             if only.as_deref().is_some_and(|o| !label.starts_with(o)) { continue; }
@@ -2210,6 +2220,31 @@ mod tests {
         assert_eq!(seen.len(), 35);
     }
 
+    /// Same numbers as test/sim.test.js `m5 tide`: the shore radius, two damage per 0.5 s in the water, spawns inside R - 20.
+    #[test]
+    fn tide_matches_js() {
+        let mut sim = Sim::new(7, "m5", vec![input("bohatyr", 1)], Mods::default());
+        assert_eq!(sim.arena_r(0.0), 880.0);
+        assert_eq!(sim.arena_r(45.0), 320.0);
+        assert!((sim.arena_r(22.5) - 600.0).abs() < 1e-9);
+        assert_eq!(sim.snapshot(1, None)["tr"].as_f64(), Some(880.0));
+        sim.players[0].weapons.clear(); sim.players[0].x = 1000.0; sim.players[0].y = 0.0;
+        sim.spawn_acc = -1e9;                                              // no monsters (the JS test sets spawn 0)
+        let mut hp = vec![];
+        for i in 1..=40 { sim.set_input(1, 0.0, 0.0); sim.step(); if i % 10 == 0 { hp.push(sim.players[0].hp); } }
+        let drops: Vec<f64> = hp.windows(2).map(|w| ((w[0] - w[1]) * 1000.0).round() / 1000.0).collect();
+        assert_eq!(drops, vec![2.0, 2.0, 2.0], "two damage every 0.5 s");
+        let mut q = Sim::new(7, "m5", vec![input("bohatyr", 1)], Mods::default());
+        q.players[0].x = 800.0; q.players[0].y = 0.0;
+        let mut far: f64 = 0.0;
+        for _ in 0..50 { let id = q.spawn(&[0], 0); let e = q.enemies.iter().find(|e| e.id == id).unwrap(); far = far.max((e.x * e.x + e.y * e.y).sqrt()); }
+        assert!((far - 860.0).abs() < 1e-9, "spawns stay inside R - 20 (farthest {far})");
+        let mut dry = Sim::new(7, "m5", vec![input("bohatyr", 1)], Mods::default());
+        dry.spawn_acc = -1e9;
+        for _ in 0..40 { dry.set_input(1, 0.0, 0.0); dry.step(); }
+        assert_eq!(dry.players[0].hp, dry.players[0].max_hp, "dry land: no water damage");
+    }
+
     #[test]
     fn all_bosses_have_pairwise_different_move_sets() {
         use std::collections::HashSet;
@@ -2222,6 +2257,6 @@ mod tests {
                 assert!(seen.insert(key), "duplicate move set in dungeon {}", d.id);
             }
         }
-        assert_eq!(count, 54, "should have 54 boss stages");
+        assert_eq!(count, 57, "should have 57 boss stages");
     }
 }

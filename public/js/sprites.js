@@ -340,6 +340,7 @@ export function ground(ctx, d) {
     skulls: (px, py) => { x.fillStyle = '#d8d2c0'; x.fillRect(px + 1, py, 3, 2); x.fillRect(px, py + 1, 5, 2); x.fillStyle = '#2a2418'; x.fillRect(px + 1, py + 1, 1, 1); x.fillRect(px + 3, py + 1, 1, 1); x.fillStyle = '#8a8270'; x.fillRect(px - 2, py + 4, 9, 1); x.fillRect(px + 1, py + 3, 1, 3); },
     snow: (px, py) => { x.fillStyle = '#f4fbff'; x.fillRect(px, py, 2, 2); x.fillStyle = '#c8e0f0'; x.fillRect(px + 3, py + 2, 1, 1); x.fillRect(px - 1, py + 3, 1, 1); x.fillStyle = '#8aa8c0'; x.fillRect(px + 4, py - 1, 2, 1); },
     castle: (px, py) => { x.fillStyle = '#5a3030'; x.fillRect(px, py, 3, 6); x.fillRect(px + 4, py + 2, 2, 4); x.fillStyle = '#3a1a1a'; x.fillRect(px + 1, py + 1, 1, 1); x.fillStyle = '#ff7a20'; x.fillRect(px + 1, py + 3, 1, 1); x.fillRect(px + 5, py + 3, 1, 1); },
+    lake: (px, py) => { x.fillStyle = '#4a8aa8'; x.fillRect(px, py + 2, 5, 1); x.fillRect(px + 1, py + 4, 4, 1); x.fillStyle = '#8ad0e8'; x.fillRect(px + 2, py + 1, 2, 1); x.fillStyle = '#a0a880'; x.fillRect(px + 6, py, 1, 3); },
     storm: (px, py) => { x.fillStyle = '#566080'; x.fillRect(px, py + 2, 4, 4); x.fillStyle = '#6a7498'; x.fillRect(px + 1, py, 2, 3); x.fillStyle = '#7a86a8'; x.fillRect(px + 1, py, 1, 2); x.fillStyle = '#ffe94a'; x.fillRect(px + 6, py, 1, 2); x.fillRect(px + 5, py + 2, 1, 2); x.fillRect(px + 6, py + 4, 1, 2); },
   }[d.deco];
   for (let i = 0; i < 26; i++) deco(4 + Math.floor(rnd() * (S - 10)), 4 + Math.floor(rnd() * (S - 10)));

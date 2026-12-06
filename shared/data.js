@@ -20,6 +20,7 @@ export const TEAM_STAGES = [
   { at: 540, hp: 5,   dmg: 1,   size: 1.3, ring: 16, minions: 4, every: 8 },
 ];
 export const MAX_LEVEL = 100;
+export const WATER_DMG = 2;            // m5 Rusalka Lake: a player outside the shore takes this every 0.5 s
 export const MAX_KINDS = 6, MAX_ITEM_LVL = 8;   // MAX_KINDS: weapons + passives together; once full, level-ups only upgrade what you own
 
 // ---- classes (all from Slavic / Czech folklore) ----
@@ -182,6 +183,10 @@ export const DUNGEONS = {
     dun({ id: 'r1', mode: 'multi', raid: true, cs: 'Navia', en: 'Navia', diff: 3.31, xp: 4, spawn: 1.55, hit: 2.5, pace: 1.0, shrines: 4, bg: ['#2a1f3a', '#241a32', '#34274a', '#1a1226'], deco: 'bones',
       roster: [['ghost', ['#c8a8ff', '#5a3a8a', '#fff'], 0, 5], ['imp', ['#9a3ad8', '#3a0a5a', '#ff0'], 0, 4], ['wolf', ['#3a2a4a', '#0e0816', '#f3f'], 40, 3], ['spider', ['#5a2a6a', '#1a0a22', '#f6f'], 90, 3], ['boar', ['#4a2a5a', '#160a1e', '#fff'], 150, 2.5], ['ogre', ['#6a3a8a', '#1e0a2e', '#fd0'], 220, 1.5]],
       elite: ['ogre', ['#8a3ac8', '#2a0a44', '#ff0']], boss: { arch: 'ogre', pal: ['#b020f0', '#2a0640', '#ff3'], names: ['Martin', 'Tomáš', 'Jakub'], designs: ['kocour', 'sova', 'drak'], hp: 32000, scale: 3.4, moves: [[['blink', { col: 0 }], ['rain', { f: 1.5, col: 1 }]], [['vortex', { col: 2 }], ['fan', { n: 10, cd: 4, arc: 0.7, f: 0.9, col: 0 }]], [['leap', { r: 32, cd: 6, f: 1.8, col: 0 }], ['rain', { n: 12, r: 16, spread: 90, cd: 4, f: 1.5, col: 1 }], ['gapring', { n: 30, cd: 3, f: 0.9, col: 4 }]]] } }),
+    // m5 (Nov 2026 plan): the lake shore breathes (R = 600 + 280 cos), outside it is water (mech 'tide'); 3 shrines, 10 minutes
+    dun({ id: 'm5', mode: 'multi', cs: 'Rusalčí jezero', en: 'Rusalka Lake', diff: 3.6, xp: 2.7, hit: 2.6, spawn: 1.5, mech: 'tide', bg: ['#2a4a5a', '#22404e', '#33596a', '#1a303c'], deco: 'lake',
+      roster: [['slime', ['#5ad0c0', '#1a6a6a', '#fff'], 0, 5], ['ghost', ['#c8f0ff', '#4a8aa8', '#fff'], 25, 4], ['skel', ['#b8c8c8', '#4a6a6a', '#8ef'], 60, 3], ['boar', ['#4a6a6a', '#1a3a3a', '#fff'], 150, 2.5], ['ogre', ['#3a6a7a', '#102a34', '#8ef'], 240, 1.5]],
+      elite: ['ogre', ['#2a8aa0', '#0a3a4a', '#ff0']], boss: { arch: 'slime', pal: ['#7ae0d0', '#1a6a6a', '#f33'], names: ['Radovan', 'Ctislav', 'Zbyněk'], designs: ['lin', 'labut', 'uhor'], hp: 31000, scale: 3.4, moves: [[['vortex', { pull: 26, dur: 1.4, col: 2 }], ['fan', { n: 6, cd: 5, col: 0 }]], [['gapring', { n: 20, gap: 0.7, speed: 38, cd: 6, col: 2 }], ['leap', { r: 20, cd: 9, col: 0 }]], [['spiral', { arms: 3, dur: 3, speed: 35, cd: 9, col: 3 }], ['trail', { dur: 7, r: 12, cd: 11, col: 3 }]]] } }),
   ],
 };
 export const DUNGEON = Object.fromEntries([...DUNGEONS.single, ...DUNGEONS.multi].map((d) => [d.id, d]));
@@ -276,6 +281,7 @@ const LEGENDS = [
   ['s11', 'halberd', 2.80, 0.12, 13500, 'Kostěná halapartna', "Ossuary Halberd"],
   ['s12', 'staff', 2.90, 0.13, 14500, 'Krakonošova zimní hůl', "Krakonoš's Winter Staff"],
   ['s13', 'sabre', 3.00, 0.13, 16000, 'Šavle pekelné brány', 'Hellgate Sabre'],
+  ['m5', 'trident', 3.05, 0.14, 17000, 'Rusalčin trojzubec', "Rusalka's Trident"],
 ];
 for (const [dun, type, dmg, perkVal, price, cs, en] of LEGENDS) ARMS.push({ id: type + '5', type, tier: 5, legend: dun, cs, en, dmg, perk: ARM_TYPES[type].perk, perkVal, need: 1, price });
 export const ARM = Object.fromEntries(ARMS.map((w) => [w.id, w]));

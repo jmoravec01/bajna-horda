@@ -29,6 +29,10 @@ export function botStep(sim, p) {
     const dx = p.x - g[0], dy = p.y - g[1], d2 = dx * dx + dy * dy, R = 34;
     if (d2 < R * R && d2 > 0.01) { const d = Math.sqrt(d2), w = (R - d) / R; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; }
   }
+  if (sim.dun.mech === 'tide') {                        // m5: near the shore the bot keeps its centre-seeking move
+    const R = sim.arenaR(sim.tick * DT), d = Math.hypot(p.x, p.y);
+    if (d > R - 25) { fx -= p.x / d * 0.9; fy -= p.y / d * 0.9; }
+  }
   let best = null, bd = 1e9;
   for (const g of sim.picks) { const d = (g.x - p.x) ** 2 + (g.y - p.y) ** 2; if (d < bd && d < 90 * 90) { bd = d; best = g; } }
   if (best && Math.hypot(fx, fy) < 0.6) { const d = Math.sqrt(bd) || 1; fx += (best.x - p.x) / d * 0.7; fy += (best.y - p.y) / d * 0.7; }

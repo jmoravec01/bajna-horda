@@ -266,6 +266,19 @@ const ART = {
     E(x, 14, 13, 8, 9, a); T(x, 7, 0, 4, 4, b); T(x, 17, 0, 4, 4, b); R(x, 10, 9, 2, 2, c); R(x, 16, 9, 2, 2, c); R(x, 12, 17, 4, 2, d);
     R(x, 21, 10, 6, 1, e); R(x, 25, 6, 1, 6, d); R(x, 9, 22, 3, 3, b); R(x, 16, 22, 3, 3, b);
   }],
+  // m5 Rusalka Lake: a dragonfly-like lin, a swan and an eel (teal and pale)
+  lin: [['#7ae0d0', '#1a6a6a', '#ff3030', '#e8fff8', '#3a9a9a'], (x, a, b, c, d, e) => {
+    E(x, 14, 13, 8, 5, a); E(x, 24, 12, 5, 4, a); R(x, 2, 11, 4, 2, d); E(x, 8, 9, 6, 2, e); E(x, 18, 7, 6, 2, e);
+    legs(x, [9, 13, 17, 21], 17, 6, 1, b); R(x, 28, 10, 3, 2, c); eye(x, 25, 10, c);
+  }],
+  labut: [['#f4fbff', '#8aa0b0', '#ff8a2a', '#c8d8e0', '#1a2a30'], (x, a, b, c, d, e) => {
+    E(x, 14, 17, 9, 5, a); E(x, 9, 14, 2, 1, b); R(x, 19, 6, 3, 10, a); E(x, 21, 5, 4, 3, a); R(x, 24, 5, 5, 2, c);
+    eye(x, 21, 4, e); R(x, 4, 19, 6, 2, d);
+  }],
+  uhor: [['#3a6a5a', '#142a22', '#ffe040', '#8aa890', '#0a1410'], (x, a, b, c, d, e) => {
+    for (let i = 0; i < 5; i++) E(x, 5 + i * 4, 14 - (i % 2) * 2, 4, 3, a); E(x, 24, 10, 4, 3, a); R(x, 26, 9, 4, 2, d);
+    eye(x, 23, 8, c); R(x, 1, 12, 3, 1, b); R(x, 15, 17, 6, 1, e);
+  }],
 };
 export const BOSS_DESIGNS = Object.keys(ART);
 

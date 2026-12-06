@@ -225,7 +225,7 @@ test('meta: rewards, levels, unlocks, equipment, character limits', () => {
 });
 
 test('armory: 76 shop weapons + 14 legendary, unique ids, buy / equip / upgrade to +9, stronger weapon = stronger hero', () => {
-  assert.equal(ARMS.length, 94); assert.equal(new Set(ARMS.map((w) => w.id)).size, 94); assert.equal(ARMS.filter((w) => !w.legend).length, 76);
+  assert.equal(ARMS.length, 95); assert.equal(new Set(ARMS.map((w) => w.id)).size, 95); assert.equal(ARMS.filter((w) => !w.legend).length, 76);
   assert.ok(CLASSES.every((k) => ARM[starterOf(k.id)]?.tier === 1));                  // every class has a tier-1 starter
   assert.equal(new Set(CLASSES.map((k) => starterOf(k.id))).size, CLASSES.length - 2);   // Strzyga and Licho share dagger with Zbojník
   assert.equal(starterOf('krakonos'), 'hammer1');                                     // the tank is not given a wooden staff
@@ -347,18 +347,19 @@ test('team dungeons: 10-minute runs with three shielded bosses, the raid is a mu
   for (const d of DUNGEONS.multi) { assert.equal(d.secs, 600); assert.ok(d.shrines >= 3); assert.equal(d.stages.length, 3); assert.equal(d.stages[2].at, 540); }
   for (const d of DUNGEONS.single) { assert.equal(d.secs, 300); assert.equal(d.shrines, 0); }
   const raid = DUNGEON.r1; assert.ok(raid.raid && raid.shrines === 4 && raid.diff > 1.5 * DUNGEON.m3.diff && raid.spawn > DUNGEON.m3.spawn);
-  assert.equal(DUNGEONS.multi.at(-1), raid);                                                  // opens after the last ordinary one
+  assert.equal(DUNGEONS.multi[4], raid);                                                      // after the four ordinary ones (m5 opens after the raid)
+  assert.equal(DUNGEONS.multi.at(-1), DUNGEON.m5);
 });
 
 test('every boss has its own Czech first name, three per dungeon', () => {
   const all = Object.values(DUNGEON).flatMap((d) => { assert.equal(d.boss.names.length, d.stages.length); return d.boss.names; });
-  assert.equal(new Set(all).size, 54); assert.ok(all.every((n) => /^\p{Lu}\p{L}+$/u.test(n)));
+  assert.equal(new Set(all).size, 57); assert.ok(all.every((n) => /^\p{Lu}\p{L}+$/u.test(n)));
 });
 
 test('every boss has its own animal design', async () => {
   const { BOSS_DESIGNS } = { BOSS_DESIGNS: [...(await import('node:fs')).readFileSync(new URL('../public/js/bosses.js', import.meta.url), 'utf8').matchAll(/^  (\w+): \[\[/gm)].map((m) => m[1]) };
   const all = Object.values(DUNGEON).flatMap((d) => d.boss.designs);
-  assert.equal(all.length, 54); assert.equal(new Set(all).size, 54);
+  assert.equal(all.length, 57); assert.equal(new Set(all).size, 57);
   // Original 21 designs have sprite implementations; the 9 new ones (A2) are string IDs only, art in A4
   const newDesigns = ['jelen', 'rosomak', 'zubr', 'orel', 'pes', 'bazilisek', 'jezevec', 'krysa', 'krtek'];
   for (const id of all) {
@@ -580,7 +581,7 @@ test('all 42 bosses have pairwise different move sets (ids + params)', () => {
       allMoves.push({ dungeon: d.id, stage: d.boss.moves.indexOf(stage), key });
     }
   }
-  assert.equal(allMoves.length, 54, 'should have 54 boss stages');
+  assert.equal(allMoves.length, 57, 'should have 57 boss stages');
   const seen = new Set();
   for (const m of allMoves) {
     assert.ok(!seen.has(m.key), `duplicate move set: ${m.dungeon} stage ${m.stage} -> ${m.key}`);
@@ -781,4 +782,26 @@ test('s13 gates: a player comes out of the other gate and rests 2.5 s; half the 
   }
   assert.deepEqual(first, [[23, 1, 24465, -3579], [45, 2, -17972, -1179], [66, 3, -18138, 1144], [87, 4, -17081, 932], [108, 6, -23175, -8129]]);
   assert.equal(run.nid, 206); assert.equal(seen.size, 35);
+});
+
+// m5 Rusalka Lake: the shore radius R(T) = 600 + 280 cos(2 pi T / 90), 320..880; outside it is water: 2 damage every 0.5 s;
+// no spawns beyond R - 20. The same numbers in server-rs/src/sim.rs (`tide_matches_js`).
+test('m5 tide: the shore breathes between 320 and 880, the water hurts every 0.5 s, nothing spawns in the water', () => {
+  const sim = new Sim({ seed: 7, dungeonId: 'm5', players: [ch('bohatyr')] });
+  assert.equal(sim.arenaR(0), 880); assert.equal(sim.arenaR(45), 320); assert.ok(Math.abs(sim.arenaR(22.5) - 600) < 1e-9);
+  assert.equal(sim.snapshot(1).tr, 880);
+  const p = sim.players[0];
+  p.weapons = []; p.x = 1000; p.y = 0; sim.dun = { ...sim.dun, spawn: 0 };     // outside the shore, no monsters
+  const hp = [];
+  for (let i = 1; i <= 40; i++) { sim.setInput(1, 0, 0); sim.step(); if (i % 10 === 0) hp.push(p.hp); }
+  assert.deepEqual(hp.slice(1).map((v, i) => Math.round((hp[i] - v) * 1000) / 1000), [2, 2, 2], 'two damage every 0.5 s');
+  const q = new Sim({ seed: 7, dungeonId: 'm5', players: [ch('bohatyr')] });
+  q.players[0].x = 800; q.players[0].y = 0;
+  let far = 0;
+  for (let k = 0; k < 50; k++) { const e = q.spawn([q.players[0]], 0, false); far = Math.max(far, Math.hypot(e.x, e.y)); }
+  assert.ok(Math.abs(far - 860) < 1e-9, `spawns stay inside R - 20 (farthest ${far})`);
+  // dry land: a player at the centre takes no water damage
+  const dry = new Sim({ seed: 7, dungeonId: 'm5', players: [ch('bohatyr')] });
+  dry.dun = { ...dry.dun, spawn: 0 }; for (let i = 0; i < 40; i++) { dry.setInput(1, 0, 0); dry.step(); }
+  assert.equal(dry.players[0].hp, dry.players[0].maxHp);
 });
