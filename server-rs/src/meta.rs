@@ -274,6 +274,8 @@ pub fn create_char(p: &mut Profile, name: &str, cls: &str, id: i64) -> Option<&'
     if let Some(n) = cl.need.as_ref() {          // a locked class: its dungeon open or the coin price
         let open = dungeon(&n.dun).map_or(false, |d| dungeon_index(d) < p.progress(&d.mode));
         if !open && (p.coins as f64) < n.coins { return Some("locked"); }
+        if p.chars.len() >= data().consts.max_chars { return Some("full"); }
+        if !open { p.coins -= n.coins as i64; }
     }
     if p.chars.len() >= data().consts.max_chars { return Some("full"); }
     p.chars.push(new_char(id, name.trim(), cls));
@@ -285,6 +287,16 @@ mod tests {
     use super::*;
 
     fn profile() -> Profile { let mut p = new_profile(); create_char(&mut p, "Kuba", "perun", 1); p }
+
+    #[test]
+    fn a_locked_class_bought_with_coins_is_charged() {
+        let mut p = profile();
+        let need = class("vodyanoy").unwrap().need.as_ref().unwrap().coins;
+        p.coins = need as i64;
+        assert_eq!(create_char(&mut p, "Voda", "vodyanoy", 2), None);
+        assert_eq!(p.coins, 0);
+        assert_eq!(create_char(&mut p, "Voda2", "vodyanoy", 3), Some("locked"));
+    }
 
     #[test]
     fn keeps_the_fastest_clear_per_dungeon() {
