@@ -46,7 +46,7 @@ export class Sim {
     }
     this.tick = 0; this.nid = 1;
     this.players = []; this.enemies = []; this.objs = []; this.ebul = []; this.picks = []; this.hazards = [];
-    this.ev = []; this.over = null; this.spawnAcc = 0; this.eliteDone = 0; this.bossN = 0; this.piles = [];
+    this.ev = []; this.over = null; this.spawnAcc = 0; this.eliteDone = 0; this.bossN = 0; this.piles = []; this.gust = null;
     this.grid = new Map();
     for (const [i, c] of players.entries()) this.players.push(this.makePlayer(i + 1, c));
     const n = this.players.length, top = Math.max(...this.players.map((p) => p.power));
@@ -240,6 +240,7 @@ export class Sim {
       }
     }
 
+    if (this.gust) for (const p of alive) { p.x += this.gust.dx * DT; p.y += this.gust.dy * DT; }   // s12: the wind pushes every living player
     this.objs = this.objs.filter((o) => !o.dummy);   // orbit blades are rebuilt every step
     this.director(T, alive);
     this.gridBuild();
@@ -265,6 +266,9 @@ export class Sim {
     if (this.eliteDone < 2 && T >= 120 + this.eliteDone * 120) { this.eliteDone++; this.spawn(alive, 5, true); }
     const st = BOSS_STAGES[this.bossN];
     if (st && T >= st.at) { this.spawn(alive, 6 + this.bossN, true); this.bossN++; this.emit('B', this.bossN); }
+    // s12 Krakonoš: a gust every 9 s (one rnd for its angle), 3 s long, 46 units/s; it lasts until its time is up
+    if (this.gust && (this.gust.left -= DT) <= 1e-9) this.gust = null;
+    if (d.mech === 'gust' && this.tick % 180 === 0) { const a = this.rnd() * 6.283; this.gust = { dx: Math.cos(a) * 46, dy: Math.sin(a) * 46, left: 3 }; }
     // s10 Rasel: every 6 s one peat pool near a random player (3 rnd calls), at most 3 alive; a pool slows, it never hurts
     if (d.mech === 'peat' && this.tick % 120 === 0 && this.hazards.filter((h) => h.slow > 0).length < 3) {
       const tp = alive[Math.floor(this.rnd() * alive.length)];
@@ -355,6 +359,7 @@ export class Sim {
     }
     // enemy bullets
     for (const b of this.ebul) {
+      if (this.gust) { b.x += this.gust.dx * DT; b.y += this.gust.dy * DT; }   // the gust carries the bullets too
       b.x += b.vx * DT; b.y += b.vy * DT; b.life -= DT;
       for (const p of alive) if ((p.x - b.x) ** 2 + (p.y - b.y) ** 2 < 36) { this.hurtPlayer(p, b.dmg, b.x, b.y); b.life = 0; break; }
     }
@@ -821,6 +826,7 @@ export class Sim {
     for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.kind === 'aoe' ? 0 : h.slow > 0 ? 2 : 1]);
     for (const g of this.picks) if (near(g.x, g.y)) s.g.push([g.id, g.tier, r1(g.x), r1(g.y)]);
     for (const pl of this.piles) if (near(pl.x, pl.y)) s.pl.push([r1(pl.x), r1(pl.y), Math.round(pl.t * 2) / 2]);
+    if (this.gust) s.wd = [r1(this.gust.dx), r1(this.gust.dy), r1(this.gust.left)];   // the wind, only while it blows
     s.me = { xp: Math.floor(me.xp), need: lvlNeed(me.level), level: me.level, coins: Math.floor(me.coins), kills: me.kills, spd: r1(me.spd), pend: me.pending.length, rr: me.rr, bn: me.bn, ch: me.pending[0] || null,
       w: me.weapons.map((w) => [WEAPON_IDX[w.id], w.lvl]), ps: me.passives, dead: me.dead, boss: ((b) => (b ? Math.max(1, Math.round(b.hp / b.maxHp * 100)) : 0))(this.enemies.find((e) => e.boss && !e.dead)) };
     if (this.over) s.over = this.over;

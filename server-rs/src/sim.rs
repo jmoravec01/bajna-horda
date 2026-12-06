@@ -126,6 +126,9 @@ struct EBul { id: i64, x: f64, y: f64, vx: f64, vy: f64, dmg: f64, life: f64, co
 struct Pick { id: i64, tier: u8, x: f64, y: f64, v: f64, mag: bool }
 /// s11 bone pile: a player within 20 clears it, after `t` seconds it raises a skel with half hp
 struct Pile { x: f64, y: f64, t: f64 }
+/// s12 gust: the wind (per second) and the time left; it pushes every living player and every enemy bullet
+#[derive(Clone, Copy)]
+struct Gust { dx: f64, dy: f64, left: f64 }
 
 #[derive(Clone)]
 pub enum Ev {
@@ -165,6 +168,7 @@ pub struct Sim {
     siege_t: f64,
     mods: Mods,
     piles: Vec<Pile>,
+    gust: Option<Gust>,
 }
 
 struct Shrine { x: f64, y: f64, prog: f64, held: bool }
@@ -184,7 +188,7 @@ impl Sim {
         let dun = dungeon(dungeon_id).expect("dungeon");
         let mut sim = Sim {
             rnd: Rng::new(seed), dun, tick: 0, nid: 1, players: vec![], enemies: vec![], objs: vec![], ebul: vec![], hazards: vec![], picks: vec![], ev: vec![], over: None,
-            spawn_acc: 0.0, elite_done: 0, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, mods: mods.fixed(), piles: vec![],
+            spawn_acc: 0.0, elite_done: 0, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, mods: mods.fixed(), piles: vec![], gust: None,
         };
         for (i, c) in players.into_iter().enumerate() { let p = sim.make_player(i as u32 + 1, c); sim.players.push(p); }
         let k = dun.shrines;                                   // team dungeons: shrines on a ring; no RNG is used when there are none
@@ -466,6 +470,7 @@ impl Sim {
             }
         }
 
+        if let Some(g) = self.gust { for &pi in &alive { self.players[pi].x += g.dx * dt; self.players[pi].y += g.dy * dt; } }   // s12: the wind pushes every living player
         self.objs.retain(|o| !o.dummy);
         self.director(t, &alive);
         self.update_shrines(&alive);
@@ -535,6 +540,10 @@ impl Sim {
         if let Some(st) = self.dun.stages().get(self.boss_n) {
             if t >= st.at { self.spawn(alive, 6 + self.boss_n); self.boss_n += 1; self.emit(Ev::BossWarn(self.boss_n)); }
         }
+        // s12 Krakonoš: a gust every 9 s (one rnd for its angle), 3 s long, 46 units/s; it lasts until its time is up
+        let gust_done = match self.gust.as_mut() { Some(g) => { g.left -= dt; g.left <= 1e-9 } None => false };
+        if gust_done { self.gust = None; }
+        if self.dun.mech == "gust" && self.tick % 180 == 0 { let a = self.rnd.next() * 6.283; self.gust = Some(Gust { dx: a.cos() * 46.0, dy: a.sin() * 46.0, left: 3.0 }); }
         // s10 Rasel: every 6 s one peat pool near a random player (3 rnd calls), at most 3 alive; a pool slows, it never hurts
         if self.dun.mech == "peat" && self.tick % 120 == 0 && self.hazards.iter().filter(|h| h.slow > 0.0).count() < 3 {
             let tpi = alive[(self.rnd.next() * alive.len() as f64).floor() as usize % alive.len()];
@@ -675,7 +684,9 @@ impl Sim {
         }
         // enemy bullets
         let mut bullets = std::mem::take(&mut self.ebul);
+        let gust = self.gust;
         for b in bullets.iter_mut() {
+            if let Some(g) = gust { b.x += g.dx * dt; b.y += g.dy * dt; }   // the gust carries the bullets too
             b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
             for &p in alive {
                 if dist2(self.players[p].x, self.players[p].y, b.x, b.y) < 36.0 { self.hurt_player(p, b.dmg, b.x, b.y); b.life = 0.0; break; }
@@ -1356,6 +1367,7 @@ impl Sim {
             "me": { "xp": me.xp.floor(), "need": lvl_need(me.level), "level": me.level, "coins": me.coins.floor(), "kills": me.kills, "spd": r1(me.spd), "pend": me.pending.len(), "rr": me.rr, "bn": me.bn,
                     "ch": ch, "w": me.weapons.iter().map(|w| json!([w.wix, w.lvl])).collect::<Vec<_>>(), "ps": ps, "dead": me.dead, "boss": boss_pct, "shield": self.enemies.iter().any(|e| e.boss && !e.dead && self.shielded(e.stage)) },
         });
+        if let Some(g) = self.gust { s["wd"] = json!([r1(g.dx), r1(g.dy), r1(g.left)]); }   // the wind, only while it blows
         if !self.shrines.is_empty() {
             s["sh"] = json!(self.shrines.iter().map(|h| json!([js_round(h.x) as i64, js_round(h.y) as i64, js_round(h.prog * 100.0) as i64, if h.held { 1 } else { 0 }])).collect::<Vec<_>>());
         }
@@ -2065,7 +2077,7 @@ mod tests {
     #[test]
     #[ignore]
     fn balance() {
-        let scen: [(&str, &str, &[u32]); 10] = [("s1 lvl1", "s1", &[1]), ("s2 lvl8", "s2", &[8]), ("s3 lvl18", "s3", &[18]), ("s10 lvl100", "s10", &[100]), ("s11 lvl100", "s11", &[100]), ("m1 2x lvl5", "m1", &[5, 5]), ("m2 3x lvl12", "m2", &[12, 12, 12]), ("m3 4x lvl25", "m3", &[25, 25, 25, 25]), ("r1 4x lvl40", "r1", &[40, 40, 40, 40]), ("m1 lvl1+lvl20", "m1", &[1, 20])];
+        let scen: [(&str, &str, &[u32]); 11] = [("s1 lvl1", "s1", &[1]), ("s2 lvl8", "s2", &[8]), ("s3 lvl18", "s3", &[18]), ("s10 lvl100", "s10", &[100]), ("s11 lvl100", "s11", &[100]), ("s12 lvl100", "s12", &[100]), ("m1 2x lvl5", "m1", &[5, 5]), ("m2 3x lvl12", "m2", &[12, 12, 12]), ("m3 4x lvl25", "m3", &[25, 25, 25, 25]), ("r1 4x lvl40", "r1", &[40, 40, 40, 40]), ("m1 lvl1+lvl20", "m1", &[1, 20])];
         let only = std::env::var("HORDE_ONLY").ok();   // HORDE_ONLY=s10 runs only the rows whose label starts with it
         for (label, dun, lvls) in scen {
             if only.as_deref().is_some_and(|o| !label.starts_with(o)) { continue; }
@@ -2130,6 +2142,34 @@ mod tests {
         assert_eq!(run.players[0].kills, 11);
     }
 
+    /// Same run as test/sim.test.js `s12 gusts` (seed 5, a staff in hand, no shots): the wind angle, the push and the stop.
+    #[test]
+    fn gust_matches_js() {
+        let mut sim = Sim::new(5, "s12", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].weapons.clear();
+        let hold = |sim: &mut Sim| { sim.set_input(1, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp; sim.step(); };
+        for _ in 0..179 { hold(&mut sim); }
+        assert!(sim.snapshot(1, None)["wd"].is_null(), "no wind before 9 s");
+        hold(&mut sim);                                                    // tick 180: the first gust
+        let g = sim.gust.expect("a gust at 9 s");
+        assert!((g.dx.hypot(g.dy) - 46.0).abs() < 1e-9, "46 units/s");
+        assert_eq!(((g.dx * 100.0).round() as i64, (g.dy * 100.0).round() as i64), (-3555, -2919));
+        assert_eq!(sim.snapshot(1, None)["wd"].as_array().unwrap().len(), 3);
+        for _ in 181..=230 { hold(&mut sim); }
+        let (x, y) = (sim.players[0].x, sim.players[0].y);
+        assert!(((x * x + y * y).sqrt() - 115.0).abs() < 0.01, "2.5 s of wind: 115 units");
+        assert_eq!(((x * 100.0).round() as i64, (y * 100.0).round() as i64), (-8888, -7297));
+        for _ in 231..=240 { hold(&mut sim); }
+        let (x, y) = (sim.players[0].x, sim.players[0].y);
+        assert_eq!(((x * 100.0).round() as i64, (y * 100.0).round() as i64), (-10666, -8756), "the wind stops after 3 s");
+        assert!(sim.gust.is_none());
+        sim.ebul.push(EBul { id: 999999, x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, dmg: 0.0, life: 5.0, col: 0 });
+        sim.gust = Some(Gust { dx: 46.0, dy: 0.0, left: 1.0 });
+        hold(&mut sim);
+        let b = sim.ebul.iter().find(|b| b.id == 999999).expect("the bullet");
+        assert!((b.x - 46.0 * 0.05).abs() < 1e-9 && b.y.abs() < 1e-9, "a bullet moves 46 * DT per step with the wind");
+    }
+
     #[test]
     fn all_bosses_have_pairwise_different_move_sets() {
         use std::collections::HashSet;
@@ -2142,6 +2182,6 @@ mod tests {
                 assert!(seen.insert(key), "duplicate move set in dungeon {}", d.id);
             }
         }
-        assert_eq!(count, 48, "should have 48 boss stages");
+        assert_eq!(count, 51, "should have 51 boss stages");
     }
 }

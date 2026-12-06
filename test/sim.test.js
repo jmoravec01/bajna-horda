@@ -225,7 +225,7 @@ test('meta: rewards, levels, unlocks, equipment, character limits', () => {
 });
 
 test('armory: 76 shop weapons + 14 legendary, unique ids, buy / equip / upgrade to +9, stronger weapon = stronger hero', () => {
-  assert.equal(ARMS.length, 92); assert.equal(new Set(ARMS.map((w) => w.id)).size, 92); assert.equal(ARMS.filter((w) => !w.legend).length, 76);
+  assert.equal(ARMS.length, 93); assert.equal(new Set(ARMS.map((w) => w.id)).size, 93); assert.equal(ARMS.filter((w) => !w.legend).length, 76);
   assert.ok(CLASSES.every((k) => ARM[starterOf(k.id)]?.tier === 1));                  // every class has a tier-1 starter
   assert.equal(new Set(CLASSES.map((k) => starterOf(k.id))).size, CLASSES.length - 2);   // Strzyga and Licho share dagger with Zbojník
   assert.equal(starterOf('krakonos'), 'hammer1');                                     // the tank is not given a wooden staff
@@ -352,13 +352,13 @@ test('team dungeons: 10-minute runs with three shielded bosses, the raid is a mu
 
 test('every boss has its own Czech first name, three per dungeon', () => {
   const all = Object.values(DUNGEON).flatMap((d) => { assert.equal(d.boss.names.length, d.stages.length); return d.boss.names; });
-  assert.equal(new Set(all).size, 48); assert.ok(all.every((n) => /^\p{Lu}\p{L}+$/u.test(n)));
+  assert.equal(new Set(all).size, 51); assert.ok(all.every((n) => /^\p{Lu}\p{L}+$/u.test(n)));
 });
 
 test('every boss has its own animal design', async () => {
   const { BOSS_DESIGNS } = { BOSS_DESIGNS: [...(await import('node:fs')).readFileSync(new URL('../public/js/bosses.js', import.meta.url), 'utf8').matchAll(/^  (\w+): \[\[/gm)].map((m) => m[1]) };
   const all = Object.values(DUNGEON).flatMap((d) => d.boss.designs);
-  assert.equal(all.length, 48); assert.equal(new Set(all).size, 48);
+  assert.equal(all.length, 51); assert.equal(new Set(all).size, 51);
   // Original 21 designs have sprite implementations; the 9 new ones (A2) are string IDs only, art in A4
   const newDesigns = ['jelen', 'rosomak', 'zubr', 'orel', 'pes', 'bazilisek', 'jezevec', 'krysa', 'krtek'];
   for (const id of all) {
@@ -580,7 +580,7 @@ test('all 42 bosses have pairwise different move sets (ids + params)', () => {
       allMoves.push({ dungeon: d.id, stage: d.boss.moves.indexOf(stage), key });
     }
   }
-  assert.equal(allMoves.length, 48, 'should have 48 boss stages');
+  assert.equal(allMoves.length, 51, 'should have 51 boss stages');
   const seen = new Set();
   for (const m of allMoves) {
     assert.ok(!seen.has(m.key), `duplicate move set: ${m.dungeon} stage ${m.stage} -> ${m.key}`);
@@ -728,4 +728,32 @@ test('s11 piles: a death may leave a pile, a pile raises a half-hp skel after 5 
   const run = new Sim({ seed: 7, dungeonId: 's11', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
   for (let i = 1; i <= 20 * 25; i++) { run.setInput(1, 0, 0); run.players[0].hp = run.players[0].maxHp; run.step(); }
   assert.equal(run.nid, 38); assert.equal(run.players[0].kills, 11);
+});
+
+// s12 Krakonoš: every 9 s one rnd picks the wind; for 3 s it pushes every living player and every enemy bullet at 46 units/s.
+// The same run in server-rs/src/sim.rs (`gust_matches_js`).
+test('s12 gusts: every 9 s a 3 s wind of 46 units/s pushes the players and the enemy bullets', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's12', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
+  sim.players[0].weapons = [];
+  const hold = () => { sim.setInput(1, 0, 0); sim.players[0].hp = sim.players[0].maxHp; sim.step(); };
+  for (let i = 1; i < 180; i++) hold();
+  assert.equal(sim.gust, null, 'no wind before 9 s');
+  assert.equal(sim.snapshot(1).wd, undefined);
+  hold();                                                       // tick 180: the first gust
+  const g = sim.gust;
+  assert.ok(Math.abs(Math.hypot(g.dx, g.dy) - 46) < 1e-9, 'the wind is 46 units/s');
+  assert.deepEqual([Math.round(g.dx * 100), Math.round(g.dy * 100)], [-3555, -2919], 'the angle comes from one rnd call, as in the Rust sim');
+  assert.equal(sim.snapshot(1).wd.length, 3, 'the snapshot carries the wind while it blows');
+  for (let i = 181; i <= 230; i++) hold();
+  const p = sim.players[0];
+  assert.ok(Math.abs(Math.hypot(p.x, p.y) - 115) < 0.01, '2.5 s of wind: 115 units');
+  assert.deepEqual([Math.round(p.x * 100), Math.round(p.y * 100)], [-8888, -7297]);
+  for (let i = 231; i <= 240; i++) hold();
+  assert.deepEqual([Math.round(p.x * 100), Math.round(p.y * 100)], [-10666, -8756], 'the wind stops after 3 s');
+  assert.equal(sim.gust, null);
+  // enemy bullets ride the wind too
+  const b = { id: 999999, x: 0, y: 0, vx: 0, vy: 0, dmg: 0, life: 5, col: 0 };
+  sim.ebul.push(b); sim.gust = { dx: 46, dy: 0, left: 1 };
+  hold();
+  assert.ok(Math.abs(b.x - 46 * 0.05) < 1e-9 && Math.abs(b.y) < 1e-9, 'a bullet moves 46 * DT per step with the wind');
 });

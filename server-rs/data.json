@@ -1603,6 +1603,113 @@
    }
   },
   {
+   "id": "s12",
+   "mode": "single",
+   "diff": 5.2,
+   "xp": 5.8,
+   "secs": 300,
+   "shrines": 0,
+   "pace": 1.1,
+   "spawn": 1.25,
+   "hit": 2.15,
+   "raid": false,
+   "mech": "gust",
+   "stages": "single",
+   "roster": [
+    {
+     "arch": "wolf",
+     "at": 0,
+     "weight": 4
+    },
+    {
+     "arch": "bat",
+     "at": 30,
+     "weight": 3
+    },
+    {
+     "arch": "ghost",
+     "at": 60,
+     "weight": 3
+    },
+    {
+     "arch": "boar",
+     "at": 130,
+     "weight": 2.5
+    },
+    {
+     "arch": "ogre",
+     "at": 230,
+     "weight": 1.8
+    }
+   ],
+   "elite": "ogre",
+   "boss": {
+    "arch": "ogre",
+    "hp": 9800,
+    "scale": 3.2,
+    "moves": [
+     [
+      [
+       "charge",
+       {
+        "dist": 120,
+        "spd": 3.4,
+        "cd": 6,
+        "col": 2
+       }
+      ],
+      [
+       "fan",
+       {
+        "n": 9,
+        "arc": 1,
+        "cd": 5,
+        "col": 2
+       }
+      ]
+     ],
+     [
+      [
+       "slam",
+       {
+        "r": 40,
+        "ring": 12,
+        "cd": 6,
+        "col": 2
+       }
+      ],
+      [
+       "rain",
+       {
+        "n": 7,
+        "cd": 7,
+        "col": 2
+       }
+      ]
+     ],
+     [
+      [
+       "gapring",
+       {
+        "n": 26,
+        "gap": 0.5,
+        "speed": 45,
+        "cd": 5,
+        "col": 2
+       }
+      ],
+      [
+       "vortex",
+       {
+        "pull": 34,
+        "col": 2
+       }
+      ]
+     ]
+    ]
+   }
+  },
+  {
    "id": "m1",
    "mode": "multi",
    "diff": 1.25,
@@ -2249,7 +2356,8 @@
   "s8": "pick5",
   "s9": "glaive5",
   "s10": "gusle5",
-  "s11": "halberd5"
+  "s11": "halberd5",
+  "s12": "staff5"
  },
  "slots": [
   "armor",
@@ -3231,6 +3339,16 @@
    "need": 1,
    "price": 13500,
    "legend": "s11"
+  },
+  {
+   "id": "staff5",
+   "tier": 5,
+   "dmg": 2.9,
+   "perk": "cd",
+   "perk_val": 0.13,
+   "need": 1,
+   "price": 14500,
+   "legend": "s12"
   }
  ]
 }

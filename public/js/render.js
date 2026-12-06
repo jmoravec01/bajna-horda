@@ -210,6 +210,16 @@ export function render(ctx, W, H, sc, now, lastDir) {
     disc(ctx, px, py, 6, '#d8d2c0', 0.6); ring(ctx, px, py, 6, '#e33', 0.3 + 0.7 * pl[2] / 5);
     ctx.fillStyle = '#2a2418'; ctx.fillRect(px - 2, py - 1, 1, 1); ctx.fillRect(px + 1, py - 1, 1, 1);
   }
+  // s12 gust: white streaks drift with the wind across the screen while it blows (wd = [vx, vy, left])
+  if (c.wd) {
+    const [wx, wy] = c.wd;
+    ctx.globalAlpha = 0.55;
+    for (let i = 0; i < 18; i++) {
+      const bx = (((i * 97 + (now * wx) / 40) % W) + W) % W, by = (((i * 53 + (now * wy) / 40) % H) + H) % H;
+      line(ctx, Math.round(bx), Math.round(by), Math.round(bx + (wx / 46) * 14), Math.round(by + (wy / 46) * 14), '#e8f4ff');
+    }
+    ctx.globalAlpha = 1;
+  }
   // sortable things: enemies + players
   const list = [];
   for (const e of c.e) {

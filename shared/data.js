@@ -156,6 +156,10 @@ export const DUNGEONS = {
     dun({ id: 's11', mode: 'single', cs: 'Kostnice Sedlec', en: 'Sedlec Ossuary', diff: 5.0, xp: 5.4, hit: 2.1, spawn: 1.25, mech: 'piles', bg: ['#2e2a26', '#26221f', '#3a342e', '#1c1917'], deco: 'skulls',
       roster: [['skel', ['#e8e0c8', '#8a8270', '#e33'], 0, 5], ['ghost', ['#d8d0f0', '#6a5a8a', '#fff'], 30, 3], ['bat', ['#4a4048', '#1a1418', '#f6f'], 60, 3], ['spider', ['#5a5048', '#1e1a16', '#e3e'], 140, 2.5], ['ogre', ['#8a8070', '#2a261e', '#ee5'], 230, 1.8]],
       elite: ['ogre', ['#c0b8a0', '#4a4438', '#ff0']], boss: { arch: 'skel', pal: ['#f0e8d0', '#5a5040', '#f33'], names: ['Lubomír', 'Vilém', 'Mikuláš'], designs: ['lebka', 'kostrec', 'kostnik'], hp: 9200, scale: 3.0, moves: [[['spiral', { arms: 3, dur: 3, col: 4 }]], [['gapring', { n: 24, gap: 0.6, cd: 5, col: 4 }], ['charge', { dist: 120, cd: 7, col: 0 }]], [['rain', { n: 8, cd: 7, col: 1 }], ['leap', { r: 24, col: 0 }]]] } }),
+    // s12 (Nov 2026 plan): a gust every 9 s pushes the players and the enemy bullets (mech 'gust')
+    dun({ id: 's12', mode: 'single', cs: 'Krakonošova vánice', en: "Krakonoš's Blizzard", diff: 5.2, xp: 5.8, hit: 2.15, spawn: 1.25, mech: 'gust', bg: ['#5a6e7e', '#4c5f6e', '#6c8090', '#3a4a58'], deco: 'snow',
+      roster: [['wolf', ['#e8f0f8', '#6a7f90', '#38f'], 0, 4], ['bat', ['#9ab0c8', '#3a4e66', '#8ef'], 30, 3], ['ghost', ['#eaf6ff', '#7a9ac0', '#fff'], 60, 3], ['boar', ['#dfe8f0', '#6a7e90', '#fff'], 130, 2.5], ['ogre', ['#b8cce0', '#48607a', '#8ef'], 230, 1.8]],
+      elite: ['ogre', ['#4a7ab0', '#1a3a6a', '#fff']], boss: { arch: 'ogre', pal: ['#f4fbff', '#5a7a9a', '#8ef'], names: ['Dušan', 'Rudolf', 'Vilibald'], designs: ['sob', 'snehulak', 'mrazik'], hp: 9800, scale: 3.2, moves: [[['charge', { dist: 120, spd: 3.4, cd: 6, col: 2 }], ['fan', { n: 9, arc: 1.0, cd: 5, col: 2 }]], [['slam', { r: 40, ring: 12, cd: 6, col: 2 }], ['rain', { n: 7, cd: 7, col: 2 }]], [['gapring', { n: 26, gap: 0.5, speed: 45, cd: 5, col: 2 }], ['vortex', { pull: 34, col: 2 }]]] } }),
   ],
   multi: [
     dun({ id: 'm1', mode: 'multi', cs: 'Jeskyně', en: 'Cave', diff: 1.25, xp: 1.2, hit: 1.6, bg: ['#453c34', '#3a322c', '#51473d', '#2c2722'], deco: 'rocks',
@@ -266,6 +270,7 @@ const LEGENDS = [
   ['s9', 'glaive', 2.95, 0.14, 15500, 'Glejt Větrníka', "Windlord's Glaive"],
   ['s10', 'gusle', 2.70, 0.12, 12500, 'Gusle bludiček', "Will-o'-the-Wisp Gusle"],
   ['s11', 'halberd', 2.80, 0.12, 13500, 'Kostěná halapartna', "Ossuary Halberd"],
+  ['s12', 'staff', 2.90, 0.13, 14500, 'Krakonošova zimní hůl', "Krakonoš's Winter Staff"],
 ];
 for (const [dun, type, dmg, perkVal, price, cs, en] of LEGENDS) ARMS.push({ id: type + '5', type, tier: 5, legend: dun, cs, en, dmg, perk: ARM_TYPES[type].perk, perkVal, need: 1, price });
 export const ARM = Object.fromEntries(ARMS.map((w) => [w.id, w]));
