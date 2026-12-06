@@ -90,7 +90,7 @@ impl App {
     fn profile(&self, uid: i64) -> Result<Profile, ApiErr> { self.db.load_profile(uid).ok_or(ApiErr(500, "server")) }
     fn session(&self, id: i64) -> ApiResult {
         let u = self.db.user(id).ok_or(ApiErr(500, "server"))?;
-        let token = self.db.new_session(id);
+        let token = self.db.new_session(id).map_err(|_| ApiErr(500, "server"))?;
         Ok(json!({"token": token, "user": u.name, "room": u.room, "profile": Self::profile_json(&self.profile(id)?)}))
     }
 }
@@ -148,6 +148,7 @@ async fn api(app: &Arc<App>, method: &Method, path: &str, headers: &HeaderMap, a
         }
         ("POST", "upgrade") => {
             let u = app.need(headers)?; let b = read_json(body).await?;
+            let _w = app.db.write.lock().unwrap_or_else(|e| e.into_inner());
             let mut p = app.profile(u.id)?;
             let cid = b.get("charId").and_then(is_integer).unwrap_or(i64::MIN);
             let slot = b.get("slot").and_then(|v| v.as_str()).unwrap_or("");
@@ -157,6 +158,7 @@ async fn api(app: &Arc<App>, method: &Method, path: &str, headers: &HeaderMap, a
         }
         ("POST", "arm") => {                      // buy | up | equip a held weapon
             let u = app.need(headers)?; let b = read_json(body).await?;
+            let _w = app.db.write.lock().unwrap_or_else(|e| e.into_inner());
             let mut p = app.profile(u.id)?;
             let cid = b.get("charId").and_then(is_integer).unwrap_or(i64::MIN);
             let (op, id) = (b.get("op").and_then(|v| v.as_str()).unwrap_or(""), b.get("id").and_then(|v| v.as_str()).unwrap_or(""));
@@ -166,6 +168,7 @@ async fn api(app: &Arc<App>, method: &Method, path: &str, headers: &HeaderMap, a
         }
         ("POST", "settings") => {                  // update profile settings
             let u = app.need(headers)?; let b = read_json(body).await?;
+            let _w = app.db.write.lock().unwrap_or_else(|e| e.into_inner());
             let mut p = app.profile(u.id)?;
             if let Some(v) = b.get("autoSellCommon").and_then(|v| v.as_bool()) { p.auto_sell_common = v; }
             app.db.save_profile(u.id, &p).map_err(|_| ApiErr(500, "server"))?;
@@ -173,6 +176,7 @@ async fn api(app: &Arc<App>, method: &Method, path: &str, headers: &HeaderMap, a
         }
         ("POST", "bag") => {                      // take | sell | sellall: the bag of spare weapons
             let u = app.need(headers)?; let b = read_json(body).await?;
+            let _w = app.db.write.lock().unwrap_or_else(|e| e.into_inner());
             let mut p = app.profile(u.id)?;
             let cid = b.get("charId").and_then(is_integer).unwrap_or(i64::MIN);
             let op = b.get("op").and_then(|v| v.as_str()).unwrap_or("");
@@ -357,4 +361,38 @@ async fn main() {
     println!("bajna-horda (rust) listening on {host}:{port}");
     let shutdown = async { let mut t = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).unwrap(); tokio::select! { _ = t.recv() => {}, _ = tokio::signal::ctrl_c() => {} } };
     axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).with_graceful_shutdown(shutdown).await.unwrap();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Eight concurrent "sell bag slot 0" requests against one account. Each one must act on the profile
+    /// as it is after the previous sale, so the bag empties and every sale is paid. Without the write
+    /// lock, requests that loaded the same profile overwrite each other and sales go missing.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn concurrent_bag_sells_are_not_lost() {
+        let db = Arc::new(Db::open(":memory:").unwrap());
+        let uid = db.create_user("Seller", "x").unwrap();
+        let ids: Vec<String> = data::data().arms.iter().filter(|a| a.tier == 1 && a.legend.is_none()).take(8).map(|a| a.id.clone()).collect();
+        let expected: i64 = ids.iter().map(|id| meta::arm_sell(data::arm(id).unwrap(), 0)).sum();
+        let mut p = db.load_profile(uid).unwrap(); p.bag = ids.clone(); db.save_profile(uid, &p).unwrap();
+        let token = db.new_session(uid).unwrap();
+        let app = Arc::new(App {
+            hub: Hub::new(db.clone()), db: db.clone(), cors: HashSet::new(), trust_proxy: false, reg_per_hour: 8,
+            public: PathBuf::new(), shared: PathBuf::new(), dummy: String::new(),
+            buckets: Mutex::new(HashMap::new()), cache: Mutex::new(HashMap::new()),
+        });
+        let addr: SocketAddr = "127.0.0.1:9".parse().unwrap();
+        let mut headers = HeaderMap::new();
+        headers.insert(header::AUTHORIZATION, HeaderValue::from_str(&format!("Bearer {token}")).unwrap());
+        let tasks: Vec<_> = (0..ids.len()).map(|_| {
+            let (app, headers) = (app.clone(), headers.clone());
+            tokio::spawn(async move { api(&app, &Method::POST, "bag", &headers, &addr, Body::from(r#"{"charId":1,"op":"sell","i":0}"#)).await.is_ok() })
+        }).collect();
+        for t in tasks { assert!(t.await.unwrap(), "every sell request succeeds"); }
+        let after = db.load_profile(uid).unwrap();
+        assert!(after.bag.is_empty(), "all eight weapons sold");
+        assert_eq!(after.coins, expected, "every sale is paid exactly once");
+    }
 }

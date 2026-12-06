@@ -72,8 +72,6 @@ pub struct PWeapon { pub wix: usize, pub lvl: u32, pub cd: f64, pub ang: f64 }
 
 pub struct Player {
     pub id: u32,
-    pub name: String,
-    pub cls: String,
     pub cl: &'static Class,
     st: Stats,
     pub power: i64,
@@ -172,6 +170,7 @@ struct Shrine { x: f64, y: f64, prog: f64, held: bool }
 #[derive(Clone, Copy)]
 pub struct Mods { pub hp: f64, pub dmg: f64, pub spd: f64, pub spawn: f64, pub endless: bool }
 impl Mods {
+    #[cfg(test)]
     pub fn new(hp: f64, dmg: f64, spd: f64, spawn: f64) -> Self { Mods { hp, dmg, spd, spawn, endless: false }.fixed() }
     pub fn fixed(mut self) -> Self { let f = |v: f64| v.clamp(0.5, 3.0); self.hp = f(self.hp); self.dmg = f(self.dmg); self.spd = f(self.spd); self.spawn = f(self.spawn); self }
 }
@@ -204,7 +203,7 @@ impl Sim {
     fn make_player(&mut self, id: u32, c: SimPlayerIn) -> Player {
         let cl = class(&c.cls).expect("class");
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
-        let mut p = Player { id, name: c.name, cls: c.cls, cl, st: char_stats(&ch), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
+        let mut p = Player { id, cl, st: char_stats(&ch), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
             inv: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: 2, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gone: false, reward: 1.0, dmg_done: 0.0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         Self::recalc(&mut p);
@@ -1333,7 +1332,6 @@ impl Sim {
     pub fn events(&self) -> &[Ev] { &self.ev }
     /// A player who left the room: down for good, no revive.
     pub fn kill_player(&mut self, pid: u32) { if let Some(p) = self.players.get_mut(pid as usize - 1) { p.hp = 0.0; p.dead = true; p.gone = true; } }
-    pub fn dungeon_id(&self) -> &str { &self.dun.id }
 }
 
 

@@ -10,10 +10,15 @@ use sha2::{Digest, Sha256};
 use std::sync::{Mutex, OnceLock};
 use unicode_normalization::UnicodeNormalization;
 
-pub struct Db(Mutex<Connection>);
+pub struct Db {
+    conn: Mutex<Connection>,
+    /// Held across every load_profile..save_profile sequence so concurrent handlers cannot overwrite each other.
+    /// Lock order: hub -> write -> conn. Never take the hub lock while holding `write`.
+    pub write: Mutex<()>,
+}
 
 pub struct User { pub id: i64, pub name: String, pub room: String }
-pub struct Row { pub id: i64, pub name: String, pub pass: String }
+pub struct Row { pub id: i64, pub pass: String }
 
 pub fn sha256_hex(s: &str) -> String { hex(&Sha256::digest(s.as_bytes())) }
 fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{:02x}", x)).collect() }
@@ -100,12 +105,12 @@ impl Db {
             let have: bool = c.prepare("PRAGMA table_info(chars)")?.query_map([], |r| r.get::<_, String>(1))?.flatten().any(|n| n == col);
             if !have { c.execute_batch(&format!("ALTER TABLE chars ADD COLUMN {col} TEXT NOT NULL DEFAULT ''"))?; }
         }
-        Ok(Db(Mutex::new(c)))
+        Ok(Db { conn: Mutex::new(c), write: Mutex::new(()) })
     }
-    fn c(&self) -> std::sync::MutexGuard<'_, Connection> { self.0.lock().unwrap_or_else(|e| e.into_inner()) }
+    fn c(&self) -> std::sync::MutexGuard<'_, Connection> { self.conn.lock().unwrap_or_else(|e| e.into_inner()) }
 
     pub fn by_key(&self, key: &str) -> Option<Row> {
-        self.c().query_row("SELECT id, name, pass FROM users WHERE name_key = ?", [key], |r| Ok(Row { id: r.get(0)?, name: r.get(1)?, pass: r.get(2)? })).optional().ok().flatten()
+        self.c().query_row("SELECT id, pass FROM users WHERE name_key = ?", [key], |r| Ok(Row { id: r.get(0)?, pass: r.get(1)? })).optional().ok().flatten()
     }
     /// Err(true) = the name key is taken, Err(false) = other error.
     pub fn create_user(&self, name: &str, hash: &str) -> Result<i64, bool> {
@@ -122,10 +127,10 @@ impl Db {
         }
         Err(false)
     }
-    pub fn new_session(&self, user_id: i64) -> String {
+    pub fn new_session(&self, user_id: i64) -> rusqlite::Result<String> {
         let token = random_token(32);
-        let _ = self.c().execute("INSERT INTO sessions (token_hash, user_id, expires) VALUES (?, ?, ?)", params![sha256_hex(&token), user_id, now_ms() + 365 * 864_00_000]);
-        token
+        self.c().execute("INSERT INTO sessions (token_hash, user_id, expires) VALUES (?, ?, ?)", params![sha256_hex(&token), user_id, now_ms() + 365 * 864_00_000])?;
+        Ok(token)
     }
     pub fn session(&self, token: &str) -> Option<User> {
         self.c().query_row("SELECT u.id, u.name, u.room FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires > ?", params![sha256_hex(token), now_ms()],
@@ -137,11 +142,9 @@ impl Db {
     }
     pub fn load_profile(&self, user_id: i64) -> Option<Profile> {
         let c = self.c();
-        let (coins, ps, pm, bag, best): (i64, i64, i64, String, String) = c.query_row("SELECT coins, prog_single, prog_multi, bag, best FROM users WHERE id = ?", [user_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))).optional().ok().flatten()?;
+        let (coins, ps, pm, bag, best, auto_sell_common): (i64, i64, i64, String, String, bool) = c.query_row("SELECT coins, prog_single, prog_multi, bag, best, auto_sell_common FROM users WHERE id = ?", [user_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))).optional().ok().flatten()?;
         let mut p = new_profile();
-        p.coins = coins; p.single = ps as usize; p.multi = pm as usize; p.bag = serde_json::from_str(&bag).unwrap_or_default(); p.best = serde_json::from_str(&best).unwrap_or_default();
-        let (coins, ps, pm, bag, auto_sell_common): (i64, i64, i64, String, bool) = c.query_row("SELECT coins, prog_single, prog_multi, bag, auto_sell_common FROM users WHERE id = ?", [user_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))).optional().ok().flatten()?;
-        p.coins = coins; p.single = ps as usize; p.multi = pm as usize; p.bag = serde_json::from_str(&bag).unwrap_or_default(); p.auto_sell_common = auto_sell_common;
+        p.coins = coins; p.single = ps as usize; p.multi = pm as usize; p.bag = serde_json::from_str(&bag).unwrap_or_default(); p.best = serde_json::from_str(&best).unwrap_or_default(); p.auto_sell_common = auto_sell_common;
         let mut st = c.prepare("SELECT id, name, cls, level, xp, e_weapon, e_armor, e_ring, e_boots, arms, held FROM chars WHERE user_id = ? ORDER BY id").ok()?;
         let rows = st.query_map([user_id], |r| Ok(row_char(r))).ok()?;
         for r in rows.flatten() { p.chars.push(r); }
@@ -150,8 +153,7 @@ impl Db {
     pub fn save_profile(&self, user_id: i64, p: &Profile) -> rusqlite::Result<()> {
         let mut c = self.c();
         let tx = c.transaction()?;
-        tx.execute("UPDATE users SET coins = ?, prog_single = ?, prog_multi = ?, bag = ?, best = ? WHERE id = ?", params![p.coins, p.single as i64, p.multi as i64, serde_json::to_string(&p.bag).unwrap_or_default(), serde_json::to_string(&p.best).unwrap_or_default(), user_id])?;
-        tx.execute("UPDATE users SET coins = ?, prog_single = ?, prog_multi = ?, bag = ?, auto_sell_common = ? WHERE id = ?", params![p.coins, p.single as i64, p.multi as i64, serde_json::to_string(&p.bag).unwrap_or_default(), p.auto_sell_common, user_id])?;
+        tx.execute("UPDATE users SET coins = ?, prog_single = ?, prog_multi = ?, bag = ?, best = ?, auto_sell_common = ? WHERE id = ?", params![p.coins, p.single as i64, p.multi as i64, serde_json::to_string(&p.bag).unwrap_or_default(), serde_json::to_string(&p.best).unwrap_or_default(), p.auto_sell_common, user_id])?;
         for ch in &p.chars {
             tx.execute("UPDATE chars SET level = ?, xp = ?, e_armor = ?, e_ring = ?, e_boots = ?, arms = ?, held = ? WHERE id = ?", params![ch.level, ch.xp, ch.equip.armor, ch.equip.ring, ch.equip.boots, serde_json::to_string(&ch.arms).unwrap_or_default(), ch.held, ch.id])?;
         }

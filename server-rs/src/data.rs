@@ -10,12 +10,14 @@ pub struct Consts {
     pub dt: f64,
     pub max_chars: usize,
     pub max_players: usize,
+    #[allow(dead_code)]   // serde-only: loaded from data.json
     pub run_seconds: f64,
     pub max_level: u32,
     pub max_kinds: usize,
     pub max_item_lvl: u32,
     pub max_equip: u32,
     pub max_plus: u32,
+    #[allow(dead_code)]   // serde-only: loaded from data.json
     pub team_seconds: f64,
 }
 
@@ -142,6 +144,7 @@ pub struct Dungeon {
     pub mode: String,
     pub diff: f64,
     pub xp: f64,
+    #[allow(dead_code)]   // serde-only: loaded from data.json
     pub secs: f64,
     pub shrines: usize,
     pub pace: f64,
@@ -163,6 +166,7 @@ pub struct Data {
     pub arch: HashMap<String, Arch>,
     pub dungeons: Vec<Dungeon>,
     pub boss_moves: HashMap<String, Value>,   // move id -> default params
+    #[allow(dead_code)]   // serde-only: loaded from data.json
     pub slots: Vec<String>,
     pub boss_stages: HashMap<String, Vec<BossStage>>,
     pub legend_of: HashMap<String, String>,

@@ -2,7 +2,7 @@
 use crate::data::{data, dungeon};
 use crate::db::Db;
 use crate::meta::{add_to_bag, apply_run, auto_sell_drop, boss_drops, chest_items, new_char, power, valid_name, Char, RunResult};
-use crate::sim::{Ev, Mods, Sim, SimPlayerIn};
+use crate::sim::{Ev, Sim, SimPlayerIn};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use rand::RngCore;
@@ -13,7 +13,7 @@ use tokio::sync::mpsc::Sender;
 pub enum Out { Text(String), Close(u16), Ping }
 
 struct Member {
-    id: u64, tx: Sender<Out>, user_id: Option<i64>, name: String, cls: String, ch: Option<Char>, room: Option<String>, pid: u32, left: bool,
+    id: u64, tx: Sender<Out>, user_id: Option<i64>, name: String, ch: Option<Char>, room: Option<String>, pid: u32, left: bool,
     msgs: u32, tick: Instant, last_seen: Instant, born: Instant, misses: u8, ip: String, chest: Option<u64>, mark_at: Option<Instant>, dropped: Option<Instant>,
 }
 /// The end-of-run chest (20 % after a clear): every player of the run sees it, the first one to open it takes everything.
@@ -55,7 +55,7 @@ impl Hub {
             Some(uid) => (if who.char_id != 0 { self.db.get_char(who.char_id, uid) } else { None }).or_else(|| self.db.load_profile(uid).and_then(|p| p.chars.into_iter().next())),
             None => Some(new_char(0, &who.name, &who.cls)),   // guests join with a fresh level-1 character
         };
-        s.members.insert(id, Member { id, tx, user_id: who.user_id, name: who.name, cls: who.cls, ch, room: None, pid: 0, left: false, msgs: 0, tick: Instant::now(), last_seen: Instant::now(), born: Instant::now(), misses: 0, ip: who.ip, chest: None, mark_at: None, dropped: None });
+        s.members.insert(id, Member { id, tx, user_id: who.user_id, name: who.name, ch, room: None, pid: 0, left: false, msgs: 0, tick: Instant::now(), last_seen: Instant::now(), born: Instant::now(), misses: 0, ip: who.ip, chest: None, mark_at: None, dropped: None });
         if let Some((room, pid)) = back { self.rejoin(&mut s, id, room, pid); }
         id
     }
@@ -341,6 +341,7 @@ impl Hub {
             let (mut reward, mut level_up, mut level, mut drops) = (json!({}), 0i64, ch.as_ref().map(|c| c.level).unwrap_or(1) as i64, Vec::<String>::new());
             if let (Some(uid), Some(c), Some(r)) = (user_id, ch.as_ref(), r) {
                 if c.id != 0 {
+                    let _w = self.db.write.lock().unwrap_or_else(|e| e.into_inner());
                     if let Some(mut prof) = self.db.load_profile(uid) {
                         let before = prof.chars.iter().find(|q| q.id == c.id).map(|q| q.level as i64).unwrap_or(1);
                         let cleared = over.cleared && r.kills > 0;     // an idle alt does not get the clear
@@ -377,6 +378,7 @@ impl Hub {
             return;
         };
         let (items, members) = (chest.items.clone(), chest.members.clone());
+        let _w = self.db.write.lock().unwrap_or_else(|e| e.into_inner());
         let Some(mut prof) = self.db.load_profile(uid) else { return };
         for w in &items { if !auto_sell_drop(&mut prof, w) { add_to_bag(&mut prof, w); } }
         if self.db.save_profile(uid, &prof).is_err() { return; }
