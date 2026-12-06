@@ -1620,12 +1620,23 @@ mod tests {
             if h.kind == AOE && h.fuse >= 1.6 { continue; } // only flee aoe when fuse < 1.6s
             if d2 < r * r && d2 > 0.01 { let d = d2.sqrt(); let w = (r - d) / r; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; }
         }
-        let mut best: Option<(f64, f64)> = None; let mut bd = 1e9;
-        for g in &sim.picks { let d = dist2(g.x, g.y, px, py); if d < bd && d < 90.0 * 90.0 { bd = d; best = Some((g.x, g.y)); } }
         if sim.dun.mech == "tide" {          // m5: near the shore the bot keeps its centre-seeking move
             let (rr, d) = (sim.arena_r(sim.now()), (px * px + py * py).sqrt());
             if d > rr - 25.0 { fx -= px / d * 0.9; fy -= py / d * 0.9; }
         }
+        if let Some(g) = sim.gust {          // s12: counter-steer against the wind (it pushes for 3 s), same as tools/bot.js
+            let gl = g.dx.hypot(g.dy).max(1e-9); fx -= g.dx / gl * 0.5; fy -= g.dy / gl * 0.5;
+        }
+        if let Some((mid, until)) = sim.mark {   // r2: the hounds hunt the marked one, so he walks to the nearest ally
+            if mid == id && sim.now() < until {
+                let mut ally: Option<(f64, f64)> = None; let mut ad = 1e9;
+                for (j, o) in sim.players.iter().enumerate() { if j == pi || o.dead { continue; } let d = dist2(o.x, o.y, px, py); if d < ad { ad = d; ally = Some((o.x, o.y)); } }
+                if let Some((ax, ay)) = ally { if ad > 40.0 * 40.0 { let d = ad.sqrt(); fx += (ax - px) / d * 0.5; fy += (ay - py) / d * 0.5; } }
+            }
+        }
+        let mut best: Option<(f64, f64)> = None; let mut bd = 1e9;
+        // s11: bone piles are cleared by standing within 20 units for 5 s before they raise a skel, so the bot goes for them like for gems
+        for (gx, gy) in sim.picks.iter().map(|g| (g.x, g.y)).chain(sim.piles.iter().map(|pl| (pl.x, pl.y))) { let d = dist2(gx, gy, px, py); if d < bd && d < 90.0 * 90.0 { bd = d; best = Some((gx, gy)); } }
         if sim.players[pi].gate_cd > 0.0 {   // s13: keep 34 units away from the gate it just came out of, for the rest
             for g in GATES.iter() { let (dx, dy) = (px - g.0, py - g.1); let d2 = dx * dx + dy * dy; let r = 34.0; if d2 < r * r && d2 > 0.01 { let d = d2.sqrt(); let w = (r - d) / r; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; } }
         }

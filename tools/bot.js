@@ -33,8 +33,17 @@ export function botStep(sim, p) {
     const R = sim.arenaR(sim.tick * DT), d = Math.hypot(p.x, p.y);
     if (d > R - 25) { fx -= p.x / d * 0.9; fy -= p.y / d * 0.9; }
   }
+  if (sim.gust) {                                       // s12: counter-steer against the wind (it pushes for 3 s)
+    const g = Math.hypot(sim.gust.dx, sim.gust.dy) || 1; fx -= sim.gust.dx / g * 0.5; fy -= sim.gust.dy / g * 0.5;
+  }
+  if (sim.mark && sim.mark.pid === p.id && sim.tick * DT < sim.mark.until) {   // r2: the hounds hunt the marked one, so he walks to the nearest ally
+    let ally = null, ad = 1e9;
+    for (const o of sim.players) { if (o === p || o.dead) continue; const d = (o.x - p.x) ** 2 + (o.y - p.y) ** 2; if (d < ad) { ad = d; ally = o; } }
+    if (ally && ad > 40 * 40) { const d = Math.sqrt(ad); fx += (ally.x - p.x) / d * 0.5; fy += (ally.y - p.y) / d * 0.5; }
+  }
   let best = null, bd = 1e9;
-  for (const g of sim.picks) { const d = (g.x - p.x) ** 2 + (g.y - p.y) ** 2; if (d < bd && d < 90 * 90) { bd = d; best = g; } }
+  // s11: bone piles are cleared by standing within 20 units for 5 s before they raise a skel, so the bot goes for them like for gems
+  for (const g of [...sim.picks, ...sim.piles]) { const d = (g.x - p.x) ** 2 + (g.y - p.y) ** 2; if (d < bd && d < 90 * 90) { bd = d; best = g; } }
   if (best && Math.hypot(fx, fy) < 0.6) { const d = Math.sqrt(bd) || 1; fx += (best.x - p.x) / d * 0.7; fy += (best.y - p.y) / d * 0.7; }
   if (Math.hypot(fx, fy) < 0.05) { const a = sim.tick * 0.02 + p.id; fx = Math.cos(a) * 0.3; fy = Math.sin(a) * 0.3; }
   sim.setInput(p.id, fx, fy);
