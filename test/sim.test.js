@@ -225,7 +225,7 @@ test('meta: rewards, levels, unlocks, equipment, character limits', () => {
 });
 
 test('armory: 76 shop weapons + 14 legendary, unique ids, buy / equip / upgrade to +9, stronger weapon = stronger hero', () => {
-  assert.equal(ARMS.length, 93); assert.equal(new Set(ARMS.map((w) => w.id)).size, 93); assert.equal(ARMS.filter((w) => !w.legend).length, 76);
+  assert.equal(ARMS.length, 94); assert.equal(new Set(ARMS.map((w) => w.id)).size, 94); assert.equal(ARMS.filter((w) => !w.legend).length, 76);
   assert.ok(CLASSES.every((k) => ARM[starterOf(k.id)]?.tier === 1));                  // every class has a tier-1 starter
   assert.equal(new Set(CLASSES.map((k) => starterOf(k.id))).size, CLASSES.length - 2);   // Strzyga and Licho share dagger with Zbojník
   assert.equal(starterOf('krakonos'), 'hammer1');                                     // the tank is not given a wooden staff
@@ -352,13 +352,13 @@ test('team dungeons: 10-minute runs with three shielded bosses, the raid is a mu
 
 test('every boss has its own Czech first name, three per dungeon', () => {
   const all = Object.values(DUNGEON).flatMap((d) => { assert.equal(d.boss.names.length, d.stages.length); return d.boss.names; });
-  assert.equal(new Set(all).size, 51); assert.ok(all.every((n) => /^\p{Lu}\p{L}+$/u.test(n)));
+  assert.equal(new Set(all).size, 54); assert.ok(all.every((n) => /^\p{Lu}\p{L}+$/u.test(n)));
 });
 
 test('every boss has its own animal design', async () => {
   const { BOSS_DESIGNS } = { BOSS_DESIGNS: [...(await import('node:fs')).readFileSync(new URL('../public/js/bosses.js', import.meta.url), 'utf8').matchAll(/^  (\w+): \[\[/gm)].map((m) => m[1]) };
   const all = Object.values(DUNGEON).flatMap((d) => d.boss.designs);
-  assert.equal(all.length, 51); assert.equal(new Set(all).size, 51);
+  assert.equal(all.length, 54); assert.equal(new Set(all).size, 54);
   // Original 21 designs have sprite implementations; the 9 new ones (A2) are string IDs only, art in A4
   const newDesigns = ['jelen', 'rosomak', 'zubr', 'orel', 'pes', 'bazilisek', 'jezevec', 'krysa', 'krtek'];
   for (const id of all) {
@@ -580,7 +580,7 @@ test('all 42 bosses have pairwise different move sets (ids + params)', () => {
       allMoves.push({ dungeon: d.id, stage: d.boss.moves.indexOf(stage), key });
     }
   }
-  assert.equal(allMoves.length, 51, 'should have 51 boss stages');
+  assert.equal(allMoves.length, 54, 'should have 54 boss stages');
   const seen = new Set();
   for (const m of allMoves) {
     assert.ok(!seen.has(m.key), `duplicate move set: ${m.dungeon} stage ${m.stage} -> ${m.key}`);
@@ -756,4 +756,29 @@ test('s12 gusts: every 9 s a 3 s wind of 46 units/s pushes the players and the e
   sim.ebul.push(b); sim.gust = { dx: 46, dy: 0, left: 1 };
   hold();
   assert.ok(Math.abs(b.x - 46 * 0.05) < 1e-9 && Math.abs(b.y) < 1e-9, 'a bullet moves 46 * DT per step with the wind');
+});
+
+// s13 Houska: the hell gates at (-180, 0) and (180, 0). A player through one comes out of the other and rests 2.5 s; each
+// spawn takes one rnd and, below 0.5, comes out of the nearer gate. The same numbers in server-rs/src/sim.rs (`gates_match_js`).
+test('s13 gates: a player comes out of the other gate and rests 2.5 s; half the spawns come out of the nearer gate', () => {
+  const sim = new Sim({ seed: 7, dungeonId: 's13', players: [ch('bohatyr')] });
+  const p = sim.players[0];
+  assert.deepEqual(sim.snapshot(1).gt, [[-180, 0], [180, 0]]);
+  p.x = -175; p.y = 0; sim.setInput(1, 0, 0); sim.step();
+  assert.deepEqual([p.x, p.y], [180, 0], 'through the left gate, out of the right one');
+  assert.equal(p.gateCd, 2.5, "rests 2.5 s");
+  let ticks = 0;
+  while (p.x > 0 && ticks < 200) { sim.setInput(1, 0, 0); p.hp = p.maxHp; sim.step(); ticks++; }
+  assert.ok(ticks >= 49 && ticks <= 52, `back through the right gate after the rest (${ticks} ticks)`);
+  assert.equal(p.x, -180);
+  // a spawn from the gate: the pinned first five spawns (tick, id, x and y times 100) and the id counter after 30 s
+  const run = new Sim({ seed: 7, dungeonId: 's13', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
+  run.players[0].weapons = [];
+  const first = [], seen = new Set();
+  for (let i = 1; i <= 20 * 30; i++) {
+    run.setInput(1, 0, 0); run.players[0].hp = run.players[0].maxHp; run.step();
+    for (const e of run.enemies) if (!seen.has(e.id)) { seen.add(e.id); if (first.length < 5) first.push([i, e.id, Math.round(e.x * 100), Math.round(e.y * 100)]); }
+  }
+  assert.deepEqual(first, [[23, 1, 24465, -3579], [45, 2, -17972, -1179], [66, 3, -18138, 1144], [87, 4, -17081, 932], [108, 6, -23175, -8129]]);
+  assert.equal(run.nid, 206); assert.equal(seen.size, 35);
 });

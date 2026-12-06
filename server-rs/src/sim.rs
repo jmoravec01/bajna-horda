@@ -14,7 +14,9 @@ const HARD_GRACE: f64 = 180.0;    // seconds the last boss has, then the run fai
 const AOE: u8 = 0;                // hazard kinds: telegraph then one hit / hurts every tick for its life
 const ZONE: u8 = 1;
 const MINE_RING: f64 = 30.0;      // mines sit on a ring this far from the boss
-const ARENA_R: f64 = 900.0;       // the play area is a ring this wide: the vortex pull and the leap / blink landings use it
+const ARENA_R: f64 = 900.0;
+/// s13 Houska: the two hell gates (radius 14; a player through one comes out of the other)
+const GATES: [(f64, f64); 2] = [(-180.0, 0.0), (180.0, 0.0)];       // the play area is a ring this wide: the vortex pull and the leap / blink landings use it
 const MOVE_HOLD: f64 = 1.5;       // two moves of one boss never start in the same tick
 const FIRST_MOVE: f64 = 4.0;      // a move is first used this many seconds after the spawn
 const SHRINE_R: f64 = 26.0;       // a shrine is captured by standing in this circle
@@ -83,7 +85,7 @@ pub struct Player {
     pub passives: Vec<(usize, u32)>,
     pub pending: Vec<Vec<Choice>>,
     rr: u32, bn: u32, banned: Vec<String>,
-    blink_cd: f64, freeze_cd: f64, aura_acc: f64,
+    blink_cd: f64, freeze_cd: f64, aura_acc: f64, gate_cd: f64,
     pub gone: bool,
     pub reward: f64,
     pub dmg_done: f64,
@@ -211,7 +213,7 @@ impl Sim {
         let cl = class(&c.cls).expect("class");
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
         let mut p = Player { id, cl, st: char_stats(&ch), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
-            inv: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: 2, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gone: false, reward: 1.0, dmg_done: 0.0 };
+            inv: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: 2, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, gone: false, reward: 1.0, dmg_done: 0.0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         Self::recalc(&mut p);
         p.hp = p.max_hp;
@@ -435,6 +437,11 @@ impl Sim {
                 if p.cl.regen != 0.0 { p.hp = (p.hp + p.cl.regen * dt).min(p.max_hp); }
                 if wet && p.cl.bless != 0.0 { p.hp = (p.hp + p.cl.bless * dt).min(p.max_hp); }   // River Blessing
             }
+            if self.dun.mech == "gates" {                              // s13: a gate sends the player to the other one, then 2.5 s of rest
+                let p = &mut self.players[pi];
+                p.gate_cd = (p.gate_cd - dt).max(0.0);
+                if p.gate_cd <= 0.0 { for (i, g) in GATES.iter().enumerate() { if dist2(p.x, p.y, g.0, g.1) < 14.0 * 14.0 { let o = GATES[1 - i]; p.x = o.0; p.y = o.1; p.gate_cd = 2.5; break; } } }
+            }
             let heal = self.players[pi].cl.heal_aura;
             if heal != 0.0 {
                 let (px, py) = (self.players[pi].x, self.players[pi].y);
@@ -575,6 +582,7 @@ impl Sim {
         let target = alive[(self.rnd.next() * alive.len() as f64).floor() as usize % alive.len()];
         let a = self.rnd.next() * 6.283;
         let dist = 235.0 + self.rnd.next() * 20.0;
+        let gr = if self.dun.mech == "gates" { self.rnd.next() } else { 1.0 };   // s13: one rnd per spawn; below 0.5 the spawn comes out of the nearer gate
         let (arch, hp_base, scale, elite, boss);
         let bst = self.dun.stages().get(idx.wrapping_sub(6));
         if idx >= 10 { arch = &data().arch[&d.roster[(2 + idx - 10).min(d.roster.len() - 1)].arch]; hp_base = arch.hp * 10.0; scale = 1.5; elite = false; boss = false; }      // a boss helper: a half-boss of the stage's own kind
@@ -586,9 +594,11 @@ impl Sim {
         let ts_dmg = 1.0 + tpace / 60.0 * 0.12;
         let hp = hp_base * if boss { 1.0 } else { ts_hp } * self.e_mul * d.diff * self.mods.hp;
         let (tx, ty) = (self.players[target].x, self.players[target].y);
+        let (mut spx, mut spy) = (tx + a.cos() * dist, ty + a.sin() * dist);
+        if gr < 0.5 { let g = GATES.iter().fold(GATES[0], |b, q| if dist2(q.0, q.1, tx, ty) < dist2(b.0, b.1, tx, ty) { *q } else { b }); spx = g.0 + a.cos() * 12.0; spy = g.1 + a.sin() * 12.0; }
         let id = self.nid; self.nid += 1;
         let spd = arch.spd * if boss { 0.8 } else { 1.0 } * (1.0 + self.rnd.next() * 0.12) * self.mods.spd;
-        let mut e = Enemy { id, typ: idx, beh: arch.beh.clone(), x: tx + a.cos() * dist, y: ty + a.sin() * dist, hp, max_hp: hp,
+        let mut e = Enemy { id, typ: idx, beh: arch.beh.clone(), x: spx, y: spy, hp, max_hp: hp,
             dmg: arch.dmg * if boss { 1.3 * bst.map_or(1.0, |b| b.dmg) } else if idx >= 10 { 1.4 } else { 1.0 } * ts_dmg * self.d_mul * (d.diff * self.mods.hp).sqrt() * d.hit * self.mods.dmg, spd, r: arch.r * scale, xp: arch.xp * if elite { 6.0 } else if idx >= 10 { 4.0 } else { 1.0 },
             t: self.rnd.next() * 3.0, boss, elite, big: arch.r * scale >= 8.0, arch_spd: arch.spd, ..Default::default() };
         if boss {
@@ -1368,6 +1378,7 @@ impl Sim {
                     "ch": ch, "w": me.weapons.iter().map(|w| json!([w.wix, w.lvl])).collect::<Vec<_>>(), "ps": ps, "dead": me.dead, "boss": boss_pct, "shield": self.enemies.iter().any(|e| e.boss && !e.dead && self.shielded(e.stage)) },
         });
         if let Some(g) = self.gust { s["wd"] = json!([r1(g.dx), r1(g.dy), r1(g.left)]); }   // the wind, only while it blows
+        if self.dun.mech == "gates" { s["gt"] = json!([[GATES[0].0, GATES[0].1], [GATES[1].0, GATES[1].1]]); }
         if !self.shrines.is_empty() {
             s["sh"] = json!(self.shrines.iter().map(|h| json!([js_round(h.x) as i64, js_round(h.y) as i64, js_round(h.prog * 100.0) as i64, if h.held { 1 } else { 0 }])).collect::<Vec<_>>());
         }
@@ -1585,6 +1596,9 @@ mod tests {
         }
         let mut best: Option<(f64, f64)> = None; let mut bd = 1e9;
         for g in &sim.picks { let d = dist2(g.x, g.y, px, py); if d < bd && d < 90.0 * 90.0 { bd = d; best = Some((g.x, g.y)); } }
+        if sim.players[pi].gate_cd > 0.0 {   // s13: keep 34 units away from the gate it just came out of, for the rest
+            for g in GATES.iter() { let (dx, dy) = (px - g.0, py - g.1); let d2 = dx * dx + dy * dy; let r = 34.0; if d2 < r * r && d2 > 0.01 { let d = d2.sqrt(); let w = (r - d) / r; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; } }
+        }
         if fx.hypot(fy) < 0.6 {            // team dungeons: go and hold the shrines together (everyone heads for the same one)
             if let Some(h) = sim.shrines.iter().find(|h| !h.held) {
                 let (dx, dy) = (h.x - px, h.y - py); let d = dx.hypot(dy);
@@ -2077,7 +2091,7 @@ mod tests {
     #[test]
     #[ignore]
     fn balance() {
-        let scen: [(&str, &str, &[u32]); 11] = [("s1 lvl1", "s1", &[1]), ("s2 lvl8", "s2", &[8]), ("s3 lvl18", "s3", &[18]), ("s10 lvl100", "s10", &[100]), ("s11 lvl100", "s11", &[100]), ("s12 lvl100", "s12", &[100]), ("m1 2x lvl5", "m1", &[5, 5]), ("m2 3x lvl12", "m2", &[12, 12, 12]), ("m3 4x lvl25", "m3", &[25, 25, 25, 25]), ("r1 4x lvl40", "r1", &[40, 40, 40, 40]), ("m1 lvl1+lvl20", "m1", &[1, 20])];
+        let scen: [(&str, &str, &[u32]); 12] = [("s1 lvl1", "s1", &[1]), ("s2 lvl8", "s2", &[8]), ("s3 lvl18", "s3", &[18]), ("s10 lvl100", "s10", &[100]), ("s11 lvl100", "s11", &[100]), ("s12 lvl100", "s12", &[100]), ("s13 lvl100", "s13", &[100]), ("m1 2x lvl5", "m1", &[5, 5]), ("m2 3x lvl12", "m2", &[12, 12, 12]), ("m3 4x lvl25", "m3", &[25, 25, 25, 25]), ("r1 4x lvl40", "r1", &[40, 40, 40, 40]), ("m1 lvl1+lvl20", "m1", &[1, 20])];
         let only = std::env::var("HORDE_ONLY").ok();   // HORDE_ONLY=s10 runs only the rows whose label starts with it
         for (label, dun, lvls) in scen {
             if only.as_deref().is_some_and(|o| !label.starts_with(o)) { continue; }
@@ -2170,6 +2184,32 @@ mod tests {
         assert!((b.x - 46.0 * 0.05).abs() < 1e-9 && b.y.abs() < 1e-9, "a bullet moves 46 * DT per step with the wind");
     }
 
+    /// Same as test/sim.test.js `s13 gates`: the teleport and its 2.5 s rest, and the first five spawns from the run.
+    #[test]
+    fn gates_match_js() {
+        let mut sim = Sim::new(7, "s13", vec![input("bohatyr", 1)], Mods::default());
+        let gt = sim.snapshot(1, None)["gt"].clone();
+        assert_eq!((gt[0][0].as_f64(), gt[0][1].as_f64(), gt[1][0].as_f64(), gt[1][1].as_f64()), (Some(-180.0), Some(0.0), Some(180.0), Some(0.0)));
+        sim.players[0].x = -175.0; sim.players[0].y = 0.0; sim.set_input(1, 0.0, 0.0); sim.step();
+        assert_eq!((sim.players[0].x, sim.players[0].y), (180.0, 0.0), "through the left gate, out of the right one");
+        assert_eq!(sim.players[0].gate_cd, 2.5, "rests 2.5 s");
+        let mut ticks = 0;
+        while sim.players[0].x > 0.0 && ticks < 200 { sim.set_input(1, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp; sim.step(); ticks += 1; }
+        assert!((49..=52).contains(&ticks), "back through the right gate after the rest ({ticks} ticks)");
+        assert_eq!(sim.players[0].x, -180.0);
+        let mut run = Sim::new(7, "s13", vec![input("bohatyr", 1)], Mods::default());
+        run.players[0].weapons.clear();
+        let mut first: Vec<(u64, i64, i64, i64)> = vec![];
+        let mut seen = std::collections::HashSet::new();
+        for i in 1u64..=(20 * 30) {
+            run.set_input(1, 0.0, 0.0); run.players[0].hp = run.players[0].max_hp; run.step();
+            for e in &run.enemies { if seen.insert(e.id) && first.len() < 5 { first.push((i, e.id, (e.x * 100.0).round() as i64, (e.y * 100.0).round() as i64)); } }
+        }
+        assert_eq!(first, vec![(23, 1, 24465, -3579), (45, 2, -17972, -1179), (66, 3, -18138, 1144), (87, 4, -17081, 932), (108, 6, -23175, -8129)]);
+        assert_eq!(run.nid, 206);
+        assert_eq!(seen.len(), 35);
+    }
+
     #[test]
     fn all_bosses_have_pairwise_different_move_sets() {
         use std::collections::HashSet;
@@ -2182,6 +2222,6 @@ mod tests {
                 assert!(seen.insert(key), "duplicate move set in dungeon {}", d.id);
             }
         }
-        assert_eq!(count, 51, "should have 51 boss stages");
+        assert_eq!(count, 54, "should have 54 boss stages");
     }
 }

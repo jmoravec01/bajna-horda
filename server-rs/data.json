@@ -1710,6 +1710,112 @@
    }
   },
   {
+   "id": "s13",
+   "mode": "single",
+   "diff": 5.5,
+   "xp": 6.2,
+   "secs": 300,
+   "shrines": 0,
+   "pace": 1.1,
+   "spawn": 1.25,
+   "hit": 2.2,
+   "raid": false,
+   "mech": "gates",
+   "stages": "single",
+   "roster": [
+    {
+     "arch": "imp",
+     "at": 0,
+     "weight": 6
+    },
+    {
+     "arch": "skel",
+     "at": 30,
+     "weight": 4
+    },
+    {
+     "arch": "wolf",
+     "at": 80,
+     "weight": 3
+    },
+    {
+     "arch": "spider",
+     "at": 160,
+     "weight": 2.5
+    },
+    {
+     "arch": "ogre",
+     "at": 240,
+     "weight": 2
+    }
+   ],
+   "elite": "ogre",
+   "boss": {
+    "arch": "ogre",
+    "hp": 10500,
+    "scale": 3.4,
+    "moves": [
+     [
+      [
+       "leap",
+       {
+        "r": 24,
+        "cd": 8,
+        "col": 1
+       }
+      ],
+      [
+       "spiral",
+       {
+        "arms": 2,
+        "dur": 3,
+        "col": 1
+       }
+      ]
+     ],
+     [
+      [
+       "trail",
+       {
+        "dur": 6,
+        "r": 10,
+        "cd": 10,
+        "col": 3
+       }
+      ],
+      [
+       "blink",
+       {
+        "dist": 70,
+        "cd": 7,
+        "col": 2
+       }
+      ]
+     ],
+     [
+      [
+       "slam",
+       {
+        "r": 50,
+        "fuse": 1.2,
+        "cd": 5,
+        "col": 1
+       }
+      ],
+      [
+       "mines",
+       {
+        "n": 8,
+        "r": 10,
+        "cd": 9,
+        "col": 4
+       }
+      ]
+     ]
+    ]
+   }
+  },
+  {
    "id": "m1",
    "mode": "multi",
    "diff": 1.25,
@@ -2357,7 +2463,8 @@
   "s9": "glaive5",
   "s10": "gusle5",
   "s11": "halberd5",
-  "s12": "staff5"
+  "s12": "staff5",
+  "s13": "sabre5"
  },
  "slots": [
   "armor",
@@ -3349,6 +3456,16 @@
    "need": 1,
    "price": 14500,
    "legend": "s12"
+  },
+  {
+   "id": "sabre5",
+   "tier": 5,
+   "dmg": 3,
+   "perk": "spd",
+   "perk_val": 0.13,
+   "need": 1,
+   "price": 16000,
+   "legend": "s13"
   }
  ]
 }

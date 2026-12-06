@@ -7,7 +7,8 @@ export const CULL = 290;            // entities farther than this from a player 
 const BASE_SPEED = 52, BASE_HP = 100, PICKUP_R = 26, TOUCH_R = 10, CELL = 24;
 const PERSONAL = new Set(['L', 'u', 'x', 'g', '$', '+', 'M', 'C', 'm', 'v']);   // events only the owner needs
 const HARD_END = 480;               // seconds; the last boss has three minutes, then the run fails
-const ARENA_R = 900;                // the play area is a ring this wide: the vortex pull and the leap / blink landings use it
+const ARENA_R = 900;
+export const GATES = [[-180, 0], [180, 0]];   // s13 Houska: the two hell gates (radius 14; a player entering one comes out of the other)                // the play area is a ring this wide: the vortex pull and the leap / blink landings use it
 
 export function mulberry32(a) {
   return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -62,7 +63,7 @@ export class Sim {
 
   makePlayer(id, c) {
     const cl = CLASS[c.cls], st = charStats(c);
-    const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0,
+    const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0, gateCd: 0,
       inv: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, coins: 0, weapons: [], passives: {}, pending: [], rr: 2, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, dmgDone: 0, auraAcc: 0 };
     p.weapons.push({ id: cl.weapon, lvl: 1, cd: 0.4, ang: 0 });
     this.recalc(p); p.hp = p.maxHp;
@@ -226,6 +227,10 @@ export class Sim {
       if (wet && p.cl.swim) sp *= p.cl.swim;
       for (const h of this.hazards) if (h.slow > 0 && (p.x - h.x) ** 2 + (p.y - h.y) ** 2 < h.r * h.r) sp *= 1 - h.slow;   // inside a peat pool: slower, no damage
       p.x += p.dx * sp * DT; p.y += p.dy * sp * DT;
+      if (this.dun.mech === 'gates') {          // s13: a gate sends the player to the other one, then 2.5 s of rest
+        p.gateCd = Math.max(0, p.gateCd - DT);
+        if (p.gateCd <= 0) for (const [i, g] of GATES.entries()) if ((p.x - g[0]) ** 2 + (p.y - g[1]) ** 2 < 14 * 14) { const o = GATES[1 - i]; p.x = o[0]; p.y = o[1]; p.gateCd = 2.5; break; }
+      }
       if (p.dx) p.face = p.dx > 0 ? 1 : -1;
       if (p.cl.regen) p.hp = Math.min(p.maxHp, p.hp + p.cl.regen * DT);
       if (wet && p.cl.bless) p.hp = Math.min(p.maxHp, p.hp + p.cl.bless * DT);   // River Blessing
@@ -295,6 +300,9 @@ export class Sim {
     const d = this.dun, T = this.tick * DT;
     const target = alive[Math.floor(this.rnd() * alive.length)];
     const a = this.rnd() * 6.283, dist = 235 + this.rnd() * 20;
+    const gr = d.mech === 'gates' ? this.rnd() : 1;       // s13: one rnd per spawn; below 0.5 the spawn comes out of the nearer gate (jitter 12 on the same angle)
+    let spx = target.x + Math.cos(a) * dist, spy = target.y + Math.sin(a) * dist;
+    if (gr < 0.5) { const g = GATES.reduce((b, q) => ((q[0] - target.x) ** 2 + (q[1] - target.y) ** 2 < (b[0] - target.x) ** 2 + (b[1] - target.y) ** 2 ? q : b)); spx = g[0] + Math.cos(a) * 12; spy = g[1] + Math.sin(a) * 12; }
     let arch, pal, hpBase, scale = 1, elite = false, boss = false;
     const bst = BOSS_STAGES[idx - 6];   // undefined for ordinary monsters, elites and helpers
     if (idx >= 10) { arch = ARCH[d.roster[Math.min(d.roster.length - 1, 2 + idx - 10)][0]]; hpBase = arch.hp * 10; scale = 1.5; }      // a boss helper: a half-boss of the stage's own kind
@@ -303,7 +311,7 @@ export class Sim {
     else { arch = ARCH[d.roster[idx][0]]; hpBase = arch.hp; }
     const Tp = T * PACE, tsHp = 1 + Tp / 60 * 0.6, tsDmg = 1 + Tp / 60 * 0.12;
     const hp = hpBase * (boss ? 1 : tsHp) * this.eMul * d.diff;
-    const e = { id: this.nid++, type: idx, arch, beh: arch.beh, x: target.x + Math.cos(a) * dist, y: target.y + Math.sin(a) * dist,
+    const e = { id: this.nid++, type: idx, arch, beh: arch.beh, x: spx, y: spy,
       hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : idx >= 10 ? 1.4 : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12) * this.spdMod, r: arch.r * scale, xp: arch.xp * (elite ? 6 : idx >= 10 ? 4 : 1),
       kx: 0, ky: 0, t: this.rnd() * 3, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss, elite, big: arch.r * scale >= 8, st: 0, dashX: 0, dashY: 0 };
     if (boss) {
@@ -826,6 +834,7 @@ export class Sim {
     for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.kind === 'aoe' ? 0 : h.slow > 0 ? 2 : 1]);
     for (const g of this.picks) if (near(g.x, g.y)) s.g.push([g.id, g.tier, r1(g.x), r1(g.y)]);
     for (const pl of this.piles) if (near(pl.x, pl.y)) s.pl.push([r1(pl.x), r1(pl.y), Math.round(pl.t * 2) / 2]);
+    if (this.dun.mech === 'gates') s.gt = GATES;
     if (this.gust) s.wd = [r1(this.gust.dx), r1(this.gust.dy), r1(this.gust.left)];   // the wind, only while it blows
     s.me = { xp: Math.floor(me.xp), need: lvlNeed(me.level), level: me.level, coins: Math.floor(me.coins), kills: me.kills, spd: r1(me.spd), pend: me.pending.length, rr: me.rr, bn: me.bn, ch: me.pending[0] || null,
       w: me.weapons.map((w) => [WEAPON_IDX[w.id], w.lvl]), ps: me.passives, dead: me.dead, boss: ((b) => (b ? Math.max(1, Math.round(b.hp / b.maxHp * 100)) : 0))(this.enemies.find((e) => e.boss && !e.dead)) };

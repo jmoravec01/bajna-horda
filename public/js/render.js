@@ -210,6 +210,11 @@ export function render(ctx, W, H, sc, now, lastDir) {
     disc(ctx, px, py, 6, '#d8d2c0', 0.6); ring(ctx, px, py, 6, '#e33', 0.3 + 0.7 * pl[2] / 5);
     ctx.fillStyle = '#2a2418'; ctx.fillRect(px - 2, py - 1, 1, 1); ctx.fillRect(px + 1, py - 1, 1, 1);
   }
+  // s13 hell gates: two dark portals with a glowing rim
+  for (const g of c.gt || []) if (vis(g[0], g[1], 20)) {
+    const px = sx(g[0]), py = sy(g[1]);
+    disc(ctx, px, py, 14, '#1a0404', 0.9); ring(ctx, px, py, 14, '#ff7a20', 0.9); ring(ctx, px, py, 9, '#ffe040', 0.5 + 0.3 * Math.sin(now / 200));
+  }
   // s12 gust: white streaks drift with the wind across the screen while it blows (wd = [vx, vy, left])
   if (c.wd) {
     const [wx, wy] = c.wd;

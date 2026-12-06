@@ -1,5 +1,5 @@
 // Bot that plays a run headless: flees from enemies, collects gems, picks upgrades. Used for balance checks and tests.
-import { Sim } from '../shared/sim.js';
+import { Sim, GATES } from '../shared/sim.js';
 import { DT, CLASSES } from '../shared/data.js';
 import { newChar } from '../shared/meta.js';
 
@@ -23,6 +23,10 @@ export function botStep(sim, p) {
   for (const h of sim.hazards) {
     const dx = p.x - h.x, dy = p.y - h.y, d2 = dx * dx + dy * dy, R = h.slow > 0 ? 40 : h.r + 8;   // peat: keep 40 units away
     if (h.kind === 'aoe' && h.fuse >= 1.6) continue; // only flee aoe when fuse < 1.6s
+    if (d2 < R * R && d2 > 0.01) { const d = Math.sqrt(d2), w = (R - d) / R; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; }
+  }
+  if (p.gateCd > 0) for (const g of GATES) {           // s13: keep 34 units away from the gate it just came out of, for the rest
+    const dx = p.x - g[0], dy = p.y - g[1], d2 = dx * dx + dy * dy, R = 34;
     if (d2 < R * R && d2 > 0.01) { const d = Math.sqrt(d2), w = (R - d) / R; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; }
   }
   let best = null, bd = 1e9;
