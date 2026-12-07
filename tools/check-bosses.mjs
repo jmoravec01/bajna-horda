@@ -1,8 +1,9 @@
 // Mock canvas for testing boss sprites without a browser
 // Records pixel writes into a Uint8 array and validates constraints
 
-import { readFileSync } from 'fs';
-import { writeFileSync } from 'fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'fs';
+import { join } from 'path';
+import { DUNGEONS } from '../shared/data.js';
 
 // Read the bosses.js file and extract ART by evaluating in a function scope
 const bossesCode = readFileSync(new URL('../public/js/bosses.js', import.meta.url), 'utf8');
@@ -139,12 +140,15 @@ for (const [id, [pal, fn]] of Object.entries(ART)) {
   }
 }
 
-const allPass = results.every(r => r.pass);
+// every dungeon's boss designs (3 per dungeon, the new dungeons included) must be drawn in ART
+const dungeonDesigns = [...DUNGEONS.single, ...DUNGEONS.multi].flatMap((d) => d.boss.designs.map((id) => [d.id, id]));
+const missing = dungeonDesigns.filter(([, id]) => !ART[id]);
+const allPass = results.every(r => r.pass) && missing.length === 0;
+console.log(`Dungeon bosses: ${dungeonDesigns.length} (${[...new Set(dungeonDesigns.map(([, id]) => id))].length} distinct designs), missing from ART: ${missing.map(([d, id]) => `${d}:${id}`).join(' ') || 'none'}`);
 console.log('\n' + (allPass ? 'ALL TESTS PASSED' : 'SOME TESTS FAILED'));
 
-// Write ASCII dump to file
-const outPath = '/home/hermes/bajna-test/results/boss-ascii.txt';
-writeFileSync(outPath, asciiOutput.join('\n'));
-console.log('ASCII dump written to', outPath);
+// Write ASCII dump (BH_RESULTS=/some/dir; unset: print only)
+const outDir = process.env.BH_RESULTS;
+if (outDir) { mkdirSync(outDir, { recursive: true }); const outPath = join(outDir, 'boss-ascii.txt'); writeFileSync(outPath, asciiOutput.join('\n')); console.log('ASCII dump written to', outPath); }
 
 process.exit(allPass ? 0 : 1);

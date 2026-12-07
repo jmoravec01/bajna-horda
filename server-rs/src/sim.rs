@@ -2032,6 +2032,8 @@ mod tests {
         fp_push(h, if me["dead"].as_bool().unwrap() { 1 } else { 0 });
         fp_num(h, me["boss"].as_f64().unwrap());
         fp_flat(h, me["w"].as_array().unwrap());
+        // the optional fields (pl piles, gt gates, mk hunt mark, tr tide radius, wd wind): a present flag, then the value (test/sim.test.js foldSnapshot)
+        for k in ["pl", "gt", "mk", "tr", "wd"] { match s.get(k) { Some(v) => { fp_push(h, 1); fp_flat(h, std::slice::from_ref(v)); } None => fp_push(h, 0) } }
     }
     /// The same run as the JS side: seed 7, s1, one bohatyr holding staff1, a boss with `rain`, a standing player.
     #[test]
@@ -2047,8 +2049,27 @@ mod tests {
             sim.step();
             if [85, 100, 112].contains(&(sim.tick - spawn)) { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
-        assert_eq!(h, 4_231_511);
+        assert_eq!(h, 296_072_637);   // the same number as SNAPSHOT_CHECKSUM in test/sim.test.js
     }
+
+    /// The same two runs as test/sim.test.js `the two sims produce the same wind and gate snapshots`: s12 with the gust
+    /// at 9 s (snapshots at 185, 230, 250 ticks: wd on), s13 with its two gates (snapshot at 100 ticks: gt on).
+    #[test]
+    fn the_same_wind_and_gate_snapshot_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        let mut wind = Sim::new(7, "s12", vec![input("bohatyr", 1)], Mods::default());
+        for i in 1..=260 {
+            wind.set_input(1, 0.0, 0.0); wind.players[0].hp = wind.players[0].max_hp; wind.step();
+            if [185, 230, 250].contains(&i) { fp_snapshot(&mut h, &wind.snapshot(1, None)); }
+        }
+        let mut gates = Sim::new(7, "s13", vec![input("bohatyr", 1)], Mods::default());
+        for i in 1..=100 {
+            gates.set_input(1, 0.0, 0.0); gates.players[0].hp = gates.players[0].max_hp; gates.step();
+            if i == 100 { fp_snapshot(&mut h, &gates.snapshot(1, None)); }
+        }
+        assert_eq!(h, 164_565_536);   // the same number as SNAPSHOT_CHECKSUM_WIND_GATE in test/sim.test.js
+    }
+
 
     #[test]
     fn boss_moves_fire_on_their_own_timer() {

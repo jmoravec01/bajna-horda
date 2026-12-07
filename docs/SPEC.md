@@ -13,10 +13,38 @@ Pixel-art survivor hra pro mobil v prohlížeči (inspirace: Survivor.io). Ovlá
 ## 2. Dva režimy, každý má vlastní dungeony
 | | Single | Multiplayer (co-op) |
 |---|---|---|
-| Dungeony | 3: Louka → Krypta → Sopka | 3: Jeskyně → Bažina → Ledovec |
+| Dungeony | 13: s1 Louka → … → s13 Houska (tabulka níže) | 5 co-op (m1 Jeskyně → … → m5 Rusalčí jezero) + 2 raidy (r1 Navia, r2 Divoký lov) |
 | Postup | odemykáš dungeony postupně dokončením předchozího | stejně, ale **samostatný postup** |
 | Speciál | rostoucí obtížnost, boss na konci | větší hordy, 2 bossové, oživení spoluhráče (stůj u něj 3 s) |
 | Hráči | 1 | 1–6 |
+
+### Tabulka dungeonů (20)
+Zdroj: `shared/data.js` (`DUNGEONS`, `ARMS` s `legend`). Číslo diff násobí HP a poškození nepřátel, boss hp je základ před násobením stupněm bosse (×0.5 / 2 / 5 u co-op, ×0.25 / 1.25 / 3.5 u single). Mechaniky: `peat` (s10 pomalé louže), `piles` (s11 kostnice), `gust` (s12 vítr), `gates` (s13 brány), `tide` (m5 příboj), `mark` (r2 roh).
+
+| id | název CS / EN | režim | mechanika | diff | boss hp | bossové | legendární zbraň |
+|---|---|---|---|---|---|---|---|
+| s1 | Louka / Meadow | single | — | 1.3 | 1650 | Bořivoj (fox), Spytihněv (boar), Vratislav (tur) | Palice Lesního obra / Forest Giant's Club |
+| s2 | Krypta / Crypt | single | — | 1.35 | 2300 | Soběslav (havran), Ctibor (zmije), Vladislav (kun) | Meč Kostěného knížete / Bone Prince's Sword |
+| s3 | Sopka / Volcano | single | — | 1.8 | 3100 | Bohuslav (mlok), Václav (kohout), Jindřich (zarptak) | Kladivo Ohnivého Golema / Fire Golem's Hammer |
+| s4 | Černý les / Black Forest | single | — | 3 | 5600 | Hynek (jelen), Vladimír (rosomak), Oldřich (zubr) | Sekera Lesního ducha / Forest Spirit's Axe |
+| s5 | Hradiště / Hill Fort | single | — | 4.1 | 7000 | Jaromír (orel), Miloslav (pes), Radomír (bazilisek) | Řemdih Hradišťáků / Hill Fort Flail |
+| s6 | Žitné lány / Rye Fields | single | — | 3.6 | 6100 | Neklan (vrana), Mojmír (zajic), Svatopluk (strasak) | Bič Polednice / Noon Witch's Whip |
+| s7 | Bouřná hora / Thunder Peak | single | — | 3.9 | 6800 | Ratibor (sokol), Zdeslav (kamzik), Perun (hromoptak) | Perunova bulava / Perun's Mace |
+| s8 | Zapomenutý hřbitov / Forgotten Graveyard | single | — | 4.2 | 7400 | Dobroslav (lasice), Svatoboj (jezek), Přemysl (kuna) | Čekan Mrtvého krále / Dead King's Pick |
+| s9 | Šumavské hřebeny / Šumava Peaks | single | — | 4.6 | 8000 | Větroslav (kamzicek), Mrazimír (rys2), Šumislav (orlice) | Glejt Větrníka / Windlord's Glaive |
+| s10 | Rašeliniště / Rasel Peat Bog | single | peat | 4.8 | 8600 | Blažej (volavka), Ondřej (los), Matouš (bobr) | Gusle bludiček / Will-o'-the-Wisp Gusle |
+| s11 | Kostnice Sedlec / Sedlec Ossuary | single | piles | 5 | 9200 | Lubomír (lebka), Vilém (kostrec), Mikuláš (kostnik) | Kostěná halapartna / Ossuary Halberd |
+| s12 | Krakonošova vánice / Krakonoš's Blizzard | single | gust | 4.7 | 9800 | Dušan (sob), Rudolf (snehulak), Vilibald (mrazik) | Krakonošova zimní hůl / Krakonoš's Winter Staff |
+| s13 | Houska / Houska Hell Gate | single | gates | 5.5 | 10500 | Ludvík (cerberus), Svatoslav (ropuha), Bohdan (certoun) | Šavle pekelné brány / Hellgate Sabre |
+| m1 | Jeskyně / Cave | co-op | — | 1.25 | 3400 | Vojtěch (netopyr), Jaroslav (rys), Josef (medved) | Žihadlo Jeskynní matky / Cave Mother's Stinger |
+| m2 | Bažina / Swamp | co-op | — | 1.6 | 4600 | František (zaba), Antonín (vydra), Karel (stika) | Hůlka Bahenního krále / Bog King's Wand |
+| m3 | Ledovec / Glacier | co-op | — | 2.19 | 13500 | Emil (hranostaj), Jiří (vlk), Pavel (mamut) | Luk Zimní královny / Winter Queen's Bow |
+| m4 | Důl / Mine | co-op | — | 3.35 | 30000 | Bohumil (jezevec), Ctirad (krysa), Dobromil (krtek) | Dýka Důlních hlubin / Mine Depths Dagger |
+| m5 | Rusalčí jezero / Rusalka Lake | co-op | tide | 3.6 | 14000 | Radovan (lin), Ctislav (labut), Zbyněk (uhor) | Rusalčin trojzubec / Rusalka's Trident |
+| r1 | Navia / Navia | raid | — | 3.31 | 32000 | Martin (kocour), Tomáš (sova), Jakub (drak) | Kosa Černoboha / Chernobog's Scythe |
+| r2 | Divoký lov / Wild Hunt | raid | mark | 4.2 | 32000 | Hubert (hon), Eustach (kanec), Vlastimil (vlkodlak) | Oštěp Divokého lovce / Wild Hunter's Javelin |
+
+Pozn.: m5 a r2 jsou laděné podle `docs/BALANCE-NEW.md` (boss hp 31000 → 14000, 36000 → 32000). Jiné hodnoty než v tabulce nejsou.
 
 ## 3. Společná postava (propojuje oba režimy)
 - Jeden účet = až 8 postav, hraje se vždy za jednu aktivní (viz 3b). **Level a výbava jsou na postavě, platí pro Single i Multiplayer; mince jsou společné pro účet.**

@@ -1,12 +1,13 @@
 // Mock canvas for testing deco painters without a browser
 // Records pixel writes into a Uint8 array and validates constraints
 
-import { readFileSync } from 'fs';
-import { writeFileSync } from 'fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
+import { join } from 'path';
+import { fileURLToPath } from 'url';
 import { DUNGEONS } from '../shared/data.js';
 
-// Read the sprites.js file and extract the deco painters
-const spritesCode = readFileSync('/home/hermes/bajna-dev/public/js/sprites.js', 'utf8');
+// Read the sprites.js file and extract the deco painters (next to this script, not a fixed home path)
+const spritesCode = readFileSync(fileURLToPath(new URL('../public/js/sprites.js', import.meta.url)), 'utf8');
 
 // Extract the deco object from the ground function
 const decoMatch = spritesCode.match(/const deco = ({[\s\S]*?})\[d\.deco\];/);
@@ -41,6 +42,8 @@ console.log('Deco painters found:', Object.keys(decoPainters).join(', '));
 const allDungeons = [...DUNGEONS.single, ...DUNGEONS.multi];
 const usedDecoIds = new Set(allDungeons.map(d => d.deco));
 console.log('Deco IDs used by dungeons:', [...usedDecoIds].join(', '));
+// every dungeon (the 13 single, the 5 team and the 2 raids, new ones included) names a deco; the painter check below fails any that has none
+console.log(`Dungeons checked: ${allDungeons.length} (${allDungeons.map((d) => `${d.id}:${d.deco}`).join(' ')})`);
 
 // Check that every used deco has a painter
 let allPass = true;
@@ -133,8 +136,7 @@ for (const decoId of usedDecoIds) {
 // Summary
 console.log('\n' + (allPass ? 'ALL DECO TESTS PASSED' : 'SOME DECO TESTS FAILED'));
 
-// Write results to file for card summary
-const outPath = '/home/hermes/bajna-test/results/deco-check.txt';
+// Write results to file for card summary (BH_RESULTS=/some/dir; unset: print only)
 const summary = [
   'Deco Validation Results',
   '=======================',
@@ -146,7 +148,7 @@ const summary = [
   '',
   `Overall: ${allPass ? 'PASS' : 'FAIL'}`
 ].join('\n');
-writeFileSync(outPath, summary);
-console.log('Results written to', outPath);
+const outDir = process.env.BH_RESULTS;
+if (outDir) { mkdirSync(outDir, { recursive: true }); const outPath = join(outDir, 'deco-check.txt'); writeFileSync(outPath, summary); console.log('Results written to', outPath); }
 
 process.exit(allPass ? 0 : 1);

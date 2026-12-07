@@ -526,7 +526,24 @@ test('both sims make the same rain hazards (server-rs/src/sim.rs holds the same 
 
 // the same run and the same snapshot checksum as the Rust test `the_same_snapshot_checksum_as_the_js_sim`:
 // seed 7, s1, a bohatyr holding staff1, the first boss with `rain`, a standing player, checksums at 4.25 s, 5 s and 5.6 s
-const SNAPSHOT_CHECKSUM = 4231511;
+// Rolling checksum of snapshots, the Rust twin is fp_snapshot in server-rs/src/sim.rs (same order, same rounding).
+// Numbers are scaled by 100. The optional fields (pl piles, gt gates, mk hunt mark, tr tide radius, wd wind) fold as a
+// present flag (1 / 0) and then their value, so a snapshot that carries them is checked too.
+const OPTIONAL_FIELDS = ['pl', 'gt', 'mk', 'tr', 'wd'];
+function foldSnapshot(h, s) {
+  const push = (v) => { h = (h * 31 + v) % 1000000007; };
+  const R = (v) => Math.round(v * 100);
+  const num = (v) => (typeof v === 'number' ? R(v) : v);
+  const flat = (a) => { for (const x of a) { if (Array.isArray(x)) flat(x); else if (typeof x === 'string') { for (const c of x) push(c.codePointAt(0)); } else if (typeof x === 'boolean') push(x ? 1 : 0); else push(num(x)); } };
+  push(num(s.k)); push(num(s.T));
+  for (const k of ['p', 'e', 'o', 'b', 'g', 'hz']) flat(s[k]);
+  for (const v of s.v) flat([v]);
+  for (const k of ['xp', 'need', 'level', 'coins', 'kills', 'spd', 'pend']) push(num(s.me[k]));
+  push(s.me.dead ? 1 : 0); push(num(s.me.boss)); flat(s.me.w);
+  for (const k of OPTIONAL_FIELDS) { if (s[k] === undefined) push(0); else { push(1); flat([s[k]]); } }
+  return h;
+}
+const SNAPSHOT_CHECKSUM = 296072637;   // the same number as the Rust test the_same_snapshot_checksum_as_the_js_sim
 test('the two sims produce the same snapshot for the same seed, moves and ticks', () => {
   const sim = new Sim({ seed: 7, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
   sim.tick = 20 * 61; sim.step();
@@ -534,25 +551,31 @@ test('the two sims produce the same snapshot for the same seed, moves and ticks'
   boss.mlist = moveSet('rain'); boss.mt = [4]; boss.mhold = 0; boss.mv = null;
   const spawn = sim.tick;
   let h = 0;
-  const push = (v) => { h = (h * 31 + v) % 1000000007; };
-  const R = (v) => Math.round(v * 100);
-  const num = (v) => (typeof v === 'number' ? R(v) : v);
-  const flat = (a) => { for (const x of a) { if (Array.isArray(x)) flat(x); else if (typeof x === 'string') { for (const c of x) push(c.codePointAt(0)); } else if (typeof x === 'boolean') push(x ? 1 : 0); else push(num(x)); } };
-  const fold = (s) => {
-    push(num(s.k)); push(num(s.T));
-    for (const k of ['p', 'e', 'o', 'b', 'g', 'hz']) flat(s[k]);
-    for (const v of s.v) flat([v]);
-    for (const k of ['xp', 'need', 'level', 'coins', 'kills', 'spd', 'pend']) push(num(s.me[k]));
-    push(s.me.dead ? 1 : 0); push(num(s.me.boss)); flat(s.me.w);
-  };
   for (let i = 0; i < 20 * 12; i++) {
     sim.setInput(1, 0, 0); sim.players[0].hp = sim.players[0].maxHp;
     sim.step();
     const mark = sim.tick - spawn;
-    if (mark === 85 || mark === 100 || mark === 112) fold(sim.snapshot(1));
+    if (mark === 85 || mark === 100 || mark === 112) h = foldSnapshot(h, sim.snapshot(1));
   }
   assert.equal(h, SNAPSHOT_CHECKSUM);
 });
+
+// the same checksum on two more optional fields: the wind of s12 (wd, a gust at 9 s) and the two gates of s13 (gt, at 5 s)
+test('the two sims produce the same wind and gate snapshots (wd, gt)', () => {
+  const wind = new Sim({ seed: 7, dungeonId: 's12', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
+  let h = 0;
+  for (let i = 1; i <= 260; i++) {
+    wind.setInput(1, 0, 0); wind.players[0].hp = wind.players[0].maxHp; wind.step();
+    if (i === 185 || i === 230 || i === 250) h = foldSnapshot(h, wind.snapshot(1));
+  }
+  const gates = new Sim({ seed: 7, dungeonId: 's13', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
+  for (let i = 1; i <= 100; i++) {
+    gates.setInput(1, 0, 0); gates.players[0].hp = gates.players[0].maxHp; gates.step();
+    if (i === 100) h = foldSnapshot(h, gates.snapshot(1));
+  }
+  assert.equal(h, SNAPSHOT_CHECKSUM_WIND_GATE);
+});
+const SNAPSHOT_CHECKSUM_WIND_GATE = 164565536;   // the same number as the Rust test the_same_wind_and_gate_snapshot_checksum_as_the_js_sim
 
 test('boss moves fire on their own timer: 4 s after the spawn, a second move waits 1.5 s', () => {
   const sim = new Sim({ seed: 7, dungeonId: 's1', players: [ch('bohatyr')] });
