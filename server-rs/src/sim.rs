@@ -15,6 +15,7 @@ const AOE: u8 = 0;                // hazard kinds: telegraph then one hit / hurt
 const ZONE: u8 = 1;
 const MINE_RING: f64 = 30.0;      // mines sit on a ring this far from the boss
 const ARENA_R: f64 = 900.0;
+const WALL_HOLD: f64 = 0.5;   // a player the wind or a gate puts into a boss arena is held this far inside its wall (float rounding must not read as outside)
 /// s13 Houska: the two hell gates (radius 14; a player through one comes out of the other)
 const GATES: [(f64, f64); 2] = [(-180.0, 0.0), (180.0, 0.0)];       // the play area is a ring this wide: the vortex pull and the leap / blink landings use it
 const MOVE_HOLD: f64 = 1.5;       // two moves of one boss never start in the same tick
@@ -487,10 +488,11 @@ impl Sim {
                 if p.cl.regen != 0.0 { p.hp = (p.hp + p.cl.regen * dt).min(p.max_hp); }
                 if wet && p.cl.bless != 0.0 { p.hp = (p.hp + p.cl.bless * dt).min(p.max_hp); }   // River Blessing
             }
-            if self.dun.mech == "gates" {                              // s13: a gate sends the player to the other one, then 2.5 s of rest
+            if self.dun.mech == "gates" {                              // s13: a gate sends the player to the other one, then 2.5 s of rest (inside a boss arena: the exit is held by its wall)
+                let ba = self.boss_arena;
                 let p = &mut self.players[pi];
                 p.gate_cd = (p.gate_cd - dt).max(0.0);
-                if p.gate_cd <= 0.0 { for (i, g) in GATES.iter().enumerate() { if dist2(p.x, p.y, g.0, g.1) < 14.0 * 14.0 { let o = GATES[1 - i]; p.x = o.0; p.y = o.1; p.gate_cd = 2.5; break; } } }
+                if p.gate_cd <= 0.0 { for (i, g) in GATES.iter().enumerate() { if dist2(p.x, p.y, g.0, g.1) < 14.0 * 14.0 { let o = GATES[1 - i]; p.x = o.0; p.y = o.1; if let Some(b) = ba { (p.x, p.y) = in_arena(b, p.x, p.y, WALL_HOLD); } p.gate_cd = 2.5; break; } } }
             }
             let heal = self.players[pi].cl.heal_aura;
             if heal != 0.0 {
@@ -527,7 +529,12 @@ impl Sim {
             }
         }
 
-        if let Some(g) = self.gust { for &pi in &alive { self.players[pi].x += g.dx * dt; self.players[pi].y += g.dy * dt; } }   // s12: the wind pushes every living player
+        if let Some(g) = self.gust {   // s12: the wind pushes every living player; inside a boss arena it slides him along the wall, never over it
+            for &pi in &alive {
+                self.players[pi].x += g.dx * dt; self.players[pi].y += g.dy * dt;
+                if let Some(b) = self.boss_arena { let p = &mut self.players[pi]; (p.x, p.y) = in_arena(b, p.x, p.y, WALL_HOLD); }
+            }
+        }
         if self.dun.mech == "tide" && self.tick % 10 == 0 { let rr = self.arena_r(t); for &pi in &alive { let (x, y) = (self.players[pi].x, self.players[pi].y); if (x * x + y * y).sqrt() > rr { self.players[pi].inv = 0.0; self.hurt_player(pi, data().consts.water_dmg, x, y); } } }   // m5: the water hurts every 0.5 s (its own hits ignore the 0.5 s invulnerability)
         if self.boss_arena.is_some() { self.arena_hurt(&alive); }
         self.objs.retain(|o| !o.dummy);
@@ -2248,6 +2255,42 @@ mod tests {
             let alive = sim.enemies.iter().filter(|e| e.boss && !e.dead).count();
             assert!(alive <= 1, "at most one stage boss alive: {alive}");
         }
+    }
+
+    /// Port of test/arena.test.js: the wind cannot carry a player over the wall of a formed arena (held at the wall, or slid along it).
+    #[test]
+    fn the_wind_slides_a_player_along_the_wall() {
+        let mut sim = Sim::new(3, "s3", vec![input("golem", 30)], Mods::default());
+        sim.tick = 20 * 60; sim.step();
+        let ba = sim.boss_arena.expect("an arena at the boss spawn");
+        let bi = sim.enemies.iter().position(|e| e.boss).expect("boss");
+        sim.enemies[bi].freeze_until = 1e9; sim.enemies[bi].hp = 1e12; sim.enemies[bi].max_hp = 1e12;
+        for _ in 0..40 { sim.step(); }
+        sim.players[0].x = ba.x + ba.r - 2.0; sim.players[0].y = ba.y;
+        sim.gust = Some(Gust { dx: 46.0, dy: 0.0, left: 3.0 });
+        for _ in 0..20 { sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step(); }
+        let d = dist2(sim.players[0].x, sim.players[0].y, ba.x, ba.y).sqrt();
+        assert!((d - (ba.r - 0.5)).abs() < 1e-6, "held at the wall: {d}");
+        assert_eq!(sim.players[0].ar_out, 0.0, "the wind does not start the ramp");
+        sim.players[0].x = ba.x; sim.players[0].y = ba.y - ba.r + 2.0;
+        sim.gust = Some(Gust { dx: 46.0, dy: 0.0, left: 3.0 });
+        for _ in 0..20 { sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step(); }
+        assert!(sim.players[0].x > ba.x + 20.0, "slid along the wall: x {}", sim.players[0].x);
+        let d = dist2(sim.players[0].x, sim.players[0].y, ba.x, ba.y).sqrt();
+        assert!((d - (ba.r - 0.5)).abs() < 1e-6, "still on the wall: {d}");
+        assert_eq!(sim.players[0].ar_out, 0.0);
+        sim.gust = None;
+    }
+
+    /// Port of test/arena.test.js: a gate exit inside a boss arena is held by its wall.
+    #[test]
+    fn a_gate_exit_inside_the_arena_is_held_by_its_wall() {
+        let mut sim = Sim::new(2, "s13", vec![input("golem", 30)], Mods::default());
+        sim.boss_arena = Some(BossArena { x: 0.0, y: 0.0, r: 100.0, t0: 0, owner: -1 });
+        sim.players[0].x = -180.0; sim.players[0].y = 0.0; sim.set_input(1, 0.0, 0.0); sim.step();
+        let d = (sim.players[0].x.powi(2) + sim.players[0].y.powi(2)).sqrt();
+        assert!((d - 99.5).abs() < 1e-6, "exit on the wall: {d}");
+        assert!(sim.players[0].x > 0.0, "it came out of the right-hand gate");
     }
 
     /// Port of test/arena.test.js: a boss fight with a walker, 40 s: every enemy stays inside the ring.

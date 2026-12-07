@@ -104,6 +104,34 @@ test('a player outside the formed ring: no damage in the 1.5 s grace, then a ram
   assert.equal(sim.snapshot(1).ar[3], 0);
 });
 
+test('the wind cannot carry a player over the wall of a formed arena: it stops at the wall, or slides him along it; no hurt from the wind', () => {
+  const { sim, boss } = atBoss('s3');
+  freeze(boss);
+  const a = sim.bossArena, p = sim.players[0];
+  for (let i = 0; i < 40; i++) sim.step();              // formed
+  p.x = a.x + a.R - 2; p.y = a.y;                       // straight out: held at the wall
+  sim.gust = { dx: 46, dy: 0, left: 3 };
+  for (let i = 0; i < 20; i++) { p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); }
+  assert.ok(Math.abs(dist(p.x, p.y, a) - (a.R - 0.5)) < 1e-6, 'held at the wall: ' + dist(p.x, p.y, a));
+  assert.equal(p.arOut, 0, 'the wind does not start the ramp');
+  p.x = a.x; p.y = a.y - a.R + 2;                       // at the top of the ring, a sideways wind slides him round it
+  sim.gust = { dx: 46, dy: 0, left: 3 };
+  for (let i = 0; i < 20; i++) { p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); }
+  assert.ok(p.x > a.x + 20, 'slid along the wall: x ' + p.x);
+  assert.ok(Math.abs(dist(p.x, p.y, a) - (a.R - 0.5)) < 1e-6, 'still on the wall');
+  assert.equal(p.arOut, 0);
+  sim.gust = null;
+});
+
+test('a gate exit inside a boss arena is held by its wall (the other gate is outside the ring)', () => {
+  const sim = new Sim({ seed: 2, dungeonId: 's13', players: [ch('golem', 30)] });
+  sim.bossArena = { x: 0, y: 0, R: 100, t0: 0, owner: -1 };   // a ring round the middle, the gates lie outside it (+-180)
+  const p = sim.players[0];
+  p.x = -180; p.y = 0; sim.setInput(1, 0, 0); sim.step();
+  assert.ok(Math.abs(Math.hypot(p.x, p.y) - 99.5) < 1e-6, `exit on the wall: ${p.x},${p.y}`);
+  assert.ok(p.x > 0, 'it came out of the right-hand gate, held inside');
+});
+
 test('a dash through the ring (about 1 s outside) costs nothing; the ramp is a slow hurt, not an instant kill', () => {
   const { sim, boss } = atBoss('s3');
   freeze(boss);

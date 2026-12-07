@@ -10,6 +10,7 @@ const FX_FIRE = new Set(['proj', 'boomerang', 'homing', 'turret', 'sweep']);   /
 const FX_GAP = 3;                   // ticks (150 ms at 20 Hz) between two 'f' events of one weapon: at most ~6.7 per second
 const HARD_END = 480;               // seconds; the last boss has three minutes, then the run fails
 const ARENA_R = 900;
+const WALL_HOLD = 0.5;   // a player the wind or a gate puts into a boss arena is held this far inside its wall (float rounding must not read as outside)
 export const GATES = [[-180, 0], [180, 0]];   // s13 Houska: the two hell gates (radius 14; a player entering one comes out of the other)                // the play area is a ring this wide: the vortex pull and the leap / blink landings use it
 
 export function mulberry32(a) {
@@ -260,7 +261,7 @@ export class Sim {
       p.x += p.dx * sp * DT; p.y += p.dy * sp * DT;
       if (this.dun.mech === 'gates') {          // s13: a gate sends the player to the other one, then 2.5 s of rest
         p.gateCd = Math.max(0, p.gateCd - DT);
-        if (p.gateCd <= 0) for (const [i, g] of GATES.entries()) if ((p.x - g[0]) ** 2 + (p.y - g[1]) ** 2 < 14 * 14) { const o = GATES[1 - i]; p.x = o[0]; p.y = o[1]; p.gateCd = 2.5; break; }
+        if (p.gateCd <= 0) for (const [i, g] of GATES.entries()) if ((p.x - g[0]) ** 2 + (p.y - g[1]) ** 2 < 14 * 14) { const o = GATES[1 - i]; p.x = o[0]; p.y = o[1]; if (this.bossArena) [p.x, p.y] = this.inArena(p.x, p.y, WALL_HOLD); p.gateCd = 2.5; break; }   // inside a boss arena the exit is held by its wall
       }
       if (p.dx) p.face = p.dx > 0 ? 1 : -1;
       if (p.cl.regen) p.hp = Math.min(p.maxHp, p.hp + p.cl.regen * DT);
@@ -276,7 +277,10 @@ export class Sim {
       }
     }
 
-    if (this.gust) for (const p of alive) { p.x += this.gust.dx * DT; p.y += this.gust.dy * DT; }   // s12: the wind pushes every living player
+    if (this.gust) for (const p of alive) {   // s12: the wind pushes every living player; inside a boss arena it slides him along the wall, never over it
+      p.x += this.gust.dx * DT; p.y += this.gust.dy * DT;
+      if (this.bossArena) [p.x, p.y] = this.inArena(p.x, p.y, WALL_HOLD);
+    }
     if (this.dun.mech === 'tide' && this.tick % 10 === 0) { const R = this.arenaR(T); for (const p of alive) if (Math.sqrt(p.x * p.x + p.y * p.y) > R) { p.inv = 0; this.hurtPlayer(p, WATER_DMG, p.x, p.y); } }   // m5: the water hurts every 0.5 s (its own hits ignore the 0.5 s invulnerability, so they land on time)
     if (this.bossArena) this.arenaHurt(alive);
     this.objs = this.objs.filter((o) => !o.dummy);   // orbit blades are rebuilt every step
