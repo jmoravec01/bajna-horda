@@ -97,7 +97,7 @@ Pozn.: m5 a r2 jsou laděné podle `docs/BALANCE-NEW.md` (boss hp 31000 → 1400
 - Hráči nemají friendly fire; mince jsou každému vlastní, XP krystaly sdílené v dosahu.
 
 ## 4a. Boss arena (každý dungeon)
-- Při spawnu stage bosse (`BOSS_STAGES` / `TEAM_STAGES`, ne pomocníci ani elity) vznikne uzavřený kruh (`bossArena` v `shared/sim.js`, `bossArena` ve `sim.rs`): střed = těžiště živých hráčů v tu chvíli, poloměr `R` = `dun.arena.r` (výchozí `ARENA.r` = 180 ≈ jedna telefonní obrazovka 180×400 + rezerva). Boss začíná 0,8 R od středu ve směru svého spawnu.
+- Při spawnu stage bosse (`BOSS_STAGES` / `TEAM_STAGES`, ne pomocníci ani elity) vznikne uzavřený kruh (`bossArena` v `shared/sim.js`, `bossArena` ve `sim.rs`): střed = těžiště živých hráčů v tu chvíli, poloměr `R` = `dun.arena.r` (výchozí `ARENA.r` = 180 ≈ jedna telefonní obrazovka 180×400 + rezerva). Boss začíná na své obvyklé spawnovací vzdálenosti od středu, nejvýš 0,8 R, ve směru svého spawnu.
 - Kruh zanikne, když stage boss, který ho vytvořil, zemře. Nový boss kruh nahradí.
 - Boss, jeho pomocníci i všechny ostatní příšery jsou drženi uvnitř (`inArena`, poloměr − poloměr příšery). Spawny mimo kruh se přitáhnou ke stěně. Přistání pohybových schopností (`leap`, `blink`, `vortex`) se ořezává na kruh (`bound`).
 - Hráč mimo kruh (až poté, co kruh plně vznikne za `grow` = 1,5 s): `grace` 1,5 s bez zranění, pak `min(cap, base + slope × (s nad grace))` % maximálního HP za sekundu, `base` 2 %, `slope` 3 %/s, `cap` 12 %/s. Vrácení dovnitř ramp resetuje. Zranění je přímé (bez RNG, bez úhybu, bez nesmrtelnosti).
