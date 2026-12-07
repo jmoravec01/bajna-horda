@@ -7,6 +7,7 @@ import { Run, buildOf } from './game.js';
 import { heroSprite, armSprite, armGlow, ground } from './sprites.js';
 import { drawHeld, generateResultImage } from './render.js';
 import { prefs } from './fx.js';
+import { resultFx } from './resultfx.js';
 import { sfx, music, setMuted, isMuted } from './audio.js';
 
 const $app = document.getElementById('app');
@@ -350,6 +351,7 @@ const SCREENS = {
       if (res.multi && S.net?.open) { S.room ? go('lobby') : go('home'); } else go(res.multi ? 'multi' : 'home');
     }));
     music('menu'); sfx(res.cleared ? 'win' : 'lose');
+    resultFx($app.querySelector('.screen.result'), res.cleared);   // confetti on a win, a quiet fade on a loss (resultfx.js)
   },
 };
 

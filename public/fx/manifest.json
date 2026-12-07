@@ -877,6 +877,25 @@
    "duration": 3.2,
    "colors": 256,
    "bytes": 14604
+  },
+  "confetti": {
+   "src": "ui/confetti",
+   "file": "confetti.png",
+   "frame": [
+    100,
+    70
+   ],
+   "frames": 52,
+   "cols": 7,
+   "fps": 15,
+   "anchor": [
+    50,
+    63
+   ],
+   "loop": false,
+   "duration": 3.4,
+   "colors": 256,
+   "bytes": 24828
   }
  }
 }

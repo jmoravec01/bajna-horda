@@ -71,6 +71,8 @@ const SPEC = [
   { key: "shield", src: "holy/divine-shield", loop: true },
   { key: "heal", src: "holy/heal" },
   { key: "soul", src: "spawn/soul-rise" },
+  // the result screen: confetti on a win (the achievement-style burst is level-up, baked without text)
+  { key: "confetti", src: "ui/confetti" },
 ];
 
 const FPS = 15;
