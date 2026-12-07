@@ -5,7 +5,7 @@ import { bossSprite } from './bosses.js';
 import { armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth, outlined } from './sprites.js';
 import { shakeOffset, drawParticle, drawCrack, prefs } from './fx.js';
 import { fxPool } from './pixelfx.js';
-import { drawDecals } from './juice.js';
+import { drawDecals, drawJuice, pruneJuice } from './juice.js';
 import { weatherFor, drawWeather } from './weather.js';
 import { drawArena, arenaTrack, arenaHint, drawArenaHint, bossWarn } from './arena.js';
 import { t, nm } from './i18n.js';
@@ -367,6 +367,9 @@ export function render(ctx, W, H, sc, now, lastDir) {
   }
   // pixel effects (pixelfx sheets, public/js/pixelfx.js): over the enemies and the hazards, under the arrows and the HUD
   fxPool.draw(ctx, now, sx, sy, vis, false);
+  // pickup juice (streaks, pops, shockwaves)
+  drawJuice(ctx, camX, camY, W, H, now);
+  pruneJuice(now);
   // ambient weather of the dungeon (weather.js): a few cheap layers, at most 25 % opacity, under the HUD
   drawWeather(ctx, weatherFor(d?.id), now, W, H);
   // the boss arena (arena.js): the ring of the closed fight and the veil outside it, from the snapshot's ar (none: nothing, or a fade)

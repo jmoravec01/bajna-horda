@@ -1,6 +1,9 @@
-// LANE A: ground decals (juice.js). Pure helpers, no DOM at load time.
+// LANE A: ground decals + pickup juice (juice.js). Pure helpers, no DOM at load time.
 // Decal theme per dungeon deco, cap 80, oldest fade out over 8 s.
 // Drawn into one cached offscreen layer (world coordinates, redrawn only when a decal is added or camera moves).
+// Pickup streaks: short fading line from pickup to hero while it flies.
+// Pop ring: small ring at collection point.
+// Shockwave ring: expanding ring on level-up and boss spawn (2 frames of lighter screen).
 
 const DECO_THEME = {
   grass:  { fill: '#2d5e2b', ring: '#3d7a3a' },   // s1 meadow
@@ -28,11 +31,22 @@ const NEUTRAL = { fill: '#2a2a2a', ring: '#4a4a4a' };
 const MAX_DECALS = 80;
 const FADE_MS = 8000;
 
+// pickup juice constants
+const STREAK_LIFE = 300;     // ms the streak line is visible
+const POP_LIFE = 250;        // ms the pop ring lasts
+const SHOCK_LIFE = 160;      // ms the shockwave ring expands (2 frames @ 60fps = ~33ms, but visible longer)
+const SHOCK_MAX_R = 180;     // max radius of shockwave
+
 let decals = [];
 let offscreen = null;
 let offscreenSize = 0;
 let lastCam = [0, 0];
 let dirty = true;
+
+// pickup juice state
+let streaks = [];      // { x, y, hx, hy, t0, col }
+let pops = [];         // { x, y, t0, col }
+let shocks = [];       // { x, y, t0, big }  big=true for boss spawn
 
 function themeFor(deco) {
   return DECO_THEME[deco] || NEUTRAL;
@@ -56,6 +70,42 @@ function addKillDecal(x, y, deco) {
 
 function addBossDecal(x, y, deco) {
   addDecal(x, y, deco, true);
+}
+
+// --- pickup juice ---
+
+function addStreak(x, y, hx, hy, col) {
+  const now = (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+  streaks.push({ x, y, hx, hy, t0: now, col });
+  // cap at 20 streaks
+  if (streaks.length > 20) streaks.shift();
+}
+
+function addPop(x, y, col) {
+  const now = (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+  pops.push({ x, y, t0: now, col });
+  if (pops.length > 20) pops.shift();
+}
+
+function addShock(x, y, big = false) {
+  const now = (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+  shocks.push({ x, y, t0: now, big });
+  if (shocks.length > 10) shocks.shift();
+}
+
+function streakAlpha(age) {
+  if (age >= STREAK_LIFE) return 0;
+  return 1 - age / STREAK_LIFE;
+}
+
+function popAlpha(age) {
+  if (age >= POP_LIFE) return 0;
+  return 1 - age / POP_LIFE;
+}
+
+function shockProgress(age) {
+  if (age >= SHOCK_LIFE) return 1;
+  return age / SHOCK_LIFE;
 }
 
 function fadeAlpha(age) {
@@ -124,6 +174,23 @@ function ring(ctx, cx, cy, r, col, alpha = 1) {
   ctx.globalAlpha = 1;
 }
 
+// Bresenham line for streak drawing (compatible with canvas stub)
+function drawLine(ctx, x0, y0, x1, y1, col, alpha) {
+  ctx.fillStyle = col; ctx.globalAlpha = alpha;
+  x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
+  const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let e = dx + dy;
+  for (let n = 0; n < 500; n++) {
+    ctx.fillRect(x0, y0, 1, 1);
+    if (x0 === x1 && y0 === y1) break;
+    const e2 = 2 * e;
+    if (e2 >= dy) { e += dy; x0 += sx; }
+    if (e2 <= dx) { e += dx; y0 += sy; }
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawDecals(ctx, camX, camY, W, H, deco) {
   if (dirty || camX !== lastCam[0] || camY !== lastCam[1]) {
     rebuildOffscreen(ctx, deco, camX, camY, W, H);
@@ -134,9 +201,87 @@ function drawDecals(ctx, camX, camY, W, H, deco) {
   ctx.drawImage(cv, -half + camX, -half + camY);
 }
 
+// --- pickup juice drawing ---
+
+function drawStreaks(ctx, camX, camY, now) {
+  for (const s of streaks) {
+    const age = now - s.t0;
+    const a = streakAlpha(age);
+    if (a <= 0) continue;
+    const x0 = s.x - camX, y0 = s.y - camY;
+    const x1 = s.hx - camX, y1 = s.hy - camY;
+    drawLine(ctx, x0, y0, x1, y1, s.col, a);
+  }
+}
+
+function drawPops(ctx, camX, camY, now) {
+  for (const p of pops) {
+    const age = now - p.t0;
+    const a = popAlpha(age);
+    if (a <= 0) continue;
+    const prog = age / POP_LIFE;
+    const r = Math.round(4 + prog * 12);
+    const px = p.x - camX, py = p.y - camY;
+    ring(ctx, px, py, r, p.col, a);
+  }
+}
+
+function drawShocks(ctx, camX, camY, now) {
+  for (const sh of shocks) {
+    const age = now - sh.t0;
+    const prog = shockProgress(age);
+    if (prog >= 1) continue;
+    const r = Math.round(prog * SHOCK_MAX_R);
+    const px = sh.x - camX, py = sh.y - camY;
+    const alpha = sh.big ? 0.35 * (1 - prog) : 0.25 * (1 - prog);
+    ring(ctx, px, py, r, '#fff', alpha);
+    // 2 frames of lighter screen: a quick full-screen flash
+    if (prog < 0.15) {
+      ctx.globalAlpha = sh.big ? 0.12 : 0.08;
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(-camX, -camY, ctx.canvas.width, ctx.canvas.height);
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
+function drawJuice(ctx, camX, camY, W, H, now) {
+  drawStreaks(ctx, camX, camY, now);
+  drawPops(ctx, camX, camY, now);
+  drawShocks(ctx, camX, camY, now);
+}
+
+function pruneJuice(now) {
+  // mutate in place so exported references stay valid
+  let i = streaks.length;
+  while (i--) if (now - streaks[i].t0 >= STREAK_LIFE) streaks.splice(i, 1);
+  i = pops.length;
+  while (i--) if (now - pops[i].t0 >= POP_LIFE) pops.splice(i, 1);
+  i = shocks.length;
+  while (i--) if (now - shocks[i].t0 >= SHOCK_LIFE) shocks.splice(i, 1);
+}
+
 function clearDecals() {
   decals.length = 0;
   dirty = true;
 }
 
-export { themeFor, capDecals, fadeAlpha, addKillDecal, addBossDecal, drawDecals, clearDecals, MAX_DECALS, FADE_MS, decals };
+function clearJuice() {
+  streaks.length = 0;
+  pops.length = 0;
+  shocks.length = 0;
+}
+
+// export arrays as getters so tests see current contents
+export const getStreaks = () => streaks;
+export const getPops = () => pops;
+export const getShocks = () => shocks;
+
+export {
+  themeFor, capDecals, fadeAlpha,
+  addKillDecal, addBossDecal, drawDecals, clearDecals,
+  MAX_DECALS, FADE_MS, decals,
+  addStreak, addPop, addShock,
+  drawJuice, pruneJuice, clearJuice,
+  STREAK_LIFE, POP_LIFE, SHOCK_LIFE, SHOCK_MAX_R,
+};

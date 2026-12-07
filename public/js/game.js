@@ -8,7 +8,7 @@ import { bossSprite } from './bosses.js';
 import { setTempo, sfx, music, roar } from './audio.js';
 import { introFx, killFx, bossDeathFx, banner, shake, flash, prefs } from './fx.js';
 import { fxPool, fxEvents, fxSnapshot, loadPixelFx } from './pixelfx.js';
-import { addKillDecal, addBossDecal } from './juice.js';
+import { addKillDecal, addBossDecal, addStreak, addPop, addShock } from './juice.js';
 import { t, nm, dd } from './i18n.js';
 
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -211,10 +211,15 @@ export class Run {
   }
 
   events(snap) {
+    const me = snap.p.find((p) => p[0] === this.meId) || snap.p[0];
     for (const v of snap.v) {
       switch (v[0]) {
-        case 'h': sfx('hit'); break; case 'g': sfx('gem'); break; case '$': sfx('coin'); break; case '+': sfx('heart'); break;
-        case 'L': case 'C': sfx('level'); break; case 'x': sfx('die'); break;
+        case 'h': sfx('hit'); break;
+        case 'g': sfx('gem'); if (me) { addStreak(v[1], v[2], me[1], me[2], '#4aa8e8'); addPop(v[1], v[2], '#4aa8e8'); } break;
+        case '$': sfx('coin'); if (me) { addStreak(v[1], v[2], me[1], me[2], '#ffd23f'); addPop(v[1], v[2], '#ffd23f'); } break;
+        case '+': sfx('heart'); break;
+        case 'L': case 'C': sfx('level'); if (me) addShock(me[1], me[2], false); break;
+        case 'x': sfx('die'); break;
         case 'u': sfx('hurt'); if (v[1] === this.meId) { shake(2, 150); if (prefs.haptic && !prefs.reduce) navigator.vibrate?.(40); flash(120, 'rgba(255,0,0,0.25)'); } break;   // my own hit: a small shake and a red vignette
         case 'd': {
           if (v[3] === 2) {
@@ -227,8 +232,8 @@ export class Run {
           break;
         }
         case 'B': { const n = this.dunData.stages.length, k = v[1] || n; sfx('boss'); sfx('quake'); this.callAt[k] = performance.now(); roar(this.dunData.boss.designs[k - 1], k < n); setTempo(1 + 0.33 * k); this.bossName = this.dunData.boss.names[k - 1]; this.toast(`${t('boss')} ${k}/${n} · ${this.bossName}`);
-          const b = (snap.e || []).find((e) => e[1] === 5 + k), me = (snap.p || []).find((p) => p[0] === this.meId), bx = b ? b[2] : me ? me[1] : 0, by = b ? b[3] : me ? me[2] : 0;   // the new boss, or the player until it shows up
-          introFx(this.scene.fx, bx, by, k, n, this.bossName, t); break; }
+          const b = (snap.e || []).find((e) => e[1] === 5 + k), bx = b ? b[2] : me ? me[1] : 0, by = b ? b[3] : me ? me[2] : 0;   // the new boss, or the player until it shows up
+          introFx(this.scene.fx, bx, by, k, n, this.bossName, t); if (me) addShock(bx, by, true); break; }
         case 'S': sfx(v[2] ? 'level' : 'boss'); this.toast(`${t(v[2] ? 'shrine_on' : 'shrine_lost')} · ${snap.sh.filter((h) => h[3]).length}/${snap.sh.length}`); break;
         case 'b': sfx('boom'); break; case 'c': sfx('zap'); break; case 'r': case 'M': sfx('pulse'); break;
       }
