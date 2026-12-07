@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Sim, weaponStats } from '../shared/sim.js';
-import { LEGEND_OF, CLASSES, DUNGEON, DUNGEONS, WEAPONS, ARCH, DT, BOSS_STAGES, ARMS, ARM, ARM_TIERS, ARM_TYPES, MAX_PLUS, starterOf, BOSS_MOVES } from '../shared/data.js';
+import { LEGEND_OF, EVOLUTIONS, MAX_ITEM_LVL, CLASSES, DUNGEON, DUNGEONS, WEAPONS, ARCH, DT, BOSS_STAGES, ARMS, ARM, ARM_TIERS, ARM_TYPES, MAX_PLUS, starterOf, BOSS_MOVES } from '../shared/data.js';
 import { newChar, power, charStats, applyRun, upgradeEquip, armError, armSell, armOf, armDmg, armUpCost, fixArms, createChar, newProfile, xpNeed, runReward, validName, unlocked, classUnlocked } from '../shared/meta.js';
 import { runBot } from '../tools/bot.js';
 
@@ -850,4 +850,47 @@ test('r2 Wild Hunt: the horn marks one player for 6 s (x1.3 damage), hounds duri
   const marks = {};
   for (let i = 1; i <= 540; i++) { late.setInput(1, 0, 0); late.players[0].hp = late.players[0].maxHp; late.step(); if (i === 500 || i === 530) marks[i] = late.snapshot(1).mk; }
   assert.deepEqual(marks, { 500: 1, 530: 0 }, 'shown while it lasts, gone after 6 s');
+});
+
+// ---------- cast events ('f') and the evolution chest flag ('C') ----------
+// the same scripted run as the Rust test the_same_cast_events_as_the_js_sim: seed 7, s1, a bohatyr with five more weapons,
+// 20 s standing still. The fold is the Rust fp_snapshot scheme (numbers x100, rounded half up) over the 'f' events in order.
+function castRun() {
+  const sim = new Sim({ seed: 7, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
+  for (const id of ['valaska', 'duch', 'kosa', 'chaloupka', 'hul']) sim.players[0].weapons.push({ id, lvl: 1, cd: 0.1, ang: 0 });
+  const fires = [];
+  for (let i = 0; i < 20 * 20; i++) {
+    sim.setInput(1, 0, 0); sim.players[0].hp = sim.players[0].maxHp;
+    sim.step();
+    for (const v of sim.ev) if (v[0] === 'f') fires.push({ tick: sim.tick, v });
+  }
+  return fires;
+}
+const FIRE_COUNT = 32, FIRE_CHECKSUM = 96705438;   // the same numbers as the Rust test the_same_cast_events_as_the_js_sim
+function foldFire(fires) {
+  let h = 0;
+  const push = (v) => { h = (h * 31 + v) % 1000000007; }, R = (v) => Math.floor(v * 100 + 0.5);
+  for (const { v } of fires) { push(R(v[1])); push(R(v[2])); push(v[3]); push(v.length > 4 ? 1 : 0); if (v.length > 4) push(R(v[4])); }
+  return h;
+}
+test('weapons send a cast event per shot, at most ~8 a second per weapon, and the two sims agree', () => {
+  const fires = castRun();
+  assert.ok(fires.length > 0, 'the weapons fired');
+  for (const w of new Set(fires.map((f) => f.v[3]))) {
+    const ticks = fires.filter((f) => f.v[3] === w).map((f) => f.tick);
+    for (let i = 1; i < ticks.length; i++) assert.ok(ticks[i] - ticks[i - 1] >= 3, 'at least 150 ms apart');
+    for (let t = 0; t + 20 <= 400; t += 20) assert.ok(ticks.filter((x) => x > t && x <= t + 20).length <= 8, 'at most 8 in a second');
+  }
+  assert.equal(fires.length, FIRE_COUNT);
+  assert.equal(foldFire(fires), FIRE_CHECKSUM);
+});
+test('the evolution chest carries a flag on its C event; an ordinary chest does not', () => {
+  const sim = new Sim({ seed: 7, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1 }] });
+  const p = sim.players[0], e = EVOLUTIONS[0];
+  p.weapons = [{ id: e.w, lvl: MAX_ITEM_LVL, cd: 1, ang: 0 }]; p.passives[e.p] = 1;
+  sim.ev = []; sim.take(p, { id: 1, tier: 6, x: p.x, y: p.y, v: 0, mag: false }, [p]);
+  assert.deepEqual(sim.ev.filter((v) => v[0] === 'C'), [['C', p.id, 1]]);
+  p.weapons = [{ id: 'valaska', lvl: 1, cd: 1, ang: 0 }]; p.passives = {}; p.pending = [];
+  sim.ev = []; sim.take(p, { id: 2, tier: 6, x: p.x, y: p.y, v: 0, mag: false }, [p]);
+  assert.deepEqual(sim.ev.filter((v) => v[0] === 'C'), [['C', p.id]]);
 });

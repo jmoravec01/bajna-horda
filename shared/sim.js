@@ -6,6 +6,8 @@ import { charStats, power } from './meta.js';
 export const CULL = 290;            // entities farther than this from a player are not sent to him (the Rust server uses the same 290)
 const BASE_SPEED = 52, BASE_HP = 100, PICKUP_R = 26, TOUCH_R = 10, CELL = 24;
 const PERSONAL = new Set(['L', 'u', 'x', 'g', '$', '+', 'M', 'C', 'm', 'v']);   // events only the owner needs
+const FX_FIRE = new Set(['proj', 'boomerang', 'homing', 'turret', 'sweep']);   // weapon kinds that send an 'f' cast event (pulse, chain, zone and bomb have their own events or none)
+const FX_GAP = 3;                   // ticks (150 ms at 20 Hz) between two 'f' events of one weapon: at most ~6.7 per second
 const HARD_END = 480;               // seconds; the last boss has three minutes, then the run fails
 const ARENA_R = 900;
 export const GATES = [[-180, 0], [180, 0]];   // s13 Houska: the two hell gates (radius 14; a player entering one comes out of the other)                // the play area is a ring this wide: the vortex pull and the leap / blink landings use it
@@ -48,6 +50,7 @@ export class Sim {
     this.tick = 0; this.nid = 1;
     this.players = []; this.enemies = []; this.objs = []; this.ebul = []; this.picks = []; this.hazards = [];
     this.ev = []; this.over = null; this.spawnAcc = 0; this.eliteDone = 0; this.bossN = 0; this.piles = []; this.gust = null; this.mark = null;   // r2: the horn's mark { pid, until }
+    this.fxAt = new Map();   // weapon slot -> tick of its last 'f' event (output only, never read by the game)
     this.grid = new Map();
     for (const [i, c] of players.entries()) this.players.push(this.makePlayer(i + 1, c));
     const n = this.players.length, top = Math.max(...this.players.map((p) => p.power));
@@ -567,6 +570,14 @@ export class Sim {
   }
 
   // ---------- weapons ----------
+  // the cast event: one 'f' per fire of a weapon in FX_FIRE (and per orbit revolution), at most one per FX_GAP ticks per weapon slot
+  fireFx(p, wi, wix, a) {
+    const k = p.id * 8 + wi, last = this.fxAt.get(k);
+    if (last !== undefined && this.tick - last < FX_GAP) return;
+    this.fxAt.set(k, this.tick);
+    this.emit('f', r1(p.x), r1(p.y), wix, ...(a == null ? [] : [r2(a)]));
+  }
+
   fire(p, T) {
     const dm = this.dmgMul(p), cm = this.cdMul(p);
     for (const [wi, w] of p.weapons.entries()) {
@@ -575,10 +586,12 @@ export class Sim {
       if (d.kind === 'orbit') { this.orbit(p, w, st, wi, wix, dmg, T); continue; }
       if ((w.cd -= DT) > 0) continue;
       const cd = st.cd * cm;
+      let fa = null;                                          // the direction of the shot, when the weapon has one
       switch (d.kind) {
         case 'proj': {
           const ts = this.nearest(p.x, p.y, 140, st.count);
           if (!ts.length) { w.cd = 0; break; }
+          fa = Math.atan2(ts[0].y - p.y, ts[0].x - p.x);
           for (let i = 0; i < st.count; i++) {
             const t = ts[i % ts.length], a = Math.atan2(t.y - p.y, t.x - p.x) + (i >= ts.length ? (i - ts.length + 1) * 0.25 : 0);
             this.objs.push({ id: this.nid++, kind: 'p', wid: w.id, wix, x: p.x, y: p.y, vx: Math.cos(a) * st.speed, vy: Math.sin(a) * st.speed, ang: a, r: st.area, dmg, pierce: st.pierce, life: st.dur, owner: p, hit: [], slow: st.slow });
@@ -588,6 +601,7 @@ export class Sim {
         case 'boomerang': {
           const ts = this.nearest(p.x, p.y, 150, st.count);
           if (!ts.length) { w.cd = 0; break; }
+          fa = Math.atan2(ts[0].y - p.y, ts[0].x - p.x);
           for (let i = 0; i < st.count; i++) {
             const t = ts[i % ts.length], a = Math.atan2(t.y - p.y, t.x - p.x) + (i >= ts.length ? 0.5 * i : 0);
             this.objs.push({ id: this.nid++, kind: 'b', wid: w.id, wix, x: p.x, y: p.y, vx: Math.cos(a) * st.speed, vy: Math.sin(a) * st.speed, ang: 0, r: st.area, dmg, life: st.dur, max: st.dur, owner: p, hm: new Map() });
@@ -597,6 +611,7 @@ export class Sim {
         case 'homing': {                                      // duch: orbs that turn toward the nearest enemy
           const ts = this.nearest(p.x, p.y, 140, st.count);
           if (!ts.length) { w.cd = 0; break; }
+          fa = Math.atan2(ts[0].y - p.y, ts[0].x - p.x);
           for (let i = 0; i < st.count; i++) {
             const t = ts[i % ts.length], a = Math.atan2(t.y - p.y, t.x - p.x) + (i >= ts.length ? (i - ts.length + 1) * 0.25 : 0);
             this.objs.push({ id: this.nid++, kind: 'h', wid: w.id, wix, x: p.x, y: p.y, vx: Math.cos(a) * st.speed, vy: Math.sin(a) * st.speed, ang: a, r: st.area, dmg, pierce: st.pierce, life: st.dur, owner: p, hit: [] });
@@ -619,6 +634,7 @@ export class Sim {
           const t = this.nearest(p.x, p.y, st.area + 6, 1)[0];
           if (!t) { w.cd = 0; break; }
           const a = Math.atan2(t.y - p.y, t.x - p.x);
+          fa = a;
           this.near(p.x, p.y, st.area, (e) => {
             const d = Math.atan2(e.y - p.y, e.x - p.x) - a;
             if (Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) > SWEEP_ARC / 2) return;
@@ -664,14 +680,14 @@ export class Sim {
           w.cd = cd; break;
         }
       }
-      if (w.cd > 0) this.emit('a', r1(p.x), r1(p.y), p.id, wix);   // the weapon fired: the client animates the swing/throw/cast
+      if (w.cd > 0) { this.emit('a', r1(p.x), r1(p.y), p.id, wix); if (FX_FIRE.has(d.kind)) this.fireFx(p, wi, wix, fa); }   // the weapon fired: the client animates the swing/throw/cast
     }
   }
 
   orbit(p, w, st, wi, wix, dmg, T) {
     const rev0 = Math.floor(w.ang / 6.2832);
     w.ang += st.speed * DT;
-    if (Math.floor(w.ang / 6.2832) !== rev0) this.emit('a', r1(p.x), r1(p.y), p.id, wix);   // once per revolution
+    if (Math.floor(w.ang / 6.2832) !== rev0) { this.emit('a', r1(p.x), r1(p.y), p.id, wix); this.fireFx(p, wi, wix, null); }   // once per revolution
     const R = 26 + st.area * 0.3;
     for (let i = 0; i < st.count; i++) {
       const a = w.ang + i / st.count * 6.283, bx = p.x + Math.cos(a) * R, by = p.y + Math.sin(a) * R;
@@ -788,7 +804,7 @@ export class Sim {
       case 3: p.coins += g.v * (p.cl.coins || 1); this.emit('$', p.id); break;
       case 4: p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.25); this.emit('+', p.id); break;
       case 5: for (const o of this.picks) if (o.tier <= 3) o.mag = true; this.emit('M', p.id); break;
-      case 6: p.coins += 15; p.pending.push(this.choices(p, true)); this.emit('C', p.id); break;
+      case 6: { p.coins += 15; const offer = this.choices(p, true); p.pending.push(offer); const evo = offer.some((c) => c[2] > MAX_ITEM_LVL); this.emit('C', p.id, ...(evo ? [1] : [])); break; }   // 1: the chest holds an evolution (the rare one)
     }
   }
   addXp(p, v) {

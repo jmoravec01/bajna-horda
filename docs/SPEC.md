@@ -86,6 +86,10 @@ Pozn.: m5 a r2 jsou laděné podle `docs/BALANCE-NEW.md` (boss hp 31000 → 1400
 ## 4. Multiplayer
 - Každý hráč má **vlastní místnost** (kód 5 znaků + odkaz `#/room/KOD`). Kamarádi se připojí, hrají tvůj dungeon (ten, který máš ty odemčený). Host si vybere dungeon a spustí run. Kdokoli může odejít kdykoli.
 - Real-time, server je autorita, WebSocket: klient posílá směr pohybu (20 Hz), server simuluje a posílá snapshoty (10 Hz) jen z okolí hráče; klient predikuje svého hráče a ostatní interpoluje.
+- Události ve snapshotu (pole `v`, kompaktní pole; starší klienti neznámé typy a pole ignorují):
+  - `["f", x, y, wix, dir?]` — výstřel zbraně (typy proj, boomerang, homing, turret, sweep; oběžná hůl jednou za otáčku). Nejvýš jedna na zbraň za 150 ms (~6,7/s). `wix` je index zbraně v katalogu, `dir` (radiány, 2 desetinná místa) jen u zbraní se směrem. Pulzní a řetězové zbraně mají vlastní události (`r`, `c`), zóny a bomby `f` nedostanou.
+  - `["C", id, 1?]` — sběr truhly vlastníkem; `1` = truhla obsahuje vývoj zbraně (nejvzácnější truhla). Bez pole = obyčejná truhla.
+  - Obě události jsou čistý výstup: nemění stav simulace, pořadí ostatních událostí ani spotřebu RNG a nejsou v kontrolním součtu snapshotu.
 - **Škálování obtížnosti** — „level 1 s level 100 je těžší než level 1 s level 20“:
   `threat = nejvyšší power ve skupině × (1 + 0,25 × (počet hráčů − 1))`
   `power = f(level postavy, úroveň výbavy)`. HP a poškození příšer i jejich počet rostou s `threat`, ne s power jednotlivce. Slabý hráč ve skupině se silným tedy dostane těžší hru.
