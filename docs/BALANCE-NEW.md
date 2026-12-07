@@ -47,3 +47,40 @@ Rust balance rows of the untuned dungeons with the final bot: s10 45 %, s11 41 %
 - Team sims (m5, r2) are server-only: the JS sim has no shrines and the enemy ids diverge from the Rust sim within the first
   seconds of an r2 run. So the snapshot checksum test covers the wind (s12 `wd`) and the gates (s13 `gt`), not the hunt mark
   (`mk`) or the tide radius (`tr`).
+
+## Boss arena (Nov-Dec 2026): before / after
+
+The boss arena (SPEC 4a) closes every stage boss fight in a circle of radius 180 (`ARENA.r`, `shared/data.js`), with the
+damage ramp outside (grace 1.5 s, then 2 % + 3 %/s of max hp, cap 12 %/s). The bots (`tools/bot.js`, Rust `bot_step`) now
+walk back in when they are within 25 units of the wall (`ARENA_EDGE`) and skip gems out in the ring. Same seeds and
+classes as the rows above: JS `node tools/balance.js 12` (singles), Rust `HORDE_SEEDS=15 cargo test --release balance -- --ignored`
+(15 classes x 15 seeds, server gear). "before" = the commit before the arena (0fb0f26), "after" = the arena + the arena-aware bot.
+
+| dungeon | JS before | JS after | Rust before | Rust after |
+|---|---|---|---|---|
+| s1 lvl 1 | 24 % | 20 % | 29 % | 20 % |
+| s2 lvl 8 | 33 % | 39 % | 37 % | 38 % |
+| s3 lvl 18 | 2 % | 5 % | 3 % | 5 % |
+| s10 lvl 100 | 7 % | 2 % | 45 % | 29 % |
+| s11 lvl 100 | 9 % | 36 % | 41 % | 83 % |
+| s12 lvl 100 | 14 % | 9 % | 54 % | 36 % |
+| s13 lvl 100 | 3 % | 2 % | 34 % | 15 % |
+| m5 3x lvl 40 (Rust only) | n/a | n/a | 26 % | 20 % |
+
+Chosen numbers: radius 180 (about one phone screen, 180 x 400 world px, plus a margin), grace 1.5 s, base 2 %, slope 3 %/s,
+cap 12 %/s, grow 1.5 s. Nothing else was changed in the data: no boss hp, diff or move was touched.
+
+What the numbers say (not tuned, reported as found):
+- The target was "within about 3 points". It is not met: the arena moves the bot clear rates by -19 to +42 points (Rust),
+  and by -5 to +27 (JS) in dungeons where the bot fights the boss in the open today.
+- The radius does not steer the rates. JS s11 with the bot: r 120 -> 37 %, r 180 -> 39 %, r 260 -> 36 %, r 900 -> 32 %
+  (6 seeds x 15 classes, 90 runs each). The damage does not either: the bot is almost never outside the ring.
+- The cause is the bot's kiting. Without the wall-awareness (`ARENA_EDGE` removed) the bot walks out of the ring and dies (s11
+  JS: 0 %); with it, the bot stays in weapon range of the boss, which the open-field bot did not (it is pushed far out and
+  shoots less). So the arena helps this bot a lot, mostly on s11 (Rust 83 %), and the difference is a bot policy effect, not
+  the ring's damage. A human who kites hard in the ring will fare worse than this bot.
+- Options for the owner (not done): (a) keep the arena and raise the boss hp/diff of s11, s12, s13 by the amount that brings
+  the Rust column back (for s11 about 2x hp); (b) weaken the wall-awareness (`ARENA_EDGE` 0 gave 36 % JS on s11, no help);
+  (c) accept the shift. The data of the arena (`ARENA` in shared/data.js) is ready for either.
+
+Team dungeons (m5 with the tide, r1/r2 with shrines) were measured in Rust only; m5 is 26 -> 20 % (lvl 40 x3).
