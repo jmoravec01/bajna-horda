@@ -117,7 +117,11 @@ export const ARCH = {
 // roster: [arch, palette[main, dark, accent], appears-at-seconds, weight]; the last two entries are the elite and the boss
 // team dungeons (mode 'multi') get 10-minute runs, shrines to hold and a pace of their own; single ones keep the 5-minute defaults
 function stronger(m, isStar) { if (!isStar) return m; return { ...m, n: (m.n || 0) + 3, r: m.r ? Math.round(m.r * 1.3) : 0, cd: m.cd ? Math.round(m.cd * 0.8) : 0 }; }
-const dun = (o) => (o.mode === 'multi' ? { secs: TEAM_SECONDS, stages: TEAM_STAGES, shrines: 3, pace: 0.9, spawn: 1.2, hit: 1.5, ...o } : { secs: RUN_SECONDS, stages: BOSS_STAGES, shrines: 0, pace: PACE, spawn: 1.25, hit: 1.5, ...o });
+// boss arena: while a stage boss lives, a closed circle of radius r forms round the fight (it grows from the boss over `grow` s).
+// The boss, its helpers and every other enemy stay inside; a player outside is hurt after `grace` s by base + slope * (s past grace)
+// of his max HP per second, capped at `cap`. r ~ one phone screen (180 x 400 world px) plus a margin. A dungeon may override any key in `arena`.
+export const ARENA = { r: 180, grow: 1.5, grace: 1.5, base: 0.02, slope: 0.03, cap: 0.12 };
+const dun = (o) => ({ ...(o.mode === 'multi' ? { secs: TEAM_SECONDS, stages: TEAM_STAGES, shrines: 3, pace: 0.9, spawn: 1.2, hit: 1.5 } : { secs: RUN_SECONDS, stages: BOSS_STAGES, shrines: 0, pace: PACE, spawn: 1.25, hit: 1.5 }), ...o, arena: { ...ARENA, ...(o.arena || {}) } });
 export const DUNGEONS = {
   single: [
     dun({ id: 's1', mode: 'single', cs: 'Louka', en: 'Meadow', diff: 1.3, xp: 1, bg: ['#3d7a3a', '#356d33', '#4f8f45', '#2d5e2b'], deco: 'grass',

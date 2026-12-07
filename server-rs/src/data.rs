@@ -140,6 +140,10 @@ pub struct MoveParams {
     pub life: f64, pub tick: f64, pub gap: f64,
 }
 
+/// Boss arena numbers (ARENA in shared/data.js, a dungeon may override any key): radius r, grow s, grace s, base/slope/cap per second.
+#[derive(Deserialize, Debug, Clone, Copy)]
+pub struct ArenaCfg { pub r: f64, pub grow: f64, pub grace: f64, pub base: f64, pub slope: f64, pub cap: f64 }
+
 #[derive(Deserialize, Debug)]
 pub struct Dungeon {
     pub id: String,
@@ -156,6 +160,7 @@ pub struct Dungeon {
     pub stages: String,
     #[serde(default)]
     pub mech: String,   // the signature mechanic of the dungeon: "" = none
+    pub arena: ArenaCfg,
     pub roster: Vec<RosterEntry>,
     pub elite: String,
     pub boss: BossDef,

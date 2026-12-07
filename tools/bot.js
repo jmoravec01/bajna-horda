@@ -3,6 +3,8 @@ import { Sim, GATES } from '../shared/sim.js';
 import { DT, CLASSES } from '../shared/data.js';
 import { newChar } from '../shared/meta.js';
 
+export const ARENA_EDGE = 25;   // the bot walks back in once it is this far from the arena wall
+
 // a character with typical gear for its level: every slot at 1 + level/6, a plain sword upgraded as far
 export function geared(cls, lvl, id = 1) {
   const c = newChar(id, 'b' + id, cls), k = Math.min(20, 1 + Math.floor(lvl / 6));
@@ -33,6 +35,10 @@ export function botStep(sim, p) {
     const R = sim.arenaR(sim.tick * DT), d = Math.hypot(p.x, p.y);
     if (d > R - 25) { fx -= p.x / d * 0.9; fy -= p.y / d * 0.9; }
   }
+  if (sim.bossArena) {                                  // the boss arena: a bot that drifts to its wall walks back to the middle (the wall hurts outside)
+    const a = sim.bossArena, dx = p.x - a.x, dy = p.y - a.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+    if (d > a.R - ARENA_EDGE) { fx -= dx / d * 0.9; fy -= dy / d * 0.9; }
+  }
   if (sim.gust) {                                       // s12: counter-steer against the wind (it pushes for 3 s)
     const g = Math.hypot(sim.gust.dx, sim.gust.dy) || 1; fx -= sim.gust.dx / g * 0.5; fy -= sim.gust.dy / g * 0.5;
   }
@@ -43,7 +49,10 @@ export function botStep(sim, p) {
   }
   let best = null, bd = 1e9;
   // s11: bone piles are cleared by standing within 20 units for 5 s before they raise a skel, so the bot goes for them like for gems
-  for (const g of [...sim.picks, ...sim.piles]) { const d = (g.x - p.x) ** 2 + (g.y - p.y) ** 2; if (d < bd && d < 90 * 90) { bd = d; best = g; } }
+  for (const g of [...sim.picks, ...sim.piles]) {
+    if (sim.bossArena && Math.sqrt((g.x - sim.bossArena.x) ** 2 + (g.y - sim.bossArena.y) ** 2) > sim.bossArena.R - ARENA_EDGE) continue;   // no gems out in the ring
+    const d = (g.x - p.x) ** 2 + (g.y - p.y) ** 2; if (d < bd && d < 90 * 90) { bd = d; best = g; }
+  }
   if (best && Math.hypot(fx, fy) < 0.6) { const d = Math.sqrt(bd) || 1; fx += (best.x - p.x) / d * 0.7; fy += (best.y - p.y) / d * 0.7; }
   if (Math.hypot(fx, fy) < 0.05) { const a = sim.tick * 0.02 + p.id; fx = Math.cos(a) * 0.3; fy = Math.sin(a) * 0.3; }
   sim.setInput(p.id, fx, fy);

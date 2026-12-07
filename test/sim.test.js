@@ -528,8 +528,8 @@ test('both sims make the same rain hazards (server-rs/src/sim.rs holds the same 
 // seed 7, s1, a bohatyr holding staff1, the first boss with `rain`, a standing player, checksums at 4.25 s, 5 s and 5.6 s
 // Rolling checksum of snapshots, the Rust twin is fp_snapshot in server-rs/src/sim.rs (same order, same rounding).
 // Numbers are scaled by 100. The optional fields (pl piles, gt gates, mk hunt mark, tr tide radius, wd wind) fold as a
-// present flag (1 / 0) and then their value, so a snapshot that carries them is checked too.
-const OPTIONAL_FIELDS = ['pl', 'gt', 'mk', 'tr', 'wd'];
+// present flag (1 / 0) and then their value, so a snapshot that carries them is checked too (ar: the boss arena).
+const OPTIONAL_FIELDS = ['pl', 'gt', 'mk', 'tr', 'wd', 'ar'];
 function foldSnapshot(h, s) {
   const push = (v) => { h = (h * 31 + v) % 1000000007; };
   const R = (v) => Math.round(v * 100);
@@ -543,7 +543,7 @@ function foldSnapshot(h, s) {
   for (const k of OPTIONAL_FIELDS) { if (s[k] === undefined) push(0); else { push(1); flat([s[k]]); } }
   return h;
 }
-const SNAPSHOT_CHECKSUM = 296072637;   // the same number as the Rust test the_same_snapshot_checksum_as_the_js_sim
+const SNAPSHOT_CHECKSUM = 31389828;   // the same number as the Rust test the_same_snapshot_checksum_as_the_js_sim
 test('the two sims produce the same snapshot for the same seed, moves and ticks', () => {
   const sim = new Sim({ seed: 7, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
   sim.tick = 20 * 61; sim.step();
@@ -575,7 +575,24 @@ test('the two sims produce the same wind and gate snapshots (wd, gt)', () => {
   }
   assert.equal(h, SNAPSHOT_CHECKSUM_WIND_GATE);
 });
-const SNAPSHOT_CHECKSUM_WIND_GATE = 164565536;   // the same number as the Rust test the_same_wind_and_gate_snapshot_checksum_as_the_js_sim
+const SNAPSHOT_CHECKSUM_WIND_GATE = 927411013;   // the same number as the Rust test the_same_wind_and_gate_snapshot_checksum_as_the_js_sim
+
+// the boss arena: seed 7, s1, the first boss (rain), one bohatyr standing in the middle; he walks 4 s east (out of the ring), 4 s back
+// in, then stands. Snapshots at 0.5, 2, 3.75, 5, 6, 7.5, 8.5, 10, 13 s after the spawn carry ar (in and out of the ring).
+const SNAPSHOT_CHECKSUM_ARENA = 141172489;   // the same number as the Rust test the_same_arena_snapshot_checksum_as_the_js_sim
+test('the two sims produce the same boss-arena snapshots (ar): a player walks out of the ring and back in', () => {
+  const sim = new Sim({ seed: 7, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
+  sim.tick = 20 * 61; sim.step();
+  const boss = sim.enemies.find((e) => e.boss);
+  boss.mlist = moveSet('rain'); boss.mt = [4]; boss.mhold = 0; boss.mv = null;
+  let h = 0;
+  for (let i = 1; i <= 20 * 14; i++) {
+    sim.setInput(1, i <= 120 ? 1 : i <= 240 ? -1 : 0, 0); sim.players[0].hp = sim.players[0].maxHp;   // the rain is not the point: the hp is topped up before each step, the ramp shows in hp per step
+    sim.step();
+    if ([10, 40, 75, 100, 120, 150, 170, 200, 240, 260, 280].includes(i)) h = foldSnapshot(h, sim.snapshot(1));
+  }
+  assert.equal(h, SNAPSHOT_CHECKSUM_ARENA);
+});
 
 test('boss moves fire on their own timer: 4 s after the spawn, a second move waits 1.5 s', () => {
   const sim = new Sim({ seed: 7, dungeonId: 's1', players: [ch('bohatyr')] });

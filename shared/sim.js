@@ -50,6 +50,7 @@ export class Sim {
     this.tick = 0; this.nid = 1;
     this.players = []; this.enemies = []; this.objs = []; this.ebul = []; this.picks = []; this.hazards = [];
     this.ev = []; this.over = null; this.spawnAcc = 0; this.eliteDone = 0; this.bossN = 0; this.piles = []; this.gust = null; this.mark = null;   // r2: the horn's mark { pid, until }
+    this.bossArena = null;   // the boss arena { x, y, R, t0, owner }: set when a stage boss spawns, cleared when that boss dies
     this.fxAt = new Map();   // weapon slot -> tick of its last 'f' event (output only, never read by the game)
     this.grid = new Map();
     for (const [i, c] of players.entries()) this.players.push(this.makePlayer(i + 1, c));
@@ -67,7 +68,7 @@ export class Sim {
   makePlayer(id, c) {
     const cl = CLASS[c.cls], st = charStats(c);
     const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0, gateCd: 0,
-      inv: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, coins: 0, weapons: [], passives: {}, pending: [], rr: 2, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, dmgDone: 0, auraAcc: 0 };
+      inv: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, coins: 0, weapons: [], passives: {}, pending: [], rr: 2, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, dmgDone: 0, auraAcc: 0, arOut: 0 };
     p.weapons.push({ id: cl.weapon, lvl: 1, cd: 0.4, ang: 0 });
     this.recalc(p); p.hp = p.maxHp;
     return p;
@@ -122,6 +123,15 @@ export class Sim {
   }
   // m5 Rusalka Lake: the shore radius at time T (600 + 280 cos, 90 s period, 320..880); every other dungeon keeps ARENA_R
   arenaR(T) { return this.dun.mech === 'tide' ? 600 + 280 * Math.cos(2 * Math.PI * T / 90) : ARENA_R; }
+  // the boss arena (only while a stage boss lives): a point is kept inside the circle, `m` = margin (enemy radius)
+  inArena(x, y, m = 0) {
+    const a = this.bossArena, dx = x - a.x, dy = y - a.y, d = Math.sqrt(dx * dx + dy * dy), lim = a.R - m;
+    if (d <= lim) return [x, y];
+    if (lim <= 0) return [a.x, a.y];
+    return [a.x + dx / d * lim, a.y + dy / d * lim];
+  }
+  // landings and pulls: inside the boss arena when there is one, else the old ring (arenaR)
+  bound(x, y, T) { return this.bossArena ? this.inArena(x, y) : this.arena(x, y, this.arenaR(T)); }
   nearest(x, y, maxR, k, skip) {
     const out = [];
     for (const e of this.enemies) {
@@ -138,6 +148,20 @@ export class Sim {
   emit(...a) { if (this.ev.length < 200) this.ev.push(a); }
 
   // ---------- damage ----------
+  // the boss arena: a player outside the closed circle, once it has formed, takes base + slope * (s past the grace) of his max HP
+  // per second (capped). Inside again: the ramp resets. Plain hp loss: no rnd, no dodge, no invulnerability, so a dash is a dash.
+  arenaHurt(alive) {
+    const a = this.bossArena, A = this.dun.arena, formed = (this.tick - a.t0) * DT >= A.grow;
+    for (const p of alive) {
+      if (!formed || (p.x - a.x) ** 2 + (p.y - a.y) ** 2 <= a.R * a.R) { p.arOut = 0; continue; }
+      p.arOut += DT;
+      const over = p.arOut - A.grace;
+      if (over <= 0) continue;
+      p.hp -= p.maxHp * Math.min(A.cap, A.base + A.slope * over) * DT;
+      if (this.tick % 10 === 0) this.emit('u', p.id);
+      if (p.hp <= 0) { p.hp = 0; p.dead = true; p.rev = 0; this.emit('x', p.id); }
+    }
+  }
   hurtEnemy(e, dmg, p, quiet) {
     if (e.dead) return;
     if (p && !quiet) {
@@ -161,6 +185,7 @@ export class Sim {
     this.emit('d', r1(e.x), r1(e.y), e.boss ? 2 : e.elite ? 1 : 0);
     if (p) p.kills++;
     if (e.boss) {
+      if (this.bossArena && this.bossArena.owner === e.id) this.bossArena = null;   // the arena closes with its boss
       for (const h of this.enemies) if (h.type >= 10) h.dead = true;                  // the helpers leave with their boss
       if (e.stage === BOSS_STAGES.length - 1) {                                       // the last boss clears the dungeon
         if (!this.endless) { this.finish(true); return; }
@@ -253,6 +278,7 @@ export class Sim {
 
     if (this.gust) for (const p of alive) { p.x += this.gust.dx * DT; p.y += this.gust.dy * DT; }   // s12: the wind pushes every living player
     if (this.dun.mech === 'tide' && this.tick % 10 === 0) { const R = this.arenaR(T); for (const p of alive) if (Math.sqrt(p.x * p.x + p.y * p.y) > R) { p.inv = 0; this.hurtPlayer(p, WATER_DMG, p.x, p.y); } }   // m5: the water hurts every 0.5 s (its own hits ignore the 0.5 s invulnerability, so they land on time)
+    if (this.bossArena) this.arenaHurt(alive);
     this.objs = this.objs.filter((o) => !o.dummy);   // orbit blades are rebuilt every step
     this.director(T, alive);
     this.gridBuild();
@@ -336,6 +362,11 @@ export class Sim {
       e.mlist = (d.boss.moves?.[e.stage] || []).map(([id, ov]) => [id, { ...BOSS_MOVES[id], ...ov }]);   // the moves of this stage, defaults filled in
       e.mt = e.mlist.map(() => 4); e.mhold = 0; e.mv = null;                                            // first use 4 s after the spawn
     }
+    if (boss) {                                   // the boss arena: centred on the living players; the boss starts 0.8 R out in its spawn direction, inside the ring (no rnd)
+      let cx = 0, cy = 0; for (const p of alive) { cx += p.x; cy += p.y; } cx /= alive.length; cy /= alive.length;
+      this.bossArena = { x: cx, y: cy, R: d.arena.r, t0: this.tick, owner: e.id };
+      e.x = cx + Math.cos(a) * d.arena.r * 0.8; e.y = cy + Math.sin(a) * d.arena.r * 0.8;
+    } else if (this.bossArena) [e.x, e.y] = this.inArena(e.x, e.y, e.r);   // nothing spawns outside the arena
     this.enemies.push(e);
     return e;
   }
@@ -356,7 +387,7 @@ export class Sim {
       for (const p of alive) { const d = (p.x - e.x) ** 2 + (p.y - e.y) ** 2; if (d < bd) { bd = d; tp = p; } }
       if (e.hunt && this.mark && T < this.mark.until) { const mp = alive.find((p) => p.id === this.mark.pid); if (mp) { tp = mp; bd = (mp.x - e.x) ** 2 + (mp.y - e.y) ** 2; } }
       const dist = Math.sqrt(bd) || 1, ux = (tp.x - e.x) / dist, uy = (tp.y - e.y) / dist;
-      if (dist > 340 && !e.boss) { const a = this.rnd() * 6.283; e.x = tp.x + Math.cos(a) * 245; e.y = tp.y + Math.sin(a) * 245; continue; }
+      if (dist > 340 && !e.boss) { const a = this.rnd() * 6.283; e.x = tp.x + Math.cos(a) * 245; e.y = tp.y + Math.sin(a) * 245; if (this.bossArena) [e.x, e.y] = this.inArena(e.x, e.y, e.r); continue; }
       let sp = e.spd * (e.slowUntil > T ? 1 - e.slowF : 1), mx = ux, my = uy;
       e.t += DT;
       switch (e.beh) {
@@ -377,6 +408,7 @@ export class Sim {
         this.near(e.x, e.y, 0, (o) => { if (o === e) return; const dx = e.x - o.x, dy = e.y - o.y, d2 = dx * dx + dy * dy, rr = (e.r + o.r) * 0.9; if (d2 < rr * rr && d2 > 0.01) { const d = Math.sqrt(d2); sx += dx / d * (rr - d); sy += dy / d * (rr - d); } });
         e.x += sx * 0.35; e.y += sy * 0.35;
       }
+      if (this.bossArena) [e.x, e.y] = this.inArena(e.x, e.y, e.r);   // the boss arena's wall holds every enemy, the boss and its helpers included
       // contact damage
       for (const p of alive) {
         const rr = e.r + 4;
@@ -485,7 +517,7 @@ export class Sim {
         break;
       case 'blink': {        // a circle `dist` behind the player, the boss appears there and fires a fan
         const a = Math.atan2(tp.y - e.y, tp.x - e.x);
-        const [bx, by] = this.arena(tp.x + Math.cos(a) * m.dist, tp.y + Math.sin(a) * m.dist, this.arenaR(T));
+        const [bx, by] = this.bound(tp.x + Math.cos(a) * m.dist, tp.y + Math.sin(a) * m.dist, this.arenaR(T));
         this.hazard(bx, by, 14, m.fuse, 0, 'aoe');                                    // visual only (dmg 0)
         e.mv = { id, m, dx: 0, dy: 0, drive: true, t: m.fuse, tx: bx, ty: by, px: tp.x, py: tp.y };
         break;
@@ -518,7 +550,7 @@ export class Sim {
       case 'leap': {           // a circle on the player, then the boss stands there
         mv.t -= DT; mv.dx = 0; mv.dy = 0; e.spd = 0;
         if (mv.t > 0) return;
-        [e.x, e.y] = this.arena(mv.tx, mv.ty, this.arenaR(T)); mv.done = true;
+        [e.x, e.y] = this.bound(mv.tx, mv.ty, this.arenaR(T)); mv.done = true;
         return;
       }
       case 'vortex': {         // pulls every living player inside r toward the boss, then an immediate slam
@@ -527,7 +559,7 @@ export class Sim {
           if (p.dead) continue;
           const dx = e.x - p.x, dy = e.y - p.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
           if (d > m.r) continue;
-          [p.x, p.y] = this.arena(p.x + dx / d * m.pull * DT, p.y + dy / d * m.pull * DT, this.arenaR(T));
+          [p.x, p.y] = this.bound(p.x + dx / d * m.pull * DT, p.y + dy / d * m.pull * DT, this.arenaR(T));
         }
         if (mv.t > 0) return;
         const s = BOSS_MOVES.slam;                                          // the slam with its default params
@@ -544,7 +576,7 @@ export class Sim {
       case 'blink': {          // the boss appears on the marked point and fires a fan at the player
         mv.t -= DT; mv.dx = 0; mv.dy = 0; e.spd = 0;
         if (mv.t > 0) return;
-        [e.x, e.y] = this.arena(mv.tx, mv.ty, this.arenaR(T));
+        [e.x, e.y] = this.bound(mv.tx, mv.ty, this.arenaR(T));
         const fan = BOSS_MOVES.fan, n = fan.n | 0, base = Math.atan2(mv.py - e.y, mv.px - e.x), f = e.dmg * (fan.f || 0);
         for (let i = 0; i < n; i++) this.eb(e.x, e.y, base + (n > 1 ? i / (n - 1) - 0.5 : 0) * fan.arc, fan.speed, f, m.col);
         mv.done = true;
@@ -867,6 +899,10 @@ export class Sim {
     for (const pl of this.piles) if (near(pl.x, pl.y)) s.pl.push([r1(pl.x), r1(pl.y), Math.round(pl.t * 2) / 2]);
     if (this.dun.mech === 'gates') s.gt = GATES;
     if (this.dun.mech === 'mark') s.mk = this.mark && this.tick * DT < this.mark.until ? this.mark.pid : 0;
+    if (this.bossArena) {       // the boss arena: centre, the radius so far (it grows over `grow` s), and my ramp in % of max HP per second (0 inside or in the grace)
+      const a = this.bossArena, A = this.dun.arena, ov = me.arOut - A.grace;
+      s.ar = [r1(a.x), r1(a.y), r1(a.R * Math.min(1, (this.tick - a.t0) * DT / A.grow)), Math.round((ov > 0 ? Math.min(A.cap, A.base + A.slope * ov) : 0) * 100)];
+    }
     if (this.dun.mech === 'tide') s.tr = Math.round(this.arenaR(this.tick * DT));
     if (this.gust) s.wd = [r1(this.gust.dx), r1(this.gust.dy), r1(this.gust.left)];   // the wind, only while it blows
     s.me = { xp: Math.floor(me.xp), need: lvlNeed(me.level), level: me.level, coins: Math.floor(me.coins), kills: me.kills, spd: r1(me.spd), pend: me.pending.length, rr: me.rr, bn: me.bn, ch: me.pending[0] || null,

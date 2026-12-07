@@ -534,6 +534,14 @@
    "raid": false,
    "mech": "",
    "stages": "single",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
    "roster": [
     {
      "arch": "slime",
@@ -613,6 +621,14 @@
    "raid": false,
    "mech": "",
    "stages": "single",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
    "roster": [
     {
      "arch": "skel",
@@ -696,6 +712,14 @@
    "raid": false,
    "mech": "",
    "stages": "single",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
    "roster": [
     {
      "arch": "imp",
@@ -785,6 +809,14 @@
    "raid": false,
    "mech": "",
    "stages": "single",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
    "roster": [
     {
      "arch": "wolf",
@@ -870,6 +902,14 @@
    "raid": false,
    "mech": "",
    "stages": "single",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
    "roster": [
     {
      "arch": "skel",
@@ -967,6 +1007,14 @@
    "raid": false,
    "mech": "",
    "stages": "single",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
    "roster": [
     {
      "arch": "wolf",
@@ -1076,6 +1124,14 @@
    "raid": false,
    "mech": "",
    "stages": "single",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
    "roster": [
     {
      "arch": "imp",
@@ -1186,6 +1242,14 @@
    "raid": false,
    "mech": "",
    "stages": "single",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
    "roster": [
     {
      "arch": "skel",
@@ -1310,6 +1374,14 @@
    "raid": false,
    "mech": "",
    "stages": "single",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
    "roster": [
     {
      "arch": "wolf",
@@ -1420,6 +1492,14 @@
    "raid": false,
    "mech": "peat",
    "stages": "single",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
    "roster": [
     {
      "arch": "slime",
@@ -1521,6 +1601,14 @@
    "raid": false,
    "mech": "piles",
    "stages": "single",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
    "roster": [
     {
      "arch": "skel",
@@ -1616,6 +1704,14 @@
    "raid": false,
    "mech": "gust",
    "stages": "single",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
    "roster": [
     {
      "arch": "wolf",
@@ -1723,6 +1819,14 @@
    "raid": false,
    "mech": "gates",
    "stages": "single",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
    "roster": [
     {
      "arch": "imp",
@@ -1829,6 +1933,14 @@
    "raid": false,
    "mech": "",
    "stages": "team",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
    "roster": [
     {
      "arch": "slime",
@@ -1912,6 +2024,14 @@
    "raid": false,
    "mech": "",
    "stages": "team",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
    "roster": [
     {
      "arch": "slime",
@@ -1994,6 +2114,14 @@
    "raid": false,
    "mech": "",
    "stages": "team",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
    "roster": [
     {
      "arch": "imp",
@@ -2093,6 +2221,14 @@
    "raid": false,
    "mech": "",
    "stages": "team",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
    "roster": [
     {
      "arch": "spider",
@@ -2191,6 +2327,14 @@
    "raid": true,
    "mech": "",
    "stages": "team",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
    "roster": [
     {
      "arch": "ghost",
@@ -2309,6 +2453,14 @@
    "raid": false,
    "mech": "tide",
    "stages": "team",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
    "roster": [
     {
      "arch": "slime",
@@ -2417,6 +2569,14 @@
    "raid": true,
    "mech": "mark",
    "stages": "team",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
    "roster": [
     {
      "arch": "wolf",

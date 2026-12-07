@@ -40,6 +40,18 @@ fn arena(x: f64, y: f64, r: f64) -> (f64, f64) {
     let d = (x * x + y * y).sqrt();
     if d > r { (x / d * r, y / d * r) } else { (x, y) }
 }
+/// The boss arena: a closed circle round the stage boss (x, y, full radius r, formed from tick t0, closed when enemy `owner` dies).
+#[derive(Clone, Copy)]
+struct BossArena { x: f64, y: f64, r: f64, t0: u64, owner: i64 }
+/// A point kept inside the boss arena (margin m: the enemy radius). Inside already: unchanged.
+fn in_arena(ba: BossArena, x: f64, y: f64, m: f64) -> (f64, f64) {
+    let (dx, dy) = (x - ba.x, y - ba.y);
+    let d = (dx * dx + dy * dy).sqrt();
+    let lim = ba.r - m;
+    if d <= lim { return (x, y); }
+    if lim <= 0.0 { return (ba.x, ba.y); }
+    (ba.x + dx / d * lim, ba.y + dy / d * lim)
+}
 fn r2(v: f64) -> f64 { js_round(v * 100.0) / 100.0 }      // radians, two decimals
 fn lvl_need(l: u32) -> f64 { js_round(7.0 + 5.0 * ((l - 1) as f64).powf(1.15)) }
 fn dist2(ax: f64, ay: f64, bx: f64, by: f64) -> f64 { (ax - bx) * (ax - bx) + (ay - by) * (ay - by) }
@@ -89,6 +101,7 @@ pub struct Player {
     pub gone: bool,
     pub reward: f64,
     pub dmg_done: f64,
+    ar_out: f64,   // seconds outside the boss arena since it formed, the ramp counts from the grace
 }
 
 #[derive(Default, Clone)]
@@ -178,6 +191,7 @@ pub struct Sim {
     piles: Vec<Pile>,
     gust: Option<Gust>,
     mark: Option<(u32, f64)>,   // r2: the horn's mark: (player id, until)
+    boss_arena: Option<BossArena>,   // the arena of the stage boss alive (None otherwise)
 }
 
 struct Shrine { x: f64, y: f64, prog: f64, held: bool }
@@ -197,7 +211,7 @@ impl Sim {
         let dun = dungeon(dungeon_id).expect("dungeon");
         let mut sim = Sim {
             rnd: Rng::new(seed), dun, tick: 0, nid: 1, players: vec![], enemies: vec![], objs: vec![], ebul: vec![], hazards: vec![], picks: vec![], ev: vec![], over: None,
-            spawn_acc: 0.0, elite_done: 0, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, fx_at: HashMap::new(), mods: mods.fixed(), piles: vec![], gust: None, mark: None,
+            spawn_acc: 0.0, elite_done: 0, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, fx_at: HashMap::new(), mods: mods.fixed(), piles: vec![], gust: None, mark: None, boss_arena: None,
         };
         for (i, c) in players.into_iter().enumerate() { let p = sim.make_player(i as u32 + 1, c); sim.players.push(p); }
         let k = dun.shrines;                                   // team dungeons: shrines on a ring; no RNG is used when there are none
@@ -220,7 +234,7 @@ impl Sim {
         let cl = class(&c.cls).expect("class");
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
         let mut p = Player { id, cl, st: char_stats(&ch), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
-            inv: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: 2, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, gone: false, reward: 1.0, dmg_done: 0.0 };
+            inv: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: 2, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, gone: false, reward: 1.0, dmg_done: 0.0, ar_out: 0.0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         Self::recalc(&mut p);
         p.hp = p.max_hp;
@@ -306,6 +320,30 @@ impl Sim {
     fn emit(&mut self, e: Ev) { if self.ev.len() < 200 { self.ev.push(e); } }
 
     // ---------- damage ----------
+    /// The boss arena: a player outside it, once it has formed, loses base + slope * (s past the grace) of max HP per second
+    /// (capped). Back inside: the ramp resets. Plain hp loss, no rnd, no dodge, no invulnerability (the JS arenaHurt).
+    fn arena_hurt(&mut self, alive: &[usize]) {
+        let dt = data().consts.dt;
+        let ba = match self.boss_arena { Some(b) => b, None => return };
+        let a = self.dun.arena;
+        let formed = (self.tick - ba.t0) as f64 * dt >= a.grow;
+        for &pi in alive {
+            let (x, y) = (self.players[pi].x, self.players[pi].y);
+            if !formed || dist2(x, y, ba.x, ba.y) <= ba.r * ba.r { self.players[pi].ar_out = 0.0; continue; }
+            let p = &mut self.players[pi];
+            p.ar_out += dt;
+            let over = p.ar_out - a.grace;
+            if over <= 0.0 { continue; }
+            p.hp -= p.max_hp * (a.base + a.slope * over).min(a.cap) * dt;
+            let id = p.id;
+            if self.tick % 10 == 0 { self.emit(Ev::Personal('u', id)); }
+            if self.players[pi].hp <= 0.0 { let p = &mut self.players[pi]; p.hp = 0.0; p.dead = true; p.rev = 0.0; self.emit(Ev::Personal('x', id)); }
+        }
+    }
+    /// A landing or a pull: inside the boss arena when there is one, else the old ring of radius r (the JS bound()).
+    fn bound(&self, x: f64, y: f64, r: f64) -> (f64, f64) {
+        match self.boss_arena { Some(ba) => in_arena(ba, x, y, 0.0), None => arena(x, y, r) }
+    }
     fn hurt_enemy(&mut self, ei: usize, dmg: f64, owner: Option<usize>, quiet: bool) {
         if self.enemies[ei].dead || (self.enemies[ei].boss && self.shielded(self.enemies[ei].stage)) { return; }
         let mut dmg = dmg;
@@ -351,6 +389,8 @@ impl Sim {
         self.emit(Ev::Die(r1(x), r1(y), if boss { 2 } else if elite { 1 } else { 0 }));
         if let Some(pi) = owner { self.players[pi].kills += 1; }
         if boss {
+            let eid = self.enemies[ei].id;
+            if self.boss_arena.is_some_and(|b| b.owner == eid) { self.boss_arena = None; }   // the arena closes with its boss
             for h in self.enemies.iter_mut() { if h.typ >= 10 { h.dead = true; } }     // the helpers leave with their boss
             if stage + 1 == self.dun.stages().len() {                                       // the last boss clears the dungeon
                 if !self.mods.endless { self.finish(true); return; }
@@ -489,6 +529,7 @@ impl Sim {
 
         if let Some(g) = self.gust { for &pi in &alive { self.players[pi].x += g.dx * dt; self.players[pi].y += g.dy * dt; } }   // s12: the wind pushes every living player
         if self.dun.mech == "tide" && self.tick % 10 == 0 { let rr = self.arena_r(t); for &pi in &alive { let (x, y) = (self.players[pi].x, self.players[pi].y); if (x * x + y * y).sqrt() > rr { self.players[pi].inv = 0.0; self.hurt_player(pi, data().consts.water_dmg, x, y); } } }   // m5: the water hurts every 0.5 s (its own hits ignore the 0.5 s invulnerability)
+        if self.boss_arena.is_some() { self.arena_hurt(&alive); }
         self.objs.retain(|o| !o.dummy);
         self.director(t, &alive);
         self.update_shrines(&alive);
@@ -634,6 +675,13 @@ impl Sim {
             e.mlist = d.boss.moves.get(e.stage).map(|l| l.iter().map(|(id, ov)| (id.clone(), move_params(id, ov))).collect()).unwrap_or_default();
             e.mt = vec![FIRST_MOVE; e.mlist.len()]; e.mhold = 0.0;
         }
+        if boss {                                   // the boss arena: centred on the living players, the boss starts inside it (no rnd)
+            let (mut cx, mut cy) = (0.0, 0.0);
+            for &p in alive { cx += self.players[p].x; cy += self.players[p].y; }
+            let n = alive.len() as f64; cx /= n; cy /= n;
+            self.boss_arena = Some(BossArena { x: cx, y: cy, r: d.arena.r, t0: self.tick, owner: id });
+            e.x = cx + a.cos() * d.arena.r * 0.8; e.y = cy + a.sin() * d.arena.r * 0.8;
+        } else if let Some(ba) = self.boss_arena { (e.x, e.y) = in_arena(ba, e.x, e.y, e.r); }   // nothing spawns outside the arena
         self.enemies.push(e);
         id
     }
@@ -665,7 +713,7 @@ impl Sim {
             let (tpx, tpy) = (self.players[tp].x, self.players[tp].y);
             let (ux, uy) = ((tpx - ex) / dist, (tpy - ey) / dist);
             if dist > 340.0 && !self.enemies[i].boss {
-                let a = self.rnd.next() * 6.283; let e = &mut self.enemies[i]; e.x = tpx + a.cos() * 245.0; e.y = tpy + a.sin() * 245.0; continue;
+                let a = self.rnd.next() * 6.283; let e = &mut self.enemies[i]; e.x = tpx + a.cos() * 245.0; e.y = tpy + a.sin() * 245.0; if let Some(ba) = self.boss_arena { (e.x, e.y) = in_arena(ba, e.x, e.y, e.r); } continue;
             }
             let mut sp = { let e = &self.enemies[i]; e.spd * if e.slow_until > t { 1.0 - e.slow_f } else { 1.0 } };
             let (mut mx, mut my) = (ux, uy);
@@ -714,6 +762,7 @@ impl Sim {
                 }
                 let e = &mut self.enemies[i]; e.x += sx * 0.35; e.y += sy * 0.35;
             }
+            if let Some(ba) = self.boss_arena { let (x, y) = in_arena(ba, self.enemies[i].x, self.enemies[i].y, self.enemies[i].r); self.enemies[i].x = x; self.enemies[i].y = y; }   // the arena's wall holds every enemy
             // contact damage
             let (ex, ey, er, edmg) = { let e = &self.enemies[i]; (e.x, e.y, e.r, e.dmg) };
             for &p in alive {
@@ -843,7 +892,7 @@ impl Sim {
             "trail" => self.enemies[i].mv = Some(MvState { id: id.to_string(), m, t: m.dur, ..Default::default() }),               // zones under itself every tick s; the boss keeps chasing, so it leaves a trail
             "blink" => {                                                  // a circle `dist` behind the player, the boss appears there and fires a fan
                 let a = (tpy - by).atan2(tpx - bx);
-                let (bxl, byl) = arena(tpx + a.cos() * m.dist, tpy + a.sin() * m.dist, self.arena_r(t));
+                let (bxl, byl) = self.bound(tpx + a.cos() * m.dist, tpy + a.sin() * m.dist, self.arena_r(t));
                 self.hazard(bxl, byl, 14.0, m.fuse, 0.0, AOE, HazardExtra::default());        // visual only (dmg 0)
                 self.enemies[i].mv = Some(MvState { id: id.to_string(), m, drive: true, t: m.fuse, tx: bxl, ty: byl, px: tpx, py: tpy, ..Default::default() });
             }
@@ -883,7 +932,7 @@ impl Sim {
             "leap" => {                                                   // a circle on the player, then the boss stands there
                 mv.t -= dt; mv.dx = 0.0; mv.dy = 0.0;
                 self.enemies[i].spd = 0.0;
-                if mv.t <= 0.0 { let (x, y) = arena(mv.tx, mv.ty, rr); self.enemies[i].x = x; self.enemies[i].y = y; mv.done = true; }
+                if mv.t <= 0.0 { let (x, y) = self.bound(mv.tx, mv.ty, rr); self.enemies[i].x = x; self.enemies[i].y = y; mv.done = true; }
             }
             "vortex" => {                                                 // pulls every living player inside r toward the boss, then an immediate slam
                 mv.t -= dt; mv.dx = 0.0; mv.dy = 0.0;
@@ -893,7 +942,7 @@ impl Sim {
                     let (dx, dy) = (bx - self.players[pi].x, by - self.players[pi].y);
                     let d = (dx * dx + dy * dy).sqrt();
                     if d == 0.0 || d > m.r { continue; }
-                    let (x, y) = arena(self.players[pi].x + dx / d * m.pull * dt, self.players[pi].y + dy / d * m.pull * dt, rr);
+                    let (x, y) = self.bound(self.players[pi].x + dx / d * m.pull * dt, self.players[pi].y + dy / d * m.pull * dt, rr);
                     self.players[pi].x = x; self.players[pi].y = y;
                 }
                 if mv.t <= 0.0 {
@@ -911,7 +960,7 @@ impl Sim {
                 mv.t -= dt; mv.dx = 0.0; mv.dy = 0.0;
                 self.enemies[i].spd = 0.0;
                 if mv.t <= 0.0 {
-                    let (x, y) = arena(mv.tx, mv.ty, rr);
+                    let (x, y) = self.bound(mv.tx, mv.ty, rr);
                     self.enemies[i].x = x; self.enemies[i].y = y;
                     let fan = move_params("fan", &serde_json::json!({}));
                     let n = fan.n as usize;
@@ -1426,6 +1475,12 @@ impl Sim {
         if let Some(g) = self.gust { s["wd"] = json!([r1(g.dx), r1(g.dy), r1(g.left)]); }   // the wind, only while it blows
         if self.dun.mech == "tide" { s["tr"] = json!(js_round(self.arena_r(now))); }
         if self.dun.mech == "mark" { s["mk"] = json!(match self.mark { Some((pid, until)) if now < until => pid, _ => 0 }); }
+        if let Some(ba) = self.boss_arena {   // the boss arena: centre, the radius so far (it grows over `grow` s), my ramp in % of max HP per second (0 inside or in the grace)
+            let a = self.dun.arena;
+            let ov = me.ar_out - a.grace;
+            let rate = if ov > 0.0 { (a.base + a.slope * ov).min(a.cap) } else { 0.0 };
+            s["ar"] = json!([r1(ba.x), r1(ba.y), r1(ba.r * (((self.tick - ba.t0) as f64 * data().consts.dt) / a.grow).min(1.0)), js_round(rate * 100.0)]);
+        }
         if self.dun.mech == "gates" { s["gt"] = json!([[GATES[0].0, GATES[0].1], [GATES[1].0, GATES[1].1]]); }
         if !self.shrines.is_empty() {
             s["sh"] = json!(self.shrines.iter().map(|h| json!([js_round(h.x) as i64, js_round(h.y) as i64, js_round(h.prog * 100.0) as i64, if h.held { 1 } else { 0 }])).collect::<Vec<_>>());
@@ -1623,6 +1678,7 @@ mod tests {
     }
 
     // Port of tools/bot.js: flees from enemies, collects gems, always takes the first upgrade.
+    const ARENA_EDGE: f64 = 25.0;   // tools/bot.js ARENA_EDGE: the bot walks back in once it is this far from the arena wall
     fn bot_step(sim: &mut Sim, pi: usize) {
         let id = sim.players[pi].id;
         if sim.players[pi].dead { sim.set_input(id, 0.0, 0.0); return; }
@@ -1646,6 +1702,10 @@ mod tests {
             let (rr, d) = (sim.arena_r(sim.now()), (px * px + py * py).sqrt());
             if d > rr - 25.0 { fx -= px / d * 0.9; fy -= py / d * 0.9; }
         }
+        if let Some(ba) = sim.boss_arena {   // the boss arena: a bot that drifts to its wall walks back to the middle (the wall hurts outside)
+            let (dx, dy) = (px - ba.x, py - ba.y); let d = (dx * dx + dy * dy).sqrt().max(1e-9);
+            if d > ba.r - ARENA_EDGE { fx -= dx / d * 0.9; fy -= dy / d * 0.9; }
+        }
         if let Some(g) = sim.gust {          // s12: counter-steer against the wind (it pushes for 3 s), same as tools/bot.js
             let gl = g.dx.hypot(g.dy).max(1e-9); fx -= g.dx / gl * 0.5; fy -= g.dy / gl * 0.5;
         }
@@ -1658,7 +1718,10 @@ mod tests {
         }
         let mut best: Option<(f64, f64)> = None; let mut bd = 1e9;
         // s11: bone piles are cleared by standing within 20 units for 5 s before they raise a skel, so the bot goes for them like for gems
-        for (gx, gy) in sim.picks.iter().map(|g| (g.x, g.y)).chain(sim.piles.iter().map(|pl| (pl.x, pl.y))) { let d = dist2(gx, gy, px, py); if d < bd && d < 90.0 * 90.0 { bd = d; best = Some((gx, gy)); } }
+        for (gx, gy) in sim.picks.iter().map(|g| (g.x, g.y)).chain(sim.piles.iter().map(|pl| (pl.x, pl.y))) {
+            if let Some(ba) = sim.boss_arena { if dist2(gx, gy, ba.x, ba.y).sqrt() > ba.r - ARENA_EDGE { continue; } }   // no gems out in the ring
+            let d = dist2(gx, gy, px, py); if d < bd && d < 90.0 * 90.0 { bd = d; best = Some((gx, gy)); }
+        }
         if sim.players[pi].gate_cd > 0.0 {   // s13: keep 34 units away from the gate it just came out of, for the rest
             for g in GATES.iter() { let (dx, dy) = (px - g.0, py - g.1); let d2 = dx * dx + dy * dy; let r = 34.0; if d2 < r * r && d2 > 0.01 { let d = d2.sqrt(); let w = (r - d) / r; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; } }
         }
@@ -2055,7 +2118,7 @@ mod tests {
         fp_num(h, me["boss"].as_f64().unwrap());
         fp_flat(h, me["w"].as_array().unwrap());
         // the optional fields (pl piles, gt gates, mk hunt mark, tr tide radius, wd wind): a present flag, then the value (test/sim.test.js foldSnapshot)
-        for k in ["pl", "gt", "mk", "tr", "wd"] { match s.get(k) { Some(v) => { fp_push(h, 1); fp_flat(h, std::slice::from_ref(v)); } None => fp_push(h, 0) } }
+        for k in ["pl", "gt", "mk", "tr", "wd", "ar"] { match s.get(k) { Some(v) => { fp_push(h, 1); fp_flat(h, std::slice::from_ref(v)); } None => fp_push(h, 0) } }
     }
     /// The same run as the JS side: seed 7, s1, one bohatyr holding staff1, a boss with `rain`, a standing player.
     #[test]
@@ -2071,7 +2134,7 @@ mod tests {
             sim.step();
             if [85, 100, 112].contains(&(sim.tick - spawn)) { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
-        assert_eq!(h, 296_072_637);   // the same number as SNAPSHOT_CHECKSUM in test/sim.test.js
+        assert_eq!(h, 31_389_828);   // the same number as SNAPSHOT_CHECKSUM in test/sim.test.js
     }
 
     /// The same two runs as test/sim.test.js `the two sims produce the same wind and gate snapshots`: s12 with the gust
@@ -2089,9 +2152,74 @@ mod tests {
             gates.set_input(1, 0.0, 0.0); gates.players[0].hp = gates.players[0].max_hp; gates.step();
             if i == 100 { fp_snapshot(&mut h, &gates.snapshot(1, None)); }
         }
-        assert_eq!(h, 164_565_536);   // the same number as SNAPSHOT_CHECKSUM_WIND_GATE in test/sim.test.js
+        assert_eq!(h, 927_411_013);   // the same number as SNAPSHOT_CHECKSUM_WIND_GATE in test/sim.test.js
     }
 
+
+    /// Same scripted run as test/sim.test.js `the two sims produce the same boss-arena snapshots (ar)`: seed 7, s1, the first
+    /// boss (rain), one bohatyr: 4 s east (out of the ring), 4 s back in, then stands. Snapshots carry ar (in and out).
+    #[test]
+    fn the_same_arena_snapshot_checksum_as_the_js_sim() {
+        let mut sim = Sim::new(7, "s1", vec![input("bohatyr", 1)], Mods::default());
+        sim.tick = 20 * 61; sim.step();
+        let bi = sim.enemies.iter().position(|e| e.boss).expect("boss");
+        { let e = &mut sim.enemies[bi]; e.mlist = vec![("rain".into(), move_params("rain", &json!({})))]; e.mt = vec![FIRST_MOVE]; e.mhold = 0.0; e.mv = None; }
+        let mut h = 0i64;
+        for i in 1..=(20 * 14) {
+            let dx = if i <= 120 { 1.0 } else if i <= 240 { -1.0 } else { 0.0 };
+            sim.set_input(1, dx, 0.0); sim.players[0].hp = sim.players[0].max_hp;
+            sim.step();
+            if [10, 40, 75, 100, 120, 150, 170, 200, 240, 260, 280].contains(&i) { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
+        }
+        assert_eq!(h, 141_172_489);   // the same number as SNAPSHOT_CHECKSUM_ARENA in test/sim.test.js
+    }
+
+    /// Port of test/arena.test.js: the ring forms round the players, the boss starts inside, the ramp waits out the grace,
+    /// caps, resets inside, and the ring closes with its boss.
+    #[test]
+    fn arena_forms_holds_the_boss_ramps_and_closes() {
+        let mut sim = Sim::new(3, "s3", vec![input("golem", 30)], Mods::default());
+        sim.tick = (60.0 * 20.0) as u64; sim.step();
+        let ba = sim.boss_arena.expect("an arena at the boss spawn");
+        assert_eq!(ba.r, dungeon("s3").unwrap().arena.r);
+        let bi = sim.enemies.iter().position(|e| e.boss).expect("boss");
+        assert!(dist2(sim.enemies[bi].x, sim.enemies[bi].y, ba.x, ba.y) <= ba.r * ba.r, "the boss starts inside");
+        // frozen boss: only the ring is under test
+        sim.enemies[bi].freeze_until = 1e9; sim.enemies[bi].hp = 1e12; sim.enemies[bi].max_hp = 1e12;
+        for _ in 0..40 { sim.step(); }
+        let p = 0usize; let cfg = data().dungeons.iter().find(|d| d.id == "s3").unwrap().arena;
+        let mut dmg = vec![];
+        for _ in 0..(20 * 12) {
+            sim.players[p].hp = sim.players[p].max_hp;
+            sim.players[p].x = ba.x + ba.r + 25.0; sim.players[p].y = ba.y;
+            sim.step();
+            dmg.push(sim.players[p].max_hp - sim.players[p].hp);
+        }
+        let grace = (cfg.grace / data().consts.dt).round() as usize;
+        assert!(dmg[..grace - 2].iter().all(|&d| d == 0.0), "no damage in the grace");
+        assert!(dmg[grace + 10] > 0.0, "damage after the grace");
+        let cap = sim.players[p].max_hp * cfg.cap * data().consts.dt;
+        assert!((dmg[dmg.len() - 1] - cap).abs() < 1e-6, "capped: {} vs {cap}", dmg[dmg.len() - 1]);
+        sim.players[p].x = ba.x; sim.players[p].y = ba.y; sim.players[p].hp = sim.players[p].max_hp; sim.step();
+        assert_eq!(sim.players[p].hp, sim.players[p].max_hp, "inside: no damage");
+        assert_eq!(sim.players[p].ar_out, 0.0, "the ramp resets");
+        sim.enemies[bi].hp = 0.5;
+        sim.hurt_enemy(bi, 1.0, Some(0), true);
+        assert!(sim.boss_arena.is_none(), "the arena closes with its boss");
+    }
+
+    /// Port of test/arena.test.js: a boss fight with a walker, 40 s: every enemy stays inside the ring.
+    #[test]
+    fn boss_and_helpers_stay_inside_the_ring() {
+        let mut sim = Sim::new(9, "s3", vec![input("golem", 30)], Mods::default());
+        sim.tick = 20 * 60; sim.step();
+        for _ in 0..(20 * 40) {
+            if sim.over.is_some() { break; }
+            sim.set_input(1, 0.6, -0.2); sim.step();
+            let Some(ba) = sim.boss_arena else { break };
+            for e in &sim.enemies { if !e.dead { assert!(dist2(e.x, e.y, ba.x, ba.y).sqrt() <= ba.r + 1e-6, "enemy {} outside the ring", e.typ); } }
+        }
+    }
 
     #[test]
     fn boss_moves_fire_on_their_own_timer() {

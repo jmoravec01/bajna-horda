@@ -96,6 +96,15 @@ Pozn.: m5 a r2 jsou laděné podle `docs/BALANCE-NEW.md` (boss hp 31000 → 1400
 - Vyrovnání: odměna (XP + mince) roste se `threat` → „nosený“ slabý hráč dostane násobek odměny, takže mu to za to stojí.
 - Hráči nemají friendly fire; mince jsou každému vlastní, XP krystaly sdílené v dosahu.
 
+## 4a. Boss arena (každý dungeon)
+- Při spawnu stage bosse (`BOSS_STAGES` / `TEAM_STAGES`, ne pomocníci ani elity) vznikne uzavřený kruh (`bossArena` v `shared/sim.js`, `bossArena` ve `sim.rs`): střed = těžiště živých hráčů v tu chvíli, poloměr `R` = `dun.arena.r` (výchozí `ARENA.r` = 180 ≈ jedna telefonní obrazovka 180×400 + rezerva). Boss začíná 0,8 R od středu ve směru svého spawnu.
+- Kruh zanikne, když stage boss, který ho vytvořil, zemře. Nový boss kruh nahradí.
+- Boss, jeho pomocníci i všechny ostatní příšery jsou drženi uvnitř (`inArena`, poloměr − poloměr příšery). Spawny mimo kruh se přitáhnou ke stěně. Přistání pohybových schopností (`leap`, `blink`, `vortex`) se ořezává na kruh (`bound`).
+- Hráč mimo kruh (až poté, co kruh plně vznikne za `grow` = 1,5 s): `grace` 1,5 s bez zranění, pak `min(cap, base + slope × (s nad grace))` % maximálního HP za sekundu, `base` 2 %, `slope` 3 %/s, `cap` 12 %/s. Vrácení dovnitř ramp resetuje. Zranění je přímé (bez RNG, bez úhybu, bez nesmrtelnosti).
+- Snapshot pole `ar` = `[x, y, r, ramp]` jen po dobu existence kruhu: `r` je poloměr právě vytvořený (roste z 0 na R za `grow` s), `ramp` je moje aktuální procentní ztráta HP za sekundu (0 uvnitř nebo v grace). Ve kontrolním součtu `fp_snapshot` je volitelné pole jako `wd`, `gt`, `mk`, `tr`.
+- Hodnoty jsou v `shared/data.js` (`ARENA`, přepisuje se po dungeonu v klíči `arena`), export přes `tools/gen-data.mjs` do `server-rs/data.json`.
+- Události se neposílají: vznik a zánik kruhu se pozná z pole `ar` (klient si zbytek dopočítá).
+
 ## 4b. Účty a ukládání
 - Přezdívka + heslo (bez e-mailu). Postup (postava, výbava, mince, postup po dungeonech) je na serveru.
 - Host (bez účtu): Single hratelný hned, postup se ukládá jen do prohlížeče. Po registraci se nahraje. Multiplayer jen s účtem nebo s hostovskou přezdívkou bez uložení.
