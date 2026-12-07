@@ -1606,7 +1606,7 @@
   {
    "id": "s12",
    "mode": "single",
-   "diff": 5.2,
+   "diff": 4.7,
    "xp": 5.8,
    "secs": 300,
    "shrines": 0,
@@ -2339,7 +2339,7 @@
    "elite": "ogre",
    "boss": {
     "arch": "slime",
-    "hp": 31000,
+    "hp": 14000,
     "scale": 3.4,
     "moves": [
      [
@@ -2447,7 +2447,7 @@
    "elite": "ogre",
    "boss": {
     "arch": "ogre",
-    "hp": 36000,
+    "hp": 32000,
     "scale": 3.4,
     "moves": [
      [
