@@ -247,3 +247,44 @@ button.card .ct small { background: #0006; padding: 1px 7px; } button.card .ct s
 .bossbar.shield i { background: #3a8ac8; }
 .bossbar.shield b { color: #bfeaff; }
 @media (prefers-reduced-motion: reduce) { .hpsegs i.on.flash { animation: none; } }
+
+/* ui-polish: level-up cards (B2) */
+button.card { transition: transform .05s, box-shadow .05s; }
+button.card:active {
+  transform: translateY(2px);
+  box-shadow: 0 -1px 0 var(--edge), 0 1px 0 var(--edge), -1px 0 0 var(--edge), 1px 0 0 var(--edge);
+}
+button.card:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+/* Rarity borders: common grey, rare blue, evolution gold with a slow shimmer */
+button.card[data-rarity="common"] { box-shadow: 0 -3px 0 #5a5a5a, 0 3px 0 #5a5a5a, -3px 0 0 #5a5a5a, 3px 0 0 #5a5a5a; }
+button.card[data-rarity="rare"] { box-shadow: 0 -3px 0 var(--blue), 0 3px 0 var(--blue), -3px 0 0 var(--blue), 3px 0 0 var(--blue); }
+button.card[data-rarity="evolution"] { box-shadow: 0 -3px 0 var(--gold), 0 3px 0 var(--gold), -3px 0 0 var(--gold), 3px 0 0 var(--gold); animation: evoShimmer 2.5s ease-in-out infinite; }
+@keyframes evoShimmer {
+  0%, 100% { box-shadow: 0 -3px 0 var(--gold), 0 3px 0 var(--gold), -3px 0 0 var(--gold), 3px 0 0 var(--gold); }
+  50% { box-shadow: 0 -3px 0 #ffe06f, 0 3px 0 #ffe06f, -3px 0 0 #ffe06f, 3px 0 0 #ffe06f, 0 0 12px #ffd23f88; }
+}
+
+/* NEW and EVOLVES badges, top-right (the banish cross sits bottom-right) */
+.card-badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 2px #000;
+  white-space: nowrap;
+  line-height: 1;
+  pointer-events: none;
+}
+.card-badge.new { background: var(--green); color: #052a0c; }
+.card-badge.evolves { background: var(--gold); color: #3a2a00; animation: badgePulse 1.2s ease-in-out infinite; }
+@keyframes badgePulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+
+@media (prefers-reduced-motion: reduce) {
+  button.card { transition: none; }
+  button.card[data-rarity="evolution"] { animation: none; }
+  .card-badge.evolves { animation: none; }
+}
