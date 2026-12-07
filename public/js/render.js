@@ -6,6 +6,7 @@ import { armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, ene
 import { shakeOffset, drawParticle, drawCrack, prefs } from './fx.js';
 import { fxPool } from './pixelfx.js';
 import { weatherFor, drawWeather } from './weather.js';
+import { drawArena, arenaTrack } from './arena.js';
 import { t, nm } from './i18n.js';
 
 export class Scene {
@@ -366,6 +367,10 @@ export function render(ctx, W, H, sc, now, lastDir) {
   fxPool.draw(ctx, now, sx, sy, vis, false);
   // ambient weather of the dungeon (weather.js): a few cheap layers, at most 25 % opacity, under the HUD
   drawWeather(ctx, weatherFor(d?.id), now, W, H);
+  // the boss arena (arena.js): the ring of the closed fight and the veil outside it, from the snapshot's ar (none: nothing, or a fade)
+  const av = arenaTrack.view(c.ar, now);
+  drawArena(ctx, now, av, sx, sy, W, H, d?.deco, d?.arena?.r || 0);
+  if (av && av.ramp > 0) { const msg = t('arena_back'); text(ctx, msg, Math.round((W - textWidth(msg)) / 2), Math.round(H * 0.2), '#ffd0c0'); }   // outside the ring: say so
   // off-screen enemies: an arrow at the screen edge for each boss (red) and elite (amber) out of view, the nearest four, with a short label
   const offs = (c.e || []).filter((e) => (e[1] === 5 || (e[1] >= 6 && e[1] < 10)) && !vis(e[2], e[3], 30))
     .sort((u, v) => ((u[2] - camX - W / 2) ** 2 + (u[3] - camY - H / 2) ** 2) - ((v[2] - camX - W / 2) ** 2 + (v[3] - camY - H / 2) ** 2)).slice(0, 4);

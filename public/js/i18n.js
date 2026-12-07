@@ -1,6 +1,7 @@
 // UI strings (Czech default, English toggle). Names/descriptions of classes, weapons and dungeons live in shared/data.js.
 const D = {
   cs: {
+    arena_back: 'Zpět do kruhu!', 
     sub: 'Pixelová horda do kapsy', login: 'Přihlásit', register: 'Registrovat', guest: 'Hrát jako host', nick: 'Přezdívka', pass: 'Heslo (min. 6 znaků)', logout: 'Odhlásit',
     guest_note: 'Host: postup se ukládá jen v tomhle prohlížeči.', offline_note: 'Offline verze: postup se ukládá jen v tomhle prohlížeči, bez multiplayeru.',
     single: 'Sám', multi: 'Multiplayer', chars: 'Postavy', coins: 'Mince', level: 'Lv', power: 'Síla', back: 'Zpět', ok: 'OK', menu: 'Menu',
@@ -49,6 +50,7 @@ const D = {
     save: 'Uložit obrázek', saved: 'Obrázek stažen', close: 'Zavřít', share_err: 'Obrázek se nepovedlo udělat.',
   },
   en: {
+    arena_back: 'Back into the ring!', 
     sub: 'A pixel horde in your pocket', login: 'Log in', register: 'Register', guest: 'Play as guest', nick: 'Nickname', pass: 'Password (6+ chars)', logout: 'Log out',
     guest_note: 'Guest: progress is saved in this browser only.', offline_note: 'Offline build: progress is saved in this browser only, no multiplayer.',
     single: 'Single', multi: 'Multiplayer', chars: 'Characters', coins: 'Coins', level: 'Lv', power: 'Power', back: 'Back', ok: 'OK', menu: 'Menu',
