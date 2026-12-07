@@ -362,10 +362,10 @@ export class Sim {
       e.mlist = (d.boss.moves?.[e.stage] || []).map(([id, ov]) => [id, { ...BOSS_MOVES[id], ...ov }]);   // the moves of this stage, defaults filled in
       e.mt = e.mlist.map(() => 4); e.mhold = 0; e.mv = null;                                            // first use 4 s after the spawn
     }
-    if (boss) {                                   // the boss arena: centred on the living players; the boss starts 0.8 R out in its spawn direction, inside the ring (no rnd)
+    if (boss) {                                   // the boss arena: centred on the living players; the boss starts at its usual spawn distance, at most 0.8 R out, in its spawn direction (no rnd)
       let cx = 0, cy = 0; for (const p of alive) { cx += p.x; cy += p.y; } cx /= alive.length; cy /= alive.length;
       this.bossArena = { x: cx, y: cy, R: d.arena.r, t0: this.tick, owner: e.id };
-      e.x = cx + Math.cos(a) * d.arena.r * 0.8; e.y = cy + Math.sin(a) * d.arena.r * 0.8;
+      const sd = Math.min(dist, d.arena.r * 0.8); e.x = cx + Math.cos(a) * sd; e.y = cy + Math.sin(a) * sd;
     } else if (this.bossArena) [e.x, e.y] = this.inArena(e.x, e.y, e.r);   // nothing spawns outside the arena
     this.enemies.push(e);
     return e;

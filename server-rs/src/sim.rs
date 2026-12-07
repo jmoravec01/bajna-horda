@@ -680,7 +680,7 @@ impl Sim {
             for &p in alive { cx += self.players[p].x; cy += self.players[p].y; }
             let n = alive.len() as f64; cx /= n; cy /= n;
             self.boss_arena = Some(BossArena { x: cx, y: cy, r: d.arena.r, t0: self.tick, owner: id });
-            e.x = cx + a.cos() * d.arena.r * 0.8; e.y = cy + a.sin() * d.arena.r * 0.8;
+            let sd = dist.min(d.arena.r * 0.8); e.x = cx + a.cos() * sd; e.y = cy + a.sin() * sd;
         } else if let Some(ba) = self.boss_arena { (e.x, e.y) = in_arena(ba, e.x, e.y, e.r); }   // nothing spawns outside the arena
         self.enemies.push(e);
         id
