@@ -4,6 +4,7 @@ import { curseBonus, charStats, power, xpNeed, upgradeCost, unlocked, classUnloc
 import { t, nm, ds, setLang, getLang, detectLang, errText } from './i18n.js';
 import { store, profile, Net, OFFLINE } from './net.js';
 import { Run, buildOf } from './game.js';
+import { initHud, updateHud } from './ui-polish.js';
 import { heroSprite, armSprite, armGlow, ground } from './sprites.js';
 import { drawHeld, generateResultImage } from './render.js';
 import { prefs } from './fx.js';
