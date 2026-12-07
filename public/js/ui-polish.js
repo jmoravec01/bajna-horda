@@ -1,5 +1,6 @@
 // HUD polish: segmented bars, smooth fill animation, HP flash, boss bar with tick marks.
 import { prefs } from './fx.js';
+import { MAX_ITEM_LVL } from '../shared/data.js';
 
 const SEG = 10;                          // segments per bar
 const FLASH_MS = 180;                    // red flash duration when HP drops
@@ -123,4 +124,25 @@ export function bossTickPositions() {
 // Reduced-motion gate: if prefs.reduce, skip flash animation (CSS handles static state).
 export function reduceMotion() {
   return prefs.reduce;
+}
+
+// --- Level-up card helpers ---
+
+// Rarity for a level-up card: 'common' (new weapon or passive) | 'rare' (upgrade) |
+// 'evolution' (the chest card, offered at MAX_ITEM_LVL + 1 by both sims).
+export function cardRarity(kind, lvl) {
+  if (kind === 'w') return lvl > MAX_ITEM_LVL ? 'evolution' : lvl > 1 ? 'rare' : 'common';
+  if (kind === 'p') return lvl > 1 ? 'rare' : 'common';
+  return 'common';                                   // 'h': heal
+}
+
+// Badge for a level-up card: 'NEW' (something not owned yet) | 'EVOLVES' (the chest
+// evolution card) | '' (upgrades and heals). Owned ids come from the run state.
+export function cardBadge(kind, id, lvl, ownedWeapons, ownedPassives) {
+  if (kind === 'w') {
+    if (lvl > MAX_ITEM_LVL) return 'EVOLVES';
+    return lvl === 1 && !ownedWeapons.includes(id) ? 'NEW' : '';
+  }
+  if (kind === 'p') return lvl === 1 && !ownedPassives.includes(id) ? 'NEW' : '';
+  return '';
 }

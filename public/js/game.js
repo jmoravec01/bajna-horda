@@ -8,7 +8,7 @@ import { bossSprite } from './bosses.js';
 import { setTempo, sfx, music, roar } from './audio.js';
 import { introFx, killFx, bossDeathFx, banner, shake, flash, prefs } from './fx.js';
 import { fxPool, fxEvents, fxSnapshot, loadPixelFx } from './pixelfx.js';
-import { initHud, updateHud } from './ui-polish.js';
+import { initHud, updateHud, cardRarity, cardBadge } from './ui-polish.js';
 import { t, nm, dd } from './i18n.js';
 
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -270,6 +270,8 @@ export class Run {
     if (!key || key === this.picked) { box.hidden = true; this.shown = null; return; }
     if (this.shown === key) return;
     this.shown = key; box.hidden = false; box.classList.toggle('mp', this.mode === 'multi');
+    const ownedWeapons = (m.w || []).map(([wix]) => WEAPONS[wix].id);
+    const ownedPassives = Object.keys(m.ps || {});
     const cards = m.ch.map(([k, id, lvl], i) => {
       let name, desc, lv;
       if (k === 'w') {
@@ -289,7 +291,10 @@ export class Run {
       }
       else if (k === 'p') { const p = PASSIVE[id], d = dd(p); name = nm(p); desc = lvl > 1 ? `${d} (${t('total')} ${passiveTotal(d, lvl)})` : d; lv = lvl; }
       else { name = t('heal'); desc = t('heal_d'); lv = 0; }
-      return `<button class="card" data-i="${i}">${m.bn > 0 && k !== 'h' ? `<span class="ban" data-ban="${i}" title="${t('banish')}">✕</span>` : ''}<span class="ic" data-k="${k === 'h' ? 'p' : k}" data-id="${k === 'h' ? 'srdce' : esc(id)}"></span><span class="ct"><b>${esc(name)}</b><small class="${lv === 1 ? 'new' : ''}">${lv === 1 ? t('new') : lv ? 'Lv ' + lv : ''}</small></span><span class="cd">${esc(desc)}</span></button>`;
+      const rarity = cardRarity(k, lvl);
+      const badge = cardBadge(k, id, lvl, ownedWeapons, ownedPassives);
+      const badgeEl = badge ? `<span class="card-badge ${badge.toLowerCase()}">${esc(badge)}</span>` : '';
+      return `<button class="card" data-i="${i}" data-rarity="${rarity}">${badgeEl}${m.bn > 0 && k !== 'h' ? `<span class="ban" data-ban="${i}" title="${t('banish')}">✕</span>` : ''}<span class="ic" data-k="${k === 'h' ? 'p' : k}" data-id="${k === 'h' ? 'srdce' : esc(id)}"></span><span class="ct"><b>${esc(name)}</b><small class="${lv === 1 ? 'new' : ''}">${lv === 1 ? t('new') : lv ? 'Lv ' + lv : ''}</small></span><span class="cd">${esc(desc)}</span></button>`;
     }).join('');
     const rr = `<div class="lvtools">${m.rr > 0 ? `<button class="lvrr" data-rr>⟳ ${t('reroll')} ×${m.rr}</button>` : ''}${m.bn > 0 ? `<span class="lvbn">✕ ${t('banish')} ×${m.bn}</span>` : ''}</div>`;
     box.innerHTML = `<div class="lvpanel"><h2>${t('levelup')}</h2><p>${t('choose')}</p>${cards}${rr}</div>`;
