@@ -143,14 +143,34 @@ test('the arena closes when its boss dies, and the ordinary monsters come back',
   assert.ok(spawned > 0, 'ordinary monsters spawn again');
 });
 
-test('a second stage boss replaces the arena; the first boss dying does not close the new one', () => {
+test('a due stage boss waits while the older one lives: the older arena stays, the next boss comes the tick the older one dies', () => {
   const { sim, boss } = atBoss('s3');
+  const arena1 = sim.bossArena;
+  freeze(boss);
   sim.tick = Math.round(BOSS_STAGES[1].at * 20); sim.step();
-  const b2 = sim.enemies.find((e) => e.boss && e.stage === 1);
-  assert.ok(b2, 'the second boss');
-  assert.equal(sim.bossArena.owner, b2.id);
-  sim.hurtEnemy(boss, 1e12, sim.players[0]);
-  assert.ok(sim.bossArena && sim.bossArena.owner === b2.id, 'the new arena stays');
+  assert.ok(!sim.enemies.some((e) => e.boss && e.stage === 1), 'the second boss is not there yet');
+  assert.equal(sim.bossN, 1, 'still one boss due');
+  assert.equal(sim.bossArena, arena1, 'the older arena is untouched');
+  assert.equal(sim.bossArena.owner, boss.id);
+  sim.hurtEnemy(boss, 1e12, sim.players[0]);                 // the first boss dies
+  assert.equal(sim.bossArena, null);
+  sim.step();
+  const b2 = sim.enemies.find((e) => e.boss && !e.dead && e.stage === 1);
+  assert.ok(b2, 'the second boss spawns once the first is dead');
+  assert.equal(sim.bossArena.owner, b2.id, 'its own arena');
+});
+
+test('never two stage bosses alive at once, even when the fight runs past the next boss time', () => {
+  const sim = new Sim({ seed: 6, dungeonId: 's3', players: [ch('golem', 30)] });
+  let maxAlive = 0, maxArenas = 0;
+  for (let i = 0; i < 20 * 330 && !sim.over; i++) {
+    sim.players[0].hp = sim.players[0].maxHp; sim.setInput(1, 0.3, 0.2);
+    sim.step();
+    maxAlive = Math.max(maxAlive, sim.enemies.filter((e) => e.boss && !e.dead).length);
+    maxArenas = Math.max(maxArenas, sim.bossArena ? 1 : 0);
+  }
+  assert.ok(maxAlive <= 1, 'at most one stage boss alive: ' + maxAlive);
+  assert.ok(maxArenas <= 1);
 });
 
 test('endless: killing the last boss closes its arena and the run goes on', () => {

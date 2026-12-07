@@ -302,8 +302,9 @@ export class Sim {
     const Tp = T * PACE;                                   // difficulty clock
     // elites at 2:00 and 4:00; bosses at 1:00, 3:00 and 5:00
     if (this.eliteDone < 2 && T >= 120 + this.eliteDone * 120) { this.eliteDone++; this.spawn(alive, 5, true); }
+    // one stage boss at a time: a due boss waits until the one alive dies, so there is only ever one boss arena (it closes with its boss)
     const st = BOSS_STAGES[this.bossN];
-    if (st && T >= st.at) { this.spawn(alive, 6 + this.bossN, true); this.bossN++; this.emit('B', this.bossN); }
+    if (st && T >= st.at && !this.enemies.some((e) => e.boss && !e.dead)) { this.spawn(alive, 6 + this.bossN, true); this.bossN++; this.emit('B', this.bossN); }
     // r2 Wild Hunt: every 20 s the horn picks one alive player (one rnd, always); marked for 6 s, six hounds come out on a 260 ring round him
     if (d.mech === 'mark' && this.tick % 400 === 0) {
       const pick = alive[Math.floor(this.rnd() * alive.length)];

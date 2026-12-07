@@ -596,8 +596,10 @@ impl Sim {
         let tp = t * self.dun.pace;                                // difficulty clock
         // elites at 2:00 and 4:00 (single: bosses at 1:00, 3:00, 5:00; team runs: 2:00, 5:30, 9:00)
         if self.elite_done < 2 && t >= 120.0 + self.elite_done as f64 * 120.0 { self.elite_done += 1; self.spawn(alive, 5); }
+        // one stage boss at a time: a due boss waits until the one alive dies, so there is only ever one boss arena (the JS director)
+        let boss_alive = self.enemies.iter().any(|e| e.boss && !e.dead);
         if let Some(st) = self.dun.stages().get(self.boss_n) {
-            if t >= st.at { self.spawn(alive, 6 + self.boss_n); self.boss_n += 1; self.emit(Ev::BossWarn(self.boss_n)); }
+            if t >= st.at && !boss_alive { self.spawn(alive, 6 + self.boss_n); self.boss_n += 1; self.emit(Ev::BossWarn(self.boss_n)); }
         }
         // r2 Wild Hunt: every 20 s the horn picks one alive player (one rnd, always); marked for 6 s, six hounds come out on a 260 ring round him
         if self.dun.mech == "mark" && self.tick % 400 == 0 {
@@ -1827,6 +1829,14 @@ mod tests {
         assert!((slow / plain - 0.5).abs() < 1e-9, "the charge runs x0.5: {} -> {}", plain, slow);
     }
 
+    /// Port of test/sim.test.js `bossesInTurn`: the stage bosses (at 60, 180, 300 s) in turn; each spawns when due, the earlier ones are killed.
+    fn bosses_in_turn(s: &mut Sim, last: usize) {
+        for i in 0..=last {
+            s.tick = [60u64, 180, 300][i] * 20 + 1; s.step();
+            if i < last { let bi = s.enemies.iter().position(|e| e.boss && !e.dead && e.stage == i).expect("boss"); s.hurt_enemy(bi, 1e9, Some(0), false); }
+        }
+    }
+
     #[test]
     fn revive_boss_and_failure() {
         let mut s = Sim::new(9, "m1", vec![input("bohatyr", 1), input("bohatyr", 1)], Mods::default());
@@ -1834,8 +1844,8 @@ mod tests {
         for _ in 0..80 { s.step(); }
         assert!(!s.players[0].dead && s.players[0].hp > 0.0);
         let mut b = Sim::new(2, "s1", vec![input("golem", 30)], Mods::default());
-        b.tick = 20 * 301; for _ in 0..3 { b.step(); }      // a late start spawns the three bosses one after another
-        let bi = b.enemies.iter().position(|e| e.boss && e.stage == 2).expect("last boss spawned");
+        bosses_in_turn(&mut b, 2);
+        let bi = b.enemies.iter().position(|e| e.boss && !e.dead && e.stage == 2).expect("last boss spawned");
         b.hurt_enemy(bi, 1e9, Some(0), false);
         assert!(b.over.as_ref().unwrap().cleared);
         let mut f = Sim::new(2, "s1", vec![input("bohatyr", 1)], Mods::default());
@@ -1847,8 +1857,8 @@ mod tests {
     fn endless_goes_on_after_last_boss() {
         let mut m = Mods::default(); m.endless = true;
         let mut s = Sim::new(2, "s1", vec![input("golem", 30)], m);
-        s.tick = 20 * 301; for _ in 0..3 { s.step(); }
-        let bi = s.enemies.iter().position(|e| e.boss && e.stage == 2).expect("last boss spawned");
+        bosses_in_turn(&mut s, 2);
+        let bi = s.enemies.iter().position(|e| e.boss && !e.dead && e.stage == 2).expect("last boss spawned");
         s.hurt_enemy(bi, 1e9, Some(0), false);
         assert!(s.over.is_none());
         s.tick = 20 * 700; s.step(); assert!(s.over.is_none());
@@ -2206,6 +2216,38 @@ mod tests {
         sim.enemies[bi].hp = 0.5;
         sim.hurt_enemy(bi, 1.0, Some(0), true);
         assert!(sim.boss_arena.is_none(), "the arena closes with its boss");
+    }
+
+    /// Port of test/arena.test.js `a due stage boss waits while the older one lives`: the older arena stays until its boss dies,
+    /// then the next boss comes with its own arena.
+    #[test]
+    fn a_due_boss_waits_for_the_older_one() {
+        let mut sim = Sim::new(3, "s3", vec![input("golem", 30)], Mods::default());
+        sim.tick = (60.0 * 20.0) as u64; sim.step();
+        let ba = sim.boss_arena.expect("an arena at the boss spawn");
+        let bi = sim.enemies.iter().position(|e| e.boss).expect("boss");
+        sim.enemies[bi].freeze_until = 1e9; sim.enemies[bi].hp = 1e12; sim.enemies[bi].max_hp = 1e12;
+        sim.tick = (180.0 * 20.0) as u64; sim.step();
+        assert!(!sim.enemies.iter().any(|e| e.boss && e.stage == 1), "the second boss waits");
+        assert_eq!(sim.boss_n, 1);
+        assert_eq!(sim.boss_arena.map(|b| b.owner), Some(ba.owner), "the older arena is untouched");
+        sim.hurt_enemy(bi, 1e12, Some(0), true);
+        assert!(sim.boss_arena.is_none(), "closed with its boss");
+        sim.step();
+        let b2 = sim.enemies.iter().position(|e| e.boss && !e.dead && e.stage == 1).expect("the second boss");
+        assert_eq!(sim.boss_arena.map(|b| b.owner), Some(sim.enemies[b2].id));
+    }
+
+    /// Port of test/arena.test.js `never two stage bosses alive at once`.
+    #[test]
+    fn never_two_stage_bosses_alive_at_once() {
+        let mut sim = Sim::new(6, "s3", vec![input("golem", 30)], Mods::default());
+        for _ in 0..(20 * 330) {
+            if sim.over.is_some() { break; }
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.3, 0.2); sim.step();
+            let alive = sim.enemies.iter().filter(|e| e.boss && !e.dead).count();
+            assert!(alive <= 1, "at most one stage boss alive: {alive}");
+        }
     }
 
     /// Port of test/arena.test.js: a boss fight with a walker, 40 s: every enemy stays inside the ring.
