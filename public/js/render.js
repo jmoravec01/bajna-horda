@@ -5,6 +5,7 @@ import { bossSprite } from './bosses.js';
 import { armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth, outlined } from './sprites.js';
 import { shakeOffset, drawParticle, drawCrack, prefs } from './fx.js';
 import { fxPool } from './pixelfx.js';
+import { drawDecals } from './juice.js';
 import { weatherFor, drawWeather } from './weather.js';
 import { drawArena, arenaTrack, arenaHint, drawArenaHint, bossWarn } from './arena.js';
 import { t, nm } from './i18n.js';
@@ -174,6 +175,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
   ctx.fillStyle = gp; ctx.translate(-((camX % gp.size) + gp.size) % gp.size, -((camY % gp.size) + gp.size) % gp.size);
   ctx.fillRect(0, 0, W + gp.size, H + gp.size);
   ctx.restore();
+  drawDecals(ctx, camX, camY, W, H, d?.deco);
   const sx = (x) => Math.round(x - camX), sy = (y) => Math.round(y - camY);
   const vis = (x, y, m = 20) => x > camX - m && x < camX + W + m && y > camY - m && y < camY + H + m;
 

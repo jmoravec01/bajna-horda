@@ -8,6 +8,7 @@ import { bossSprite } from './bosses.js';
 import { setTempo, sfx, music, roar } from './audio.js';
 import { introFx, killFx, bossDeathFx, banner, shake, flash, prefs } from './fx.js';
 import { fxPool, fxEvents, fxSnapshot, loadPixelFx } from './pixelfx.js';
+import { addKillDecal, addBossDecal } from './juice.js';
 import { t, nm, dd } from './i18n.js';
 
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -220,8 +221,9 @@ export class Run {
             sfx('boom'); sfx('bossdie');
             this.bossKills++;
             bossDeathFx(this.scene.fx, v[1], v[2], this.bossKills === this.dunData.stages.length);
+            addBossDecal(v[1], v[2], this.dunData.deco);
             banner([[(this.bossName || t('boss')) + ' · ' + t('boss_down'), 1]], 1600, 'dead');
-          } else { sfx(v[3] ? 'boom' : 'kill'); killFx(this.scene.fx, v[1], v[2], v[3] === 1); }
+          } else { sfx(v[3] ? 'boom' : 'kill'); killFx(this.scene.fx, v[1], v[2], v[3] === 1); addKillDecal(v[1], v[2], this.dunData.deco); }
           break;
         }
         case 'B': { const n = this.dunData.stages.length, k = v[1] || n; sfx('boss'); sfx('quake'); this.callAt[k] = performance.now(); roar(this.dunData.boss.designs[k - 1], k < n); setTempo(1 + 0.33 * k); this.bossName = this.dunData.boss.names[k - 1]; this.toast(`${t('boss')} ${k}/${n} · ${this.bossName}`);

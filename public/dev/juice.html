@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Juice Dev: Ground Decals</title>
+  <style>
+    body { margin: 0; background: #111; display: flex; flex-direction: column; align-items: center; min-height: 100vh; font-family: system-ui, sans-serif; color: #ddd; }
+    h1 { margin: 20px 0 10px; font-size: 1.2rem; }
+    canvas { background: #0a0a0a; border: 1px solid #333; image-rendering: pixelated; }
+    .info { margin: 10px 0; font-size: 0.85rem; color: #888; }
+  </style>
+</head>
+<body>
+  <h1>Ground Decals (A1)</h1>
+  <canvas id="cv" width="640" height="360"></canvas>
+  <div class="info">30 fake decals on a dark canvas — camera pans slowly to test rebuild</div>
+  <script type="module">
+    import { addKillDecal, addBossDecal, drawDecals, clearDecals } from '../js/juice.js';
+    const cv = document.getElementById('cv');
+    const ctx = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    const W = cv.width, H = cv.height;
+    const decoList = ['grass', 'bones', 'lava', 'forest', 'ruins', 'wheat', 'storm', 'graves', 'peaks', 'peat', 'skulls', 'snow', 'castle', 'rocks', 'reeds', 'ice', 'crystals', 'lake', 'hunt'];
+    clearDecals();
+    for (let i = 0; i < 30; i++) {
+      const x = Math.random() * 800 - 400;
+      const y = Math.random() * 600 - 300;
+      const deco = decoList[Math.floor(Math.random() * decoList.length)];
+      if (i < 3) addBossDecal(x, y, deco);
+      else addKillDecal(x, y, deco);
+    }
+    let camX = 0, camY = 0;
+    function frame(now) {
+      camX = Math.sin(now / 3000) * 200;
+      camY = Math.cos(now / 4000) * 150;
+      ctx.fillStyle = '#0a0a0a';
+      ctx.fillRect(0, 0, W, H);
+      drawDecals(ctx, camX, camY, W, H, 'grass');
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
