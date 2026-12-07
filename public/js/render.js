@@ -358,6 +358,18 @@ export function render(ctx, W, H, sc, now, lastDir) {
       case 'crack': drawCrack(ctx, f, now, sx, sy); break;
     }
   }
+  // off-screen enemies: an arrow at the screen edge for each boss (red) and elite (amber) out of view, the nearest four, with a short label
+  const offs = (c.e || []).filter((e) => (e[1] === 5 || (e[1] >= 6 && e[1] < 10)) && !vis(e[2], e[3], 30))
+    .sort((u, v) => ((u[2] - camX - W / 2) ** 2 + (u[3] - camY - H / 2) ** 2) - ((v[2] - camX - W / 2) ** 2 + (v[3] - camY - H / 2) ** 2)).slice(0, 4);
+  for (const e of offs) {
+    const boss = e[1] !== 5, col = boss ? '#ff4a3a' : '#ffb020', px = sx(e[2]), py = sy(e[3]);
+    const a0 = Math.atan2(py - H / 2, px - W / 2), k = Math.min((W / 2 - 12) / Math.max(1e-3, Math.abs(Math.cos(a0))), (H / 2 - 12) / Math.max(1e-3, Math.abs(Math.sin(a0))));
+    const ax = Math.round(W / 2 + Math.cos(a0) * k), ay = Math.round(H / 2 + Math.sin(a0) * k);
+    // a square marker on the edge, the same style as the shrine arrows (black frame, coloured core)
+    ctx.globalAlpha = 0.95; ctx.fillStyle = '#000'; ctx.fillRect(ax - 3, ay - 3, 7, 7); ctx.fillStyle = col; ctx.fillRect(ax - 2, ay - 2, 5, 5); ctx.globalAlpha = 1;
+    const lbl = t(boss ? 'ind_boss' : 'ind_elite'), lw = textWidth(lbl);
+    text(ctx, lbl, Math.min(W - lw - 2, Math.max(2, ax - (lw >> 1))), ay < H / 2 ? ay + 8 : ay - 14, col);
+  }
   const hx = sx(lerp(pme[1], me[1], a)), hy = sy(lerp(pme[2], me[2], a));
   // s10 peat: standing in a pool fogs the screen, clear within 120 px of the hero
   if ((c.hz || []).some((h) => h[5] === 2 && (me[1] - h[1]) ** 2 + (me[2] - h[2]) ** 2 < h[3] * h[3])) { const fg = fogLayer(W, H); ctx.drawImage(fg, Math.round(hx - fg.width / 2), Math.round(hy - fg.height / 2)); }

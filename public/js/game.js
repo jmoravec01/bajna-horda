@@ -11,6 +11,8 @@ import { t, nm, dd } from './i18n.js';
 
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// the build of a finished run (what the player held at the end): [[weapon index, lvl], ...] and [[passive id, lvl], ...]; from the last snapshot's `me`
+export const buildOf = (m) => (m ? { w: (m.w || []).map(([wix, lvl]) => [wix, lvl]), ps: Object.entries(m.ps || {}) } : null);
 
 function iconCanvas(kind, id) {
   const c = document.createElement('canvas'); c.width = 16; c.height = 16; c.className = 'icon';
@@ -307,7 +309,7 @@ export class Run {
     this.ended = true; cancelAnimationFrame(this.raf);
     for (const off of this.offs || []) off();
     const c = this.scene.cur, m = c?.me;
-    this.onEnd(over, { kills: m?.kills || 0, coinsPicked: Math.floor(m?.coins || 0), timeSec: Math.floor(over ? over.time : (c?.T || 0)), cleared: !!over?.cleared });
+    this.onEnd(over, { kills: m?.kills || 0, coinsPicked: Math.floor(m?.coins || 0), timeSec: Math.floor(over ? over.time : (c?.T || 0)), cleared: !!over?.cleared, build: buildOf(m) });
   }
   destroy() { this.ended = true; cancelAnimationFrame(this.raf); for (const off of this.offs || []) off(); this.offs = []; }
 }

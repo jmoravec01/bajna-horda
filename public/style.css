@@ -140,6 +140,9 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
 .shr { top: 62px; left: 136px; text-shadow: 2px 2px 0 #000; font-size: 20px; color: #ffd23f; }
 .bossbar.shield i { background: #3a8ac8; } .bossbar.shield b { color: #bfeaff; }
 .stats .loot { justify-content: center; gap: 22px; }
+.stats .build { flex-direction: column; gap: 6px; }
+.stats .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.stats .chips i { font-style: normal; font-size: 14px; padding: 2px 8px; border: 1px solid var(--dim); border-radius: 10px; }
 
 /* menu rework: play button, dungeon facts, help, desktop layout */
 .homegrid, .homecol { display: flex; flex-direction: column; gap: 10px; }

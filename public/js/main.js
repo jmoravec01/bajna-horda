@@ -1,9 +1,9 @@
 // Screens and navigation.
-import { CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf } from '../shared/data.js';
+import { CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf, WEAPONS, PASSIVE } from '../shared/data.js';
 import { curseBonus, charStats, power, xpNeed, upgradeCost, unlocked, classUnlocked, validName, armOf, armDmg, armUpCost, armSell } from '../shared/meta.js';
 import { t, nm, ds, setLang, getLang, detectLang, errText } from './i18n.js';
 import { store, profile, Net, OFFLINE } from './net.js';
-import { Run } from './game.js';
+import { Run, buildOf } from './game.js';
 import { heroSprite, armSprite, armGlow, ground } from './sprites.js';
 import { drawHeld, generateResultImage } from './render.js';
 import { prefs } from './fx.js';
@@ -330,8 +330,13 @@ const SCREENS = {
     S.args = [res];
     const rw = res.reward || {}, di = DUNGEONS.single.findIndex((d) => d.id === res.dun), nx = res.cleared && di >= 0 ? DUNGEONS.single[di + 1] : null, nxt = res.custom ? null : nx && unlocked(profile.p, nx) ? nx : null;   // 'next dungeon' only once it is open; a custom run has none
     const modList = res.custom ? MODS.map(([k, lab]) => `${t(lab)} ×${res.mods[k].toFixed(1)}`).join(' · ') : '';   // which modifiers the run used
+    // personal best on every result (win or lose): the fastest clear of this dungeon, or 'no record yet'; a custom run saves nothing, so it has none
+    const bestOf = profile.p.best?.[res.dun];
+    const bestRow = res.custom ? '' : `<div><span>${t('best')}</span><b>${bestOf == null ? t('best_none') : `${res.cleared && res.time <= bestOf ? '🏆 ' : ''}${mmss(bestOf)}`}</b></div>`;
+    // the build the run ended with: weapons and passives with their levels
+    const bd = res.build, buildBox = bd && (bd.w.length || bd.ps.length) ? `<div class="build"><span>${t('build')}</span><div class="chips">${bd.w.map(([wix, lvl]) => `<i>${esc(nm(WEAPONS[wix]))} ${lvl}</i>`).join('')}${bd.ps.map(([id, lvl]) => `<i>${esc(nm(PASSIVE[id]))} ${lvl}</i>`).join('')}</div></div>` : '';
     view(`<div class="screen result fit"><h1 class="${res.cleared ? 'win' : 'lose'}">${res.cleared ? t('win') : t('lose')}</h1>${res.custom ? `<h2 class="crun">${t('custom_run')}</h2>` : ''}
-      <div class="grow"><div class="card stats"><div><span>${t('time')}</span><b>${mmss(res.time)}</b></div>${!res.custom && res.cleared && profile.p.best?.[res.dun] ? `<div><span>${t('best')}</span><b>${res.time <= profile.p.best[res.dun] ? '🏆 ' : ''}${mmss(profile.p.best[res.dun])}</b></div>` : ''}<div><span>${t('kills')}</span><b>${res.kills ?? 0}</b></div>
+      <div class="grow"><div class="card stats"><div><span>${t('time')}</span><b>${mmss(res.time)}</b></div>${bestRow}<div><span>${t('kills')}</span><b>${res.kills ?? 0}</b></div>${buildBox}
       ${res.custom ? `<div><span>${t('mods')}</span><b>${esc(modList)}</b></div><p class="note">${t('custom_note')}</p>` : `<div><span>${t('coins')}</span><b>+${rw.coins ?? 0} ◆</b></div><div><span>${t('xp')}</span><b>+${rw.xp ?? 0}</b></div>`}
       ${res.drops?.length ? `<div class="loot"><span>${t('boss_drops')}</span>${res.drops.map((id) => wTile(id)).join('')}</div>` : ''}${res.carry > 1.05 ? `<div><span>${t('carry')}</span><b>×${res.carry.toFixed(1)}</b></div>` : ''}${res.levelUp > 0 ? `<div class="up"><span>${t('lvlup')}</span><b>${res.level}</b></div>` : ''}</div>
       ${res.chest ? chestBox() : ''}</div><div class="acts">${res.multi ? `<button class="btn big" data-act="back">${t('back')}</button>` : `<button class="btn big" data-act="again">${t('again')}</button>${nxt ? `<button class="btn alt" data-act="next">${t('next_dun')}: ${esc(nm(nxt))}</button>` : ''}<button class="btn ghost" data-act="back">${t('menu')}</button>`}
