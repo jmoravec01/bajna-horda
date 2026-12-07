@@ -11,6 +11,7 @@ const FADE = 0.25;                                   // seconds a timed effect f
 export const RATE = {
   hit: 90, poof: 90, chain: 120, gem: 60, coin: 120, club: 150, dodge: 200, 'noon-ring': 300, 'frost-ring': 300, bomb: 120,
   'cast-proj': 100, 'cast-orbit': 100, 'cast-homing': 100, 'cast-turret': 100, 'cast-boomerang': 100, 'cast-melee': 100, 'cast-sweep': 100, legend: 300,
+  'boss-out': 400, 'boss-blast': 1000, 'boss-shatter': 1000,
 };
 const LOOP_LIFE = 2;                                 // seconds a looping effect runs when the event gives no life
 // a cast flash is cut short: the first frames show the shot leaving the weapon
@@ -146,7 +147,8 @@ export function fxEvents(pool, snap, meId, now) {
     switch (v[0]) {
       case 'h': pool.spawn('hit', v[1], v[2], now); break;
       case 'k': pool.spawn('crit', v[1], v[2], now); break;
-      case 'd': if (v[3] === 2) pool.spawn('boss-out', v[1], v[2], now); else pool.spawn('poof', v[1], v[2], now); break;
+      // a boss dies: the blast at once, the shards a beat later (a future start: the pool draws nothing before it), the gold burst on top
+      case 'd': if (v[3] === 2) { pool.spawn('boss-blast', v[1], v[2], now); pool.spawn('boss-shatter', v[1], v[2], now + 250); pool.spawn('boss-out', v[1], v[2], now); } else pool.spawn('poof', v[1], v[2], now); break;
       case 'b': pool.spawn('bomb', v[1], v[2], now); break;
       case 'c': for (let i = 0; i < Math.min(3, v[1].length >> 1); i++) pool.burst('chain', v[1][i * 2], v[1][i * 2 + 1], now); break;
       case 'r': {

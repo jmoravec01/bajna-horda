@@ -64,6 +64,9 @@ const SPEC = [
   { key: "aura-frost", src: "status/frozen", loop: true },
   { key: "aura-neutral", src: "holy/blessing", loop: true },
   { key: "aura-elite", src: "holy/halo", loop: true },               // a thin ring, the cheap one for elites
+  // the boss's death: a big blast and shards, one-shot (the gold burst stays: boss-out)
+  { key: "boss-blast", src: "explosions/big-explosion" },
+  { key: "boss-shatter", src: "spawn/shatter-death" },
 ];
 
 const FPS = 15;

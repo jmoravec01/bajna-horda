@@ -782,6 +782,44 @@
    "duration": 2,
    "colors": 256,
    "bytes": 4129
+  },
+  "boss-blast": {
+   "src": "explosions/big-explosion",
+   "file": "boss-blast.png",
+   "frame": [
+    180,
+    150
+   ],
+   "frames": 109,
+   "cols": 10,
+   "fps": 15,
+   "anchor": [
+    90,
+    131
+   ],
+   "loop": false,
+   "duration": 7.2,
+   "colors": 256,
+   "bytes": 205524
+  },
+  "boss-shatter": {
+   "src": "spawn/shatter-death",
+   "file": "boss-shatter.png",
+   "frame": [
+    86,
+    48
+   ],
+   "frames": 51,
+   "cols": 6,
+   "fps": 15,
+   "anchor": [
+    42,
+    42
+   ],
+   "loop": false,
+   "duration": 3.3,
+   "colors": 256,
+   "bytes": 14146
   }
  }
 }
