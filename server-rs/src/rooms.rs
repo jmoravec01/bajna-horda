@@ -5,7 +5,7 @@ use crate::meta::{add_to_bag, apply_run, auto_sell_drop, boss_drops, chest_items
 use crate::sim::{Ev, Sim, SimPlayerIn};
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use rand::RngCore;
+use rand::Rng;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use tokio::sync::mpsc::Sender;

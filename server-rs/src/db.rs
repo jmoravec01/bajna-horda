@@ -3,7 +3,7 @@ use crate::meta::{fix_arms, new_profile, Char, Equip, Profile};
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use base64::Engine;
 
-use rand::RngCore;
+use rand::Rng;
 use regex::Regex;
 use rusqlite::{params, Connection, OptionalExtension};
 use sha2::{Digest, Sha256};
