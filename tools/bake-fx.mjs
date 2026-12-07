@@ -57,6 +57,13 @@ const SPEC = [
   { key: "surge", src: "water/whirlpool", loop: true },           // m5 tide edge (tr)
   { key: "mark", src: "holy/halo", loop: true },                  // hunt mark (mk) on the marked player
   { key: "bog", src: "water/bubbles", loop: true },               // s10 peat pools (hz kind 2)
+  // boss and elite auras: a looping glow under the enemy, one per boss theme (shared/data.js deco), a plain one for the rest
+  { key: "aura-shadow", src: "shadow/shadow-flames", loop: true },
+  { key: "aura-fire", src: "status/burning", loop: true },
+  { key: "aura-rage", src: "status/rage", loop: true },
+  { key: "aura-frost", src: "status/frozen", loop: true },
+  { key: "aura-neutral", src: "holy/blessing", loop: true },
+  { key: "aura-elite", src: "holy/halo", loop: true },               // a thin ring, the cheap one for elites
 ];
 
 const FPS = 15;

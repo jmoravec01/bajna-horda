@@ -45,15 +45,23 @@ export function finished(d, age, life) {
   return !d.loop && Math.floor(age * d.fps) >= d.frames;
 }
 
+// the auras under bosses and elites (keys 'aura-*') are the last to go when the pool is full
+export const isAura = (key) => key.startsWith('aura-');
+
 export class Pool {
   constructor({ cap = CAP, defs = {}, sheets = {}, gate = fxAllowed } = {}) {
     Object.assign(this, { cap, defs, sheets, gate, list: [], last: new Map(), byKey: new Map(), haz: new Map() });
   }
-  // one new instance; at the cap the oldest goes
+  // one new instance; at the cap the oldest non-aura goes (an aura only when nothing else is left)
   add(key, x, y, now, life, follow = null) {
     const d = this.defs[key];
     if (!d) return null;
-    if (this.list.length >= this.cap) { const old = this.list.shift(); if (old.follow != null) this.byKey.delete(old.follow); }
+    if (this.list.length >= this.cap) {
+      let i = this.list.findIndex((x) => !isAura(x.key));
+      if (i < 0) i = 0;
+      const [old] = this.list.splice(i, 1);
+      if (old.follow != null) this.byKey.delete(old.follow);
+    }
     const inst = { key, x, y, t: now, life: life ?? (d.loop ? LOOP_LIFE : null), follow, seen: now };
     this.list.push(inst);
     if (follow != null) this.byKey.set(follow, inst);
@@ -86,17 +94,19 @@ export class Pool {
       return false;
     });
   }
-  // draws every live instance on the play field's pixel canvas; sx/sy map world to canvas, vis (optional) culls
-  draw(ctx, now, sx, sy, vis) {
+  // draws every live instance on the play field's pixel canvas; sx/sy map world to canvas, vis (optional) culls.
+  // under: true draws only the auras (before the enemies), false everything else (after), undefined all of it
+  draw(ctx, now, sx, sy, vis, under) {
     if (!this.list.length) return;
     this.list = this.list.filter((inst) => {
       const d = this.defs[inst.key], age = (now - inst.t) / 1000;
       if (age < 0) return true;
       if (finished(d, age, inst.life)) { if (inst.follow != null) this.byKey.delete(inst.follow); return false; }
+      if (under !== undefined && isAura(inst.key) !== under) return true;
       const img = this.sheets[inst.key];
       if (!img || (vis && !vis(inst.x, inst.y, 60))) return true;
       const f = frameAt(d, age), left = inst.life == null ? 1 : inst.life - age;
-      ctx.globalAlpha = left < FADE ? Math.max(0, left / FADE) : 1;
+      ctx.globalAlpha = (left < FADE ? Math.max(0, left / FADE) : 1) * (inst.alpha ?? 1);
       const X = Math.round(sx(inst.x)), Y = Math.round(sy(inst.y)), sxy = [img, (f % d.cols) * d.w, Math.floor(f / d.cols) * d.h, d.w, d.h];
       if (inst.ang == null) ctx.drawImage(...sxy, X - d.ax, Y - d.ay, d.w, d.h);
       else { ctx.save(); ctx.translate(X, Y); ctx.rotate(inst.ang); ctx.drawImage(...sxy, -d.ax, -d.ay, d.w, d.h); ctx.restore(); }   // a cast flash turns to the shot's direction
@@ -168,9 +178,26 @@ export function fxEvents(pool, snap, meId, now) {
 
 // ---------- per snapshot: zones and frozen bosses follow their objects; a telegraphed blast that vanishes goes off ----------
 const ZONE = { 5: 'poison', 6: 'puddle' };        // jed (poison cloud), louze (puddle)
-export function fxSnapshot(pool, snap, meId, now) {
+// a boss's aura follows its dungeon's theme (deco in shared/data.js: the dungeon has no element field); a theme with no
+// glow of its own gets the neutral one
+const THEME_AURA = {
+  graves: 'aura-shadow', bones: 'aura-shadow', skulls: 'aura-shadow', hunt: 'aura-shadow',
+  lava: 'aura-fire', castle: 'aura-fire',
+  storm: 'aura-rage', ruins: 'aura-rage',
+  ice: 'aura-frost', snow: 'aura-frost', peaks: 'aura-frost',
+};
+export const auraFor = (dun) => THEME_AURA[dun?.deco] || 'aura-neutral';
+export function fxSnapshot(pool, snap, meId, now, dun = null) {
   for (const o of snap.o || []) if (o[6] > 0 && ZONE[o[1]]) pool.follow('z' + o[0], ZONE[o[1]], o[2], o[3], now);
   for (const e of snap.e || []) if (e[1] >= 6 && e[1] < 10 && (e[5] & 2)) pool.follow('f' + e[0], 'frost-boss', e[2], e[3], now);
+  // auras: every boss gets one (they go first); an elite gets one only while the pool has room under the cap
+  for (const e of snap.e || []) if (e[1] >= 6 && e[1] < 10) { const a = pool.follow('a' + e[0], auraFor(dun), e[2], e[3], now); if (a) a.alpha = 0.5; }
+  for (const e of snap.e || []) {
+    if (e[1] !== 5) continue;
+    const k = 'a' + e[0];
+    if (!pool.byKey.has(k) && pool.list.length >= pool.cap) continue;
+    const a = pool.follow(k, 'aura-elite', e[2], e[3], now); if (a) a.alpha = 0.35;
+  }
   const me = snap.p?.find((p) => p[0] === meId);
   // the new dungeons' hazards, each on the object the snapshot carries: the gust swirls round me while it blows (wd), the
   // two gates glow (gt), the marked player wears the glyph (mk), the tide's edge near me surges (tr, the arena is a disc at 0,0),

@@ -668,6 +668,120 @@
    "duration": 4,
    "colors": 256,
    "bytes": 36959
+  },
+  "aura-shadow": {
+   "src": "shadow/shadow-flames",
+   "file": "aura-shadow.png",
+   "frame": [
+    52,
+    56
+   ],
+   "frames": 36,
+   "cols": 7,
+   "fps": 15,
+   "anchor": [
+    26,
+    51
+   ],
+   "loop": true,
+   "duration": 2.4,
+   "colors": 256,
+   "bytes": 20078
+  },
+  "aura-fire": {
+   "src": "status/burning",
+   "file": "aura-fire.png",
+   "frame": [
+    36,
+    40
+   ],
+   "frames": 18,
+   "cols": 5,
+   "fps": 15,
+   "anchor": [
+    18,
+    35
+   ],
+   "loop": true,
+   "duration": 1.2,
+   "colors": 256,
+   "bytes": 4291
+  },
+  "aura-rage": {
+   "src": "status/rage",
+   "file": "aura-rage.png",
+   "frame": [
+    40,
+    40
+   ],
+   "frames": 18,
+   "cols": 5,
+   "fps": 15,
+   "anchor": [
+    20,
+    35
+   ],
+   "loop": true,
+   "duration": 1.2,
+   "colors": 256,
+   "bytes": 4305
+  },
+  "aura-frost": {
+   "src": "status/frozen",
+   "file": "aura-frost.png",
+   "frame": [
+    36,
+    32
+   ],
+   "frames": 30,
+   "cols": 6,
+   "fps": 15,
+   "anchor": [
+    18,
+    27
+   ],
+   "loop": true,
+   "duration": 2,
+   "colors": 256,
+   "bytes": 4480
+  },
+  "aura-neutral": {
+   "src": "holy/blessing",
+   "file": "aura-neutral.png",
+   "frame": [
+    40,
+    64
+   ],
+   "frames": 45,
+   "cols": 9,
+   "fps": 15,
+   "anchor": [
+    20,
+    54
+   ],
+   "loop": true,
+   "duration": 3,
+   "colors": 256,
+   "bytes": 20096
+  },
+  "aura-elite": {
+   "src": "holy/halo",
+   "file": "aura-elite.png",
+   "frame": [
+    28,
+    40
+   ],
+   "frames": 30,
+   "cols": 7,
+   "fps": 15,
+   "anchor": [
+    14,
+    35
+   ],
+   "loop": true,
+   "duration": 2,
+   "colors": 256,
+   "bytes": 4129
   }
  }
 }

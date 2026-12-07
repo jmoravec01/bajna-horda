@@ -18,7 +18,7 @@ const ident = { sx: (x) => x, sy: (y) => y };
 test('the baked manifest matches the sheets on disk and stays under the size budget', () => {
   assert.equal(raw.fps, 15);
   const names = Object.keys(raw.effects);
-  assert.ok(names.length >= 20 && names.length <= 40, `20 to 40 effects, got ${names.length}`);
+  assert.ok(names.length >= 20 && names.length <= 60, `20 to 60 effects, got ${names.length}`);
   let bytes = 0;
   for (const [k, e] of Object.entries(raw.effects)) {
     const f = new URL(e.file, FX);
@@ -164,7 +164,7 @@ test('fxSnapshot: zones and frozen bosses follow their objects, a telegraphed bl
   const me = [1, 50, 60, 10, 10, 0, 1, 0, 0];
   const s1 = { p: [me], o: [[7, 5, 30, 30, 0, 22, 3.2], [8, 3, 31, 31, 0, 0, 0]], e: [[9, 7, 40, 40, 100, 2], [10, 2, 41, 41, 100, 2]], hz: [[4, 100, 100, 24, 0.1, 0]] };
   fxSnapshot(p, s1, 1, 1000);
-  assert.deepEqual(p.list.map((i) => i.key).sort(), ['frost-boss', 'poison'], 'the poison cloud and the boss; a plain weapon object and a non-boss freeze are ignored');
+  assert.deepEqual(p.list.map((i) => i.key).sort(), ['aura-neutral', 'frost-boss', 'poison'], 'the poison cloud and the boss (with its aura, no dungeon given: neutral); a plain weapon object and a non-boss freeze are ignored');
   const s2 = { p: [me], o: [[7, 5, 31, 31, 0, 22, 3.1]], e: [], hz: [] };
   fxSnapshot(p, s2, 1, 1500);
   assert.equal(p.list.find((i) => i.key === 'poison').x, 31, 'the zone moved with its object');

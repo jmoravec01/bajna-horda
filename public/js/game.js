@@ -206,7 +206,7 @@ export class Run {
 
   push(snap, now = performance.now()) {            // from the sim (single) or the server (co-op)
     this.scene.push(snap, now);
-    this.events(snap); fxEvents(fxPool, snap, this.meId, now); fxSnapshot(fxPool, snap, this.meId, now); this.updateHud(snap); this.bossCalls(snap, now);
+    this.events(snap); fxEvents(fxPool, snap, this.meId, now); fxSnapshot(fxPool, snap, this.meId, now, this.dunData); this.updateHud(snap); this.bossCalls(snap, now);
   }
 
   events(snap) {

@@ -232,6 +232,8 @@ export function render(ctx, W, H, sc, now, lastDir) {
     }
     ctx.globalAlpha = 1;
   }
+  // boss and elite auras (pixelfx) lie under the enemies they belong to
+  fxPool.draw(ctx, now, sx, sy, vis, true);
   // sortable things: enemies + players
   const list = [];
   for (const e of c.e) {
@@ -360,7 +362,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
     }
   }
   // pixel effects (pixelfx sheets, public/js/pixelfx.js): over the enemies and the hazards, under the arrows and the HUD
-  fxPool.draw(ctx, now, sx, sy, vis);
+  fxPool.draw(ctx, now, sx, sy, vis, false);
   // off-screen enemies: an arrow at the screen edge for each boss (red) and elite (amber) out of view, the nearest four, with a short label
   const offs = (c.e || []).filter((e) => (e[1] === 5 || (e[1] >= 6 && e[1] < 10)) && !vis(e[2], e[3], 30))
     .sort((u, v) => ((u[2] - camX - W / 2) ** 2 + (u[3] - camY - H / 2) ** 2) - ((v[2] - camX - W / 2) ** 2 + (v[3] - camY - H / 2) ** 2)).slice(0, 4);
