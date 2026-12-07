@@ -54,7 +54,7 @@ pub fn hash_password(pw: &str) -> String {
     format!("s1${}${}", STANDARD.encode(salt), STANDARD.encode(key))
 }
 fn scrypt_key(pw: &str, salt: &[u8]) -> [u8; 32] {
-    let params = scrypt::Params::new(14, 8, 1, 32).expect("scrypt params");
+    let params = scrypt::Params::new(14, 8, 1).expect("scrypt params");
     let mut out = [0u8; 32];
     scrypt::scrypt(pw.as_bytes(), salt, &params, &mut out).expect("scrypt");
     out
