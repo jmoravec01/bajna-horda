@@ -108,9 +108,9 @@ export class Pool {
       if (!img || (vis && !vis(inst.x, inst.y, 60))) return true;
       const f = frameAt(d, age), left = inst.life == null ? 1 : inst.life - age;
       ctx.globalAlpha = (left < FADE ? Math.max(0, left / FADE) : 1) * (inst.alpha ?? 1);
-      const X = Math.round(sx(inst.x)), Y = Math.round(sy(inst.y)), sxy = [img, (f % d.cols) * d.w, Math.floor(f / d.cols) * d.h, d.w, d.h];
-      if (inst.ang == null) ctx.drawImage(...sxy, X - d.ax, Y - d.ay, d.w, d.h);
-      else { ctx.save(); ctx.translate(X, Y); ctx.rotate(inst.ang); ctx.drawImage(...sxy, -d.ax, -d.ay, d.w, d.h); ctx.restore(); }   // a cast flash turns to the shot's direction
+      const X = Math.round(sx(inst.x)), Y = Math.round(sy(inst.y)), S = inst.sc ?? 1, sxy = [img, (f % d.cols) * d.w, Math.floor(f / d.cols) * d.h, d.w, d.h];
+      if (inst.ang == null) ctx.drawImage(...sxy, X - d.ax * S, Y - d.ay * S, d.w * S, d.h * S);
+      else { ctx.save(); ctx.translate(X, Y); ctx.rotate(inst.ang); ctx.drawImage(...sxy, -d.ax * S, -d.ay * S, d.w * S, d.h * S); ctx.restore(); }   // a cast flash turns to the shot's direction
       return true;
     });
     ctx.globalAlpha = 1;
@@ -197,12 +197,12 @@ export function fxSnapshot(pool, snap, meId, now, dun = null) {
   for (const o of snap.o || []) if (o[6] > 0 && ZONE[o[1]]) pool.follow('z' + o[0], ZONE[o[1]], o[2], o[3], now);
   for (const e of snap.e || []) if (e[1] >= 6 && e[1] < 10 && (e[5] & 2)) pool.follow('f' + e[0], 'frost-boss', e[2], e[3], now);
   // auras: every boss gets one (they go first); an elite gets one only while the pool has room under the cap
-  for (const e of snap.e || []) if (e[1] >= 6 && e[1] < 10) { const a = pool.follow('a' + e[0], auraFor(dun), e[2], e[3], now); if (a) a.alpha = 0.5; }
+  for (const e of snap.e || []) if (e[1] >= 6 && e[1] < 10) { const a = pool.follow('a' + e[0], auraFor(dun), e[2], e[3], now); if (a) Object.assign(a, { alpha: 0.6, sc: 2 }); }   // twice the sheet: it shows round the boss, not only under it
   for (const e of snap.e || []) {
     if (e[1] !== 5) continue;
     const k = 'a' + e[0];
     if (!pool.byKey.has(k) && pool.list.length >= pool.cap) continue;
-    const a = pool.follow(k, 'aura-elite', e[2], e[3], now); if (a) a.alpha = 0.35;
+    const a = pool.follow(k, 'aura-elite', e[2], e[3], now); if (a) Object.assign(a, { alpha: 0.6, sc: 1.5 });
   }
   const me = snap.p?.find((p) => p[0] === meId);
   // the new dungeons' hazards, each on the object the snapshot carries: the gust swirls round me while it blows (wd), the

@@ -686,7 +686,7 @@
    "loop": true,
    "duration": 2.4,
    "colors": 256,
-   "bytes": 20078
+   "bytes": 21666
   },
   "aura-fire": {
    "src": "status/burning",

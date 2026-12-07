@@ -311,8 +311,8 @@ test('a boss on the field gets its theme aura, an elite the thin one, both under
   fxSnapshot(p, snap, 1, 1000, DUNGEON.s12);
   const keys = p.list.map((i) => i.key).sort();
   assert.deepEqual(keys, ['aura-elite', 'aura-frost'], 'the boss (type 7) and the elite (type 5); a plain helper gets none');
-  assert.equal(p.list.find((i) => i.key === 'aura-frost').alpha, 0.5, 'boss aura at half strength');
-  assert.equal(p.list.find((i) => i.key === 'aura-elite').alpha, 0.35, 'elite aura thinner');
+  assert.equal(p.list.find((i) => i.key === 'aura-frost').alpha, 0.6, 'boss aura strong but under the boss sprite, twice its sheet');
+  assert.equal(p.list.find((i) => i.key === 'aura-elite').alpha, 0.6, 'elite aura thinner');
   assert.ok(isAura('aura-frost') && !isAura('poison'));
   const ctx = recorder();
   p.draw(ctx, 1100, ident.sx, ident.sy, undefined, true);

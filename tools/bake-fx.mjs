@@ -58,7 +58,8 @@ const SPEC = [
   { key: "mark", src: "holy/halo", loop: true },                  // hunt mark (mk) on the marked player
   { key: "bog", src: "water/bubbles", loop: true },               // s10 peat pools (hz kind 2)
   // boss and elite auras: a looping glow under the enemy, one per boss theme (shared/data.js deco), a plain one for the rest
-  { key: "aura-shadow", src: "shadow/shadow-flames", loop: true },
+  // violet flames: the default palette is nearly black and vanishes on the dark ground
+  { key: "aura-shadow", src: "shadow/shadow-flames", loop: true, options: { palette: ["#0c0414", "#2a0c44", "#4e1a7a", "#7a2ab4", "#a048e0", "#c884ff", "#e8d4ff", "#ffffff"] } },
   { key: "aura-fire", src: "status/burning", loop: true },
   { key: "aura-rage", src: "status/rage", loop: true },
   { key: "aura-frost", src: "status/frozen", loop: true },
