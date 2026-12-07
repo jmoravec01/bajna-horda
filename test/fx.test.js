@@ -190,7 +190,7 @@ test('render draws the particles and the cracks and shakes the world camera', ()
   shake(9, 700);
   const b = mk(W, H); render(b.getContext('2d'), W, H, sc, now + 100, 1);
   assert.notDeepEqual([...b.ctx.buf], [...a.ctx.buf], 'the shake moves the world');
-  shakeOffset(now + 800);                    // the shake is over again
+  shakeOffset(performance.now() + 800);      // the shake is over again (timed from the shake, not from the start of the test: a slow run must not cut it short)
   const c = mk(W, H); render(c.getContext('2d'), W, H, sc, now + 100, 1);
   assert.deepEqual([...c.ctx.buf], [...a.ctx.buf], 'without a shake the frames match');
 });

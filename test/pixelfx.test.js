@@ -197,3 +197,82 @@ test('loadPixelFx reads the manifest and loads the sheets it can', async () => {
     assert.equal(asked.length, 1 + Object.keys(defs).length, 'one manifest, one request per sheet');
   } finally { globalThis.fetch = f; globalThis.Image = I; }
 });
+
+// ---------- combat visuals: cast flashes, the legendary chest, the new dungeons' hazards ----------
+const { WEAPONS } = await import('../shared/data.js');
+const CAST_KINDS = ['proj', 'orbit', 'homing', 'turret', 'boomerang', 'sweep'];
+const LOOPING = ['cast-orbit', 'cast-homing', 'wind', 'gate', 'surge', 'mark', 'bog'];
+
+test('the new sheets are in the manifest: one cast flash per weapon family, the legend burst and the four hazards', () => {
+  for (const kind of CAST_KINDS) assert.ok(defs[`cast-${kind}`], `cast flash for ${kind}`);
+  for (const k of ['cast-melee', 'legend', 'wind', 'gate', 'surge', 'mark', 'bog']) assert.ok(defs[k], `${k} is baked`);
+  for (const k of LOOPING) assert.equal(defs[k].loop, true, `${k} loops`);
+  for (const k of ['cast-proj', 'cast-turret', 'cast-boomerang', 'cast-sweep', 'cast-melee', 'legend']) assert.equal(defs[k].loop, false, `${k} is a one-shot`);
+  for (const k of Object.keys(RATE).filter((x) => x.startsWith('cast-') || x === 'legend')) assert.ok(defs[k], `${k} has a sheet`);
+  const life = { 'cast-proj': 0.35, 'cast-sweep': 0.5 };
+  for (const [k, l] of Object.entries(life)) assert.ok(l < defs[k].frames / defs[k].fps, `${k}: its life cuts the flash before its frames run out`);
+});
+
+test('fxEvents: a shot gets its family flash turned to the direction, a club swings, an evolution chest gets the golden burst', () => {
+  const p = new Pool({ defs, gate: () => true });
+  const snap = {
+    p: [[1, 50, 60, 10, 10, 0, 1, 0, 0]],
+    v: [
+      ['f', 50, 60, WEAPON_IDX.valaska, 0.5], ['f', 50, 60, WEAPON_IDX.hul], ['f', 50, 60, WEAPON_IDX.kyj], ['f', 50, 60, WEAPON_IDX.kosa, 1.2],
+      ['r', 10, 10, 20, WEAPON_IDX.kyj],
+      ['C', 1, 1], ['C', 1],
+    ],
+  };
+  fxEvents(p, snap, 1, 5000);
+  const at = (k) => p.list.filter((i) => i.key === k);
+  assert.equal(at('cast-proj').length, 1, 'the valaska throws: its flash');
+  assert.equal(at('cast-proj')[0].ang, 0.5, 'turned to the shot');
+  assert.equal(at('cast-orbit').length, 1, 'the staff revolution');
+  assert.equal(at('cast-orbit')[0].ang, undefined, 'no direction, no turn');
+  assert.equal(at('cast-sweep').length, 1, 'the kosa sweep');
+  assert.equal(at('cast-sweep')[0].ang, 1.2);
+  assert.equal(at('cast-melee').length, 1, 'the club swings with its ring, the pulse of the kyj has no cast flash of its own');
+  assert.equal(at('club').length, 1);
+  assert.equal(at('legend').length, 1, 'the evolution chest: the golden burst');
+  assert.equal(at('chest').length, 1, 'the same pickup also keeps the ordinary chest effect');
+  assert.equal(at('legend')[0].life != null, true, 'the burst is timed');
+});
+
+test('a cast flash is rate-gapped per family and a flash that is still running does not stack', () => {
+  const p = new Pool({ defs, gate: () => true });
+  fxEvents(p, { p: [[1, 0, 0, 1, 1, 0, 1, 0, 0]], v: [['f', 0, 0, WEAPON_IDX.valaska, 0], ['f', 0, 0, WEAPON_IDX.prak, 0]] }, 1, 1000);
+  assert.equal(p.list.filter((i) => i.key === 'cast-proj').length, 1, 'two projectile shots in one tick show as one flash');
+  fxEvents(p, { p: [[1, 0, 0, 1, 1, 0, 1, 0, 0]], v: [['f', 0, 0, WEAPON_IDX.valaska, 0]] }, 1, 1000 + RATE['cast-proj'] + 1);
+  assert.equal(p.list.filter((i) => i.key === 'cast-proj').length, 2, 'after the gap, the next one');
+});
+
+test('a cast flash turns with the context transform; without a direction it draws straight', () => {
+  const p = new Pool({ defs, sheets: sheetsOf(), gate: () => true });
+  const log = [];
+  const ctx = { globalAlpha: 1, save() { log.push('save'); }, restore() { log.push('restore'); }, translate(x, y) { log.push(['translate', x, y]); }, rotate(a) { log.push(['rotate', a]); }, drawImage(...a) { log.push(['draw', a.length]); } };
+  p.add('cast-proj', 100, 100, 0, 0.35).ang = 0.7;
+  p.add('cast-turret', 100, 100, 0, 0.3);
+  p.draw(ctx, 10, (x) => x, (y) => y);
+  assert.ok(log.includes('save') && log.some((l) => Array.isArray(l) && l[0] === 'rotate' && l[1] === 0.7), 'the rotated flash is drawn in a saved transform');
+  assert.equal(log.filter((l) => l === 'save').length, 1, 'only the turned flash saves the transform');
+});
+
+test('fxSnapshot: the hazards follow their objects: gust swirl on me, gates, the hunt glyph, the tide edge, peat bubbles', () => {
+  const p = new Pool({ defs, gate: () => true });
+  const me = [1, 50, 60, 10, 10, 0, 1, 0, 0], other = [2, 300, 0, 10, 10, 0, 1, 0, 0];
+  const s1 = { p: [me, other], wd: [1, 0, 2], gt: [[-180, 0], [180, 0]], mk: 2, hz: [[5, 100, 100, 24, 0, 2], [6, 0, 0, 20, 0, 0]] };
+  fxSnapshot(p, s1, 1, 1000);
+  const at = (k) => p.list.filter((i) => i.key === k).map((i) => [i.x, i.y]);
+  assert.deepEqual(at('wind'), [[50, 60]], 'the gust swirls round me');
+  assert.deepEqual(at('gate'), [[-180, 0], [180, 0]], 'both gates glow');
+  assert.deepEqual(at('mark'), [[300, 0]], 'the glyph is on the marked player');
+  assert.deepEqual(at('bog'), [[100, 100]], 'only the peat pool (kind 2) bubbles, not the area hazard');
+  assert.equal(p.list.some((i) => i.key === 'surge'), false, 'the tide is not on');
+  fxSnapshot(p, { p: [me, other], hz: [] }, 1, 1500);
+  assert.equal(p.list.some((i) => ['wind', 'gate', 'mark', 'bog'].includes(i.key)), false, 'gone from the snapshot: pruned');
+  const tide = { p: [[1, 290, 0, 10, 10, 0, 1, 0, 0]], tr: 300 };
+  fxSnapshot(p, tide, 1, 2000);
+  assert.deepEqual(p.list.filter((i) => i.key === 'surge').map((i) => [Math.round(i.x), Math.round(i.y)]), [[300, 0]], 'the tide edge next to me surges');
+  fxSnapshot(p, { p: [[1, 0, 0, 10, 10, 0, 1, 0, 0]], tr: 300 }, 1, 2500);   // unseen for over 400 ms: pruned
+  assert.equal(p.list.some((i) => i.key === 'surge'), false, 'the middle of the arena: no surge');
+});
