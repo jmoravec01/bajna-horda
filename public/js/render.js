@@ -4,6 +4,7 @@ import { SWEEP_ARC } from '../shared/sim.js';
 import { bossSprite } from './bosses.js';
 import { armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth, outlined } from './sprites.js';
 import { shakeOffset, drawParticle, drawCrack, prefs } from './fx.js';
+import { fxPool } from './pixelfx.js';
 import { t, nm } from './i18n.js';
 
 export class Scene {
@@ -358,6 +359,8 @@ export function render(ctx, W, H, sc, now, lastDir) {
       case 'crack': drawCrack(ctx, f, now, sx, sy); break;
     }
   }
+  // pixel effects (pixelfx sheets, public/js/pixelfx.js): over the enemies and the hazards, under the arrows and the HUD
+  fxPool.draw(ctx, now, sx, sy, vis);
   // off-screen enemies: an arrow at the screen edge for each boss (red) and elite (amber) out of view, the nearest four, with a short label
   const offs = (c.e || []).filter((e) => (e[1] === 5 || (e[1] >= 6 && e[1] < 10)) && !vis(e[2], e[3], 30))
     .sort((u, v) => ((u[2] - camX - W / 2) ** 2 + (u[3] - camY - H / 2) ** 2) - ((v[2] - camX - W / 2) ** 2 + (v[3] - camY - H / 2) ** 2)).slice(0, 4);

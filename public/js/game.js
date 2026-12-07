@@ -7,6 +7,7 @@ import { objSprite, passiveSprite, text } from './sprites.js';
 import { bossSprite } from './bosses.js';
 import { setTempo, sfx, music, roar } from './audio.js';
 import { introFx, killFx, bossDeathFx, banner, shake, flash, prefs } from './fx.js';
+import { fxPool, fxEvents, fxSnapshot, loadPixelFx } from './pixelfx.js';
 import { t, nm, dd } from './i18n.js';
 
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -87,6 +88,7 @@ export class Run {
       this.push(this.sim.snapshot(1));
     }
     this.raf = requestAnimationFrame((n) => this.frame(n));
+    loadPixelFx().catch(() => {});                 // pixel effects: without them the run is the same, just plainer
     setTimeout(() => this.q('.hint')?.classList.add('gone'), this.dunData.shrines ? 10000 : 6000);
     const h = this.q('.hint');
     if (this.tips && h) {      // first run: a short tip sequence, a tap on the hint skips it
@@ -204,7 +206,7 @@ export class Run {
 
   push(snap, now = performance.now()) {            // from the sim (single) or the server (co-op)
     this.scene.push(snap, now);
-    this.events(snap); this.updateHud(snap); this.bossCalls(snap, now);
+    this.events(snap); fxEvents(fxPool, snap, this.meId, now); fxSnapshot(fxPool, snap, this.meId, now); this.updateHud(snap); this.bossCalls(snap, now);
   }
 
   events(snap) {

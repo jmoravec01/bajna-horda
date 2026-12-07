@@ -132,10 +132,15 @@ struct Pile { x: f64, y: f64, t: f64 }
 #[derive(Clone, Copy)]
 struct Gust { dx: f64, dy: f64, left: f64 }
 
+/// Weapon kinds that send an 'f' cast event (JS: FX_FIRE); at most one 'f' per weapon slot per FX_GAP ticks (JS: FX_GAP).
+const FX_FIRE: [&str; 5] = ["proj", "boomerang", "homing", "turret", "sweep"];
+const FX_GAP: u64 = 3;
 #[derive(Clone)]
 pub enum Ev {
     Hit(f64, f64), Crit(f64, f64), Die(f64, f64, u8), Ring(f64, f64, f64, usize), Sweep(f64, f64, f64, usize, f64), Boom(f64, f64, f64), Chain(Vec<f64>), BossWarn(usize), Atk(f64, f64, u32, usize), Shrine(usize, bool),
-    Personal(char, u32),   // L u x g $ + M C m v: only the owner needs these
+    Fire(f64, f64, usize, Option<f64>),   // the cast: x, y, weapon index, direction when the weapon has one
+    Personal(char, u32),   // L u x g $ + M m v: only the owner needs these
+    Chest(u32, bool),      // C: the owner's chest pickup; true when the chest holds an evolution
 }
 
 pub struct OverPlayer { pub kills: u32, pub coins: f64, pub reward: f64 }
@@ -168,6 +173,7 @@ pub struct Sim {
     louze: usize,
     shrines: Vec<Shrine>,
     siege_t: f64,
+    fx_at: HashMap<(u32, usize), u64>,   // weapon slot -> tick of its last 'f' event (output only)
     mods: Mods,
     piles: Vec<Pile>,
     gust: Option<Gust>,
@@ -191,7 +197,7 @@ impl Sim {
         let dun = dungeon(dungeon_id).expect("dungeon");
         let mut sim = Sim {
             rnd: Rng::new(seed), dun, tick: 0, nid: 1, players: vec![], enemies: vec![], objs: vec![], ebul: vec![], hazards: vec![], picks: vec![], ev: vec![], over: None,
-            spawn_acc: 0.0, elite_done: 0, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, mods: mods.fixed(), piles: vec![], gust: None, mark: None,
+            spawn_acc: 0.0, elite_done: 0, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, fx_at: HashMap::new(), mods: mods.fixed(), piles: vec![], gust: None, mark: None,
         };
         for (i, c) in players.into_iter().enumerate() { let p = sim.make_player(i as u32 + 1, c); sim.players.push(p); }
         let k = dun.shrines;                                   // team dungeons: shrines on a ring; no RNG is used when there are none
@@ -980,10 +986,12 @@ impl Sim {
             if self.players[pi].weapons[wi].cd > 0.0 { continue; }
             let cd = st.cd * cm;
             let (px, py) = (self.players[pi].x, self.players[pi].y);
+            let mut fa: Option<f64> = None;                    // the direction of the shot, when the weapon has one (the 'f' event)
             match d.kind.as_str() {
                 "proj" => {
                     let ts = self.nearest(px, py, 140.0, st.count, &[]);
                     if ts.is_empty() { self.players[pi].weapons[wi].cd = 0.0; continue; }
+                    fa = Some((self.enemies[ts[0]].y - py).atan2(self.enemies[ts[0]].x - px));
                     for k in 0..st.count {
                         let tg = ts[k % ts.len()];
                         let (tx, ty) = (self.enemies[tg].x, self.enemies[tg].y);
@@ -996,6 +1004,7 @@ impl Sim {
                 "boomerang" => {
                     let ts = self.nearest(px, py, 150.0, st.count, &[]);
                     if ts.is_empty() { self.players[pi].weapons[wi].cd = 0.0; continue; }
+                    fa = Some((self.enemies[ts[0]].y - py).atan2(self.enemies[ts[0]].x - px));
                     for k in 0..st.count {
                         let tg = ts[k % ts.len()];
                         let (tx, ty) = (self.enemies[tg].x, self.enemies[tg].y);
@@ -1008,6 +1017,7 @@ impl Sim {
                 "homing" => {                                   // duch: orbs that turn toward the nearest enemy
                     let ts = self.nearest(px, py, 140.0, st.count, &[]);
                     if ts.is_empty() { self.players[pi].weapons[wi].cd = 0.0; continue; }
+                    fa = Some((self.enemies[ts[0]].y - py).atan2(self.enemies[ts[0]].x - px));
                     for k in 0..st.count {
                         let tg = ts[k % ts.len()];
                         let (tx, ty) = (self.enemies[tg].x, self.enemies[tg].y);
@@ -1033,6 +1043,7 @@ impl Sim {
                     let tg = self.nearest(px, py, st.area + 6.0, 1, &[]).first().copied();
                     let Some(tg) = tg else { self.players[pi].weapons[wi].cd = 0.0; continue; };
                     let a = (self.enemies[tg].y - py).atan2(self.enemies[tg].x - px);
+                    fa = Some(a);
                     let knock = st.knock * or1(self.players[pi].cl.knock);
                     for e in self.near(px, py, st.area) {
                         let d = (self.enemies[e].y - py).atan2(self.enemies[e].x - px) - a;
@@ -1094,15 +1105,24 @@ impl Sim {
                 }
                 _ => {}
             }
-            if self.players[pi].weapons[wi].cd > 0.0 { let id = self.players[pi].id; self.emit(Ev::Atk(r1(px), r1(py), id, wix)); }
+            if self.players[pi].weapons[wi].cd > 0.0 { let id = self.players[pi].id; self.emit(Ev::Atk(r1(px), r1(py), id, wix)); if FX_FIRE.contains(&d.kind.as_str()) { self.fire_fx(pi, wi, wix, fa); } }
         }
+    }
+
+    /// The cast event (JS: fireFx): one 'f' per fire of a weapon in FX_FIRE (and per orbit revolution), at most one per FX_GAP ticks per weapon slot.
+    fn fire_fx(&mut self, pi: usize, wi: usize, wix: usize, a: Option<f64>) {
+        let key = (self.players[pi].id, wi);
+        if let Some(&last) = self.fx_at.get(&key) { if self.tick - last < FX_GAP { return; } }
+        self.fx_at.insert(key, self.tick);
+        let (x, y) = (r1(self.players[pi].x), r1(self.players[pi].y));
+        self.emit(Ev::Fire(x, y, wix, a.map(r2)));
     }
 
     fn orbit(&mut self, pi: usize, wi: usize, st: &WStats, wix: usize, dmg: f64, t: f64) {
         let dt = data().consts.dt;
         let rev0 = (self.players[pi].weapons[wi].ang / 6.2832).floor();
         self.players[pi].weapons[wi].ang += st.speed * dt;
-        if (self.players[pi].weapons[wi].ang / 6.2832).floor() != rev0 { let (x, y, id) = (r1(self.players[pi].x), r1(self.players[pi].y), self.players[pi].id); self.emit(Ev::Atk(x, y, id, wix)); }
+        if (self.players[pi].weapons[wi].ang / 6.2832).floor() != rev0 { let (x, y, id) = (r1(self.players[pi].x), r1(self.players[pi].y), self.players[pi].id); self.emit(Ev::Atk(x, y, id, wix)); self.fire_fx(pi, wi, wix, None); }
         let ang = self.players[pi].weapons[wi].ang;
         let r = 26.0 + st.area * 0.3;
         let (px, py, pid) = (self.players[pi].x, self.players[pi].y, self.players[pi].id as i64);
@@ -1273,7 +1293,7 @@ impl Sim {
             3 => { let m = or1(self.players[pi].cl.coins); self.players[pi].coins += g.v * m; self.emit(Ev::Personal('$', pid)); }
             4 => { let p = &mut self.players[pi]; p.hp = (p.hp + p.max_hp * 0.25).min(p.max_hp); self.emit(Ev::Personal('+', pid)); }
             5 => { self.emit(Ev::Personal('M', pid)); return true; }
-            6 => { self.players[pi].coins += 15.0; let c = self.choices(pi, true); self.players[pi].pending.push(c); self.emit(Ev::Personal('C', pid)); }
+            6 => { self.players[pi].coins += 15.0; let c = self.choices(pi, true); let evo = c.iter().any(|x| x.2 > data().consts.max_item_lvl); self.players[pi].pending.push(c); let id = self.players[pi].id; self.emit(Ev::Chest(id, evo)); }
             _ => {}
         }
         false
@@ -1367,6 +1387,8 @@ impl Sim {
         for e in evs {
             match e {
                 Ev::Personal(k, id) => { if *id == pid { v.push(json!([k.to_string(), id])); } }
+                Ev::Chest(id, evo) => { if *id == pid { v.push(if *evo { json!(["C", id, 1]) } else { json!(["C", id]) }); } }
+                Ev::Fire(x, y, w, a) => { if near(*x, *y) { v.push(match a { Some(a) => json!(["f", x, y, w, a]), None => json!(["f", x, y, w]) }); } }
                 Ev::BossWarn(n) => v.push(json!(["B", n])),
                 Ev::Shrine(i, held) => v.push(json!(["S", i, if *held { 1 } else { 0 }])),
                 Ev::Chain(pts) => { if near(pts[0], pts[1]) { v.push(json!(["c", pts])); } }
@@ -2331,5 +2353,52 @@ mod tests {
             }
         }
         assert_eq!(count, 60, "should have 60 boss stages");
+    }
+
+    /// The same scripted run as test/sim.test.js `weapons send a cast event per shot...`: seed 7, s1, a bohatyr and five more
+    /// weapons, 400 ticks standing still. The fold is the JS foldFire: numbers through fp_num, the flag through fp_push.
+    #[test]
+    fn the_same_cast_events_as_the_js_sim() {
+        let mut sim = Sim::new(7, "s1", vec![input("bohatyr", 1)], Mods::default());
+        for id in ["valaska", "duch", "kosa", "chaloupka", "hul"] { sim.players[0].weapons.push(PWeapon { wix: weapon_idx(id), lvl: 1, cd: 0.1, ang: 0.0 }); }
+        let (mut h, mut n) = (0i64, 0usize);
+        let mut fires: Vec<(u64, usize)> = vec![];   // (tick, weapon index) for the rate check
+        for _ in 0..400 {
+            sim.set_input(1, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp;
+            sim.step();
+            for e in sim.events() {
+                if let Ev::Fire(x, y, w, a) = e {
+                    n += 1; fires.push((sim.tick, *w));
+                    fp_num(&mut h, *x); fp_num(&mut h, *y); fp_push(&mut h, *w as i64);
+                    match a { Some(a) => { fp_push(&mut h, 1); fp_num(&mut h, *a); } None => fp_push(&mut h, 0) }
+                }
+            }
+        }
+        assert!(n > 0, "the weapons fired");
+        for w in fires.iter().map(|f| f.1).collect::<std::collections::BTreeSet<usize>>() {
+            let ticks: Vec<u64> = fires.iter().filter(|f| f.1 == w).map(|f| f.0).collect();
+            for i in 1..ticks.len() { assert!(ticks[i] - ticks[i - 1] >= 3, "at least 150 ms apart"); }
+            for t in (0..=380u64).step_by(20) { assert!(ticks.iter().filter(|&&x| x > t && x <= t + 20).count() <= 8, "at most 8 in a second"); }
+        }
+        assert_eq!(n, 32);
+        assert_eq!(h, 96_705_438);   // the same number as FIRE_CHECKSUM in test/sim.test.js
+    }
+
+    #[test]
+    fn the_evolution_chest_is_flagged_and_an_ordinary_one_is_not() {
+        let mut sim = Sim::new(7, "s1", vec![input("bohatyr", 1)], Mods::default());
+        let e = &data().evolutions[0];
+        let pk = data().passives.iter().position(|x| *x == e.p).expect("passive");
+        let max = data().consts.max_item_lvl;
+        let pid = sim.players[0].id;
+        sim.players[0].weapons = vec![PWeapon { wix: weapon_idx(&e.w), lvl: max, cd: 1.0, ang: 0.0 }];
+        sim.players[0].passives = vec![(pk, 1)];
+        let g = Pick { id: 1, tier: 6, x: sim.players[0].x, y: sim.players[0].y, v: 0.0, mag: false };
+        sim.ev.clear(); sim.take(0, &g, &[0]);
+        assert!(sim.events().iter().any(|e| matches!(e, Ev::Chest(id, true) if *id == pid)), "the evolution chest is flagged");
+        sim.players[0].weapons = vec![PWeapon { wix: weapon_idx("valaska"), lvl: 1, cd: 1.0, ang: 0.0 }];
+        sim.players[0].passives = vec![]; sim.players[0].pending = vec![];
+        sim.ev.clear(); sim.take(0, &g, &[0]);
+        assert!(sim.events().iter().any(|e| matches!(e, Ev::Chest(id, false) if *id == pid)), "an ordinary chest is not");
     }
 }

@@ -1,0 +1,673 @@
+{
+ "source": "pixelfx",
+ "license": "MIT",
+ "note": "Sprite sheets baked from pixelfx (MIT, Patch / Hugo Duprez) at half its native scale, one frame per 1/15 s.",
+ "fps": 15,
+ "effects": {
+  "hit": {
+   "src": "impacts/hit-spark",
+   "file": "hit.png",
+   "frame": [
+    68,
+    40
+   ],
+   "frames": 9,
+   "cols": 3,
+   "fps": 15,
+   "anchor": [
+    22,
+    32
+   ],
+   "loop": false,
+   "duration": 0.5,
+   "colors": 256,
+   "bytes": 2108
+  },
+  "crit": {
+   "src": "impacts/crit-hit",
+   "file": "crit.png",
+   "frame": [
+    108,
+    68
+   ],
+   "frames": 15,
+   "cols": 4,
+   "fps": 15,
+   "anchor": [
+    42,
+    53
+   ],
+   "loop": false,
+   "duration": 0.9,
+   "colors": 256,
+   "bytes": 7416
+  },
+  "club": {
+   "src": "impacts/blunt-hit",
+   "file": "club.png",
+   "frame": [
+    64,
+    44
+   ],
+   "frames": 15,
+   "cols": 4,
+   "fps": 15,
+   "anchor": [
+    32,
+    36
+   ],
+   "loop": false,
+   "duration": 0.9,
+   "colors": 256,
+   "bytes": 5871
+  },
+  "frost-ring": {
+   "src": "ice/snowflake-burst",
+   "file": "frost-ring.png",
+   "frame": [
+    70,
+    60
+   ],
+   "frames": 49,
+   "cols": 7,
+   "fps": 15,
+   "anchor": [
+    35,
+    53
+   ],
+   "loop": false,
+   "duration": 3.2,
+   "colors": 256,
+   "bytes": 19840
+  },
+  "noon-ring": {
+   "src": "holy/sunburst",
+   "file": "noon-ring.png",
+   "frame": [
+    64,
+    64
+   ],
+   "frames": 60,
+   "cols": 8,
+   "fps": 15,
+   "anchor": [
+    32,
+    32
+   ],
+   "loop": true,
+   "duration": 4,
+   "colors": 256,
+   "bytes": 41657
+  },
+  "chain": {
+   "src": "lightning/zap-hit",
+   "file": "chain.png",
+   "frame": [
+    72,
+    56
+   ],
+   "frames": 15,
+   "cols": 4,
+   "fps": 15,
+   "anchor": [
+    38,
+    28
+   ],
+   "loop": false,
+   "duration": 0.9,
+   "colors": 256,
+   "bytes": 5679
+  },
+  "bomb": {
+   "src": "explosions/plasma-explosion",
+   "file": "bomb.png",
+   "frame": [
+    112,
+    100
+   ],
+   "frames": 27,
+   "cols": 5,
+   "fps": 15,
+   "anchor": [
+    56,
+    50
+   ],
+   "loop": false,
+   "duration": 1.7,
+   "colors": 256,
+   "bytes": 19915
+  },
+  "dodge": {
+   "src": "impacts/parry",
+   "file": "dodge.png",
+   "frame": [
+    100,
+    56
+   ],
+   "frames": 16,
+   "cols": 3,
+   "fps": 15,
+   "anchor": [
+    50,
+    48
+   ],
+   "loop": false,
+   "duration": 1,
+   "colors": 256,
+   "bytes": 4868
+  },
+  "level-up": {
+   "src": "ui/level-up",
+   "file": "level-up.png",
+   "frame": [
+    88,
+    69
+   ],
+   "frames": 49,
+   "cols": 7,
+   "fps": 15,
+   "anchor": [
+    44,
+    57
+   ],
+   "loop": false,
+   "duration": 3.2,
+   "colors": 256,
+   "bytes": 27064
+  },
+  "gem": {
+   "src": "pickups/collect-burst",
+   "file": "gem.png",
+   "frame": [
+    56,
+    54
+   ],
+   "frames": 21,
+   "cols": 5,
+   "fps": 15,
+   "anchor": [
+    28,
+    47
+   ],
+   "loop": false,
+   "duration": 1.35,
+   "colors": 256,
+   "bytes": 4404
+  },
+  "coin": {
+   "src": "pickups/collect-burst",
+   "file": "coin.png",
+   "frame": [
+    56,
+    54
+   ],
+   "frames": 21,
+   "cols": 5,
+   "fps": 15,
+   "anchor": [
+    28,
+    47
+   ],
+   "loop": false,
+   "duration": 1.35,
+   "colors": 256,
+   "bytes": 4416
+  },
+  "heart": {
+   "src": "pickups/heart-pickup",
+   "file": "heart.png",
+   "frame": [
+    28,
+    30
+   ],
+   "frames": 18,
+   "cols": 5,
+   "fps": 15,
+   "anchor": [
+    14,
+    26
+   ],
+   "loop": true,
+   "duration": 1.2,
+   "colors": 256,
+   "bytes": 2948
+  },
+  "magnet": {
+   "src": "pickups/power-star",
+   "file": "magnet.png",
+   "frame": [
+    44,
+    42
+   ],
+   "frames": 24,
+   "cols": 5,
+   "fps": 15,
+   "anchor": [
+    22,
+    38
+   ],
+   "loop": true,
+   "duration": 1.6,
+   "colors": 256,
+   "bytes": 11075
+  },
+  "chest": {
+   "src": "pickups/chest-open",
+   "file": "chest.png",
+   "frame": [
+    88,
+    56
+   ],
+   "frames": 70,
+   "cols": 7,
+   "fps": 15,
+   "anchor": [
+    44,
+    48
+   ],
+   "loop": false,
+   "duration": 4.6,
+   "colors": 256,
+   "bytes": 22311
+  },
+  "poof": {
+   "src": "spawn/poof",
+   "file": "poof.png",
+   "frame": [
+    56,
+    46
+   ],
+   "frames": 25,
+   "cols": 5,
+   "fps": 15,
+   "anchor": [
+    28,
+    40
+   ],
+   "loop": false,
+   "duration": 1.6,
+   "colors": 256,
+   "bytes": 7887
+  },
+  "revive": {
+   "src": "holy/feather-burst",
+   "file": "revive.png",
+   "frame": [
+    80,
+    80
+   ],
+   "frames": 46,
+   "cols": 7,
+   "fps": 15,
+   "anchor": [
+    40,
+    30
+   ],
+   "loop": false,
+   "duration": 3,
+   "colors": 256,
+   "bytes": 21278
+  },
+  "boss-in": {
+   "src": "spawn/summon-rise",
+   "file": "boss-in.png",
+   "frame": [
+    88,
+    58
+   ],
+   "frames": 70,
+   "cols": 7,
+   "fps": 15,
+   "anchor": [
+    44,
+    47
+   ],
+   "loop": false,
+   "duration": 4.6,
+   "colors": 256,
+   "bytes": 45180
+  },
+  "boss-out": {
+   "src": "explosions/firework-burst",
+   "file": "boss-out.png",
+   "frame": [
+    120,
+    124
+   ],
+   "frames": 55,
+   "cols": 8,
+   "fps": 15,
+   "anchor": [
+    60,
+    50
+   ],
+   "loop": false,
+   "duration": 3.6,
+   "colors": 256,
+   "bytes": 46841
+  },
+  "shrine": {
+   "src": "holy/holy-pillar",
+   "file": "shrine.png",
+   "frame": [
+    96,
+    116
+   ],
+   "frames": 54,
+   "cols": 9,
+   "fps": 15,
+   "anchor": [
+    48,
+    102
+   ],
+   "loop": false,
+   "duration": 3.5,
+   "colors": 256,
+   "bytes": 66757
+  },
+  "poison": {
+   "src": "nature/toxic-puddle",
+   "file": "poison.png",
+   "frame": [
+    88,
+    50
+   ],
+   "frames": 60,
+   "cols": 6,
+   "fps": 15,
+   "anchor": [
+    44,
+    43
+   ],
+   "loop": true,
+   "duration": 4,
+   "colors": 256,
+   "bytes": 19667
+  },
+  "puddle": {
+   "src": "water/ripples",
+   "file": "puddle.png",
+   "frame": [
+    68,
+    26
+   ],
+   "frames": 30,
+   "cols": 4,
+   "fps": 15,
+   "anchor": [
+    34,
+    15
+   ],
+   "loop": true,
+   "duration": 2,
+   "colors": 256,
+   "bytes": 11725
+  },
+  "frost-boss": {
+   "src": "ice/ice-crystal",
+   "file": "frost-boss.png",
+   "frame": [
+    48,
+    50
+   ],
+   "frames": 45,
+   "cols": 7,
+   "fps": 15,
+   "anchor": [
+    24,
+    46
+   ],
+   "loop": true,
+   "duration": 3,
+   "colors": 256,
+   "bytes": 10490
+  },
+  "cast-proj": {
+   "src": "arcane/arcane-missiles",
+   "file": "cast-proj.png",
+   "frame": [
+    120,
+    58
+   ],
+   "frames": 27,
+   "cols": 4,
+   "fps": 15,
+   "anchor": [
+    13,
+    44
+   ],
+   "loop": false,
+   "duration": 1.75,
+   "colors": 256,
+   "bytes": 21612
+  },
+  "cast-orbit": {
+   "src": "arcane/arcane-orb",
+   "file": "cast-orbit.png",
+   "frame": [
+    68,
+    56
+   ],
+   "frames": 36,
+   "cols": 6,
+   "fps": 15,
+   "anchor": [
+    34,
+    52
+   ],
+   "loop": true,
+   "duration": 2.4,
+   "colors": 256,
+   "bytes": 25284
+  },
+  "cast-homing": {
+   "src": "fire/spirit-flame",
+   "file": "cast-homing.png",
+   "frame": [
+    40,
+    62
+   ],
+   "frames": 45,
+   "cols": 9,
+   "fps": 15,
+   "anchor": [
+    20,
+    47
+   ],
+   "loop": true,
+   "duration": 3,
+   "colors": 256,
+   "bytes": 19810
+  },
+  "cast-turret": {
+   "src": "moves/pistol-shots",
+   "file": "cast-turret.png",
+   "frame": [
+    189,
+    38
+   ],
+   "frames": 40,
+   "cols": 3,
+   "fps": 15,
+   "anchor": [
+    56,
+    36
+   ],
+   "loop": false,
+   "duration": 2.6,
+   "colors": 256,
+   "bytes": 8710
+  },
+  "cast-boomerang": {
+   "src": "melee/spin-slash",
+   "file": "cast-boomerang.png",
+   "frame": [
+    104,
+    52
+   ],
+   "frames": 13,
+   "cols": 3,
+   "fps": 15,
+   "anchor": [
+    52,
+    42
+   ],
+   "loop": false,
+   "duration": 0.8,
+   "colors": 256,
+   "bytes": 5748
+  },
+  "cast-melee": {
+   "src": "melee/sword-slash",
+   "file": "cast-melee.png",
+   "frame": [
+    68,
+    52
+   ],
+   "frames": 12,
+   "cols": 4,
+   "fps": 15,
+   "anchor": [
+    22,
+    46
+   ],
+   "loop": false,
+   "duration": 0.75,
+   "colors": 256,
+   "bytes": 3286
+  },
+  "cast-sweep": {
+   "src": "melee/scythe-reap",
+   "file": "cast-sweep.png",
+   "frame": [
+    92,
+    58
+   ],
+   "frames": 33,
+   "cols": 5,
+   "fps": 15,
+   "anchor": [
+    42,
+    49
+   ],
+   "loop": false,
+   "duration": 2.1,
+   "colors": 256,
+   "bytes": 8229
+  },
+  "legend": {
+   "src": "explosions/plasma-explosion",
+   "file": "legend.png",
+   "frame": [
+    112,
+    100
+   ],
+   "frames": 27,
+   "cols": 5,
+   "fps": 15,
+   "anchor": [
+    56,
+    50
+   ],
+   "loop": false,
+   "duration": 1.7,
+   "colors": 256,
+   "bytes": 19970
+  },
+  "wind": {
+   "src": "nature/leaf-storm",
+   "file": "wind.png",
+   "frame": [
+    56,
+    52
+   ],
+   "frames": 36,
+   "cols": 6,
+   "fps": 15,
+   "anchor": [
+    28,
+    46
+   ],
+   "loop": true,
+   "duration": 2.4,
+   "colors": 256,
+   "bytes": 21034
+  },
+  "gate": {
+   "src": "lightning/plasma-ball",
+   "file": "gate.png",
+   "frame": [
+    56,
+    52
+   ],
+   "frames": 45,
+   "cols": 7,
+   "fps": 15,
+   "anchor": [
+    28,
+    48
+   ],
+   "loop": true,
+   "duration": 3,
+   "colors": 256,
+   "bytes": 19561
+  },
+  "surge": {
+   "src": "water/whirlpool",
+   "file": "surge.png",
+   "frame": [
+    64,
+    42
+   ],
+   "frames": 45,
+   "cols": 6,
+   "fps": 15,
+   "anchor": [
+    32,
+    21
+   ],
+   "loop": true,
+   "duration": 3,
+   "colors": 256,
+   "bytes": 27937
+  },
+  "mark": {
+   "src": "holy/halo",
+   "file": "mark.png",
+   "frame": [
+    28,
+    40
+   ],
+   "frames": 30,
+   "cols": 7,
+   "fps": 15,
+   "anchor": [
+    14,
+    35
+   ],
+   "loop": true,
+   "duration": 2,
+   "colors": 256,
+   "bytes": 4129
+  },
+  "bog": {
+   "src": "water/bubbles",
+   "file": "bog.png",
+   "frame": [
+    52,
+    56
+   ],
+   "frames": 60,
+   "cols": 9,
+   "fps": 15,
+   "anchor": [
+    26,
+    52
+   ],
+   "loop": true,
+   "duration": 4,
+   "colors": 256,
+   "bytes": 36959
+  }
+ }
+}

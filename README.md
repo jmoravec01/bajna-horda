@@ -42,6 +42,6 @@ Environment: `PORT`, `DATA_DIR` (SQLite database), `TRUST_PROXY=1` behind a reve
 - `server-rs/src/sim.rs` is the deterministic simulation (20 Hz, seeded RNG) that runs every signed-in run. `shared/sim.js` is its single-player twin that guests run offline in the browser.
 - Co-op: the server is authoritative (hand-written WebSocket, JSON snapshots at 10 Hz limited to what is near the player); the client predicts its own movement.
 - Signed-in single-player runs are simulated by the server in a private room, so nothing the client reports counts. Guests keep everything in the browser.
-- Sprites are drawn in code, sounds come from Web Audio; no external assets except the UI font.
+- Sprites are drawn in code, sounds come from Web Audio; no external assets except the UI font and the pixelfx effect sheets in `public/fx/` (MIT, see CREDITS.md).
 
 MIT licensed, see [CREDITS.md](CREDITS.md).
