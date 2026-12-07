@@ -276,3 +276,143 @@ test('fxSnapshot: the hazards follow their objects: gust swirl on me, gates, the
   fxSnapshot(p, { p: [[1, 0, 0, 10, 10, 0, 1, 0, 0]], tr: 300 }, 1, 2500);   // unseen for over 400 ms: pruned
   assert.equal(p.list.some((i) => i.key === 'surge'), false, 'the middle of the arena: no surge');
 });
+
+// ---------- wave 1: boss and elite auras, the boss death, my own feedback, weather, the result screen ----------
+const { auraFor, isAura } = await import('../public/js/pixelfx.js');
+const { DUNGEON, DUNGEONS } = await import('../shared/data.js');
+const { weatherFor, drawWeather, WEATHER, MAX_ALPHA } = await import('../public/js/weather.js');
+const { resultPlan } = await import('../public/js/resultfx.js');
+const AURAS = ['aura-shadow', 'aura-fire', 'aura-rage', 'aura-frost', 'aura-neutral'];
+
+test('the wave-1 sheets are in the manifest with their loop flags', () => {
+  for (const k of [...AURAS, 'aura-elite']) assert.ok(defs[k], `${k} is baked`);
+  for (const k of [...AURAS, 'aura-elite']) assert.equal(defs[k].loop, true, `${k} loops`);
+  for (const k of ['boss-blast', 'boss-shatter', 'shield', 'heal', 'soul', 'confetti']) {
+    assert.ok(defs[k], `${k} is baked`);
+    assert.equal(defs[k].loop, k === 'shield', `${k}: one-shot (the shield loops)`);
+  }
+  for (const k of ['boss-blast', 'boss-shatter', 'boss-out']) assert.ok(RATE[k] > 0, `${k} is rate-gapped`);
+});
+
+test('auraFor: each boss gets the glow of its dungeon theme, the neutral one otherwise; every one is a baked sheet', () => {
+  assert.equal(auraFor(DUNGEON.s8), 'aura-shadow', 'graves');
+  assert.equal(auraFor(DUNGEON.s3), 'aura-fire', 'lava');
+  assert.equal(auraFor(DUNGEON.s7), 'aura-rage', 'storm');
+  assert.equal(auraFor(DUNGEON.s12), 'aura-frost', 'the ice dungeon');
+  assert.equal(auraFor(DUNGEON.s1), 'aura-neutral', 'meadow has no glow of its own');
+  assert.equal(auraFor(null), 'aura-neutral', 'no dungeon given');
+  assert.equal(auraFor({ deco: 'unknown-theme' }), 'aura-neutral');
+  for (const d of [...DUNGEONS.single, ...DUNGEONS.multi]) assert.ok(defs[auraFor(d)], `${d.id} boss aura is baked`);
+});
+
+test('a boss on the field gets its theme aura, an elite the thin one, both under the enemies and only while alive', () => {
+  const p = new Pool({ defs, sheets: sheetsOf(), gate: () => true });
+  const snap = { p: [[1, 50, 60, 10, 10, 0, 1, 0, 0]], e: [[9, 7, 300, 300, 100, 0], [10, 5, 200, 200, 100, 0], [11, 12, 0, 0, 100, 0]] };
+  fxSnapshot(p, snap, 1, 1000, DUNGEON.s12);
+  const keys = p.list.map((i) => i.key).sort();
+  assert.deepEqual(keys, ['aura-elite', 'aura-frost'], 'the boss (type 7) and the elite (type 5); a plain helper gets none');
+  assert.equal(p.list.find((i) => i.key === 'aura-frost').alpha, 0.5, 'boss aura at half strength');
+  assert.equal(p.list.find((i) => i.key === 'aura-elite').alpha, 0.35, 'elite aura thinner');
+  assert.ok(isAura('aura-frost') && !isAura('poison'));
+  const ctx = recorder();
+  p.draw(ctx, 1100, ident.sx, ident.sy, undefined, true);
+  assert.equal(ctx.calls.length, 2, 'the under pass draws the auras');
+  const ctx2 = recorder();
+  p.draw(ctx2, 1100, ident.sx, ident.sy, undefined, false);
+  assert.equal(ctx2.calls.length, 0, 'the over pass draws nothing but effects');
+  fxSnapshot(p, { p: snap.p, e: [] }, 1, 1500, DUNGEON.s12);
+  p.prune(2000);
+  assert.equal(p.list.some((i) => isAura(i.key)), false, 'both auras go once their enemies are gone');
+});
+
+test('cap with auras: bosses first, elites only while the pool has room, auras outlive the ordinary effects', () => {
+  const full = () => { const p = new Pool({ defs, gate: () => true }); for (let i = 0; i < CAP; i++) p.add('level-up', i, 0, 1000, 3); return p; };
+  const p = full();
+  fxSnapshot(p, { p: [[1, 0, 0, 1, 1, 0, 1, 0, 0]], e: [[9, 7, 300, 300, 100, 0], [10, 5, 200, 200, 100, 0]] }, 1, 1000, DUNGEON.s12);
+  assert.equal(p.list.length, CAP, 'never over the cap');
+  assert.equal(p.list.filter((i) => i.key === 'aura-frost').length, 1, 'the boss gets its aura even with the pool full (the oldest non-aura made room)');
+  assert.equal(p.list.filter((i) => i.key === 'aura-elite').length, 0, 'the elite waits: no room with the boss in');
+  const q = new Pool({ defs, gate: () => true });
+  for (let i = 0; i < CAP - 5; i++) q.add('level-up', i, 0, 1000, 3);
+  fxSnapshot(q, { p: [[1, 0, 0, 1, 1, 0, 1, 0, 0]], e: [[10, 5, 200, 200, 100, 0]] }, 1, 1000, DUNGEON.s12);
+  assert.equal(q.list.filter((i) => i.key === 'aura-elite').length, 1, 'the elite gets one when there is room (the pool was not full)');
+  const r = new Pool({ defs, gate: () => true });
+  for (let i = 0; i < 10; i++) r.add('level-up', i, 0, 1000, 3);
+  fxSnapshot(r, { p: [[1, 0, 0, 1, 1, 0, 1, 0, 0]], e: [[10, 5, 200, 200, 100, 0]] }, 1, 1000, DUNGEON.s12);
+  assert.equal(r.list.filter((i) => i.key === 'aura-elite').length, 1, 'room under the cap: the elite is drawn');
+  // a full pool of ordinary effects: a new ordinary one evicts the oldest ordinary one, never the aura
+  const s = full();
+  s.follow('a9', 'aura-frost', 1, 1, 1000);
+  for (let i = 0; i < 30; i++) s.add('hit', i, 0, 1000 + i, null);
+  assert.equal(s.list.length, CAP);
+  assert.ok(s.list.some((i) => i.key === 'aura-frost'), 'the aura survives the churn');
+});
+
+test('a boss death: the blast and the gold burst now, the shards a beat later, rate-gapped; other deaths unchanged', () => {
+  const p = new Pool({ defs, gate: () => true });
+  fxEvents(p, { p: [], v: [['d', 90, 90, 2]] }, 1, 5000);
+  const at = (k) => p.list.filter((i) => i.key === k);
+  assert.equal(at('boss-blast').length, 1);
+  assert.equal(at('boss-out').length, 1);
+  assert.equal(at('boss-shatter').length, 1);
+  assert.equal(at('boss-shatter')[0].t, 5250, 'the shards start 250 ms later');
+  fxEvents(p, { p: [], v: [['d', 90, 90, 2]] }, 1, 5100);
+  assert.equal(at('boss-blast').length, 1, 'a second death inside the gap shows once');
+  fxEvents(p, { p: [], v: [['d', 90, 90, 0]] }, 1, 5300);
+  assert.equal(at('poof').length, 1, 'an ordinary death is still a poof');
+  assert.equal(at('boss-blast').length, 1);
+});
+
+test('my own feedback: a heart heals me, a dodge shows the shield over the parry, my death lets the soul rise; the others do not', () => {
+  const p = new Pool({ defs, gate: () => true });
+  const snap = { p: [[1, 50, 60, 10, 10, 0, 1, 0, 0], [2, 300, 0, 10, 10, 0, 1, 0, 0]], v: [['+', 1], ['+', 2], ['m', 1], ['m', 2], ['x', 1], ['x', 2]] };
+  fxEvents(p, snap, 1, 5000);
+  const at = (k) => p.list.filter((i) => i.key === k).map((i) => [i.x, i.y]);
+  assert.deepEqual(at('heal'), [[50, 60]], 'heal on my pickup only');
+  assert.deepEqual(at('heart'), [[50, 60]], 'the heart glow is kept');
+  assert.deepEqual(at('shield'), [[50, 60]], 'a shield bubble on my dodge');
+  assert.deepEqual(at('dodge'), [[50, 60]], 'the parry is kept');
+  assert.deepEqual(at('soul'), [[50, 60]], 'the soul rises from my body');
+  assert.equal(p.list.find((i) => i.key === 'shield').life, LIFE_SHIELD, 'the shield is timed');
+});
+const LIFE_SHIELD = 0.6;
+
+test('weather: each dungeon has at most one kind, the others none, the ice dungeon blizzard', () => {
+  assert.equal(weatherFor('s12'), 'blizzard', 'the ice dungeon');
+  assert.equal(weatherFor('s10'), 'fog', 'the bog');
+  assert.equal(weatherFor('s4'), 'fireflies', 'the black forest');
+  assert.equal(weatherFor('s1'), 'godrays');
+  assert.equal(weatherFor('s7'), 'rain');
+  assert.equal(weatherFor('s2'), null, 'the crypt has none');
+  for (const id of Object.keys(WEATHER)) assert.ok(DUNGEON[id], `${id} is a dungeon`);
+});
+
+test('weather draws a cheap layer: at most 25 % opacity, nothing under reduced motion or for no kind', () => {
+  const fills = (kind, now = 5000) => {
+    const calls = [];
+    const ctx = { globalAlpha: 1, fillStyle: '#000', save() {}, restore() {}, fillRect(...a) { calls.push({ a, alpha: this.globalAlpha }); } };
+    drawWeather(ctx, kind, now, 160, 90, () => true);
+    return calls;
+  };
+  for (const kind of ['snow', 'blizzard', 'rain', 'fireflies', 'godrays', 'fog']) {
+    const c = fills(kind);
+    assert.ok(c.length > 0, `${kind} paints`);
+    assert.ok(c.length <= 90, `${kind}: a few dozen rects a frame, not thousands`);
+    assert.ok(c.every((x) => x.alpha <= MAX_ALPHA + 1e-9 && x.alpha >= 0), `${kind}: no pixel above ${MAX_ALPHA}`);
+  }
+  assert.equal(fills(null).length, 0, 'no weather, nothing drawn');
+  const off = [];
+  drawWeather({ globalAlpha: 1, save() {}, restore() {}, fillRect() { off.push(1); } }, 'blizzard', 5000, 160, 90, () => false);
+  assert.equal(off.length, 0, 'reduced motion or a hidden tab: off');
+  assert.equal(MAX_ALPHA, 0.25);
+});
+
+test('the result screen: a win gets confetti and a burst over three seconds, a loss gets nothing', () => {
+  assert.deepEqual(resultPlan(false, 160, 90), [], 'a loss: no particles');
+  const plan = resultPlan(true, 160, 90, () => 0.5);
+  assert.equal(plan[0].key, 'level-up', 'the achievement-style burst first');
+  const conf = plan.filter((x) => x.key === 'confetti');
+  assert.ok(conf.length >= 8 && conf.length <= 20, `a handful of confetti bursts, got ${conf.length}`);
+  assert.ok(conf.every((x) => x.at < 1600 && x.x >= 0 && x.x <= 160 && x.y >= 0 && x.y <= 45), 'within the screen, in the upper half');
+  for (const k of ['level-up', 'confetti']) assert.ok(defs[k], `${k} is baked`);
+});
