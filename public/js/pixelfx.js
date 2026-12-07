@@ -139,8 +139,8 @@ async function fetchPixelFx(base) {
 // ---------- events (snap.v) ----------
 const WEAPON_RING = { kyj: 'club', pest: 'club', poledne: 'noon-ring', zvon: 'frost-ring' };   // pulse weapons that ring the ground
 const MELEE_SWING = { kyj: 1, pest: 1 };                                                       // the club and the stone fist also get a swing flash
-const ME_EVENTS = { L: 'level-up', g: 'gem', $: 'coin', '+': 'heart', M: 'magnet', m: 'dodge', v: 'revive' };
-const LIFE = { heart: 0.9, magnet: 1.6, legend: 1.6, 'cast-proj': 0.35, 'cast-orbit': 0.35, 'cast-homing': 0.4, 'cast-turret': 0.3, 'cast-boomerang': 0.4, 'cast-melee': 0.45, 'cast-sweep': 0.5 };
+const ME_EVENTS = { L: 'level-up', g: 'gem', $: 'coin', M: 'magnet', v: 'revive' };
+const LIFE = { shield: 0.6, heart: 0.9, magnet: 1.6, legend: 1.6, 'cast-proj': 0.35, 'cast-orbit': 0.35, 'cast-homing': 0.4, 'cast-turret': 0.3, 'cast-boomerang': 0.4, 'cast-melee': 0.45, 'cast-sweep': 0.5 };
 export function fxEvents(pool, snap, meId, now) {
   const me = snap.p?.find((p) => p[0] === meId);
   for (const v of snap.v || []) {
@@ -168,6 +168,10 @@ export function fxEvents(pool, snap, meId, now) {
         if (h && v[2]) pool.spawn('shrine', h[0], h[1], now);
         break;
       }
+      // my own feedback: a heart heals me (and the heart glow stays), a dodge puts a shield bubble over the parry, my death lets the soul rise
+      case '+': if (v[1] === meId && me) { pool.spawn('heart', me[1], me[2], now, LIFE.heart); pool.spawn('heal', me[1], me[2], now); } break;
+      case 'm': if (v[1] === meId && me) { pool.spawn('dodge', me[1], me[2], now); pool.spawn('shield', me[1], me[2], now, LIFE.shield); } break;
+      case 'x': if (v[1] === meId && me) pool.spawn('soul', me[1], me[2], now); break;
       // the chest: an evolution chest (flag 1) gets the golden burst
       case 'C': if (v[1] === meId && me) pool.spawn(v[2] ? 'legend' : 'chest', me[1], me[2], now, v[2] ? LIFE.legend : undefined); break;
       default: {

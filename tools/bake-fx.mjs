@@ -67,6 +67,10 @@ const SPEC = [
   // the boss's death: a big blast and shards, one-shot (the gold burst stays: boss-out)
   { key: "boss-blast", src: "explosions/big-explosion" },
   { key: "boss-shatter", src: "spawn/shatter-death" },
+  // the player's own feedback: a shield bubble on a dodge, a heal on a heart pickup, the soul rising on death
+  { key: "shield", src: "holy/divine-shield", loop: true },
+  { key: "heal", src: "holy/heal" },
+  { key: "soul", src: "spawn/soul-rise" },
 ];
 
 const FPS = 15;

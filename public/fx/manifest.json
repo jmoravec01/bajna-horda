@@ -820,6 +820,63 @@
    "duration": 3.3,
    "colors": 256,
    "bytes": 14146
+  },
+  "shield": {
+   "src": "holy/divine-shield",
+   "file": "shield.png",
+   "frame": [
+    44,
+    42
+   ],
+   "frames": 36,
+   "cols": 6,
+   "fps": 15,
+   "anchor": [
+    22,
+    34
+   ],
+   "loop": true,
+   "duration": 2.4,
+   "colors": 256,
+   "bytes": 18698
+  },
+  "heal": {
+   "src": "holy/heal",
+   "file": "heal.png",
+   "frame": [
+    40,
+    52
+   ],
+   "frames": 30,
+   "cols": 7,
+   "fps": 15,
+   "anchor": [
+    20,
+    46
+   ],
+   "loop": false,
+   "duration": 1.9,
+   "colors": 256,
+   "bytes": 7651
+  },
+  "soul": {
+   "src": "spawn/soul-rise",
+   "file": "soul.png",
+   "frame": [
+    48,
+    70
+   ],
+   "frames": 49,
+   "cols": 9,
+   "fps": 15,
+   "anchor": [
+    24,
+    63
+   ],
+   "loop": false,
+   "duration": 3.2,
+   "colors": 256,
+   "bytes": 14604
   }
  }
 }
