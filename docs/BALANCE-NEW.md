@@ -84,3 +84,13 @@ What the numbers say (not tuned, reported as found):
   (c) accept the shift. The data of the arena (`ARENA` in shared/data.js) is ready for either.
 
 Team dungeons (m5 with the tide, r1/r2 with shrines) were measured in Rust only; m5 is 26 -> 20 % (lvl 40 x3).
+
+## Boss arena: known gaps fixed (arena2, not re-measured)
+- One stage boss at a time. Before, a boss that was still alive at its next stage time (1:00 / 3:00 / 5:00) was joined by
+  the next boss and its arena replaced the old one, so the older boss walked free. Now the due boss waits until the living one
+  dies, then spawns at once. Runs where a boss lives past 3:00 or 5:00 get that boss later; the numbers above are from before
+  this change. A sweep was not re-run, so the effect on clear rates is unknown. Expect it to matter only where bosses live long.
+- Wind (s12) and gate exits (s13) inside an active arena are held at the wall: a gust slides the player along the ring and
+  cannot carry him out, so he takes no ramp from it. Outside any arena nothing changed. The bot does not counter-steer
+  against this (it already walks back in), so the bot numbers for s12 and s13 should move little; not measured.
+- Chosen numbers unchanged: radius 180, grace 1.5 s, base 2 %, slope 3 %/s, cap 12 %/s, grow 1.5 s, wall hold 0.5 units.

@@ -98,12 +98,14 @@ Pozn.: m5 a r2 jsou laděné podle `docs/BALANCE-NEW.md` (boss hp 31000 → 1400
 
 ## 4a. Boss arena (každý dungeon)
 - Při spawnu stage bosse (`BOSS_STAGES` / `TEAM_STAGES`, ne pomocníci ani elity) vznikne uzavřený kruh (`bossArena` v `shared/sim.js`, `bossArena` ve `sim.rs`): střed = těžiště živých hráčů v tu chvíli, poloměr `R` = `dun.arena.r` (výchozí `ARENA.r` = 180 ≈ jedna telefonní obrazovka 180×400 + rezerva). Boss začíná na své obvyklé spawnovací vzdálenosti od středu, nejvýš 0,8 R, ve směru svého spawnu.
-- Kruh zanikne, když stage boss, který ho vytvořil, zemře. Nový boss kruh nahradí.
+- Kruh zanikne, když stage boss, který ho vytvořil, zemře. Žije vždy nejvýš jeden stage boss, takže existuje nejvýš jeden kruh: stage boss, který je na řadě (`T >= at`), počká, dokud žijící boss nezemře, a spawne se v tiku po jeho smrti se svým vlastním kruhem (`director`, JS i Rust; žádné losování navíc). Dva kruhy naráz by vyžadovaly pravidlo, komu patří příšera v průniku, proto byla zvolena varianta „nelze“.
 - Boss, jeho pomocníci i všechny ostatní příšery jsou drženi uvnitř (`inArena`, poloměr − poloměr příšery). Spawny mimo kruh se přitáhnou ke stěně. Přistání pohybových schopností (`leap`, `blink`, `vortex`) se ořezává na kruh (`bound`).
+- Vynucený posun hráče v kruhu: vítr (`gust`, s12) hráče posune a `inArena` ho vrátí na stěnu s okrajem `WALL_HOLD` = 0,5 (vítr tedy hráče posouvá po stěně, nikdy přes ni, a nezpůsobí ramp). Výstup z brány (s13) v kruhu je držen stejně. Bez kruhu se vítr i brány chovají beze změny. Vlastní blink hráče se neořezává (je to jeho volba).
 - Hráč mimo kruh (až poté, co kruh plně vznikne za `grow` = 1,5 s): `grace` 1,5 s bez zranění, pak `min(cap, base + slope × (s nad grace))` % maximálního HP za sekundu, `base` 2 %, `slope` 3 %/s, `cap` 12 %/s. Vrácení dovnitř ramp resetuje. Zranění je přímé (bez RNG, bez úhybu, bez nesmrtelnosti).
 - Snapshot pole `ar` = `[x, y, r, ramp]` jen po dobu existence kruhu: `r` je poloměr právě vytvořený (roste z 0 na R za `grow` s), `ramp` je moje aktuální procentní ztráta HP za sekundu (0 uvnitř nebo v grace). Ve kontrolním součtu `fp_snapshot` je volitelné pole jako `wd`, `gt`, `mk`, `tr`.
 - Hodnoty jsou v `shared/data.js` (`ARENA`, přepisuje se po dungeonu v klíči `arena`), export přes `tools/gen-data.mjs` do `server-rs/data.json`.
-- Události se neposílají: vznik a zánik kruhu se pozná z pole `ar` (klient si zbytek dopočítá).
+- Události se neposílají: vznik a zánik kruhu se pozná z pole `ar` (klient si zbytek dopočítá). Protokol se od varianty „dva kruhy“ nezměnil: `ar` je vždy jedno pole `[x, y, r, ramp]`, nikdy seznam.
+- Klient (jen zobrazení, bez změny protokolu, `public/js/arena.js`): šipka na okraji obrazovky k středu kruhu, když je střed mimo obraz nebo je hráč u stěny (do 40 px) nebo za ní; kruh bliká, když je stage boss pod 10 % hp (`me.boss` ≤ 10); při zániku kruhu krátký bílý záblesk (0,4 s). Při redukovaném pohybu je kruh bez blikání a bez záblesku.
 
 ## 4b. Účty a ukládání
 - Přezdívka + heslo (bez e-mailu). Postup (postava, výbava, mince, postup po dungeonech) je na serveru.
