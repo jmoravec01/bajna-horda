@@ -18,7 +18,7 @@ const ident = { sx: (x) => x, sy: (y) => y };
 test('the baked manifest matches the sheets on disk and stays under the size budget', () => {
   assert.equal(raw.fps, 15);
   const names = Object.keys(raw.effects);
-  assert.ok(names.length >= 20 && names.length <= 30, `about 25 effects, got ${names.length}`);
+  assert.ok(names.length >= 20 && names.length <= 40, `20 to 40 effects, got ${names.length}`);
   let bytes = 0;
   for (const [k, e] of Object.entries(raw.effects)) {
     const f = new URL(e.file, FX);

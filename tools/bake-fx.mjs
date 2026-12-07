@@ -41,6 +41,22 @@ const SPEC = [
   { key: "poison", src: "nature/toxic-puddle", loop: true },
   { key: "puddle", src: "water/ripples", loop: true },
   { key: "frost-boss", src: "ice/ice-crystal", loop: true },
+  // cast flashes, one per weapon family (the client plays them for the 'f' event and the melee ring; cut short by life)
+  { key: "cast-proj", src: "arcane/arcane-missiles" },
+  { key: "cast-orbit", src: "arcane/arcane-orb", loop: true },
+  { key: "cast-homing", src: "fire/spirit-flame", loop: true },
+  { key: "cast-turret", src: "moves/pistol-shots" },
+  { key: "cast-boomerang", src: "melee/spin-slash" },
+  { key: "cast-melee", src: "melee/sword-slash" },
+  { key: "cast-sweep", src: "melee/scythe-reap" },
+  // legendary chest: a golden burst
+  { key: "legend", src: "explosions/plasma-explosion", options: { palette: GOLD, accent: FIRE_ACC } },
+  // new-dungeon hazards, on the objects the snapshot already carries
+  { key: "wind", src: "nature/leaf-storm", loop: true },          // s12 gust (wd): swirl round the player
+  { key: "gate", src: "lightning/plasma-ball", loop: true },      // s13 hell gates (gt)
+  { key: "surge", src: "water/whirlpool", loop: true },           // m5 tide edge (tr)
+  { key: "mark", src: "holy/halo", loop: true },                  // hunt mark (mk) on the marked player
+  { key: "bog", src: "water/bubbles", loop: true },               // s10 peat pools (hz kind 2)
 ];
 
 const FPS = 15;

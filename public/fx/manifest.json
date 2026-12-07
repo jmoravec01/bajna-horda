@@ -421,6 +421,253 @@
    "duration": 3,
    "colors": 256,
    "bytes": 10490
+  },
+  "cast-proj": {
+   "src": "arcane/arcane-missiles",
+   "file": "cast-proj.png",
+   "frame": [
+    120,
+    58
+   ],
+   "frames": 27,
+   "cols": 4,
+   "fps": 15,
+   "anchor": [
+    13,
+    44
+   ],
+   "loop": false,
+   "duration": 1.75,
+   "colors": 256,
+   "bytes": 21612
+  },
+  "cast-orbit": {
+   "src": "arcane/arcane-orb",
+   "file": "cast-orbit.png",
+   "frame": [
+    68,
+    56
+   ],
+   "frames": 36,
+   "cols": 6,
+   "fps": 15,
+   "anchor": [
+    34,
+    52
+   ],
+   "loop": true,
+   "duration": 2.4,
+   "colors": 256,
+   "bytes": 25284
+  },
+  "cast-homing": {
+   "src": "fire/spirit-flame",
+   "file": "cast-homing.png",
+   "frame": [
+    40,
+    62
+   ],
+   "frames": 45,
+   "cols": 9,
+   "fps": 15,
+   "anchor": [
+    20,
+    47
+   ],
+   "loop": true,
+   "duration": 3,
+   "colors": 256,
+   "bytes": 19810
+  },
+  "cast-turret": {
+   "src": "moves/pistol-shots",
+   "file": "cast-turret.png",
+   "frame": [
+    189,
+    38
+   ],
+   "frames": 40,
+   "cols": 3,
+   "fps": 15,
+   "anchor": [
+    56,
+    36
+   ],
+   "loop": false,
+   "duration": 2.6,
+   "colors": 256,
+   "bytes": 8710
+  },
+  "cast-boomerang": {
+   "src": "melee/spin-slash",
+   "file": "cast-boomerang.png",
+   "frame": [
+    104,
+    52
+   ],
+   "frames": 13,
+   "cols": 3,
+   "fps": 15,
+   "anchor": [
+    52,
+    42
+   ],
+   "loop": false,
+   "duration": 0.8,
+   "colors": 256,
+   "bytes": 5748
+  },
+  "cast-melee": {
+   "src": "melee/sword-slash",
+   "file": "cast-melee.png",
+   "frame": [
+    68,
+    52
+   ],
+   "frames": 12,
+   "cols": 4,
+   "fps": 15,
+   "anchor": [
+    22,
+    46
+   ],
+   "loop": false,
+   "duration": 0.75,
+   "colors": 256,
+   "bytes": 3286
+  },
+  "cast-sweep": {
+   "src": "melee/scythe-reap",
+   "file": "cast-sweep.png",
+   "frame": [
+    92,
+    58
+   ],
+   "frames": 33,
+   "cols": 5,
+   "fps": 15,
+   "anchor": [
+    42,
+    49
+   ],
+   "loop": false,
+   "duration": 2.1,
+   "colors": 256,
+   "bytes": 8229
+  },
+  "legend": {
+   "src": "explosions/plasma-explosion",
+   "file": "legend.png",
+   "frame": [
+    112,
+    100
+   ],
+   "frames": 27,
+   "cols": 5,
+   "fps": 15,
+   "anchor": [
+    56,
+    50
+   ],
+   "loop": false,
+   "duration": 1.7,
+   "colors": 256,
+   "bytes": 19970
+  },
+  "wind": {
+   "src": "nature/leaf-storm",
+   "file": "wind.png",
+   "frame": [
+    56,
+    52
+   ],
+   "frames": 36,
+   "cols": 6,
+   "fps": 15,
+   "anchor": [
+    28,
+    46
+   ],
+   "loop": true,
+   "duration": 2.4,
+   "colors": 256,
+   "bytes": 21034
+  },
+  "gate": {
+   "src": "lightning/plasma-ball",
+   "file": "gate.png",
+   "frame": [
+    56,
+    52
+   ],
+   "frames": 45,
+   "cols": 7,
+   "fps": 15,
+   "anchor": [
+    28,
+    48
+   ],
+   "loop": true,
+   "duration": 3,
+   "colors": 256,
+   "bytes": 19561
+  },
+  "surge": {
+   "src": "water/whirlpool",
+   "file": "surge.png",
+   "frame": [
+    64,
+    42
+   ],
+   "frames": 45,
+   "cols": 6,
+   "fps": 15,
+   "anchor": [
+    32,
+    21
+   ],
+   "loop": true,
+   "duration": 3,
+   "colors": 256,
+   "bytes": 27937
+  },
+  "mark": {
+   "src": "holy/halo",
+   "file": "mark.png",
+   "frame": [
+    28,
+    40
+   ],
+   "frames": 30,
+   "cols": 7,
+   "fps": 15,
+   "anchor": [
+    14,
+    35
+   ],
+   "loop": true,
+   "duration": 2,
+   "colors": 256,
+   "bytes": 4129
+  },
+  "bog": {
+   "src": "water/bubbles",
+   "file": "bog.png",
+   "frame": [
+    52,
+    56
+   ],
+   "frames": 60,
+   "cols": 9,
+   "fps": 15,
+   "anchor": [
+    26,
+    52
+   ],
+   "loop": true,
+   "duration": 4,
+   "colors": 256,
+   "bytes": 36959
   }
  }
 }
