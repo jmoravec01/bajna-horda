@@ -16,7 +16,8 @@ const W = 200, H = 120, HX = 100, HY = 60;      // the hero stands in the middle
 const ATK = ['a', HX, HY, 1, 12];               // the kosa fired (['a', x, y, playerId, wix])
 const RARC = 40, RING = 40;                      // ring radii of the fx events
 // one frame of the game: a single hero in an empty dungeon; `events` is the snapshot's event list
-function frame(events, now = 70, dun = 's1') {
+// the dungeon is one without ambient weather (s2 Crypt): a meadow's light shafts would paint into the baseline frame
+function frame(events, now = 70, dun = 's2') {
   const cv = mk(W, H), ctx = cv.getContext('2d');
   const sc = new Scene(DUNGEON[dun], 1, [{ id: 1, name: 'Tester', cls: 'bohatyr', arm: 'sword2', plus: 3 }]);
   sc.push({ k: 1, T: 1, p: [[1, HX, HY, 100, 100, 0, 1, 0, 0]], e: [], o: [], b: [], g: [], v: events,
