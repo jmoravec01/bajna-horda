@@ -234,8 +234,8 @@ button.card .ct small { background: #0006; padding: 1px 7px; } button.card .ct s
 /* ui-polish */
 .hpsegs { display: flex; gap: 1px; height: 6px; background: #000a; }
 .hpsegs i { flex: 1; background: #120d1d; transition: width .1s, background .1s; }
-.hpsegs i.on { background: #4fc3f7; }
-.hpsegs i.on.flash { background: #ff4a4a; animation: hpflash .18s ease-out; }
+.hpsegs i.on { background: #d8433a; }
+.hpsegs i.on.flash { background: #ffc9c4; animation: hpflash .18s ease-out; }
 @keyframes hpflash { 0% { background: #ff4a4a; } 100% { background: #4fc3f7; } }
 .bossticks { position: absolute; inset: 0; pointer-events: none; }
 .bossbar .bossticks i { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff8; }
