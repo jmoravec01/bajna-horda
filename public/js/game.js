@@ -8,7 +8,7 @@ import { bossSprite } from './bosses.js';
 import { setTempo, sfx, music, roar } from './audio.js';
 import { introFx, killFx, bossDeathFx, banner, shake, flash, prefs } from './fx.js';
 import { fxPool, fxEvents, fxSnapshot, loadPixelFx } from './pixelfx.js';
-import { addKillDecal, addBossDecal, addStreak, addPop, addShock, addCritBurst, setLowHp } from './juice.js';
+import { addKillDecal, addBossDecal, addStreak, addPop, addShock, addCritBurst, setLowHp, bossIntro } from './juice.js';
 import { t, nm, dd } from './i18n.js';
 
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -234,7 +234,7 @@ export class Run {
         }
         case 'B': { const n = this.dunData.stages.length, k = v[1] || n; sfx('boss'); sfx('quake'); this.callAt[k] = performance.now(); roar(this.dunData.boss.designs[k - 1], k < n); setTempo(1 + 0.33 * k); this.bossName = this.dunData.boss.names[k - 1]; this.toast(`${t('boss')} ${k}/${n} · ${this.bossName}`);
           const b = (snap.e || []).find((e) => e[1] === 5 + k), bx = b ? b[2] : me ? me[1] : 0, by = b ? b[3] : me ? me[2] : 0;   // the new boss, or the player until it shows up
-          introFx(this.scene.fx, bx, by, k, n, this.bossName, t); if (me) addShock(bx, by, true); break; }
+          introFx(this.scene.fx, bx, by, k, n, this.bossName, t); if (me) addShock(bx, by, true); bossIntro(this.bossName, `${t('boss')} ${k}/${n}`, prefs.reduce); break; }
         case 'S': sfx(v[2] ? 'level' : 'boss'); this.toast(`${t(v[2] ? 'shrine_on' : 'shrine_lost')} · ${snap.sh.filter((h) => h[3]).length}/${snap.sh.length}`); break;
         case 'b': sfx('boom'); break; case 'c': sfx('zap'); break; case 'r': case 'M': sfx('pulse'); break;
       }

@@ -1,4 +1,8 @@
-// LANE A: ground decals + pickup juice + hit feedback (juice.js). Pure helpers, no DOM at load time.
+// LANE A: ground decals + pickup juice + hit feedback + boss intro (juice.js). Pure helpers, no DOM at load time.
+// Boss intro: a 1.2 s cinematic when a stage boss spawns — the screen darkens slightly and the boss name
+// shows in a banner with the kroj band (banner from fx.js, the band is a DOM element made here). The sim
+// camera stays where it is; the banner is shorter than the 1.5 s the arena ring takes to grow, so the
+// player is never hidden. Off under prefs.reduce and while the tab is hidden.
 // Decal theme per dungeon deco, cap 80, oldest fade out over 8 s.
 // Drawn into one cached offscreen layer (world coordinates, redrawn only when a decal is added or camera moves).
 // Pickup streaks: short fading line from pickup to hero while it flies.
@@ -6,6 +10,12 @@
 // Shockwave ring: expanding ring on level-up and boss spawn (2 frames of lighter screen).
 // Hit flash: white silhouette per sprite (WeakMap cache), 80 ms, crit star-burst, stronger sparks on elite/boss.
 // Low-HP pulse: red vignette at ~1.2 Hz under 25% HP, off under prefs.reduce.
+
+import { banner } from './fx.js';   // the boss-intro banner reuses the fx.js DOM banner (lane A only calls it)
+
+// boss intro constants
+const BOSS_INTRO_MS = 1200;         // the cinematic: shorter than the 1.5 s the arena ring grows (shared/data.js ARENA.grow)
+const BOSS_INTRO_DIM = 0.35;        // the darkest the screen gets at the middle of the cinematic (a slight darkening)
 
 const DECO_THEME = {
   grass:  { fill: '#2d5e2b', ring: '#3d7a3a' },   // s1 meadow
@@ -58,6 +68,9 @@ let shocks = [];
 let critBursts = [];
 let lowHpActive = false;
 let lowHpHpRatio = 1;
+
+// the running boss intro: when it started (0 = none). No camera easing is stored: the sim camera stays.
+let bossIntroT0 = 0;
 
 // Hit flashes per enemy id: the sim flags a hit for a couple of ticks, the client holds the white
 // silhouette for HIT_FLASH_MS from the last flagged frame (off under prefs.reduce)
@@ -389,6 +402,61 @@ function drawLowHpPulse(ctx, W, H, now, prefs) {
   ctx.globalAlpha = 1;
 }
 
+// --- boss intro (A4): the 1.2 s cinematic when a stage boss spawns ---
+
+// The kroj band above the boss name: the same cross-stitch band the framed panels and the result title
+// wear (style.css --kroj), as a DOM element made here with the styles inline (lane A may not edit style.css).
+function krojBand() {
+  const d = document.createElement('div');
+  d.style.height = '8px';
+  d.style.width = '60%';
+  d.style.maxWidth = '220px';
+  d.style.backgroundImage = 'var(--kroj)';
+  d.style.backgroundRepeat = 'repeat-x';
+  d.style.backgroundPosition = '0 0';
+  d.style.backgroundSize = '16px 8px';
+  d.style.imageRendering = 'pixelated';
+  return d;
+}
+
+// The banner: the boss name over the play field with the kroj band on top, up for BOSS_INTRO_MS. The
+// .bossintro class parks it at 24% from the top, well above the player the camera keeps centred, and it is
+// gone before the arena ring finishes growing. Skipped under reduced motion. Returns the banner element.
+export function bossIntro(name, sub = '', reduce = false, now = nowMs()) {
+  if (reduce) { bossIntroT0 = 0; return null; }               // reduced motion: no cinematic at all
+  bossIntroT0 = now;
+  const lines = sub ? [[sub, 0], [name, 1]] : [[name, 1]];
+  const el = banner(lines, BOSS_INTRO_MS);
+  if (el) { el.prepend ? el.prepend(krojBand()) : el.append(krojBand()); }
+  return el;
+}
+
+// The darkening over the cinematic: 0 at the edges, BOSS_INTRO_DIM in the middle, gone at BOSS_INTRO_MS.
+function bossIntroDim(now) {
+  if (!bossIntroT0 || now < bossIntroT0) return 0;
+  const age = now - bossIntroT0;
+  if (age >= BOSS_INTRO_MS) return 0;
+  return Math.sin((age / BOSS_INTRO_MS) * Math.PI) * BOSS_INTRO_DIM;
+}
+
+// One full-screen wash of black per frame while the cinematic runs (screen space, like the low-HP strips).
+// Off under reduce and while the tab is hidden.
+export function drawBossIntro(ctx, W, H, now, prefs) {
+  if (prefs && prefs.reduce) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  const a = bossIntroDim(now);
+  if (a <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
+export function clearBossIntro() { bossIntroT0 = 0; }
+
+export const bossIntroActive = () => bossIntroT0 > 0;
+
 function drawJuice(ctx, camX, camY, W, H, now) {
   drawStreaks(ctx, camX, camY, now);
   drawPops(ctx, camX, camY, now);
@@ -410,6 +478,7 @@ function pruneJuice(now) {
   i = critBursts.length;
   while (i--) if (now - critBursts[i].t0 >= CRIT_LIFE) critBursts.splice(i, 1);
   for (const [id, h] of hitFlashes) if (now - h.t0 >= HIT_FLASH_MS) hitFlashes.delete(id);
+  if (bossIntroT0 && now - bossIntroT0 >= BOSS_INTRO_MS) bossIntroT0 = 0;
 }
 
 function clearDecals() {
@@ -423,6 +492,7 @@ function clearJuice() {
   shocks.length = 0;
   critBursts.length = 0;
   hitFlashes.clear();
+  bossIntroT0 = 0;
 }
 
 function clearHitFeedback() {
@@ -450,4 +520,6 @@ export {
   drawHitFeedback, clearHitFeedback,
   HIT_FLASH_MS, CRIT_LIFE, LOW_HP_THRESHOLD, LOW_HP_PULSE_HZ,
   hitFlashAlpha, critAlpha,
+  // boss intro
+  bossIntroDim, BOSS_INTRO_MS, BOSS_INTRO_DIM,
 };

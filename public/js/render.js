@@ -5,7 +5,7 @@ import { bossSprite } from './bosses.js';
 import { armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth, outlined } from './sprites.js';
 import { shakeOffset, drawParticle, drawCrack, prefs } from './fx.js';
 import { fxPool } from './pixelfx.js';
-import { drawDecals, drawJuice, pruneJuice, getWhiteSilhouette, hitFlashState, drawHitSparks, drawHitFeedback } from './juice.js';
+import { drawDecals, drawJuice, pruneJuice, getWhiteSilhouette, hitFlashState, drawHitSparks, drawHitFeedback, drawBossIntro } from './juice.js';
 import { weatherFor, drawWeather } from './weather.js';
 import { drawArena, arenaTrack, arenaHint, drawArenaHint, bossWarn } from './arena.js';
 import { t, nm } from './i18n.js';
@@ -398,6 +398,8 @@ export function render(ctx, W, H, sc, now, lastDir) {
   const lt = lightLayer(d, gp, W, H); ctx.drawImage(lt, Math.round(hx - lt.width / 2), Math.round(hy - lt.height / 2));      // vignette + hero light: one drawImage
   // hit feedback: crit star-bursts and the low-HP pulse
   drawHitFeedback(ctx, camX, camY, W, H, now, prefs);
+  // the boss intro (juice.js): the slight darkening of the 1.2 s cinematic when a stage boss spawns
+  drawBossIntro(ctx, W, H, now, prefs);
   return [cx, cy];
 }
 

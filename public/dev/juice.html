@@ -2,7 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Juice Dev: Ground Decals + Pickup Juice + Hit Feedback</title>
+  <title>Juice Dev: Ground Decals + Pickup Juice + Hit Feedback + Boss Intro</title>
+  <style>
+    :root { --kroj: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6' shape-rendering='crispEdges'%3E%3Crect width='12' height='6' fill='%23541a2a'/%3E%3Cpath d='M0 3h2v1H0zM2 2h2v1H2zM4 1h2v1H4zM6 2h2v1H6zM8 3h2v1H8zM10 2h2v1h-2zM4 4h2v1H4z' fill='%23e04a4a'/%3E%3Cpath d='M2 3h1v1H2zM6 3h1v1H6zM10 3h1v1h-1z' fill='%23f3eefc'/%3E%3C/svg%3E"); }
+    /* the game's .bossintro banner, so the demo shows it over the play field like in a run */
+    .play { position: relative; }
+    .bossintro { position: absolute; top: 24%; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; pointer-events: none; text-shadow: 2px 2px 0 #000; animation: fxintro 2.2s ease-out; font-family: Jersey, 'Courier New', monospace; }
+    .bossintro small { font-size: 14px; color: #ffd23f; }
+    .bossintro b { font-size: 26px; color: #ffd23f; }
+    @keyframes fxintro { 0% { opacity: 0; transform: translateY(-40px); } 10% { opacity: 1; transform: translateY(0); } 70% { opacity: 1; } 100% { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .bossintro { animation: none; opacity: 1; } }
+  </style>
   <style>
     body { margin: 0; background: #111; display: flex; flex-direction: column; align-items: center; min-height: 100vh; font-family: system-ui, sans-serif; color: #ddd; }
     h1 { margin: 20px 0 10px; font-size: 1.2rem; }
@@ -16,8 +26,8 @@
   </style>
 </head>
 <body>
-  <h1>Ground Decals (A1) + Pickup Juice (A2) + Hit Feedback (A3)</h1>
-  <canvas id="cv" width="640" height="360"></canvas>
+  <h1>Ground Decals (A1) + Pickup Juice (A2) + Hit Feedback (A3) + Boss Intro (A4)</h1>
+  <div class="play"><canvas id="cv" width="640" height="360"></canvas></div>
   <div class="controls">
     <button id="addGem">Add Gem Streak + Pop</button>
     <button id="addCoin">Add Coin Streak + Pop</button>
@@ -35,12 +45,19 @@
     <button id="hitElite">Hit Elite (Stronger Sparks)</button>
     <button id="toggleLowHp">Low-HP Pulse: OFF</button>
   </div>
-  <div class="info">30 fake decals + interactive pickup juice demo — camera pans slowly to test rebuild. Hit Feedback: white silhouette flash (80 ms), crit star-burst scaled by enemy kind, low-HP pulse vignette</div>
+  <h2>Boss Intro (A4)</h2>
+  <div class="controls">
+    <button id="playIntro">Play Boss Intro (with stage)</button>
+    <button id="playIntroName">Play Boss Intro (name only)</button>
+    <button id="toggleReduce">Reduce: OFF</button>
+  </div>
+  <div class="info">30 fake decals + interactive pickup juice demo — camera pans slowly to test rebuild. Hit Feedback: white silhouette flash (80 ms), crit star-burst scaled by enemy kind, low-HP pulse vignette. Boss Intro: the 1.2 s cinematic on a stage-boss spawn — the screen darkens slightly (canvas), the boss name banner with the kroj band sits at 24% from the top (never over the player), the sim camera stays, and the whole intro is skipped with Reduce ON</div>
   <script type="module">
     import { addKillDecal, addBossDecal, drawDecals, clearDecals,
              addStreak, addPop, addShock, drawJuice, pruneJuice, clearJuice,
              addCritBurst, setLowHp, drawHitFeedback, clearHitFeedback,
-             getWhiteSilhouette, hitFlashState, drawHitSparks } from '../js/juice.js';
+             getWhiteSilhouette, hitFlashState, drawHitSparks,
+             bossIntro, drawBossIntro, clearBossIntro } from '../js/juice.js';
     import { enemySprite } from '../js/sprites.js';
     import { DUNGEON } from '../shared/data.js';
     const cv = document.getElementById('cv');
@@ -67,6 +84,8 @@
     let camX = 0, camY = 0;
     let lastNow = 0;
     let lowHpOn = false;
+    let reduceOn = false;
+    const BOSS_NAME = (DUNGEON['s1'] || Object.values(DUNGEON)[0]).boss.names[0];
     function frame(now) {
       if (!lastNow) lastNow = now;
       const dt = now - lastNow;
@@ -76,6 +95,8 @@
       ctx.fillStyle = '#0a0a0a';
       ctx.fillRect(0, 0, W, H);
       drawDecals(ctx, camX, camY, W, H, 'grass');
+      // a fake stage boss standing in the middle of the field: the cinematic darkens over it
+      ctx.drawImage(testSpr, Math.round(W / 2 - testSpr.width / 2), Math.round(H / 2 - testSpr.height / 2));
       drawJuice(ctx, camX, camY, W, H, now);
       // the same call render.js makes for a hit enemy: read the flash alpha for the fake enemy
       const hf = hitFlashState(DEMO_ID, false, 1, now);
@@ -88,6 +109,8 @@
         if (hf.kind > 1) drawHitSparks(ctx, px, py, w, h, hf.kind, hf.age, hf.a);
       }
       drawHitFeedback(ctx, camX, camY, W, H, now, { reduce: false });
+      // boss intro (A4): the slight darkening of the 1.2 s cinematic (the banner is DOM, appended to .play)
+      drawBossIntro(ctx, W, H, now, { reduce: reduceOn });
       pruneJuice(now);
       requestAnimationFrame(frame);
     }
@@ -142,6 +165,21 @@
       const x = Math.random() * 400 - 200;
       const y = Math.random() * 300 - 150;
       addHit(x, y, 1);
+    };
+    // Boss intro (A4): the game calls this on the 'B' event (stage boss spawns) — simulate it here
+    document.getElementById('playIntro').onclick = () => {
+      if (reduceOn) { clearBossIntro(); return; }               // reduce: nothing shows
+      bossIntro(BOSS_NAME, 'BOSS 1/3', reduceOn, performance.now());
+    };
+    document.getElementById('playIntroName').onclick = () => {
+      if (reduceOn) { clearBossIntro(); return; }
+      bossIntro(BOSS_NAME, '', reduceOn, performance.now());
+    };
+    document.getElementById('toggleReduce').onclick = (e) => {
+      reduceOn = !reduceOn;
+      if (reduceOn) clearBossIntro();
+      e.target.textContent = `Reduce: ${reduceOn ? 'ON' : 'OFF'}`;
+      e.target.classList.toggle('toggleOn', reduceOn);
     };
     document.getElementById('hitBoss').onclick = () => {
       const x = Math.random() * 400 - 200;
