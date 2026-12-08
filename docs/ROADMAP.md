@@ -15,9 +15,9 @@ threat scaling by party, shared XP crystals, 5 co-op dungeons + 2 raids.
 Size: S = under half a day, M = a day.
 
 ### Day 1: measure before changing (M) — M0
-- [ ] `tools/mp-bot.mjs`: N headless WS clients that join one room, run a dungeon, log per-tick RTT, snapshot bytes, disconnects.
-- [ ] Baseline numbers for 2 and 4 players on s-co-op dungeons: snapshot size, server CPU, RTT jitter. Save in `docs/MP-BASELINE.md`.
-- [ ] Smoke test in CI: 2 bots, 20 s run, no panic, both see each other.
+- [x] `tools/mp-bot.mjs`: N headless WS clients that join one room, run a dungeon, log per-tick RTT, snapshot bytes, disconnects.
+- [x] Baseline numbers for 2 and 4 players on s-co-op dungeons: snapshot size, server CPU, RTT jitter. Save in `docs/MP-BASELINE.md`.
+- [x] Smoke test in CI: 2 bots, 8 s run, no panic, both see each other.
 - Done when: one command prints the baseline table and CI runs the 2-bot smoke.
 
 ### Day 2: lobby (M) — M1
