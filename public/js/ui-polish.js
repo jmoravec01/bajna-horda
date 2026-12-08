@@ -146,3 +146,163 @@ export function cardBadge(kind, id, lvl, ownedWeapons, ownedPassives) {
   if (kind === 'p') return lvl === 1 && !ownedPassives.includes(id) ? 'NEW' : '';
   return '';
 }
+
+// --- Menu polish (B3): screen transitions, title embers ---
+
+export const TRANS_MS = 250;         // transition: fade + pixel-dissolve, total
+export const DISSOLVE_MS = 150;      // the pixel-dissolve half; the rest is the fade
+export const EMBER_CAP = 20;         // ambient embers on the title screen
+const CELL = 8;                      // pixel-dissolve block size in CSS px
+
+// Transition state machine: 'dissolve' -> 'fade' -> 'idle'; 'off' under reduce.
+// The DOM swap itself stays synchronous; the overlay covers the fresh screen while it clears.
+export function transitionPhase(elapsed) {
+  if (prefs.reduce) return 'off';
+  if (!(elapsed >= 0)) return 'idle';
+  return elapsed < DISSOLVE_MS ? 'dissolve' : elapsed < TRANS_MS ? 'fade' : 'idle';
+}
+
+// --- ambient embers: one particle's physics, pure so the test can step it ---
+
+// Cap: never more than EMBER_CAP embers, whatever the caller asks for.
+export function capEmbers(n) {
+  return Math.max(0, Math.min(EMBER_CAP, Math.floor(n) || 0));
+}
+
+// One ember born just below the bottom edge; rises, sways, dies at the top or by age.
+export function spawnEmber(w, h) {
+  return {
+    x: Math.random() * w, y: h + 4 + Math.random() * h * 0.2, vy: 12 + Math.random() * 22,
+    ph: Math.random() * 6.283, sw: 0.8 + Math.random() * 1.6, sa: 6 + Math.random() * 14,
+    t: 0, life: 5 + Math.random() * 6, c: Math.random() < 0.35 ? '#ff9a3c' : '#ffd98a',
+  };
+}
+
+// Step one ember (dt in seconds); returns false once it is dead and should be recycled.
+export function emberUpdate(p, dt) {
+  p.t += dt;
+  p.x += Math.sin(p.t * p.sw + p.ph) * p.sa * dt;
+  p.y -= p.vy * dt;
+  p.life -= dt;
+  return p.life > 0 && p.y > -6;
+}
+
+// --- title-screen ember canvas (browser only; the pure helpers above carry the test) ---
+
+let embers = [], emberCv = null, emberCtx = null, emberRaf = 0, emberLast = 0, visBound = false;
+
+function emberFrame(now) {
+  if (!emberCtx || !emberCv) return;
+  const dt = Math.min(0.05, (now - emberLast) / 1000);
+  emberLast = now;
+  const w = emberCv.width, h = emberCv.height;
+  emberCtx.clearRect(0, 0, w, h);
+  for (const p of embers) if (!emberUpdate(p, dt)) Object.assign(p, spawnEmber(w, h));
+  for (const p of embers) {
+    emberCtx.globalAlpha = Math.min(1, p.life) * Math.min(1, p.y / 40) * 0.85;   // fade out near the top
+    emberCtx.fillStyle = p.c;
+    emberCtx.fillRect(Math.round(p.x), Math.round(p.y), 2, 3);                   // a small pixel mote
+  }
+  emberCtx.globalAlpha = 1;
+  emberRaf = requestAnimationFrame(emberFrame);
+}
+
+function startEmbers() {
+  if (emberRaf || !emberCtx) return;
+  emberLast = performance.now();
+  emberRaf = requestAnimationFrame(emberFrame);
+}
+
+function stopEmbers() {
+  if (emberRaf) cancelAnimationFrame(emberRaf);
+  emberRaf = 0;
+}
+
+function bindVisibility() {
+  if (visBound || typeof document === 'undefined' || !document.addEventListener) return;
+  visBound = true;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopEmbers();
+    else if (emberCv) startEmbers();       // paused while hidden, resumes on return
+  });
+}
+
+// Title screen: a cheap canvas with EMBER_CAP embers behind the content. Off under reduce.
+export function initMenus(root) {
+  stopEmbers();
+  emberCv = null;
+  emberCtx = null;
+  const title = root?.querySelector?.('.screen.title');
+  if (!title || prefs.reduce) return;
+  const cv = document.createElement('canvas');
+  cv.className = 'embers';
+  const r = title.getBoundingClientRect();
+  cv.width = Math.max(64, Math.round(r.width));
+  cv.height = Math.max(64, Math.round(r.height));
+  title.prepend(cv);
+  emberCv = cv;
+  emberCtx = cv.getContext('2d');
+  embers = Array.from({ length: EMBER_CAP }, () => {
+    const p = spawnEmber(cv.width, cv.height);
+    p.y = Math.random() * cv.height;      // staggered, not all born at the bottom
+    return p;
+  });
+  bindVisibility();
+  startEmbers();
+}
+
+// --- screen transition overlay (browser only) ---
+
+let transOv = null, transCtx = null, transBusy = false, transTimer = 0;
+
+// deterministic per-cell threshold, so the grid dissolves instead of flickering
+const cellThr = (i, j) => ((((i * 73856093) ^ (j * 19349663)) >>> 0) % 1000) / 1000;
+
+function paintDissolve(ctx, w, h, cover) {
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = '#0b0814';
+  for (let j = 0; j < h; j += CELL) {
+    for (let i = 0; i < w; i += CELL) if (cellThr(i / CELL, j / CELL) < cover) ctx.fillRect(i, j, CELL, CELL);
+  }
+}
+
+function overlay() {
+  if (transOv) return transOv;
+  const ov = document.createElement('div');
+  ov.className = 'uipol-ov';
+  const cv = document.createElement('canvas');
+  ov.append(cv);
+  document.body.append(ov);
+  transOv = ov;
+  transCtx = cv.getContext('2d');
+  return ov;
+}
+
+// Play the transition after a screen swap: the pixel-dissolve cover clears (150 ms),
+// then a short fade (100 ms). Skipped under reduce, while a transition runs, or on a hidden tab.
+export function screenTransition() {
+  if (prefs.reduce || transBusy || (typeof document !== 'undefined' && document.hidden)) return;
+  const ov = overlay(), cv = ov.firstElementChild;
+  const w = innerWidth, h = innerHeight;
+  cv.width = w;
+  cv.height = h;
+  transBusy = true;
+  const t0 = performance.now();
+  const tick = (now) => {
+    const e = now - t0, ph = transitionPhase(e);
+    if (ph === 'dissolve') {
+      paintDissolve(transCtx, w, h, 0.25 + 0.75 * (1 - e / DISSOLVE_MS));   // down to a pixel residue
+      ov.style.opacity = '1';
+      requestAnimationFrame(tick);
+    } else if (ph === 'fade') {
+      ov.style.opacity = String(1 - (e - DISSOLVE_MS) / (TRANS_MS - DISSOLVE_MS));
+      requestAnimationFrame(tick);
+    } else {
+      ov.style.opacity = '0';
+      transBusy = false;
+    }
+  };
+  requestAnimationFrame(tick);
+  clearTimeout(transTimer);   // safety net if rAF is throttled
+  transTimer = setTimeout(() => { ov.style.opacity = '0'; transBusy = false; }, TRANS_MS + 60);
+}
