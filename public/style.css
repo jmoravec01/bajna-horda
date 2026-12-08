@@ -285,3 +285,24 @@ button.card[data-rarity="evolution"] { box-shadow: 0 -3px 0 var(--gold), 0 3px 0
   button.card[data-rarity="evolution"] { animation: none; }
   .card-badge.evolves { animation: none; }
 }
+
+/* ui-polish: menus (B3) - screen transition overlay, title embers, consistent buttons */
+.uipol-ov { position: fixed; inset: 0; z-index: 90; pointer-events: none; opacity: 0; }
+.uipol-ov canvas { display: block; width: 100%; height: 100%; }
+
+.screen.title { position: relative; }
+.screen.title > .embers { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+.screen.title > *:not(.embers) { position: relative; z-index: 1; }
+
+/* one pressed state and one focus ring for primary (gold), secondary (blue), danger (red), ghost */
+.btn { transition: transform .05s, box-shadow .05s; }
+.btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.btn.ghost:active:not(:disabled) { box-shadow: 0 -3px 0 var(--edge), 0 1px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge); }
+.btn.alt:active:not(:disabled) { box-shadow: 0 -3px 0 var(--edge), 0 1px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge), inset 0 -2px 0 #2a78b0; }
+.btn.danger:active:not(:disabled) { box-shadow: 0 -3px 0 var(--edge), 0 1px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge), inset 0 -2px 0 #a02a2a; }
+.btn.go:active:not(:disabled) { box-shadow: 0 -3px 0 var(--edge), 0 1px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge), inset 0 -2px 0 #3aa84e; }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn { transition: none; }
+  .screen.title > .embers { display: none; }
+}
