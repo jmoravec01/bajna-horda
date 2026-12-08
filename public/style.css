@@ -249,11 +249,8 @@ button.card .ct small { background: #0006; padding: 1px 7px; } button.card .ct s
 @media (prefers-reduced-motion: reduce) { .hpsegs i.on.flash { animation: none; } }
 
 /* ui-polish: level-up cards (B2) */
-button.card { transition: transform .05s, box-shadow .05s; }
-button.card:active {
-  transform: translateY(2px);
-  box-shadow: 0 -1px 0 var(--edge), 0 1px 0 var(--edge), -1px 0 0 var(--edge), 1px 0 0 var(--edge);
-}
+button.card { transition: transform .05s; }
+button.card:active { transform: translateY(2px); }
 button.card:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
 /* Rarity borders: common grey, rare blue, evolution gold with a slow shimmer */
