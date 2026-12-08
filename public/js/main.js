@@ -4,7 +4,7 @@ import { curseBonus, charStats, power, xpNeed, upgradeCost, unlocked, classUnloc
 import { t, nm, ds, setLang, getLang, detectLang, errText } from './i18n.js';
 import { store, profile, Net, OFFLINE } from './net.js';
 import { Run, buildOf } from './game.js';
-import { initHud, updateHud } from './ui-polish.js';
+import { initHud, updateHud, initMenus, screenTransition } from './ui-polish.js';
 import { heroSprite, armSprite, armGlow, ground } from './sprites.js';
 import { drawHeld, generateResultImage } from './render.js';
 import { prefs } from './fx.js';
@@ -45,6 +45,8 @@ function view(html, bind) {
   for (const e of $app.querySelectorAll('[data-act=lang],[data-act=snd]')) e.title = e.ariaLabel = t(e.dataset.act === 'lang' ? 'tip_lang' : 'tip_snd');
   S.bind = bind;
   bind?.($app);
+  initMenus($app);           // ambient embers on the title screen, off under reduce
+  screenTransition();        // pixel-dissolve + fade over the fresh screen, off under reduce
 }
 const wbar = (v, max) => `<div class="mini"><i data-w="${Math.min(100, Math.round(v / max * 100))}"></i></div>`;
 const go = (name, ...a) => { if (name === 'help') { S.from = S.screen; S.fromArgs = [...(S.args || [])]; } S.screen = name; sfx('click'); SCREENS[name](...a); };
