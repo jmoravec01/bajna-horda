@@ -232,7 +232,8 @@ export function initMenus(root) {
   stopEmbers();
   emberCv = null;
   emberCtx = null;
-  const title = root?.querySelector?.('.screen.title');
+  // the root may be the screen itself or a container holding it (main.js passes #app)
+  const title = root?.matches?.('.screen.title') ? root : root?.querySelector?.('.screen.title');
   if (!title || prefs.reduce) return;
   const cv = document.createElement('canvas');
   cv.className = 'embers';
