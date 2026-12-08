@@ -73,8 +73,8 @@ export class Run {
   start() {
     const r = this.root;
     r.innerHTML = `<div class="play"><canvas class="cv"></canvas>
-      <div class="hud"><div class="xpbar"><i></i></div>
-        <div class="toprow"><span class="lv"></span><span class="tm"></span><span class="bank"></span>${this.mods ? `<span class="badge cust">${t('custom')}</span>` : this.curses?.length ? `<span class="badge cust">☠ +${Math.round(curseBonus(this.curses) * 100)}%</span>` : ''}<button class="icon-btn pbtn" aria-label="${t('pause')}">II</button></div>
+      <div class="hud"><div class="xpcoin" role="img"><b class="lv"></b></div>
+        <div class="toprow"><span class="tm"></span><span class="bank"></span>${this.mods ? `<span class="badge cust">${t('custom')}</span>` : this.curses?.length ? `<span class="badge cust">☠ +${Math.round(curseBonus(this.curses) * 100)}%</span>` : ''}<button class="icon-btn pbtn" aria-label="${t('pause')}">II</button></div>
         <div class="prog"><i></i>${this.dunData.stages.map((b, n) => `<canvas class="bm" width="20" height="20" data-d="${this.dunData.boss.designs[n]}" style="left:${b.at / this.dunData.secs * 100}%"></canvas>`).join('')}</div>
         <div class="hpt"><span>♥</span> <b></b></div><div class="kills" title="${t('kills')}" aria-label="${t('kills')}"><i class="mon"></i><b>0</b></div>${this.dunData.shrines ? '<div class="shr"></div>' : ''}<div class="bossbar"><i></i><b>${t('boss')}</b></div><div class="team"></div><button class="spec" hidden></button>
         <div class="hint">${this.dunData.shrines ? t('hint_team') : matchMedia('(pointer: coarse)').matches ? t('hint_move') : t('hint_move_kb')}</div><div class="toast"></div></div>
@@ -264,8 +264,8 @@ export class Run {
   updateHud(snap) {
     const me = snap.p.find((p) => p[0] === this.meId) || snap.p[0], m = snap.me, L = this.lastHud;
     const set = (k, el, v, fn) => { if (L[k] !== v) { L[k] = v; fn(this.q(el), v); } };
-    set('xp', '.xpbar i', Math.round(m.xp / m.need * 100), (e, v) => { e.style.width = v + '%'; });
-    set('lv', '.lv', m.level, (e, v) => { e.textContent = `${t('level')} ${v}`; });
+    set('xp', '.xpcoin', Math.round(m.xp / m.need * 100), (e, v) => { e.style.setProperty('--p', v + '%'); });
+    set('lv', '.lv', m.level, (e, v) => { e.innerHTML = `<small>${t('lv')}</small>${v}`; e.parentNode.setAttribute('aria-label', `${t('level')} ${v}`); });
     set('tm', '.tm', Math.floor(snap.T), (e, v) => { e.textContent = fmtTime(v); });
     set('bank', '.bank', m.coins, (e, v) => { e.textContent = `${v} ◆`; });
     set('kills', '.kills b', m.kills, (e, v) => { e.textContent = v; });

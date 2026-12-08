@@ -6,7 +6,6 @@ const SEG = 10;                          // segments per bar
 const FLASH_MS = 180;                    // red flash duration when HP drops
 
 let hpSegs = [];                         // cached HP segment elements
-let xpSegs = [];                         // cached XP segment elements
 let bossSegs = [];                       // cached boss bar segment elements
 let lastHpRatio = 1;                     // for detecting HP loss
 let hpFlashUntil = 0;                    // timestamp until which HP bar flashes red
@@ -21,13 +20,6 @@ function segBar(cls, aria) {
 export function initHud(root) {
   const hud = root.querySelector('.hud');
   if (!hud) return;
-
-  // XP bar: replace the single <i> with segmented bar
-  const xpBar = hud.querySelector('.xpbar');
-  if (xpBar && !xpBar.querySelector('[data-i]')) {
-    xpBar.innerHTML = segBar('xpsegs', 'XP');
-    xpSegs = Array.from(xpBar.querySelectorAll('i'));
-  }
 
   // HP text bar (hpt): keep the text, add a segmented bar next to it
   const hpt = hud.querySelector('.hpt');
@@ -62,10 +54,9 @@ export function initHud(root) {
 
 // Update the segmented bars from the current snapshot.
 export function updateHud(snap, me, now) {
-  if (!hpSegs.length || !xpSegs.length) return;
+  if (!hpSegs.length) return;
 
   const hpRatio = me[3] / me[4];                 // current / max
-  const xpRatio = Math.min(1, snap.me.xp / snap.me.need);
 
   // Detect HP loss → trigger red flash
   if (hpRatio < lastHpRatio - 0.001) {
@@ -82,23 +73,6 @@ export function updateHud(snap, me, now) {
     const on = i < hpFilled;
     seg.classList.toggle('on', on);
     seg.classList.toggle('flash', flash && on);
-  }
-
-  // XP segments (smooth: the last segment shows partial fill via width)
-  const xpFull = Math.floor(xpRatio * SEG);
-  const xpPartial = (xpRatio * SEG) - xpFull;
-  for (let i = 0; i < SEG; i++) {
-    const seg = xpSegs[i];
-    if (i < xpFull) {
-      seg.classList.add('on');
-      seg.style.flex = '';
-    } else if (i === xpFull && xpPartial > 0) {
-      seg.classList.add('on');
-      seg.style.flex = `0 0 ${Math.round(xpPartial * 100)}%`;
-    } else {
-      seg.classList.remove('on');
-      seg.style.flex = '';
-    }
   }
 
   // Boss bar segments (if visible)
