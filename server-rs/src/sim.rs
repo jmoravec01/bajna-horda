@@ -1362,6 +1362,7 @@ impl Sim {
         while self.players[pi].xp >= lvl_need(self.players[pi].level) {
             let need = lvl_need(self.players[pi].level);
             self.players[pi].xp -= need; self.players[pi].level += 1;
+            { let p = &mut self.players[pi]; if !p.dead { p.hp = (p.hp + 0.5 * p.max_hp).min(p.max_hp); } }   // level-up heals half the max HP
             let c = self.choices(pi, false); self.players[pi].pending.push(c);
             let id = self.players[pi].id; self.emit(Ev::Personal('L', id));
         }

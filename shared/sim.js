@@ -846,7 +846,7 @@ export class Sim {
   }
   addXp(p, v) {
     p.xp += v * (p.cl.xp || 1) * (1 + 0.1 * this.pl(p, 'moudrost'));
-    while (p.xp >= lvlNeed(p.level)) { p.xp -= lvlNeed(p.level); p.level++; p.pending.push(this.choices(p)); this.emit('L', p.id); }
+    while (p.xp >= lvlNeed(p.level)) { p.xp -= lvlNeed(p.level); p.level++; if (!p.dead) p.hp = Math.min(p.maxHp, p.hp + 0.5 * p.maxHp); p.pending.push(this.choices(p)); this.emit('L', p.id); }
   }
   // chest: the open draw may carry the evolution of a maxed weapon whose partner passive is owned (always first)
   choices(p, chest = false) {
