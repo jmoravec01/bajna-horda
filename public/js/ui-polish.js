@@ -3,35 +3,13 @@ import { prefs } from './fx.js';
 import { MAX_ITEM_LVL } from '../shared/data.js';
 
 const SEG = 10;                          // segments per bar
-const FLASH_MS = 180;                    // red flash duration when HP drops
 
-let hpSegs = [];                         // cached HP segment elements
 let bossSegs = [];                       // cached boss bar segment elements
-let lastHpRatio = 1;                     // for detecting HP loss
-let hpFlashUntil = 0;                    // timestamp until which HP bar flashes red
-
-// Create segmented bar markup: a container with SEG <i> segments.
-function segBar(cls, aria) {
-  const segs = Array.from({ length: SEG }, (_, i) => `<i data-i="${i}"></i>`).join('');
-  return `<div class="${cls}" role="img" aria-label="${aria}">${segs}</div>`;
-}
 
 // Initialise the HUD: replace the plain bars with segmented ones, add boss tick marks.
 export function initHud(root) {
   const hud = root.querySelector('.hud');
   if (!hud) return;
-
-  // HP text bar (hpt): keep the text, add a segmented bar next to it
-  const hpt = hud.querySelector('.hpt');
-  if (hpt && !hpt.querySelector('.hpsegs')) {
-    const hpBar = document.createElement('div');
-    hpBar.className = 'hpsegs';
-    hpBar.setAttribute('role', 'img');
-    hpBar.setAttribute('aria-label', 'HP');
-    hpBar.innerHTML = Array.from({ length: SEG }, (_, i) => `<i data-i="${i}"></i>`).join('');
-    hpt.append(hpBar);
-    hpSegs = Array.from(hpBar.querySelectorAll('i'));
-  }
 
   // Boss bar: add tick marks at 33% and 66%
   const bossBar = hud.querySelector('.bossbar');
@@ -54,28 +32,7 @@ export function initHud(root) {
 
 // Update the segmented bars from the current snapshot.
 export function updateHud(snap, me, now) {
-  if (!hpSegs.length) return;
-
-  const hpRatio = me[3] / me[4];                 // current / max
-
-  // Detect HP loss → trigger red flash
-  if (hpRatio < lastHpRatio - 0.001) {
-    hpFlashUntil = now + FLASH_MS;
-  }
-  lastHpRatio = hpRatio;
-
-  const flash = now < hpFlashUntil;
-
-  // HP segments
-  const hpFilled = Math.round(hpRatio * SEG);
-  for (let i = 0; i < SEG; i++) {
-    const seg = hpSegs[i];
-    const on = i < hpFilled;
-    seg.classList.toggle('on', on);
-    seg.classList.toggle('flash', flash && on);
-  }
-
-  // Boss bar segments (if visible)
+    // Boss bar segments (if visible)
   const bossBar = document.querySelector('.bossbar');
   if (bossBar && bossBar.classList.contains('on') && bossSegs.length) {
     const bossRatio = Math.min(1, snap.me.boss || 0);
