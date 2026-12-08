@@ -56,12 +56,12 @@ test('a boss entrance and a boss death push particles, a banner and a flash thro
     assert.ok(run.scene.fx.filter((f) => f.k === 'r').every((f) => f.r === 70 && f.d === 600), '70 px over 600 ms');
     assert.equal(parts(), 47 + 16 * 3 + 14 + 12 * 5, '48 boss particles, the 14 gold fountain and 60 confetti for the final boss');
     assert.equal(ban().length, 2, 'the death banner joins the intro one');
-    assert.equal(ban()[2].className, 'bossintro dead');
-    assert.equal(ban()[2].children[0].textContent, `${DUNGEON['s1'].boss.names[0]} · poražen`, 'the name and the i18n key');
+    assert.equal(ban()[1].className, 'bossintro dead');
+    assert.equal(ban()[1].children[0].textContent, `${DUNGEON['s1'].boss.names[0]} · poražen`, 'the name and the i18n key');
     assert.equal(fl().style.background, '#fff', 'the white flash on top of the dimming');
     assert.equal(fl().style.opacity, '1');
     assert.ok(shakeOffset(performance.now() + 1) !== undefined && shakeOffset(performance.now() + 1)[0] !== undefined, 'the shake state is live');
-    assert.equal(ban()[2].style.animationDuration, '1600ms', 'the death banner runs 1.6 s');
+    assert.equal(ban()[1].style.animationDuration, '1600ms', 'the death banner runs 1.6 s');
   } finally {
     globalThis.document = realDoc;
     shakeOffset(performance.now() + 5000);                  // leave no live shake for the next test
