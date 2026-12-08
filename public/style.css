@@ -331,3 +331,7 @@ button.card[data-rarity="evolution"] { box-shadow: 0 -3px 0 var(--gold), 0 3px 0
 html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; }
 img, canvas { -webkit-user-drag: none; }
+/* boss progress bar at the very top, the run time to its right (no separate timer) */
+.prog { top: 16px; } .prog .tm { position: absolute; left: 100%; top: -7px; margin-left: 14px; font-size: 18px; line-height: 20px; white-space: nowrap; text-shadow: 2px 2px 0 #000; padding: 0; background: none; box-shadow: none; }
+.toprow .goldcol { margin-left: auto; }
+@media (max-width: 640px) { .prog { left: 72px; width: 34%; } }
