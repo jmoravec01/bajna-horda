@@ -4,6 +4,7 @@ import { curseBonus, charStats, power, xpNeed, upgradeCost, unlocked, classUnloc
 import { t, nm, ds, setLang, getLang, detectLang, errText } from './i18n.js';
 import { store, profile, Net, OFFLINE } from './net.js';
 import { Run, buildOf } from './game.js';
+import { initHud, updateHud, initMenus, screenTransition, setDungeonGrade, clearDungeonGrade } from './ui-polish.js';
 import { heroSprite, armSprite, armGlow, ground } from './sprites.js';
 import { drawHeld, generateResultImage } from './render.js';
 import { prefs } from './fx.js';
@@ -44,6 +45,9 @@ function view(html, bind) {
   for (const e of $app.querySelectorAll('[data-act=lang],[data-act=snd]')) e.title = e.ariaLabel = t(e.dataset.act === 'lang' ? 'tip_lang' : 'tip_snd');
   S.bind = bind;
   bind?.($app);
+  initMenus($app);           // ambient embers on the title screen, off under reduce
+  screenTransition();        // pixel-dissolve + fade over the fresh screen, off under reduce
+  clearDungeonGrade();       // the per-dungeon tint belongs to a run, not to menus
 }
 const wbar = (v, max) => `<div class="mini"><i data-w="${Math.min(100, Math.round(v / max * 100))}"></i></div>`;
 const go = (name, ...a) => { if (name === 'help') { S.from = S.screen; S.fromArgs = [...(S.args || [])]; } S.screen = name; sfx('click'); SCREENS[name](...a); };
@@ -431,6 +435,7 @@ async function startSingle(dunId) {
     const j = profile.runFinishLocal(c.id, { dungeonId: dunId, kills: st.kills, coinsPicked: st.coinsPicked, timeSec: st.timeSec, cleared: st.cleared, curses: S.curses });
     go('result', { dun: dunId, cleared: st.cleared, time: st.timeSec, kills: st.kills, reward: j.reward, levelUp: j.levelUp, level: activeChar().level, party: [{ name: c.name, cls: c.cls, level: c.level }] });
   } });
+  setDungeonGrade(dunId);      // per-dungeon colour tint over the game
   S.run.start();
 }
 
@@ -441,6 +446,7 @@ function startCustom(dunId, mods) {
     S.run = null;
     go('result', { dun: dunId, custom: true, mods, cleared: st.cleared, time: st.timeSec, kills: st.kills, reward: null, party: [{ name: c.name, cls: c.cls, level: c.level }] });
   } });
+  setDungeonGrade(dunId);      // per-dungeon colour tint over the game
   S.run.start();
 }
 
@@ -484,6 +490,7 @@ function onNet(m) {
     case 'start': {
       const c = activeChar();
       S.run = new Run({ root: $app, mode: 'multi', dun: m.dun, players: m.players, meId: m.you, net: S.net, onEnd: () => (S.solo ? S.net?.send({ t: 'leave' }) : leaveRoom()) });   // solo: the server answers a leave with the result
+      setDungeonGrade(m.dun);   // per-dungeon colour tint over the game
       S.run.start(); break;
     }
     case 'mark': S.run?.mark(m); break;
