@@ -74,7 +74,7 @@ export class Run {
     const r = this.root;
     r.innerHTML = `<div class="play"><canvas class="cv"></canvas>
       <div class="hud"><div class="xpcoin" role="img"><b class="lv"></b></div>
-        <div class="toprow"><span class="goldcol"><span class="bank"></span><div class="kills" title="${t('kills')}" aria-label="${t('kills')}"><i class="mon"></i><b>0</b></div></span>${this.mods ? `<span class="badge cust">${t('custom')}</span>` : this.curses?.length ? `<span class="badge cust">☠ +${Math.round(curseBonus(this.curses) * 100)}%</span>` : ''}<button class="icon-btn pbtn" aria-label="${t('pause')}">II</button></div>
+        <div class="toprow"><span class="goldcol"><span class="bank"></span><div class="kills" title="${t('kills')}" aria-label="${t('kills')}"><b>0</b><i class="mon"></i></div></span>${this.mods ? `<span class="badge cust">${t('custom')}</span>` : this.curses?.length ? `<span class="badge cust">☠ +${Math.round(curseBonus(this.curses) * 100)}%</span>` : ''}<button class="icon-btn pbtn" aria-label="${t('pause')}">II</button></div>
         <div class="prog"><i></i><span class="tm"></span>${this.dunData.stages.map((b, n) => `<canvas class="bm" width="20" height="20" data-d="${this.dunData.boss.designs[n]}" style="left:${b.at / this.dunData.secs * 100}%"></canvas>`).join('')}</div>
         <div class="hpt"><span>♥</span> <b></b></div>${this.dunData.shrines ? '<div class="shr"></div>' : ''}<div class="bossbar"><i></i><b>${t('boss')}</b></div><div class="team"></div><button class="spec" hidden></button>
         <div class="hint">${this.dunData.shrines ? t('hint_team') : matchMedia('(pointer: coarse)').matches ? t('hint_move') : t('hint_move_kb')}</div><div class="toast"></div></div>
@@ -267,7 +267,7 @@ export class Run {
     set('xp', '.xpcoin', Math.round(m.xp / m.need * 100), (e, v) => { e.style.setProperty('--p', v + '%'); });
     set('lv', '.lv', m.level, (e, v) => { e.innerHTML = `<small>${t('lv')}</small>${v}`; e.parentNode.setAttribute('aria-label', `${t('level')} ${v}`); });
     set('tm', '.tm', Math.floor(snap.T), (e, v) => { e.textContent = fmtTime(v); });
-    set('bank', '.bank', m.coins, (e, v) => { e.textContent = `${v} ◆`; });
+    set('bank', '.bank', m.coins, (e, v) => { e.innerHTML = `${v}<i class="gem">◆</i>`; });
     set('kills', '.kills b', m.kills, (e, v) => { e.textContent = v; });
     set('pg', '.prog i', Math.min(100, Math.round(snap.T / this.dunData.secs * 200) / 2), (e, v) => { e.style.width = v + '%'; });
     set('pgb', '.prog', Math.floor(snap.T), (e, T) => { e.querySelectorAll('.bm').forEach((u, n) => u.classList.toggle('done', T >= this.dunData.stages[n].at)); });

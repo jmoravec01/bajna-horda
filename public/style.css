@@ -341,3 +341,7 @@ img, canvas { -webkit-user-drag: none; }
 .prog .bm { top: -7px; width: 28px; height: 28px; margin-left: -14px; box-sizing: border-box; border: 2px solid #ffd23f; border-radius: 50%; background: #2a1d1d; filter: drop-shadow(0 2px 0 #000); }
 .prog .bm.done { border-color: #777; background: #222; filter: grayscale(1) brightness(.6) drop-shadow(0 2px 0 #000); }
 .prog .tm { top: -3px; margin-left: 22px; font-size: 16px; line-height: 20px; padding: 0 8px; background: #000b; border-radius: 10px; box-shadow: 0 0 0 2px #000, 0 0 0 3px #8a6d2b; text-shadow: 1px 1px 0 #000; }
+/* gold and kills: number then icon, icons in one column */
+.goldcol .bank, .goldcol .kills { display: flex; align-items: center; justify-content: flex-end; gap: 5px; font-size: 16px; line-height: 18px; }
+.goldcol .bank .gem { display: block; width: 16px; text-align: center; font-style: normal; font-size: 14px; }
+.goldcol .kills .mon { width: 16px; height: 16px; flex: none; } .goldcol .kills b { color: #ffb0a0; }
