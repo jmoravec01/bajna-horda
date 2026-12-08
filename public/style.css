@@ -306,3 +306,6 @@ button.card[data-rarity="evolution"] { box-shadow: 0 -3px 0 var(--gold), 0 3px 0
   .btn { transition: none; }
   .screen.title > .embers { display: none; }
 }
+
+/* ui-polish: per-dungeon colour grade (B4) - fixed tint layer, inline colours from js */
+.uipol-grade { position: fixed; inset: 0; z-index: 80; pointer-events: none; opacity: 0; background: #808080; }

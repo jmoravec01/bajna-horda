@@ -307,3 +307,64 @@ export function screenTransition() {
   clearTimeout(transTimer);   // safety net if rAF is throttled
   transTimer = setTimeout(() => { ov.style.opacity = '0'; transBusy = false; }, TRANS_MS + 60);
 }
+
+// --- per-dungeon colour grading (B4): a CSS tint layer over the game view ---
+
+// Strength cap: the tint is a whisper, never a filter. Static by design (no motion),
+// so reduced motion needs no switch for it.
+export const GRADE_MAX = 0.12;
+
+// One theme per dungeon id in shared/data.js: tint colour, blend mode, strength.
+// Key order matches the dungeon list; the test checks it stays in sync.
+export const GRADE = Object.freeze({
+  s1:  { col: '#4f8f45', mix: 'multiply', str: 0.08 },   // Louka (grass)
+  s2:  { col: '#6a5a8a', mix: 'overlay',  str: 0.1 },    // Krypta (bones)
+  s3:  { col: '#a03a20', mix: 'multiply', str: 0.12 },   // Sopka (lava)
+  s4:  { col: '#2a5a2a', mix: 'overlay',  str: 0.1 },    // Černý les (forest)
+  s5:  { col: '#6a6a5a', mix: 'overlay',  str: 0.08 },   // Hradiště (ruins)
+  s6:  { col: '#8a7a3a', mix: 'multiply', str: 0.1 },    // Žitné lány (wheat)
+  s7:  { col: '#4a5a9a', mix: 'overlay',  str: 0.1 },    // Bouřná hora (storm)
+  s8:  { col: '#5a5a7a', mix: 'overlay',  str: 0.1 },    // Zapomenutý hřbitov (graves)
+  s9:  { col: '#7a9ab8', mix: 'multiply', str: 0.08 },   // Šumavské hřebeny (peaks)
+  s10: { col: '#6a7a4a', mix: 'multiply', str: 0.1 },    // Rašeliniště (peat)
+  s11: { col: '#7a6a5a', mix: 'overlay',  str: 0.1 },    // Kostnice Sedlec (skulls)
+  s12: { col: '#9ac0e8', mix: 'multiply', str: 0.12 },   // Krakonošova vánice (snow)
+  s13: { col: '#a03a2a', mix: 'multiply', str: 0.12 },   // Houska (castle)
+  m1:  { col: '#8a7a6a', mix: 'overlay',  str: 0.1 },    // Jeskyně (rocks)
+  m2:  { col: '#5a8a5a', mix: 'multiply', str: 0.1 },    // Bažina (reeds)
+  m3:  { col: '#b8d8f0', mix: 'multiply', str: 0.12 },   // Ledovec (ice)
+  m4:  { col: '#8a5a2a', mix: 'multiply', str: 0.1 },    // Důl (crystals)
+  m5:  { col: '#4a9ab8', mix: 'multiply', str: 0.1 },    // Rusalčí jezero (lake)
+  r1:  { col: '#6a4a9a', mix: 'overlay',  str: 0.12 },   // Navia (raid)
+  r2:  { col: '#5a5a8a', mix: 'overlay',  str: 0.12 },   // Divoký lov (raid)
+});
+
+export function gradeOf(dunId) { return GRADE[dunId] || null; }
+
+// --- the tint layer itself (browser only) ---
+
+let gradeOv = null;
+
+// A fixed, click-through full-viewport tint layer, created on first use and reused.
+function gradeEl() {
+  if (gradeOv) return gradeOv;
+  const ov = document.createElement('div');
+  ov.className = 'uipol-grade';
+  document.body.append(ov);
+  gradeOv = ov;
+  return ov;
+}
+
+// Apply the grade of a dungeon; null or an unknown id clears the layer.
+export function setDungeonGrade(dunId) {
+  const g = gradeOf(dunId);
+  if (!g) { clearDungeonGrade(); return; }
+  const ov = gradeEl();
+  ov.style.background = g.col;
+  ov.style.opacity = String(g.str);
+  ov.style.mixBlendMode = g.mix;
+}
+
+export function clearDungeonGrade() {
+  if (gradeOv) gradeOv.style.opacity = '0';
+}
