@@ -46,11 +46,12 @@ function view(html, bind) {
   S.bind = bind;
   bind?.($app);
   initMenus($app);           // ambient embers on the title screen, off under reduce
-  screenTransition();        // pixel-dissolve + fade over the fresh screen, off under reduce
+  if (S.shown !== S.screen) screenTransition();        // pixel-dissolve + fade on a new screen only, not on a refresh of the same one (lobby updates, language toggle); off under reduce
+  S.shown = S.screen;
   clearDungeonGrade();       // the per-dungeon tint belongs to a run, not to menus
 }
 const wbar = (v, max) => `<div class="mini"><i data-w="${Math.min(100, Math.round(v / max * 100))}"></i></div>`;
-const go = (name, ...a) => { if (name === 'help') { S.from = S.screen; S.fromArgs = [...(S.args || [])]; } S.screen = name; sfx('click'); SCREENS[name](...a); };
+const go = (name, ...a) => { if (name === 'help') { S.from = S.screen; S.fromArgs = [...(S.args || [])]; } if (name !== S.screen) sfx('click'); S.screen = name; SCREENS[name](...a); };
 // the controls screen shows itself once, before the very first run (whatever starts it), and any time from the "?" button
 const withHelp = (fn) => { if (store.d.seenHelp) return fn(); store.d.seenHelp = 1; store.save(); S.afterHelp = fn; go('help'); };
 // leaving the result screen while the end chest is still closed loses it: ask first
@@ -262,11 +263,12 @@ const SCREENS = {
         return withHelp(() => joinRoom(m[1].toUpperCase()));
       }
       const f = e.target.closest('[data-face]'), sl = e.target.closest('[data-slot]');
-      if (sl) { S.combo.splice(+sl.dataset.slot); sfx('click'); return SCREENS.multi(); }
+      const paint = () => { root.querySelector('.slots').innerHTML = [0, 1, 2].map((i) => `<button class="slot" data-slot="${i}">${S.combo[i] != null ? heroCv(CLASSES[S.combo[i]].id, 4) : '?'}</button>`).join(''); fillHeroes(); const mg = root.querySelector('.msg'); if (mg) mg.textContent = ''; };   // in place: no screen swap, no transition
+      if (sl) { S.combo.splice(+sl.dataset.slot); sfx('click'); return paint(); }
       if (f && S.combo.length < 3) {
         S.combo.push(+f.dataset.face); sfx('click');
         if (S.combo.length === 3) { const code = S.combo.map((i) => String.fromCharCode(65 + i)).join(''); S.combo = []; return withHelp(() => joinRoom(code)); }
-        SCREENS.multi();
+        paint();
       }
     }));
   },
