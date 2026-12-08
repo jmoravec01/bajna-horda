@@ -102,13 +102,13 @@ impl Hub {
         let room_code = s.members.get(&id).and_then(|m| m.room.clone());
         match t {
             "ping" => { let n = num("n"); let n = if n.is_finite() && n != 0.0 { n } else { 0.0 }; if let Some(m) = s.members.get(&id) { send(m, json!({"t": "pong", "n": n})); } }
-            "mark" => {          // cosmetic ping wheel: 0 go, 1 help, 2 boss, 3 shrine, 4 merchant; one per 2 s per player
+            "mark" | "say" => {  // cosmetic: mark = ping wheel (0 go, 1 help, 2 boss, 3 shrine, 4 merchant), say = quick phrase (0..5); shared limit of one per 2 s per player
                 let (Some(code), Some(m)) = (room_code, s.members.get(&id)) else { return };
-                let k = num("k"); if !(k.is_finite() && (0.0..5.0).contains(&k)) { return; }
+                let k = num("k"); let kinds = if t == "say" { 6.0 } else { 5.0 }; if !(k.is_finite() && (0.0..kinds).contains(&k)) { return; }
                 if m.left || m.pid == 0 || m.mark_at.is_some_and(|t| t.elapsed().as_millis() < 2000) { return; }
                 let Some(room) = s.rooms.get(&code) else { return };
                 let Some(p) = room.sim.as_ref().and_then(|sim| sim.players.get(m.pid as usize - 1)) else { return };
-                let msg = json!({"t": "mark", "pid": m.pid, "k": k.trunc() as i64, "x": p.x, "y": p.y});
+                let msg = json!({"t": t, "pid": m.pid, "k": k.trunc() as i64, "x": p.x, "y": p.y});
                 for mid in &room.members { if let Some(o) = s.members.get(mid) { send(o, msg.clone()); } }
                 s.members.get_mut(&id).unwrap().mark_at = Some(Instant::now());
             }

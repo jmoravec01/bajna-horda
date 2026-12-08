@@ -29,3 +29,15 @@ test('teamHud: rows, escaped names, spectate button only while down with a livin
   hud([[1, 0, 0, 0, 100, 1, 1, 0, 0], [2, 0, 0, 50, 100, 0, 1, 0, 0], [3, 0, 0, 0, 100, 1, 1, 0, 1.5]]);
   assert.equal(els['.spec'].hidden, false); assert.match(els['.spec'].textContent, /Bara/);
 });
+
+test('pings and phrases: marker in view and at the edge, bubble over a hero, both expire', () => {
+  const sc = new Scene(DUNGEON.s2, 1, players);
+  sc.push(snap([[1, 200, 200, 100, 100, 0, 1, 0, 0], [2, 230, 200, 60, 100, 0, 1, 0, 0]]), 0);
+  const g = { scene: sc, players, toast() {}, mark: Run.prototype.mark, say: Run.prototype.say };
+  g.mark({ pid: 2, k: 2, x: 210, y: 210 }); g.mark({ pid: 2, k: 1, x: 2000, y: 2000 }); g.say({ pid: 2, k: 3 });
+  assert.equal(sc.marks.length, 2); assert.equal(sc.says[2].k, 3);
+  const t0 = performance.now();
+  render(mk(320, 180).getContext('2d'), 320, 180, sc, t0 + 100, 0);
+  render(mk(320, 180).getContext('2d'), 320, 180, sc, t0 + 5000, 0);
+  assert.equal(sc.marks.length, 0);
+});

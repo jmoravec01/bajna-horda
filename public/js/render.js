@@ -8,7 +8,7 @@ import { fxPool } from './pixelfx.js';
 import { drawDecals, drawJuice, pruneJuice, getWhiteSilhouette, hitFlashState, drawHitSparks, drawHitFeedback, drawBossIntro } from './juice.js';
 import { weatherFor, drawWeather } from './weather.js';
 import { drawArena, arenaTrack, arenaHint, drawArenaHint, bossWarn } from './arena.js';
-import { t, nm } from './i18n.js';
+import { t, nm, t as tr } from './i18n.js';
 
 export class Scene {
   constructor(dun, meId, players) {
@@ -299,6 +299,8 @@ export function render(ctx, W, H, sc, now, lastDir) {
       if (c.mk === e[0]) ring(ctx, px, py, 12, '#ff3030', 0.5 + 0.5 * Math.sin(now / 150));   // r2: the horn's mark
       if (e[5] && e[8] > 0) { ctx.fillStyle = '#000'; ctx.fillRect(px - 8, py - 12, 16, 3); ctx.fillStyle = '#7f7'; ctx.fillRect(px - 7, py - 11, Math.round(14 * Math.min(1, e[8] / 3)), 1); }
       if (sc.players.length > 1) { const nm = pl.name.slice(0, 8), w = textWidth(nm); text(ctx, nm, px - (w >> 1), py - 16, e[0] === sc.meId ? '#fe7' : '#fff'); }
+      const sy_ = sc.says?.[e[0]];
+      if (sy_ && now - sy_.at < 3000) { const msg = tr('say_' + sy_.k), w = textWidth(msg); ctx.globalAlpha = Math.min(1, (3000 - (now - sy_.at)) / 500); ctx.fillStyle = '#000'; ctx.fillRect(px - (w >> 1) - 3, py - 33, w + 6, 11); ctx.fillStyle = '#fff'; ctx.fillRect(px - (w >> 1) - 2, py - 32, w + 4, 9); text(ctx, msg, px - (w >> 1), py - 31, '#000'); ctx.globalAlpha = 1; }
       if (e[0] !== sc.meId && !e[5]) { ctx.fillStyle = '#000'; ctx.fillRect(px - 7, py - 11, 14, 2); ctx.fillStyle = '#e44'; ctx.fillRect(px - 7, py - 11, Math.round(14 * e[3] / e[4]), 2); }
     }
   }
@@ -392,6 +394,16 @@ export function render(ctx, W, H, sc, now, lastDir) {
     const lbl = t(boss ? 'ind_boss' : 'ind_elite'), lw = textWidth(lbl);
     text(ctx, lbl, Math.min(W - lw - 2, Math.max(2, ax - (lw >> 1))), ay < H / 2 ? ay + 8 : ay - 14, col);
   }
+  // pings: a pulsing ring in the player's colour at the spot for 4 s, an edge marker when it is off screen
+  if (sc.marks) { sc.marks = sc.marks.filter((m) => now - m.at < 4000); const PC = ['#ffd23f', '#5ab0ff', '#ff7ab8', '#7ee05a'];
+    for (const m of sc.marks) {
+      const col = PC[(m.pid - 1) % 4], mx = sx(m.x), my = sy(m.y), lbl = t('ping_' + m.k), lw = textWidth(lbl), fade = Math.min(1, (4000 - (now - m.at)) / 600);
+      ctx.globalAlpha = fade;
+      if (vis(m.x, m.y, 0)) { const r = 8 + ((now - m.at) / 60) % 10; ring(ctx, mx, my, r, col, 0.9); ring(ctx, mx, my, 5, '#000', 0.9); text(ctx, lbl, mx - (lw >> 1), my - 22, col); }
+      else { const a0 = Math.atan2(my - H / 2, mx - W / 2), k = Math.min((W / 2 - 12) / Math.max(1e-3, Math.abs(Math.cos(a0))), (H / 2 - 12) / Math.max(1e-3, Math.abs(Math.sin(a0)))), ax = Math.round(W / 2 + Math.cos(a0) * k), ay = Math.round(H / 2 + Math.sin(a0) * k);
+        ctx.fillStyle = '#000'; ctx.fillRect(ax - 5, ay - 5, 11, 11); ctx.fillStyle = col; ctx.fillRect(ax - 4, ay - 4, 9, 9); text(ctx, lbl, Math.min(W - lw - 2, Math.max(2, ax - (lw >> 1))), ay < H / 2 ? ay + 9 : ay - 15, col); }
+      ctx.globalAlpha = 1;
+    } }
   // teammates out of view: an edge marker (green = alive, blue = down and waiting for a revive) with the name
   for (const p of c.p) {
     if (p[0] === sc.meId || vis(p[1], p[2], 10)) continue;

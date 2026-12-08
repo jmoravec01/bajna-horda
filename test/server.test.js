@@ -108,6 +108,9 @@ test('co-op: host + guest + friend, run, snapshots, rewards, leaving', async () 
   F.send({ t: 'mark', k: 9 }); F.send({ t: 'mark', k: 2 }); F.send({ t: 'mark', k: 1 });          // ping wheel: bad index ignored, second within 2 s dropped
   const mk = await H.next((m) => m.t === 'mark'); assert.equal(mk.k, 2); assert.ok(Number.isFinite(mk.x) && mk.pid >= 1);
   await new Promise((r) => setTimeout(r, 150)); await assert.rejects(H.next((m) => m.t === 'mark', 200));
+  await new Promise((r) => setTimeout(r, 2000));                                             // quick phrase shares the 2 s limit with the ping
+  F.send({ t: 'say', k: 6 }); F.send({ t: 'say', k: 3 });                                    // phrase index 6 is out of range
+  const sy = await H.next((m) => m.t === 'say'); assert.equal(sy.k, 3); assert.ok(sy.pid >= 1);
   G.ws.close();                                                                              // a guest drops mid-run
   await new Promise((r) => setTimeout(r, 300));
   assert.ok((await H.next((m) => m.t === 's' && m.s.p.some((p) => p[5] === 1))).s);         // his character is down

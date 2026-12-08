@@ -499,6 +499,7 @@ function onNet(m) {
       S.run.start(); break;
     }
     case 'mark': S.run?.mark(m); break;
+    case 'say': S.run?.say(m); break;
     case 's': S.run?.push(m.s, performance.now()); break;
     case 'looted':
       if (S.chest) S.chest.taken = { by: m.by, mine: m.mine, items: m.items };

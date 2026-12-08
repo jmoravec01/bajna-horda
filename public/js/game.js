@@ -76,7 +76,7 @@ export class Run {
       <div class="hud"><div class="xpcoin" role="img"><b class="lv"></b></div>
         <div class="toprow"><span class="goldcol"><span class="bank"></span><div class="kills" title="${t('kills')}" aria-label="${t('kills')}"><b>0</b><i class="mon"></i></div></span>${this.mods ? `<span class="badge cust">${t('custom')}</span>` : this.curses?.length ? `<span class="badge cust">☠ +${Math.round(curseBonus(this.curses) * 100)}%</span>` : ''}<button class="icon-btn pbtn" aria-label="${t('pause')}">II</button></div>
         <div class="prog"><i></i><span class="tm"></span>${this.dunData.stages.map((b, n) => `<canvas class="bm" width="20" height="20" data-d="${this.dunData.boss.designs[n]}" style="left:${b.at / this.dunData.secs * 100}%"></canvas>`).join('')}</div>
-        <div class="hpt"><span>♥</span> <b></b></div>${this.dunData.shrines ? '<div class="shr"></div>' : ''}<div class="bossbar"><i></i><b>${t('boss')}</b></div><div class="team"></div><button class="spec" hidden></button>
+        <div class="hpt"><span>♥</span> <b></b></div>${this.dunData.shrines ? '<div class="shr"></div>' : ''}<div class="bossbar"><i></i><b>${t('boss')}</b></div><div class="team"></div><button class="spec" hidden></button>${this.mode === 'multi' ? `<button class="icon-btn pingbtn" aria-label="${t('ping_title')}">📣</button><div class="pingwheel" hidden>${[0, 1, 2, 3, 4].map((k) => `<button data-mk="${k}">${t('ping_' + k)}</button>`).join('')}${[0, 1, 2, 3, 4, 5].map((k) => `<button data-say="${k}" class="say">${t('say_' + k)}</button>`).join('')}</div>` : ''}
         <div class="hint">${this.dunData.shrines ? t('hint_team') : matchMedia('(pointer: coarse)').matches ? t('hint_move') : t('hint_move_kb')}</div><div class="toast"></div></div>
       <div class="stick"><div class="knob"></div></div>
       <div class="sheet lvlup" hidden></div><div class="sheet pausebox" hidden></div></div>`;
@@ -122,6 +122,11 @@ export class Run {
     this.on(window, 'blur', () => { this.keys.clear(); this.dir = [0, 0]; });
     this.on(document, 'visibilitychange', () => { if (document.hidden && prefs.autoPause && this.mode === 'single' && !this.paused) this.togglePause(); });   // co-op never pauses
     this.on(window, 'resize', () => this.resize());
+    const pb = this.q('.pingbtn'), pw = this.q('.pingwheel');      // co-op: ping and quick phrases
+    if (pb) {
+      this.on(pb, 'click', () => { pw.hidden = !pw.hidden; sfx('click'); });
+      this.on(pw, 'click', (e) => { const b = e.target.closest('button'); if (!b) return; this.net.send(b.dataset.say != null ? { t: 'say', k: +b.dataset.say } : { t: 'mark', k: +b.dataset.mk }); pw.hidden = true; });
+    }
     this.spec = 0; this.on(this.q('.spec'), 'click', () => { this.spec++; sfx('click'); });
     this.on(window, 'keydown', (e) => { if (e.key === 'Tab' && this.mode === 'multi') { e.preventDefault(); this.spec++; } });
     this.on(this.q('.pbtn'), 'click', () => { sfx('click'); this.togglePause(); });
@@ -258,7 +263,12 @@ export class Run {
       this.callAt[k] = now; roar(this.dunData.boss.designs[k - 1], k < n, Math.max(0.12, 0.6 - dist / 400), Math.max(-1, Math.min(1, dx / 90)));
     }
   }
-  mark(m) { const q = this.players?.find((p) => p.id === m.pid); this.toast(`${q?.name || ''}: ${t('ping_' + m.k)}`); sfx('click'); }
+  mark(m) {        // a ping from a teammate: a marker in the world for 4 s (render.js draws it) and a toast
+    const q = this.players?.find((p) => p.id === m.pid), sc = this.scene; if (!sc) return;
+    (sc.marks ||= []).push({ x: m.x, y: m.y, k: m.k, pid: m.pid, at: performance.now() }); if (sc.marks.length > 8) sc.marks.shift();
+    this.toast(`${q?.name || ''}: ${t('ping_' + m.k)}`); sfx('click');
+  }
+  say(m) { if (this.scene) (this.scene.says ||= {})[m.pid] = { k: m.k, at: performance.now() }; }   // bubble over the hero for 3 s
   toast(s) { const e = this.q('.toast'); if (!e || !s) return; e.textContent = s; e.classList.remove('show'); void e.offsetWidth; e.classList.add('show'); }
 
   updateHud(snap) {

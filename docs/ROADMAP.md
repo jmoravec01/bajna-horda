@@ -35,8 +35,8 @@ Size: S = under half a day, M = a day.
 - Done when: a 2-player run shows both bars and the spectate camera works after death.
 
 ### Day 4: communication (S–M) — M3
-- [ ] Client ping wheel (long press / tap on mobile) wired to the existing `mark`; marker with the player colour appears in the world for 4 s and as an edge arrow.
-- [ ] Quick-chat phrases (4 to 6, localised cs/en), shown as a bubble over the hero. Rate limit on the server (1 per 2 s).
+- [x] Client ping wheel (button, keys 1-5 on desktop) wired to the existing `mark`; marker with the player colour appears in the world for 4 s and as an edge arrow.
+- [x] Quick-chat phrases (6, cs/en), bubble over the hero for 3 s; WS msg `say`, shares the 1-per-2-s limit with the ping.
 - Done when: a mark from player A shows in player B's world within 200 ms of RTT.
 
 ### Day 5: shared loot and run result (M) — M4
