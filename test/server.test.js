@@ -114,6 +114,23 @@ test('co-op: host + guest + friend, run, snapshots, rewards, leaving', async () 
   H.ws.close(); F.ws.close();
 });
 
+test('lobby: ready flag, host kick, kicked player gets the err', async () => {
+  const h = await reg('Lobbyh'), f = await reg('Lobbyf');
+  await api('POST', 'chars', { name: 'Aaa', cls: 'krakonos' }, h.token); await api('POST', 'chars', { name: 'Bbb', cls: 'perun' }, f.token);
+  const hid = (await api('GET', 'me', null, h.token)).j.profile.chars[0].id, fid = (await api('GET', 'me', null, f.token)).j.profile.chars[0].id;
+  const H = await wsc(`token=${h.token}&char=${hid}`); H.send({ t: 'open' });
+  const code = (await H.next((m) => m.t === 'room')).code;
+  const F = await wsc(`token=${f.token}&char=${fid}`); F.send({ t: 'join', code });
+  const two = await H.next((m) => m.t === 'room' && m.members.length === 2); assert.equal(two.members.every((m) => !m.ready), true);
+  F.send({ t: 'ready', v: true });
+  const rd = await H.next((m) => m.t === 'room' && m.members.some((x) => x.ready)); const fid2 = rd.members.find((x) => x.ready).id;
+  F.send({ t: 'kick', id: rd.you });                                                        // a non-host cannot kick
+  H.send({ t: 'kick', id: fid2 });
+  assert.equal((await F.next((m) => m.t === 'err')).code, 'kicked');
+  assert.equal((await H.next((m) => m.t === 'room' && m.members.length === 1)).members.length, 1);
+  H.ws.close(); F.ws.close();
+});
+
 test('co-op: guessing face combinations closes the socket after 5 misses', async () => {
   const g = await wsc('nick=Guesser&cls=perun'), closed = new Promise((r) => { g.ws.onclose = r; });
   for (const code of ['AAA', 'BBB', 'CCC', 'DDD', 'EEE']) g.send({ t: 'join', code });

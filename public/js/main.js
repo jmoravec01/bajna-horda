@@ -310,7 +310,8 @@ const SCREENS = {
 
   lobby() {
     S.args = []; const r = S.room, me = r.members.find((m) => m.id === r.you), host = r.hostId === r.you, c = activeChar();
-    const members = r.members.map((m) => `<div class="mem">${heroCv(m.cls, 3)}<span><b>${esc(m.name)}</b>${m.id === r.hostId ? ` <small>${t('host')}</small>` : ''}<small>${t('level')} ${m.level} · ${t('power')} ${m.power}</small></span></div>`).join('');
+    const members = r.members.map((m) => `<div class="mem">${heroCv(m.cls, 3)}<span><b>${esc(m.name)}</b>${m.id === r.hostId ? ` <small>${t('host')}</small>` : ''}<small>${t('level')} ${m.level} · ${t('power')} ${m.power}</small></span>${m.id === r.hostId ? '' : `<i class="rdy ${m.ready ? 'on' : ''}" title="${t('ready')}">${m.ready ? '✓' : '…'}</i>`}${host && m.id !== r.you ? `<button class="icon-btn kick" data-kick="${m.id}" title="${t('kick')}" aria-label="${t('kick')}">✕</button>` : ''}</div>`).join('');
+    const rdyN = r.members.filter((m) => m.id === r.hostId || m.ready).length;
     const duns = DUNGEONS.multi.map((d, i) => { const open = i < r.unlocked; return `<button class="dun mini ${r.dun === d.id ? 'sel' : ''} ${open ? '' : 'lock'} ${d.raid ? 'raid' : ''}" data-d="${d.id}" ${host && open ? '' : 'disabled'}><b>${esc(nm(d))}</b><small>${open ? REC[d.id] : '×'}</small></button>`; }).join('');
     const chars = !profile.isGuest && profile.p.chars.length > 1 ? `<select id="chsel">${profile.p.chars.map((x) => `<option value="${x.id}" ${me && x.id === me.charId ? 'selected' : ''}>${esc(x.name)} · ${t('level')} ${x.level}</option>`).join('')}</select>` : '';
     const link = location.origin + location.pathname + '#/room/' + r.code;
@@ -318,9 +319,11 @@ const SCREENS = {
       <div class="card"><p class="note">${t('invite')}</p><div class="faces">${faces(r.code, 5)}</div><div class="row"><button class="btn small" data-act="copy">${t('copy')}</button>${navigator.share ? `<button class="btn small alt" data-act="share">${t('share')}</button>` : ''}</div><input class="linkbox" id="linkbox" readonly hidden value="${esc(link)}"></div>
       <h3>${t('players')} ${r.members.length}/6</h3><div class="mems">${members}</div>${chars ? `<label class="lab">${t('mychar')}${chars}</label>` : ''}
       <h3>${t('pick_dun')}</h3><div class="duns row3">${duns}</div><p class="note">${r.dun === 'r1' ? t('raid_rules') : t('team_rules')}</p>
-      ${host ? `<button class="btn big" data-act="go">${t('start')}</button>` : `<p class="note">${t('waiting')}</p>`}${profile.isGuest ? `<p class="note">${t('guest_mp')}</p>` : ''}</div>`, (root) => wire(root, (e) => {
+      ${host ? `<button class="btn big" data-act="go">${t('start')} · ${rdyN}/${r.members.length} ${t('ready_n')}</button>` : `<button class="btn big ${me?.ready ? 'alt' : ''}" data-act="rdy">${me?.ready ? t('not_ready') : t('ready')}</button><p class="note">${t('waiting')}</p>`}${profile.isGuest ? `<p class="note">${t('guest_mp')}</p>` : ''}</div>`, (root) => wire(root, (e) => {
       const d = e.target.closest('[data-d]'); if (d) { S.net.send({ t: 'dun', dun: d.dataset.d }); sfx('click'); }
       if (e.target.closest('[data-act=go]')) S.net.send({ t: 'start' });
+      const k = e.target.closest('[data-kick]'); if (k) { S.net.send({ t: 'kick', id: +k.dataset.kick }); sfx('click'); }
+      if (e.target.closest('[data-act=rdy]')) { S.net.send({ t: 'ready', v: !me?.ready }); sfx('click'); }
       if (e.target.closest('[data-act=leave]')) leaveRoom();
       if (e.target.closest('[data-act=share]')) navigator.share({ url: link }).catch(() => {});
       if (e.target.closest('[data-act=copy]')) {
@@ -486,7 +489,7 @@ function onNet(m) {
       if (S.wantDun && m.hostId === m.you && m.state === 'lobby') { S.net.send({ t: 'dun', dun: S.wantDun }); S.wantDun = null; }      // "create run" picked the dungeon first
       break;
     case 'err': { if (S.screen === 'result') return popup(t('need_login'), t('need_login_d'));
-      const k = { not_found: 'not_found', in_run: 'in_run', full: 'full_room', busy: 'busy', need_char: 'need_char', need_account: 'need_account', full_world: 'full_world' }[m.code]; S.msg = t(k || 'err_x'); const solo = S.solo; S.solo = false; leaveRoom(true); go(solo ? 'single' : 'multi'); break; }
+      const k = { not_found: 'not_found', in_run: 'in_run', full: 'full_room', busy: 'busy', need_char: 'need_char', need_account: 'need_account', full_world: 'full_world', kicked: 'kicked' }[m.code]; S.msg = t(k || 'err_x'); const solo = S.solo; S.solo = false; leaveRoom(true); go(solo ? 'single' : 'multi'); break; }
     case 'start': {
       const c = activeChar();
       S.run = new Run({ root: $app, mode: 'multi', dun: m.dun, players: m.players, meId: m.you, net: S.net, onEnd: () => (S.solo ? S.net?.send({ t: 'leave' }) : leaveRoom()) });   // solo: the server answers a leave with the result

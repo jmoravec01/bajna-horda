@@ -14,7 +14,7 @@ pub enum Out { Text(String), Close(u16), Ping }
 
 struct Member {
     id: u64, tx: Sender<Out>, user_id: Option<i64>, name: String, ch: Option<Char>, room: Option<String>, pid: u32, left: bool,
-    msgs: u32, tick: Instant, last_seen: Instant, born: Instant, misses: u8, ip: String, chest: Option<u64>, mark_at: Option<Instant>, dropped: Option<Instant>,
+    msgs: u32, tick: Instant, last_seen: Instant, born: Instant, misses: u8, ip: String, chest: Option<u64>, mark_at: Option<Instant>, dropped: Option<Instant>, ready: bool,
 }
 /// The end-of-run chest (20 % after a clear): every player of the run sees it, the first one to open it takes everything.
 struct Chest { items: Vec<String>, members: Vec<u64>, by: Option<String>, born: Instant }
@@ -55,7 +55,7 @@ impl Hub {
             Some(uid) => (if who.char_id != 0 { self.db.get_char(who.char_id, uid) } else { None }).or_else(|| self.db.load_profile(uid).and_then(|p| p.chars.into_iter().next())),
             None => Some(new_char(0, &who.name, &who.cls)),   // guests join with a fresh level-1 character
         };
-        s.members.insert(id, Member { id, tx, user_id: who.user_id, name: who.name, ch, room: None, pid: 0, left: false, msgs: 0, tick: Instant::now(), last_seen: Instant::now(), born: Instant::now(), misses: 0, ip: who.ip, chest: None, mark_at: None, dropped: None });
+        s.members.insert(id, Member { id, tx, user_id: who.user_id, name: who.name, ch, room: None, pid: 0, left: false, msgs: 0, tick: Instant::now(), last_seen: Instant::now(), born: Instant::now(), misses: 0, ip: who.ip, chest: None, mark_at: None, dropped: None, ready: false });
         if let Some((room, pid)) = back { self.rejoin(&mut s, id, room, pid); }
         id
     }
@@ -145,7 +145,7 @@ impl Hub {
                 let want = d.get("dun").and_then(|v| v.as_str()).unwrap_or("");
                 let multi: Vec<&str> = data().dungeons.iter().filter(|x| x.mode == "multi").map(|x| x.id.as_str()).collect();
                 let unlocked = self.db.load_profile(room.owner_id).map(|p| p.multi).unwrap_or(1);
-                if let Some(i) = multi.iter().position(|x| *x == want) { if i < unlocked { let w = want.to_string(); s.rooms.get_mut(&code).unwrap().dun = w; self.broadcast(&s, &code); } }
+                if let Some(i) = multi.iter().position(|x| *x == want) { if i < unlocked { let w = want.to_string(); let r = s.rooms.get_mut(&code).unwrap(); if r.dun != w { r.dun = w; let ids = r.members.clone(); for mid in ids { if let Some(m) = s.members.get_mut(&mid) { m.ready = false; } } } self.broadcast(&s, &code); } }
             }
             "char" => {
                 let Some(code) = room_code else { return };
@@ -154,10 +154,31 @@ impl Hub {
                 let cid = num("id"); let cid = if cid.is_finite() { cid.trunc() as i64 } else { 0 };
                 if let Some(c) = self.db.get_char(cid, uid) { s.members.get_mut(&id).unwrap().ch = Some(c); self.broadcast(&s, &code); }
             }
+            "ready" => {      // lobby ready check; informational, the host may start anyway
+                let Some(code) = room_code else { return };
+                if s.rooms.get(&code).map(|r| r.running || r.solo).unwrap_or(true) { return; }
+                let v = d.get("v").and_then(|v| v.as_bool()).unwrap_or(false);
+                if let Some(m) = s.members.get_mut(&id) { m.ready = v; }
+                self.broadcast(&s, &code);
+            }
+            "kick" => {       // host removes a member from the lobby
+                let Some(code) = room_code else { return };
+                let Some(room) = s.rooms.get(&code) else { return };
+                if room.running || room.solo || !self.is_host(&s, room, id) { return; }
+                let target = num("id"); if !target.is_finite() { return; }
+                let target = target.trunc() as u64;
+                if target == id || !room.members.contains(&target) { return; }
+                if let Some(m) = s.members.get(&target) { send(m, json!({"t": "err", "code": "kicked"})); }
+                self.leave_locked(&mut s, target);
+            }
             "start" => {
                 let Some(code) = room_code else { return };
                 let ok = s.rooms.get(&code).map(|r| !r.running && self.is_host(&s, r, id)).unwrap_or(false);
-                if ok { self.start_run(&mut s, &code); }
+                if ok {
+                    let ids = s.rooms.get(&code).map(|r| r.members.clone()).unwrap_or_default();
+                    for mid in ids { if let Some(m) = s.members.get_mut(&mid) { m.ready = false; } }
+                    self.start_run(&mut s, &code);
+                }
             }
             "loot" => self.loot(&mut s, id),
             "leave" => self.leave_locked(&mut s, id),
@@ -172,7 +193,7 @@ impl Hub {
 
     fn room_msg(&self, s: &State, room: &Room, me: u64) -> Value {
         let unlocked = self.db.load_profile(room.owner_id).map(|p| p.multi).unwrap_or(1);
-        let members: Vec<Value> = room.members.iter().filter_map(|m| s.members.get(m)).filter_map(|x| x.ch.as_ref().map(|c| json!({"id": x.id, "name": x.name, "cls": c.cls, "level": c.level, "power": power(c), "charId": c.id}))).collect();
+        let members: Vec<Value> = room.members.iter().filter_map(|m| s.members.get(m)).filter_map(|x| x.ch.as_ref().map(|c| json!({"id": x.id, "name": x.name, "cls": c.cls, "level": c.level, "power": power(c), "charId": c.id, "ready": x.ready}))).collect();
         json!({"t": "room", "code": room.code, "hostName": room.owner_name, "hostId": self.host_id(s, room), "you": me, "state": if room.running { "run" } else { "lobby" }, "dun": room.dun, "unlocked": unlocked, "members": members})
     }
     fn broadcast(&self, s: &State, code: &str) {
@@ -251,7 +272,7 @@ impl Hub {
 
     fn leave_locked(&self, s: &mut State, id: u64) {
         let Some(code) = s.members.get(&id).and_then(|m| m.room.clone()) else { return };
-        let pid = { let m = s.members.get_mut(&id).unwrap(); m.room = None; m.left = true; m.pid };
+        let pid = { let m = s.members.get_mut(&id).unwrap(); m.room = None; m.left = true; m.ready = false; m.pid };
         if s.rooms.get(&code).map(|r| r.solo).unwrap_or(false) {   // quitting or dropping pays out what was earned so far
             if let Some(sim) = s.rooms.get_mut(&code).and_then(|r| r.sim.as_mut()) { if sim.over.is_none() { sim.finish_now(); self.end_run(s, &code); } }
             s.rooms.remove(&code); return;
@@ -454,6 +475,30 @@ mod tests {
         { let mut s = hub.lock(); s.members.get_mut(&b2).unwrap().dropped = Some(Instant::now() - std::time::Duration::from_secs(31)); }
         hub.heartbeat();
         assert!(!hub.lock().members.contains_key(&b2)); let _ = texts(&mut ra);
+    }
+
+    #[tokio::test]
+    async fn lobby_ready_flag_and_host_kick() {
+        let db = Arc::new(Db::open(":memory:").unwrap()); let hub = Hub::new(db.clone());
+        let (a, _, mut ra) = player(&hub, &db, "Anna"); let (b, _, mut rb) = player(&hub, &db, "Bara"); let (c, _, mut rc) = player(&hub, &db, "Cyril");
+        hub.handle(a, r#"{"t":"open"}"#);
+        let code = hub.lock().members[&a].room.clone().unwrap();
+        for m in [b, c] { hub.handle(m, &format!(r#"{{"t":"join","code":"{code}"}}"#)); }
+        hub.handle(b, r#"{"t":"ready","v":true}"#);
+        let last = texts(&mut ra).pop().unwrap();
+        let ready: Vec<bool> = last["members"].as_array().unwrap().iter().map(|m| m["ready"].as_bool().unwrap()).collect();
+        assert_eq!(ready, vec![false, true, false]);
+        hub.handle(c, &format!(r#"{{"t":"kick","id":{b}}}"#));            // only the host may kick
+        assert_eq!(hub.lock().rooms[&code].members.len(), 3);
+        hub.handle(a, &format!(r#"{{"t":"kick","id":{a}}}"#));            // not oneself
+        assert_eq!(hub.lock().rooms[&code].members.len(), 3);
+        let _ = texts(&mut rb);
+        hub.handle(a, &format!(r#"{{"t":"kick","id":{b}}}"#));
+        assert_eq!(texts(&mut rb)[0]["code"].as_str(), Some("kicked"));
+        { let s = hub.lock(); assert_eq!(s.rooms[&code].members.len(), 2); assert!(s.members[&b].room.is_none()); }
+        let last = texts(&mut rc).pop().unwrap(); assert_eq!(last["members"].as_array().unwrap().len(), 2);
+        hub.handle(a, r#"{"t":"start"}"#);                                 // starting clears the flags
+        assert!(hub.lock().members.values().all(|m| !m.ready));
     }
 
     /// Two clients: join, play 60 s of real server ticks, one leaves. Slow, so `cargo test -- --ignored`.

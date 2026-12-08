@@ -21,9 +21,9 @@ Size: S = under half a day, M = a day.
 - Done when: one command prints the baseline table and CI runs the 2-bot smoke.
 
 ### Day 2: lobby (M) — M1
-- [ ] Ready check: each player toggles ready, host start enabled when all ready (new WS msg `ready`, server only, no sim change).
+- [x] Ready check: each player toggles ready, the start button shows ready count (new WS msg `ready`, server only, no sim change). Informational: the host may start anyway and kicks an idle player.
 - [ ] Lobby shows each member's class, level, weapon, and the chosen dungeon with its difficulty.
-- [ ] Host can kick; share button copies the `#/room/CODE` link.
+- [x] Host can kick (WS msg `kick`, the kicked player gets err `kicked`); share button copies the `#/room/CODE` link.
 - [ ] Clear errors for full room, run in progress, wrong dungeon (text exists, check all paths).
 - Done when: two browsers can ready up, host starts, a kicked player sees why.
 
