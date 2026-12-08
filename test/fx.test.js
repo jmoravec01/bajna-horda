@@ -31,7 +31,7 @@ test('a boss entrance and a boss death push particles, a banner and a flash thro
     const ban = () => host.children.filter((c) => c.className.includes('bossintro'));
 
     run.events({ v: [['B', 1]], e: [[9, 6, 40, 40, 100, 0]], p, me: {} });            // boss 1 lands on the boss entry
-    assert.equal(ban().length, 2, 'the intro banner shows, and the juice.js boss-intro banner with the kroj band');
+    assert.equal(ban().length, 1, 'one intro banner shows, with the kroj band added by juice.js');
     assert.equal(ban()[0].children[0].textContent, 'BOSS 1/3');
     assert.equal(ban()[0].children[1].textContent, DUNGEON['s1'].boss.names[0]);
     assert.ok(run.scene.fx.some((f) => f.k === 'crack' && f.x === 40 && f.y === 40), 'the ground cracks under the boss');
@@ -55,7 +55,7 @@ test('a boss entrance and a boss death push particles, a banner and a flash thro
     assert.deepEqual(run.scene.fx.filter((f) => f.k === 'r').map((f) => f.col), ['#fff', '#ffd23f', '#ff8a2a'], 'the ring colours');
     assert.ok(run.scene.fx.filter((f) => f.k === 'r').every((f) => f.r === 70 && f.d === 600), '70 px over 600 ms');
     assert.equal(parts(), 47 + 16 * 3 + 14 + 12 * 5, '48 boss particles, the 14 gold fountain and 60 confetti for the final boss');
-    assert.equal(ban().length, 3, 'the death banner joins the intro one and the boss-intro one');
+    assert.equal(ban().length, 2, 'the death banner joins the intro one');
     assert.equal(ban()[2].className, 'bossintro dead');
     assert.equal(ban()[2].children[0].textContent, `${DUNGEON['s1'].boss.names[0]} · poražen`, 'the name and the i18n key');
     assert.equal(fl().style.background, '#fff', 'the white flash on top of the dimming');

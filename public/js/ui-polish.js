@@ -91,13 +91,13 @@ export function updateHud(snap, me, now) {
     const seg = xpSegs[i];
     if (i < xpFull) {
       seg.classList.add('on');
-      seg.style.width = '';
+      seg.style.flex = '';
     } else if (i === xpFull && xpPartial > 0) {
       seg.classList.add('on');
-      seg.style.width = `${Math.round(xpPartial * 100)}%`;
+      seg.style.flex = `0 0 ${Math.round(xpPartial * 100)}%`;
     } else {
       seg.classList.remove('on');
-      seg.style.width = '';
+      seg.style.flex = '';
     }
   }
 
@@ -106,7 +106,7 @@ export function updateHud(snap, me, now) {
   if (bossBar && bossBar.classList.contains('on') && bossSegs.length) {
     const bossRatio = Math.min(1, snap.me.boss || 0);
     const bossFilled = Math.round(bossRatio * SEG);
-    for (let i = 0; i < SEG; i++) {
+    for (let i = 0; i < Math.min(SEG, bossSegs.length); i++) {
       bossSegs[i].classList.toggle('on', i < bossFilled);
     }
   }
@@ -152,12 +152,13 @@ export function cardBadge(kind, id, lvl, ownedWeapons, ownedPassives) {
 export const TRANS_MS = 250;         // transition: fade + pixel-dissolve, total
 export const DISSOLVE_MS = 150;      // the pixel-dissolve half; the rest is the fade
 export const EMBER_CAP = 20;         // ambient embers on the title screen
+const reduced = () => prefs.reduce || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 const CELL = 8;                      // pixel-dissolve block size in CSS px
 
 // Transition state machine: 'dissolve' -> 'fade' -> 'idle'; 'off' under reduce.
 // The DOM swap itself stays synchronous; the overlay covers the fresh screen while it clears.
 export function transitionPhase(elapsed) {
-  if (prefs.reduce) return 'off';
+  if (reduced()) return 'off';
   if (!(elapsed >= 0)) return 'idle';
   return elapsed < DISSOLVE_MS ? 'dissolve' : elapsed < TRANS_MS ? 'fade' : 'idle';
 }
@@ -234,7 +235,7 @@ export function initMenus(root) {
   emberCtx = null;
   // the root may be the screen itself or a container holding it (main.js passes #app)
   const title = root?.matches?.('.screen.title') ? root : root?.querySelector?.('.screen.title');
-  if (!title || prefs.reduce) return;
+  if (!title || reduced()) return;
   const cv = document.createElement('canvas');
   cv.className = 'embers';
   const r = title.getBoundingClientRect();
@@ -282,7 +283,7 @@ function overlay() {
 // Play the transition after a screen swap: the pixel-dissolve cover clears (150 ms),
 // then a short fade (100 ms). Skipped under reduce, while a transition runs, or on a hidden tab.
 export function screenTransition() {
-  if (prefs.reduce || transBusy || (typeof document !== 'undefined' && document.hidden)) return;
+  if (reduced() || transBusy || (typeof document !== 'undefined' && document.hidden)) return;
   const ov = overlay(), cv = ov.firstElementChild;
   const w = innerWidth, h = innerHeight;
   cv.width = w;

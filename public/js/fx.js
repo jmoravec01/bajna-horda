@@ -124,7 +124,7 @@ export function introFx(list, x, y, k, n, name, tr) {
   crack(list, x, y, t0);
   burst(list, x, y, { n: 28, col: '#8a7a6a', speed: 30, life: 900, grav: -60, size: 2 });   // dust rising
   darken(1800);
-  banner([[tr('boss') + ' ' + k + '/' + n, 0], [name || '', 1]], 2200);
+  return banner([[tr('boss') + ' ' + k + '/' + n, 0], [name || '', 1]], 2200);
 }
 // an ordinary kill pops a few grey bits, an elite a gold spray
 export function killFx(list, x, y, elite) { burst(list, x, y, { n: elite ? 14 : 5, col: elite ? '#ffd23f' : '#ddd', speed: 40, life: 350, grav: 120 }); }

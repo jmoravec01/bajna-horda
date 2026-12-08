@@ -262,7 +262,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
       // a low-contrast enemy gets the readability outline; bosses keep their red aura instead
       let img = boss ? spr : outlined(spr, groundAvg(d, gp)); const fl = e[5];
       const hf = hitFlashState(e[0], fl & 1, boss ? 3 : e[1] === 5 ? 2 : 1, now, prefs.reduce);   // white hit-flash for 80 ms, stronger sparks on elite and boss
-      if (fl & 1 || hf) img = getWhiteSilhouette(spr); else if (fl & 2) img = tinted(spr, '#9fe8ff'); else if ((fl & 4) && (now / 120 | 0) % 2) img = tinted(spr, '#ff8a30');
+      if (hf) img = getWhiteSilhouette(spr); else if (fl & 2) img = tinted(spr, '#9fe8ff'); else if ((fl & 4) && (now / 120 | 0) % 2) img = tinted(spr, '#ff8a30');
       ctx.save();
       ctx.translate(px, py - (boss ? 0 : h >> 1));          // a boss is drawn around its hit circle, the small ones stand on it
       if (dxm < -0.05) ctx.scale(-1, 1);
@@ -370,7 +370,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
   // pixel effects (pixelfx sheets, public/js/pixelfx.js): over the enemies and the hazards, under the arrows and the HUD
   fxPool.draw(ctx, now, sx, sy, vis, false);
   // pickup juice (streaks, pops, shockwaves)
-  drawJuice(ctx, camX, camY, W, H, now);
+  drawJuice(ctx, camX, camY, W, H, now, prefs);
   pruneJuice(now);
   // ambient weather of the dungeon (weather.js): a few cheap layers, at most 25 % opacity, under the HUD
   drawWeather(ctx, weatherFor(d?.id), now, W, H);

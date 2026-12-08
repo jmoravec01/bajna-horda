@@ -236,7 +236,7 @@ export class Run {
         }
         case 'B': { const n = this.dunData.stages.length, k = v[1] || n; sfx('boss'); sfx('quake'); this.callAt[k] = performance.now(); roar(this.dunData.boss.designs[k - 1], k < n); setTempo(1 + 0.33 * k); this.bossName = this.dunData.boss.names[k - 1]; this.toast(`${t('boss')} ${k}/${n} · ${this.bossName}`);
           const b = (snap.e || []).find((e) => e[1] === 5 + k), bx = b ? b[2] : me ? me[1] : 0, by = b ? b[3] : me ? me[2] : 0;   // the new boss, or the player until it shows up
-          introFx(this.scene.fx, bx, by, k, n, this.bossName, t); if (me) addShock(bx, by, true); bossIntro(this.bossName, `${t('boss')} ${k}/${n}`, prefs.reduce); break; }
+          const ib = introFx(this.scene.fx, bx, by, k, n, this.bossName, t); if (me) addShock(bx, by, true); bossIntro(this.bossName, `${t('boss')} ${k}/${n}`, prefs.reduce, undefined, ib); break; }
         case 'S': sfx(v[2] ? 'level' : 'boss'); this.toast(`${t(v[2] ? 'shrine_on' : 'shrine_lost')} · ${snap.sh.filter((h) => h[3]).length}/${snap.sh.length}`); break;
         case 'b': sfx('boom'); break; case 'c': sfx('zap'); break; case 'r': case 'M': sfx('pulse'); break;
       }
@@ -265,6 +265,7 @@ export class Run {
     set('kills', '.kills b', m.kills, (e, v) => { e.textContent = v; });
     set('pg', '.prog i', Math.min(100, Math.round(snap.T / this.dunData.secs * 200) / 2), (e, v) => { e.style.width = v + '%'; });
     set('pgb', '.prog', Math.floor(snap.T), (e, T) => { e.querySelectorAll('.bm').forEach((u, n) => u.classList.toggle('done', T >= this.dunData.stages[n].at)); });
+    updateHud(snap, me, performance.now());
     set('hpt', '.hpt b', me[3] + '/' + me[4], (e, v) => { e.textContent = v; });
     // low-HP pulse
     const hpRatio = me[4] > 0 ? me[3] / me[4] : 1;

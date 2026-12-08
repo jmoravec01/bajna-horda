@@ -175,8 +175,8 @@ test('a stage boss spawn plays the cinematic through Run.events (the game.js hoo
     const banners = host.children.filter((c) => String(c.className).includes('bossintro'));
     const mine = banners.find((c) => c.children.some((k) => k.style && k.style.backgroundImage === 'var(--kroj)'));
     assert.ok(mine, 'the boss-intro banner with the kroj band shows on the boss entry');
-    assert.ok(mine.children.some((c) => c.tag === 'b' && c.textContent === DUNGEON['s1'].boss.names[0]), 'the boss name is on the banner');
-    assert.equal(mine.style.animationDuration, '1200ms', 'the banner runs 1.2 s');
+    assert.ok(mine.children.some((c) => c.textContent === DUNGEON['s1'].boss.names[0]), 'the boss name is on the banner');
+    assert.equal(banners.length, 1, 'only one banner, no overlap');
   } finally {
     globalThis.document = realDoc;
     clearBossIntro();

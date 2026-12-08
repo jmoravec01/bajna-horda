@@ -222,6 +222,7 @@ function shockProgress(age) {
   return age / SHOCK_LIFE;
 }
 
+let lastBake = 0;   // fade alpha is baked, so refresh a still camera every 250 ms
 function fadeAlpha(age) {
   if (age >= FADE_MS) return 0;
   return 1 - age / FADE_MS;
@@ -265,6 +266,7 @@ function rebuildOffscreen(ctx, deco, camX, camY, W, H, now) {
     x.globalAlpha = 1;
   }
   dirty = false;
+  lastBake = t;
   lastCam[0] = camX;
   lastCam[1] = camY;
 }
@@ -306,13 +308,13 @@ function drawLine(ctx, x0, y0, x1, y1, col, alpha) {
 }
 
 function drawDecals(ctx, camX, camY, W, H, deco, now) {
-  if (dirty || camX !== lastCam[0] || camY !== lastCam[1]) {
+  if (dirty || camX !== lastCam[0] || camY !== lastCam[1] || now - lastBake > 250) {
     rebuildOffscreen(ctx, deco, camX, camY, W, H, now);
   }
   const cv = offscreen;
   if (!cv) return;
   const half = cv.width >> 1;
-  ctx.drawImage(cv, -half + camX, -half + camY);
+  ctx.drawImage(cv, -half, -half);
 }
 
 // --- pickup juice drawing ---
@@ -340,7 +342,7 @@ function drawPops(ctx, camX, camY, now) {
   }
 }
 
-function drawShocks(ctx, camX, camY, now) {
+function drawShocks(ctx, camX, camY, now, W, H) {
   for (const sh of shocks) {
     const age = now - sh.t0;
     const prog = shockProgress(age);
@@ -352,7 +354,7 @@ function drawShocks(ctx, camX, camY, now) {
     if (prog < 0.15) {                                       // 2 frames of lighter screen (screen space)
       ctx.globalAlpha = sh.big ? 0.12 : 0.08;
       ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+      ctx.fillRect(0, 0, W, H);
       ctx.globalAlpha = 1;
     }
   }
@@ -408,6 +410,7 @@ function drawLowHpPulse(ctx, W, H, now, prefs) {
 // wear (style.css --kroj), as a DOM element made here with the styles inline (lane A may not edit style.css).
 function krojBand() {
   const d = document.createElement('div');
+  d.className = 'kroj-band';
   d.style.height = '8px';
   d.style.width = '60%';
   d.style.maxWidth = '220px';
@@ -422,9 +425,13 @@ function krojBand() {
 // The banner: the boss name over the play field with the kroj band on top, up for BOSS_INTRO_MS. The
 // .bossintro class parks it at 24% from the top, well above the player the camera keeps centred, and it is
 // gone before the arena ring finishes growing. Skipped under reduced motion. Returns the banner element.
-export function bossIntro(name, sub = '', reduce = false, now = nowMs()) {
+export function bossIntro(name, sub = '', reduce = false, now = nowMs(), reuse = null) {
   if (reduce) { bossIntroT0 = 0; return null; }               // reduced motion: no cinematic at all
   bossIntroT0 = now;
+  if (reuse) {                                                 // introFx already shows the name banner: only add the kroj band to it
+    if (typeof reuse === 'object') reuse.prepend ? reuse.prepend(krojBand()) : reuse.append(krojBand());
+    return reuse;
+  }
   const lines = sub ? [[sub, 0], [name, 1]] : [[name, 1]];
   const el = banner(lines, BOSS_INTRO_MS);
   if (el) { el.prepend ? el.prepend(krojBand()) : el.append(krojBand()); }
@@ -457,10 +464,11 @@ export function clearBossIntro() { bossIntroT0 = 0; }
 
 export const bossIntroActive = () => bossIntroT0 > 0;
 
-function drawJuice(ctx, camX, camY, W, H, now) {
+function drawJuice(ctx, camX, camY, W, H, now, prefs) {
+  if (prefs && (prefs.reduce || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)) return;
   drawStreaks(ctx, camX, camY, now);
   drawPops(ctx, camX, camY, now);
-  drawShocks(ctx, camX, camY, now);
+  drawShocks(ctx, camX, camY, now, W, H);
 }
 
 function drawHitFeedback(ctx, camX, camY, W, H, now, prefs) {
