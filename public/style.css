@@ -311,3 +311,9 @@ button.card[data-rarity="evolution"] { box-shadow: 0 -3px 0 var(--gold), 0 3px 0
 .uipol-grade { position: fixed; inset: 0; z-index: 80; pointer-events: none; opacity: 0; background: #808080; }
 .mem .rdy { margin-left: auto; font-style: normal; color: var(--dim); min-width: 22px; text-align: center; } .mem .rdy.on { color: #6fdc6f; }
 .mem .kick { width: 32px; height: 32px; min-width: 32px; }
+.team { position: absolute; top: 104px; left: 24px; width: 120px; display: flex; flex-direction: column; gap: 3px; pointer-events: none; }
+.team .tm b { display: block; font-size: 10px; line-height: 11px; text-shadow: 1px 1px 0 #000; overflow: hidden; white-space: nowrap; }
+.team .tm span { display: block; height: 5px; background: #000a; box-shadow: 0 0 0 1px #000; } .team .tm i { display: block; height: 100%; background: #7ee05a; }
+.team .tm.down i { background: #5ab0ff; } .team .tm.down b { opacity: .7; }
+.team:empty { display: none; }
+.spec { position: absolute; bottom: 90px; left: 50%; transform: translateX(-50%); min-height: 44px; padding: 0 18px; background: #000b; color: #fff; border: 2px solid #5ab0ff; font: inherit; cursor: pointer; } .spec[hidden] { display: none; }

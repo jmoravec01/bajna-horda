@@ -76,7 +76,7 @@ export class Run {
       <div class="hud"><div class="xpbar"><i></i></div>
         <div class="toprow"><span class="lv"></span><span class="tm"></span><span class="bank"></span>${this.mods ? `<span class="badge cust">${t('custom')}</span>` : this.curses?.length ? `<span class="badge cust">☠ +${Math.round(curseBonus(this.curses) * 100)}%</span>` : ''}<button class="icon-btn pbtn" aria-label="${t('pause')}">II</button></div>
         <div class="prog"><i></i>${this.dunData.stages.map((b, n) => `<canvas class="bm" width="20" height="20" data-d="${this.dunData.boss.designs[n]}" style="left:${b.at / this.dunData.secs * 100}%"></canvas>`).join('')}</div>
-        <div class="hpt"><span>♥</span> <b></b></div><div class="kills"><span>${t('kills')}</span> <b>0</b></div>${this.dunData.shrines ? '<div class="shr"></div>' : ''}<div class="bossbar"><i></i><b>${t('boss')}</b></div>
+        <div class="hpt"><span>♥</span> <b></b></div><div class="kills"><span>${t('kills')}</span> <b>0</b></div>${this.dunData.shrines ? '<div class="shr"></div>' : ''}<div class="bossbar"><i></i><b>${t('boss')}</b></div><div class="team"></div><button class="spec" hidden></button>
         <div class="hint">${this.dunData.shrines ? t('hint_team') : matchMedia('(pointer: coarse)').matches ? t('hint_move') : t('hint_move_kb')}</div><div class="toast"></div></div>
       <div class="stick"><div class="knob"></div></div>
       <div class="sheet lvlup" hidden></div><div class="sheet pausebox" hidden></div></div>`;
@@ -122,6 +122,8 @@ export class Run {
     this.on(window, 'blur', () => { this.keys.clear(); this.dir = [0, 0]; });
     this.on(document, 'visibilitychange', () => { if (document.hidden && prefs.autoPause && this.mode === 'single' && !this.paused) this.togglePause(); });   // co-op never pauses
     this.on(window, 'resize', () => this.resize());
+    this.spec = 0; this.on(this.q('.spec'), 'click', () => { this.spec++; sfx('click'); });
+    this.on(window, 'keydown', (e) => { if (e.key === 'Tab' && this.mode === 'multi') { e.preventDefault(); this.spec++; } });
     this.on(this.q('.pbtn'), 'click', () => { sfx('click'); this.togglePause(); });
     this.on(this.q('.lvlup'), 'click', (e) => { const b = e.target.closest('[data-ban]'), r = e.target.closest('[data-rr]'), c = e.target.closest('[data-i]'); if (b) this.lvAct('banish', +b.dataset.ban); else if (r) this.lvAct('reroll'); else if (c) this.pick(+c.dataset.i); });
     this.on(this.q('.pausebox'), 'click', (e) => { const a = e.target.closest('[data-act]')?.dataset.act; if (a === 'resume') this.togglePause(); if (a === 'quit') this.quit(); });
@@ -205,6 +207,10 @@ export class Run {
     const k = Math.min(1, 7 * dt);
     if (Math.hypot(tx - this.pp[0], ty - this.pp[1]) > 50) { this.pp[0] = tx; this.pp[1] = ty; } else { this.pp[0] += (tx - this.pp[0]) * k; this.pp[1] += (ty - this.pp[1]) * k; }
     this.scene.predicted = this.pp; this.scene.camOverride = this.pp;
+    // down in co-op: the camera follows a living teammate (this.spec picks which one)
+    const mates = dead ? c.p.filter((p) => p[0] !== this.meId && !p[5]) : [];
+    this.scene.spectate = mates.length ? mates[this.spec % mates.length][0] : 0;
+    if (this.scene.spectate) { const m = mates[this.spec % mates.length]; this.cam ||= [m[1], m[2]]; const k = Math.min(1, 6 * dt); this.cam[0] += (m[1] - this.cam[0]) * k; this.cam[1] += (m[2] - this.cam[1]) * k; this.scene.camOverride = this.cam; } else this.cam = null;
   }
 
   push(snap, now = performance.now()) {            // from the sim (single) or the server (co-op)
@@ -274,7 +280,20 @@ export class Run {
     set('shield', '.bossbar', `${!!m.shield}${this.bossName}`, (e) => { e.classList.toggle('shield', !!m.shield); e.querySelector('b').textContent = m.shield ? t('shield') : this.bossName || t('boss'); });
     if (snap.sh) set('shr', '.shr', snap.sh.filter((h) => h[3]).length, (e, v) => { e.textContent = `⚑ ${v}/${snap.sh.length}`; });
     if (m.dead && snap.p.length > 1) this.toast(t('revive'));
+    this.teamHud(snap, me);
     this.levelCards(m);
+  }
+
+  // co-op: HP rows of the teammates and, when I am down, the spectate button
+  teamHud(snap, me) {
+    const L = this.last ||= {}, mates = snap.p.filter((p) => p[0] !== this.meId);
+    const key = mates.map((p) => `${p[0]}:${p[3]}/${p[4]}:${p[5]}:${Math.round(p[8] * 4)}`).join('|') + (me[5] ? 'd' : '') + this.spec;
+    if (L.team === key) return; L.team = key;
+    const nm = (id) => this.players?.find((q) => q.id === id)?.name || '';
+    this.q('.team').innerHTML = mates.map((p) => `<div class="tm ${p[5] ? 'down' : ''}"><b>${nm(p[0]).replace(/</g, '&lt;')}</b><span><i style="width:${p[5] ? Math.min(100, Math.round(p[8] / 3 * 100)) : Math.round(p[3] / Math.max(1, p[4]) * 100)}%"></i></span></div>`).join('');
+    const sp = this.q('.spec'), alive = mates.filter((p) => !p[5]);
+    sp.hidden = !(me[5] && alive.length);
+    if (!sp.hidden) sp.textContent = `${t('spectating')}: ${nm(alive[this.spec % alive.length][0])} ›`;
   }
 
   levelCards(m) {

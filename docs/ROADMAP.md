@@ -28,9 +28,9 @@ Size: S = under half a day, M = a day.
 - Done when: two browsers can ready up, host starts, a kicked player sees why.
 
 ### Day 3: downed, revive, spectate (M) — M2
-- [ ] Revive progress ring over the downed player and the reviver; downed timer visible.
-- [ ] Dead player spectates a living teammate (camera follow, switch with tap) instead of a frozen screen.
-- [ ] Party HUD: teammate name, HP bar, downed state; off-screen arrows to teammates (see IMPROVEMENT-LIST 5).
+- [x] Revive progress bar over the downed player (existed already; no ring on the reviver, no downed timer: the sim has no bleed-out).
+- [x] Dead player spectates a living teammate (camera follow, switch with the button or Tab) instead of a frozen screen.
+- [x] Party HUD: teammate name, HP bar, downed state; off-screen arrows to teammates (see IMPROVEMENT-LIST 5).
 - Sim: only if the revive progress is not in the snapshot yet; check first, otherwise client-only.
 - Done when: a 2-player run shows both bars and the spectate camera works after death.
 
