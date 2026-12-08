@@ -15,10 +15,11 @@ const modules = {
   '../js/sprites.js': await exportsOf('../public/js/sprites.js'),
   '../js/bosses.js': await exportsOf('../public/js/bosses.js'),
   '../js/i18n.js': await exportsOf('../public/js/i18n.js'),
+  '../js/juice.js': await exportsOf('../public/js/juice.js'),
 };
 const has = (spec, name) => name in modules[spec];
 
-for (const page of ['bosses', 'dungeons', 'weapons']) {
+for (const page of ['bosses', 'dungeons', 'weapons', 'juice']) {
   test(`dev/${page}.html only imports names the modules export`, () => {
     const html = read('public/dev/' + page + '.html');
     const imports = [...html.matchAll(/import \{([^}]+)\} from '(\.\.\/[\w./]+)'/g)];

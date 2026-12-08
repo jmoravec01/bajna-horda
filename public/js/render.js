@@ -5,7 +5,7 @@ import { bossSprite } from './bosses.js';
 import { armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth, outlined } from './sprites.js';
 import { shakeOffset, drawParticle, drawCrack, prefs } from './fx.js';
 import { fxPool } from './pixelfx.js';
-import { drawDecals, drawJuice, pruneJuice } from './juice.js';
+import { drawDecals, drawJuice, pruneJuice, getWhiteSilhouette, hitFlashState, drawHitSparks, drawHitFeedback } from './juice.js';
 import { weatherFor, drawWeather } from './weather.js';
 import { drawArena, arenaTrack, arenaHint, drawArenaHint, bossWarn } from './arena.js';
 import { t, nm } from './i18n.js';
@@ -175,7 +175,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
   ctx.fillStyle = gp; ctx.translate(-((camX % gp.size) + gp.size) % gp.size, -((camY % gp.size) + gp.size) % gp.size);
   ctx.fillRect(0, 0, W + gp.size, H + gp.size);
   ctx.restore();
-  drawDecals(ctx, camX, camY, W, H, d?.deco);
+  drawDecals(ctx, camX, camY, W, H, d?.deco, now);
   const sx = (x) => Math.round(x - camX), sy = (y) => Math.round(y - camY);
   const vis = (x, y, m = 20) => x > camX - m && x < camX + W + m && y > camY - m && y < camY + H + m;
 
@@ -261,13 +261,15 @@ export function render(ctx, W, H, sc, now, lastDir) {
       if (e[1] === 5) { const rr = (Math.max(w, h) >> 1) + 3, cy = py - (h >> 1); disc(ctx, px, cy, rr, '#ffd23f', 0.12); ring(ctx, px, cy, rr, '#ffd23f', 0.5 + 0.4 * Math.sin(now / 220)); }   // an elite wears a pulsing golden ring, under the sprite
       // a low-contrast enemy gets the readability outline; bosses keep their red aura instead
       let img = boss ? spr : outlined(spr, groundAvg(d, gp)); const fl = e[5];
-      if (fl & 1) img = tinted(spr, '#ffffff'); else if (fl & 2) img = tinted(spr, '#9fe8ff'); else if ((fl & 4) && (now / 120 | 0) % 2) img = tinted(spr, '#ff8a30');
+      const hf = hitFlashState(e[0], fl & 1, boss ? 3 : e[1] === 5 ? 2 : 1, now, prefs.reduce);   // white hit-flash for 80 ms, stronger sparks on elite and boss
+      if (fl & 1 || hf) img = getWhiteSilhouette(spr); else if (fl & 2) img = tinted(spr, '#9fe8ff'); else if ((fl & 4) && (now / 120 | 0) % 2) img = tinted(spr, '#ff8a30');
       ctx.save();
       ctx.translate(px, py - (boss ? 0 : h >> 1));          // a boss is drawn around its hit circle, the small ones stand on it
       if (dxm < -0.05) ctx.scale(-1, 1);
-      if (arch === 'ghost') ctx.globalAlpha = 0.75;
+      if (hf) ctx.globalAlpha = hf.a; else if (arch === 'ghost') ctx.globalAlpha = 0.75;
       ctx.drawImage(img, -(w >> 1), -(h >> 1), w, h);
       ctx.restore();
+      if (hf && hf.kind > 1) drawHitSparks(ctx, px, py - (boss ? 0 : h >> 1), w, h, hf.kind, hf.age, hf.a);
       if (fl & 16) { const rr = (Math.max(w, h) >> 1) + 3, cy = py - (boss ? 0 : h >> 1); disc(ctx, px, cy, rr, '#7ad8ff', 0.18); ring(ctx, px, cy, rr, '#bfeaff', 0.5 + 0.3 * Math.sin(now / 200)); }       // a shielded boss
       if (e[1] >= 5) { const bw = Math.max(14, w), hb = boss ? (h >> 1) + 3 : h; ctx.fillStyle = '#000'; ctx.fillRect(px - (bw >> 1) - 1, py - hb - 4, bw + 2, 4); ctx.fillStyle = boss ? '#e33' : '#f90'; ctx.fillRect(px - (bw >> 1), py - hb - 3, Math.round(bw * e[4] / 100), 2); }
     } else {
@@ -394,6 +396,8 @@ export function render(ctx, W, H, sc, now, lastDir) {
   // s10 peat: standing in a pool fogs the screen, clear within 120 px of the hero
   if ((c.hz || []).some((h) => h[5] === 2 && (me[1] - h[1]) ** 2 + (me[2] - h[2]) ** 2 < h[3] * h[3])) { const fg = fogLayer(W, H); ctx.drawImage(fg, Math.round(hx - fg.width / 2), Math.round(hy - fg.height / 2)); }
   const lt = lightLayer(d, gp, W, H); ctx.drawImage(lt, Math.round(hx - lt.width / 2), Math.round(hy - lt.height / 2));      // vignette + hero light: one drawImage
+  // hit feedback: crit star-bursts and the low-HP pulse
+  drawHitFeedback(ctx, camX, camY, W, H, now, prefs);
   return [cx, cy];
 }
 

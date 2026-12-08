@@ -1,9 +1,11 @@
-// LANE A: ground decals + pickup juice (juice.js). Pure helpers, no DOM at load time.
+// LANE A: ground decals + pickup juice + hit feedback (juice.js). Pure helpers, no DOM at load time.
 // Decal theme per dungeon deco, cap 80, oldest fade out over 8 s.
 // Drawn into one cached offscreen layer (world coordinates, redrawn only when a decal is added or camera moves).
 // Pickup streaks: short fading line from pickup to hero while it flies.
 // Pop ring: small ring at collection point.
 // Shockwave ring: expanding ring on level-up and boss spawn (2 frames of lighter screen).
+// Hit flash: white silhouette per sprite (WeakMap cache), 80 ms, crit star-burst, stronger sparks on elite/boss.
+// Low-HP pulse: red vignette at ~1.2 Hz under 25% HP, off under prefs.reduce.
 
 const DECO_THEME = {
   grass:  { fill: '#2d5e2b', ring: '#3d7a3a' },   // s1 meadow
@@ -15,10 +17,10 @@ const DECO_THEME = {
   storm:  { fill: '#1e2338', ring: '#2e3550' },   // s7 thunder peak
   graves: { fill: '#1a1920', ring: '#2c2a34' },   // s8 forgotten graveyard
   peaks:  { fill: '#2e3c4a', ring: '#4a5a6a' },   // s9 sumava peaks
-  peat:   { fill: '#22210f', ring: '#3b3a22' },   // s10 rasel peat bog
-  skulls: { fill: '#1c1917', ring: '#2e2a26' },   // s11 sedlec ossuary
-  snow:   { fill: '#3a4a58', ring: '#5a6e7e' },   // s12 krakonos blizzard
-  castle: { fill: '#1e0c0c', ring: '#3a1a1a' },   // s13 houska hell gate
+  peat:   { fill: '#22210f', ring: '#3b3a22' },   // m10 rasel peat bog
+  skulls: { fill: '#1c1917', ring: '#2e2a26' },   // m11 sedlec ossuary
+  snow:   { fill: '#3a4a58', ring: '#5a6e7e' },   // m12 krakonos blizzard
+  castle: { fill: '#1e0c0c', ring: '#3a1a1a' },   // m13 houska hell gate
   rocks:  { fill: '#2c2722', ring: '#453c34' },   // m1 cave
   reeds:  { fill: '#2a3820', ring: '#3a4a2e' },   // m2 swamp
   ice:    { fill: '#627986', ring: '#79909b' },   // m3 glacier
@@ -32,10 +34,16 @@ const MAX_DECALS = 80;
 const FADE_MS = 8000;
 
 // pickup juice constants
-const STREAK_LIFE = 300;     // ms the streak line is visible
-const POP_LIFE = 250;        // ms the pop ring lasts
-const SHOCK_LIFE = 160;      // ms the shockwave ring expands (2 frames @ 60fps = ~33ms, but visible longer)
-const SHOCK_MAX_R = 180;     // max radius of shockwave
+const STREAK_LIFE = 300;
+const POP_LIFE = 250;
+const SHOCK_LIFE = 160;
+const SHOCK_MAX_R = 180;
+
+// hit feedback constants
+const HIT_FLASH_MS = 80;
+const CRIT_LIFE = 300;
+const LOW_HP_THRESHOLD = 0.25;
+const LOW_HP_PULSE_HZ = 1.2;
 
 let decals = [];
 let offscreen = null;
@@ -43,10 +51,25 @@ let offscreenSize = 0;
 let lastCam = [0, 0];
 let dirty = true;
 
-// pickup juice state
-let streaks = [];      // { x, y, hx, hy, t0, col }
-let pops = [];         // { x, y, t0, col }
-let shocks = [];       // { x, y, t0, big }  big=true for boss spawn
+let streaks = [];
+let pops = [];
+let shocks = [];
+
+let critBursts = [];
+let lowHpActive = false;
+let lowHpHpRatio = 1;
+
+// Hit flashes per enemy id: the sim flags a hit for a couple of ticks, the client holds the white
+// silhouette for HIT_FLASH_MS from the last flagged frame (off under prefs.reduce)
+const hitFlashes = new Map();
+const MAX_HIT_FLASHES = 24;
+
+// White silhouette cache: sprite canvas -> white silhouette canvas
+const silhouetteCache = new WeakMap();
+
+function nowMs() {
+  return (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+}
 
 function themeFor(deco) {
   return DECO_THEME[deco] || NEUTRAL;
@@ -77,7 +100,6 @@ function addBossDecal(x, y, deco) {
 function addStreak(x, y, hx, hy, col) {
   const now = (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
   streaks.push({ x, y, hx, hy, t0: now, col });
-  // cap at 20 streaks
   if (streaks.length > 20) streaks.shift();
 }
 
@@ -91,6 +113,85 @@ function addShock(x, y, big = false) {
   const now = (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
   shocks.push({ x, y, t0: now, big });
   if (shocks.length > 10) shocks.shift();
+}
+
+// --- hit feedback ---
+
+// Get or create a white silhouette for a sprite canvas.
+// Uses getImageData/putImageData on a small offscreen canvas.
+function getWhiteSilhouette(spr) {
+  if (!spr) return null;
+  let sil = silhouetteCache.get(spr);
+  if (sil) return sil;
+  const w = spr.width, h = spr.height;
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  const ctx = cv.getContext('2d');
+  ctx.drawImage(spr, 0, 0);
+  const im = ctx.getImageData(0, 0, w, h);
+  const d = im.data;
+  for (let i = 3; i < d.length; i += 4) {
+    if (d[i] > 0) { d[i - 3] = 255; d[i - 2] = 255; d[i - 1] = 255; d[i] = 255; }
+  }
+  ctx.putImageData(im, 0, 0);
+  silhouetteCache.set(spr, cv);
+  return cv;
+}
+
+function addCritBurst(x, y, scale = 1) {
+  critBursts.push({ x, y, t0: nowMs(), scale });
+  if (critBursts.length > 10) critBursts.shift();
+}
+
+// One call per enemy per frame: note the sim flash flag (isHit), return the alpha to draw the white
+// silhouette with (0 = no flash). kind: 1 normal, 2 elite, 3 boss (stronger spark scale).
+function hitFlashState(id, isHit, kind = 1, now = nowMs(), reduce = false) {
+  if (reduce) { hitFlashes.delete(id); return null; }
+  if (isHit) {
+    const h = hitFlashes.get(id);
+    if (!h || h.kind < kind) hitFlashes.set(id, { t0: now, kind });
+    else h.t0 = now;
+    if (hitFlashes.size > MAX_HIT_FLASHES) hitFlashes.delete(hitFlashes.keys().next().value);
+  }
+  const h = hitFlashes.get(id);
+  if (!h) return null;
+  const a = hitFlashAlpha(now - h.t0);
+  if (a <= 0) { hitFlashes.delete(id); return null; }
+  return { a, kind: h.kind, age: now - h.t0 };
+}
+
+function hitFlashKind(id) {
+  const h = hitFlashes.get(id);
+  return h ? h.kind : 0;
+}
+
+// Spark pixels flying off an elite or boss hit, scaled by kind (2 elite, 3 boss)
+function drawHitSparks(ctx, cx, cy, w, h, kind, age, alpha) {
+  const n = kind >= 3 ? 8 : 5;
+  const dist = (kind >= 3 ? Math.max(w, h) >> 1 : Math.max(w, h) >> 2) + Math.round(age * 0.12);
+  const step = kind >= 3 ? 2 : 1;
+  ctx.globalAlpha = alpha * 0.9;
+  ctx.fillStyle = kind >= 3 ? '#ffd23f' : '#fff';
+  for (let i = 0; i < n; i++) {
+    const ang = (i / n) * 6.2832 + age * 0.03;
+    ctx.fillRect(Math.round(cx + Math.cos(ang) * dist), Math.round(cy + Math.sin(ang) * dist) - (h >> 1), step, step);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function setLowHp(active, hpRatio = 1) {
+  lowHpActive = active;
+  lowHpHpRatio = hpRatio;
+}
+
+function hitFlashAlpha(age) {
+  if (age >= HIT_FLASH_MS) return 0;
+  return 1 - age / HIT_FLASH_MS;
+}
+
+function critAlpha(age) {
+  if (age >= CRIT_LIFE) return 0;
+  return 1 - age / CRIT_LIFE;
 }
 
 function streakAlpha(age) {
@@ -124,14 +225,14 @@ function ensureOffscreen(ctx, W, H) {
   return offscreen;
 }
 
-function rebuildOffscreen(ctx, deco, camX, camY, W, H) {
+function rebuildOffscreen(ctx, deco, camX, camY, W, H, now) {
   const cv = ensureOffscreen(ctx, W, H);
   const x = cv.getContext('2d');
   x.clearRect(0, 0, cv.width, cv.height);
   const half = cv.width >> 1;
-  const now = (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+  const t = now ?? (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
   for (const d of decals) {
-    const a = fadeAlpha(now - d.t0);
+    const a = fadeAlpha(t - d.t0);
     if (a <= 0) continue;
     const px = half + d.x - camX;
     const py = half + d.y - camY;
@@ -191,9 +292,9 @@ function drawLine(ctx, x0, y0, x1, y1, col, alpha) {
   ctx.globalAlpha = 1;
 }
 
-function drawDecals(ctx, camX, camY, W, H, deco) {
+function drawDecals(ctx, camX, camY, W, H, deco, now) {
   if (dirty || camX !== lastCam[0] || camY !== lastCam[1]) {
-    rebuildOffscreen(ctx, deco, camX, camY, W, H);
+    rebuildOffscreen(ctx, deco, camX, camY, W, H, now);
   }
   const cv = offscreen;
   if (!cv) return;
@@ -235,14 +336,57 @@ function drawShocks(ctx, camX, camY, now) {
     const px = sh.x - camX, py = sh.y - camY;
     const alpha = sh.big ? 0.35 * (1 - prog) : 0.25 * (1 - prog);
     ring(ctx, px, py, r, '#fff', alpha);
-    // 2 frames of lighter screen: a quick full-screen flash
-    if (prog < 0.15) {
+    if (prog < 0.15) {                                       // 2 frames of lighter screen (screen space)
       ctx.globalAlpha = sh.big ? 0.12 : 0.08;
       ctx.fillStyle = '#fff';
-      ctx.fillRect(-camX, -camY, ctx.canvas.width, ctx.canvas.height);
+      ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
       ctx.globalAlpha = 1;
     }
   }
+}
+
+// --- hit feedback drawing ---
+
+function drawCritBursts(ctx, camX, camY, now, prefs) {
+  if (prefs && prefs.reduce) return;                       // crit star-burst off under reduce
+  for (const cb of critBursts) {
+    const age = now - cb.t0;
+    const a = critAlpha(age);
+    if (a <= 0) continue;
+    const px = Math.round(cb.x - camX), py = Math.round(cb.y - camY);
+    const prog = age / CRIT_LIFE;
+    const maxR = Math.round(20 * (cb.scale || 1) * prog);   // stronger spark scale on elite and boss hits
+    ctx.globalAlpha = a;
+    ctx.fillStyle = '#ffd23f';
+    for (let i = 0; i < 5; i++) {
+      const ang = (i / 5) * 6.2832 - Math.PI / 2;
+      for (let k = 0; k <= maxR; k += 2) {
+        const lx = Math.round(px + Math.cos(ang) * k);
+        const ly = Math.round(py + Math.sin(ang) * k);
+        ctx.fillRect(lx, ly, 1, 1);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+// Low-HP pulse: red vignette at the screen edges, pulsing at LOW_HP_PULSE_HZ, off under reduce
+// (screen space: render.js calls this with an identity transform)
+function drawLowHpPulse(ctx, W, H, now, prefs) {
+  if (!lowHpActive || (prefs && prefs.reduce)) return;
+  const hpRatio = lowHpHpRatio;
+  if (hpRatio >= LOW_HP_THRESHOLD) return;
+  const pulse = (Math.sin(now / 1000 * LOW_HP_PULSE_HZ * 6.2832) + 1) * 0.5;
+  const alpha = pulse * (1 - hpRatio / LOW_HP_THRESHOLD) * 0.5;
+  if (alpha <= 0) return;
+  const bw = Math.max(6, Math.round(W / 8)), bh = Math.max(6, Math.round(H / 8));
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = '#ff3030';
+  ctx.fillRect(0, 0, W, bh);
+  ctx.fillRect(0, H - bh, W, bh);
+  ctx.fillRect(0, 0, bw, H);
+  ctx.fillRect(W - bw, 0, bw, H);
+  ctx.globalAlpha = 1;
 }
 
 function drawJuice(ctx, camX, camY, W, H, now) {
@@ -251,14 +395,21 @@ function drawJuice(ctx, camX, camY, W, H, now) {
   drawShocks(ctx, camX, camY, now);
 }
 
+function drawHitFeedback(ctx, camX, camY, W, H, now, prefs) {
+  drawCritBursts(ctx, camX, camY, now, prefs);
+  drawLowHpPulse(ctx, W, H, now, prefs);
+}
+
 function pruneJuice(now) {
-  // mutate in place so exported references stay valid
   let i = streaks.length;
   while (i--) if (now - streaks[i].t0 >= STREAK_LIFE) streaks.splice(i, 1);
   i = pops.length;
   while (i--) if (now - pops[i].t0 >= POP_LIFE) pops.splice(i, 1);
   i = shocks.length;
   while (i--) if (now - shocks[i].t0 >= SHOCK_LIFE) shocks.splice(i, 1);
+  i = critBursts.length;
+  while (i--) if (now - critBursts[i].t0 >= CRIT_LIFE) critBursts.splice(i, 1);
+  for (const [id, h] of hitFlashes) if (now - h.t0 >= HIT_FLASH_MS) hitFlashes.delete(id);
 }
 
 function clearDecals() {
@@ -270,12 +421,20 @@ function clearJuice() {
   streaks.length = 0;
   pops.length = 0;
   shocks.length = 0;
+  critBursts.length = 0;
+  hitFlashes.clear();
+}
+
+function clearHitFeedback() {
+  critBursts.length = 0;
+  hitFlashes.clear();
 }
 
 // export arrays as getters so tests see current contents
 export const getStreaks = () => streaks;
 export const getPops = () => pops;
 export const getShocks = () => shocks;
+export const getCritBursts = () => critBursts;
 
 export {
   themeFor, capDecals, fadeAlpha,
@@ -284,4 +443,11 @@ export {
   addStreak, addPop, addShock,
   drawJuice, pruneJuice, clearJuice,
   STREAK_LIFE, POP_LIFE, SHOCK_LIFE, SHOCK_MAX_R,
+  // hit feedback
+  getWhiteSilhouette, silhouetteCache,
+  addCritBurst, setLowHp,
+  hitFlashState, hitFlashKind, drawHitSparks, MAX_HIT_FLASHES,
+  drawHitFeedback, clearHitFeedback,
+  HIT_FLASH_MS, CRIT_LIFE, LOW_HP_THRESHOLD, LOW_HP_PULSE_HZ,
+  hitFlashAlpha, critAlpha,
 };

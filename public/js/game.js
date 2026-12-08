@@ -8,7 +8,7 @@ import { bossSprite } from './bosses.js';
 import { setTempo, sfx, music, roar } from './audio.js';
 import { introFx, killFx, bossDeathFx, banner, shake, flash, prefs } from './fx.js';
 import { fxPool, fxEvents, fxSnapshot, loadPixelFx } from './pixelfx.js';
-import { addKillDecal, addBossDecal, addStreak, addPop, addShock } from './juice.js';
+import { addKillDecal, addBossDecal, addStreak, addPop, addShock, addCritBurst, setLowHp } from './juice.js';
 import { t, nm, dd } from './i18n.js';
 
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -217,6 +217,7 @@ export class Run {
         case 'h': sfx('hit'); break;
         case 'g': sfx('gem'); if (me) { addStreak(v[1], v[2], me[1], me[2], '#4aa8e8'); addPop(v[1], v[2], '#4aa8e8'); } break;
         case '$': sfx('coin'); if (me) { addStreak(v[1], v[2], me[1], me[2], '#ffd23f'); addPop(v[1], v[2], '#ffd23f'); } break;
+        case 'k': if (me) { const hit = (snap.e || []).find((q) => Math.abs(q[2] - v[1]) < 12 && Math.abs(q[3] - v[2]) < 12); addCritBurst(v[1], v[2], !hit ? 1 : hit[1] >= 6 ? 3 : hit[1] === 5 ? 2 : 1); } break;
         case '+': sfx('heart'); break;
         case 'L': case 'C': sfx('level'); if (me) addShock(me[1], me[2], false); break;
         case 'x': sfx('die'); break;
@@ -263,6 +264,9 @@ export class Run {
     set('pg', '.prog i', Math.min(100, Math.round(snap.T / this.dunData.secs * 200) / 2), (e, v) => { e.style.width = v + '%'; });
     set('pgb', '.prog', Math.floor(snap.T), (e, T) => { e.querySelectorAll('.bm').forEach((u, n) => u.classList.toggle('done', T >= this.dunData.stages[n].at)); });
     set('hpt', '.hpt b', me[3] + '/' + me[4], (e, v) => { e.textContent = v; });
+    // low-HP pulse
+    const hpRatio = me[4] > 0 ? me[3] / me[4] : 1;
+    setLowHp(hpRatio < 0.25, hpRatio);
     set('boss', '.bossbar', m.boss, (e, v) => { e.classList.toggle('on', v > 0); e.querySelector('i').style.width = v + '%'; });
     set('shield', '.bossbar', `${!!m.shield}${this.bossName}`, (e) => { e.classList.toggle('shield', !!m.shield); e.querySelector('b').textContent = m.shield ? t('shield') : this.bossName || t('boss'); });
     if (snap.sh) set('shr', '.shr', snap.sh.filter((h) => h[3]).length, (e, v) => { e.textContent = `⚑ ${v}/${snap.sh.length}`; });

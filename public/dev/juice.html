@@ -2,19 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Juice Dev: Ground Decals + Pickup Juice</title>
+  <title>Juice Dev: Ground Decals + Pickup Juice + Hit Feedback</title>
   <style>
     body { margin: 0; background: #111; display: flex; flex-direction: column; align-items: center; min-height: 100vh; font-family: system-ui, sans-serif; color: #ddd; }
     h1 { margin: 20px 0 10px; font-size: 1.2rem; }
+    h2 { margin: 10px 0 5px; font-size: 1rem; color: #aaa; }
     canvas { background: #0a0a0a; border: 1px solid #333; image-rendering: pixelated; }
     .info { margin: 10px 0; font-size: 0.85rem; color: #888; }
     .controls { margin: 10px 0; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
     button { padding: 6px 12px; background: #2a2a3a; color: #ddd; border: 1px solid #444; border-radius: 4px; cursor: pointer; }
     button:hover { background: #3a3a4a; }
+    .toggleOn { background: #4a2a2a; border-color: #6a4a4a; }
   </style>
 </head>
 <body>
-  <h1>Ground Decals (A1) + Pickup Juice (A2)</h1>
+  <h1>Ground Decals (A1) + Pickup Juice (A2) + Hit Feedback (A3)</h1>
   <canvas id="cv" width="640" height="360"></canvas>
   <div class="controls">
     <button id="addGem">Add Gem Streak + Pop</button>
@@ -23,10 +25,24 @@
     <button id="addBossShock">Add Boss Spawn Shockwave</button>
     <button id="clearAll">Clear All</button>
   </div>
-  <div class="info">30 fake decals + interactive pickup juice demo — camera pans slowly to test rebuild</div>
+  <h2>Hit Feedback (A3)</h2>
+  <div class="controls">
+    <button id="addCrit">Crit Star-Burst</button>
+    <button id="addCritElite">Crit on Elite (Bigger)</button>
+    <button id="addCritBoss">Crit on Boss (Biggest)</button>
+    <button id="hitEnemy">Hit Enemy (White Flash)</button>
+    <button id="hitBoss">Hit Boss (Stronger Sparks)</button>
+    <button id="hitElite">Hit Elite (Stronger Sparks)</button>
+    <button id="toggleLowHp">Low-HP Pulse: OFF</button>
+  </div>
+  <div class="info">30 fake decals + interactive pickup juice demo — camera pans slowly to test rebuild. Hit Feedback: white silhouette flash (80 ms), crit star-burst scaled by enemy kind, low-HP pulse vignette</div>
   <script type="module">
     import { addKillDecal, addBossDecal, drawDecals, clearDecals,
-             addStreak, addPop, addShock, drawJuice, pruneJuice, clearJuice } from '../js/juice.js';
+             addStreak, addPop, addShock, drawJuice, pruneJuice, clearJuice,
+             addCritBurst, setLowHp, drawHitFeedback, clearHitFeedback,
+             getWhiteSilhouette, hitFlashState, drawHitSparks } from '../js/juice.js';
+    import { enemySprite } from '../js/sprites.js';
+    import { DUNGEON } from '../shared/data.js';
     const cv = document.getElementById('cv');
     const ctx = cv.getContext('2d');
     ctx.imageSmoothingEnabled = false;
@@ -34,6 +50,7 @@
     const decoList = ['grass', 'bones', 'lava', 'forest', 'ruins', 'wheat', 'storm', 'graves', 'peaks', 'peat', 'skulls', 'snow', 'castle', 'rocks', 'reeds', 'ice', 'crystals', 'lake', 'hunt'];
     clearDecals();
     clearJuice();
+    clearHitFeedback();
     for (let i = 0; i < 30; i++) {
       const x = Math.random() * 800 - 400;
       const y = Math.random() * 600 - 300;
@@ -41,8 +58,15 @@
       if (i < 3) addBossDecal(x, y, deco);
       else addKillDecal(x, y, deco);
     }
+    // get a real enemy sprite for the white silhouette demo
+    const dun = DUNGEON['s1'] || Object.values(DUNGEON)[0];
+    const testSpr = enemySprite(dun.roster[0][0], dun.roster[0][1])[0];
+    const whiteSil = getWhiteSilhouette(testSpr);
+    const DEMO_ID = 7;                       // a fake enemy id so the demo drives the real hit-flash path
+    let hitX = 0, hitY = 0;
     let camX = 0, camY = 0;
     let lastNow = 0;
+    let lowHpOn = false;
     function frame(now) {
       if (!lastNow) lastNow = now;
       const dt = now - lastNow;
@@ -53,16 +77,32 @@
       ctx.fillRect(0, 0, W, H);
       drawDecals(ctx, camX, camY, W, H, 'grass');
       drawJuice(ctx, camX, camY, W, H, now);
+      // the same call render.js makes for a hit enemy: read the flash alpha for the fake enemy
+      const hf = hitFlashState(DEMO_ID, false, 1, now);
+      if (hf) {
+        const px = Math.round(hitX - camX), py = Math.round(hitY - camY);
+        const w = testSpr.width, h = testSpr.height;
+        ctx.globalAlpha = hf.a;
+        ctx.drawImage(whiteSil, px - (w >> 1), py - (h >> 1));
+        ctx.globalAlpha = 1;
+        if (hf.kind > 1) drawHitSparks(ctx, px, py, w, h, hf.kind, hf.age, hf.a);
+      }
+      drawHitFeedback(ctx, camX, camY, W, H, now, { reduce: false });
       pruneJuice(now);
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
 
+    function addHit(x, y, kind) {
+      hitX = x; hitY = y;
+      hitFlashState(DEMO_ID, true, kind, performance.now());   // start the 80 ms white flash
+    }
+
     // Demo buttons
     document.getElementById('addGem').onclick = () => {
       const x = Math.random() * 400 - 200;
       const y = Math.random() * 300 - 150;
-      addStreak(x, y, 0, 0, '#4aa8e8');  // hero at (0,0) in world coords
+      addStreak(x, y, 0, 0, '#4aa8e8');
       addPop(x, y, '#4aa8e8');
     };
     document.getElementById('addCoin').onclick = () => {
@@ -72,15 +112,52 @@
       addPop(x, y, '#ffd23f');
     };
     document.getElementById('addLevelShock').onclick = () => {
-      addShock(0, 0, false);  // at hero position
+      addShock(0, 0, false);
     };
     document.getElementById('addBossShock').onclick = () => {
       const x = Math.random() * 400 - 200;
       const y = Math.random() * 300 - 150;
-      addShock(x, y, true);  // at boss position, big
+      addShock(x, y, true);
     };
     document.getElementById('clearAll').onclick = () => {
       clearJuice();
+      clearHitFeedback();
+    };
+    document.getElementById('addCrit').onclick = () => {
+      const x = Math.random() * 400 - 200;
+      const y = Math.random() * 300 - 150;
+      addCritBurst(x, y, 1);
+    };
+    document.getElementById('addCritElite').onclick = () => {
+      const x = Math.random() * 400 - 200;
+      const y = Math.random() * 300 - 150;
+      addCritBurst(x, y, 2);   // stronger spark scale on elite
+    };
+    document.getElementById('addCritBoss').onclick = () => {
+      const x = Math.random() * 400 - 200;
+      const y = Math.random() * 300 - 150;
+      addCritBurst(x, y, 3);   // stronger spark scale on boss
+    };
+    document.getElementById('hitEnemy').onclick = () => {
+      const x = Math.random() * 400 - 200;
+      const y = Math.random() * 300 - 150;
+      addHit(x, y, 1);
+    };
+    document.getElementById('hitBoss').onclick = () => {
+      const x = Math.random() * 400 - 200;
+      const y = Math.random() * 300 - 150;
+      addHit(x, y, 3);
+    };
+    document.getElementById('hitElite').onclick = () => {
+      const x = Math.random() * 400 - 200;
+      const y = Math.random() * 300 - 150;
+      addHit(x, y, 2);
+    };
+    document.getElementById('toggleLowHp').onclick = (e) => {
+      lowHpOn = !lowHpOn;
+      setLowHp(lowHpOn, lowHpOn ? 0.15 : 1.0);
+      e.target.textContent = `Low-HP Pulse: ${lowHpOn ? 'ON' : 'OFF'}`;
+      e.target.classList.toggle('toggleOn', lowHpOn);
     };
   </script>
 </body>

@@ -65,7 +65,17 @@ class Ctx {
     const x2 = Math.round(px(this.m, x + w - 1, y + h - 1)[0]), y2 = Math.round(px(this.m, x + w - 1, y + h - 1)[1]);
     for (let j = Math.min(y1, y2); j <= Math.max(y1, y2); j++) for (let i = Math.min(x1, x2); i <= Math.max(x1, x2); i++) this.put(i, j, r, g, b, a);
   }
-  clearRect(x, y, w, h) { const save = this.fillStyle; this.fillStyle = 'rgba(0,0,0,0)'; this.fillRect(x, y, w, h); this.fillStyle = save; }
+  // the browser clears to transparent black; the old fillRect(0 alpha) shortcut left the alpha channel
+  // untouched, so a rebuilt offscreen layer accumulated stale pixels across redraws
+  clearRect(x, y, w, h) {
+    const x1 = Math.round(px(this.m, x, y)[0]), y1 = Math.round(px(this.m, x, y)[1]);
+    const x2 = Math.round(px(this.m, x + w - 1, y + h - 1)[0]), y2 = Math.round(px(this.m, x + w - 1, y + h - 1)[1]);
+    for (let j = Math.min(y1, y2); j <= Math.max(y1, y2); j++) for (let i = Math.min(x1, x2); i <= Math.max(x1, x2); i++) {
+      if (i < 0 || j < 0 || i >= this.cv._w || j >= this.cv._h) continue;
+      const o = (j * this.cv._w + i) * 4;
+      this.buf[o] = this.buf[o + 1] = this.buf[o + 2] = this.buf[o + 3] = 0;
+    }
+  }
   getImageData(x, y, w, h) { const d = new Uint8ClampedArray(w * h * 4); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const s = ((y + j) * this.cv._w + x + i) * 4, o = (j * w + i) * 4; if (x + i >= 0 && y + j >= 0 && x + i < this.cv._w && y + j < this.cv._h) for (let k = 0; k < 4; k++) d[o + k] = this.buf[s + k]; } return { data: d, width: w, height: h }; }
   putImageData(im, x, y) { for (let j = 0; j < im.height; j++) for (let i = 0; i < im.width; i++) { const o = (j * im.width + i) * 4, t = ((y + j) * this.cv._w + (x + i)) * 4; for (let k = 0; k < 4; k++) this.buf[t + k] = im.data[o + k]; } }
   drawImage(img, dx, dy, dw, dh) {
