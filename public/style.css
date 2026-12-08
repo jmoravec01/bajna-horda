@@ -327,3 +327,7 @@ button.card[data-rarity="evolution"] { box-shadow: 0 -3px 0 var(--gold), 0 3px 0
 .goldcol .bank { line-height: 18px; }
 .goldcol .kills { position: static; display: flex; align-items: center; gap: 4px; font-size: 15px; line-height: 18px; color: #ffb0a0; background: none; padding: 0; box-shadow: none; }
 .goldcol .kills b { color: #ffb0a0; font-weight: 400; } .goldcol .kills .mon { width: 15px; height: 15px; }
+/* no accidental text/image selection (blue overlay) or long-press callout; inputs stay editable */
+html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; }
+img, canvas { -webkit-user-drag: none; }
