@@ -381,7 +381,7 @@ test('weather: each dungeon has at most one kind, the others none, the ice dunge
   assert.equal(weatherFor('s12'), 'blizzard', 'the ice dungeon');
   assert.equal(weatherFor('s10'), 'fog', 'the bog');
   assert.equal(weatherFor('s4'), 'fireflies', 'the black forest');
-  assert.equal(weatherFor('s1'), 'godrays');
+  assert.equal(weatherFor('s1'), null);   // the meadow has no weather: the light shafts read as screen stripes
   assert.equal(weatherFor('s7'), 'rain');
   assert.equal(weatherFor('s2'), null, 'the crypt has none');
   for (const id of Object.keys(WEATHER)) assert.ok(DUNGEON[id], `${id} is a dungeon`);

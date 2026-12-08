@@ -6,7 +6,6 @@ import { fxAllowed } from './pixelfx.js';
 export const MAX_ALPHA = 0.25;                       // the ceiling for any weather pixel in gameplay
 // dungeon id -> weather; a dungeon not listed has none
 export const WEATHER = {
-  s1: 'godrays',       // Louka: light falls through the meadow
   s4: 'fireflies',     // Černý les: fireflies in the dark forest
   s7: 'rain',          // Bouřná hora: the storm peak
   m5: 'rain',          // Rusalčí jezero: rain on the lake
