@@ -206,3 +206,28 @@ test('a higher tier or upgrade makes the same main-hand attack hit harder', asyn
   assert.ok(run('sword4', 0) > run('sword1', 0) * 1.2);
   assert.ok(run('sword1', 9) > run('sword1', 0));
 });
+
+test('main-hand bonuses: +50 % against the weapon\'s kind of enemy, and a special effect on every Nth hit', async () => {
+  const { Sim } = await import('../shared/sim.js');
+  const { WEAPON_IDX, WEAPON } = await import('../shared/data.js');
+  const { newChar } = await import('../shared/meta.js');
+  const mk = (type) => { const c = { ...newChar(1, 't', 'bohatyr'), level: 1, held: type + '1', arms: { [type + '1']: 0 } }; const s = new Sim({ seed: 4, dungeonId: 's1', players: [c] }); s.cw = WEAPON_IDX['h_' + type]; return s; };
+  const foe = (s, kind) => ({ hp: 100, maxHp: 100, x: 0, y: 0, boss: kind === 'boss', elite: kind === 'big', big: false, slowUntil: 0, freezeUntil: 0 });
+  let s = mk('dagger'), p = s.players[0];
+  assert.equal(s.heldBonus(foe(s, 'boss'), 100, p), 150);
+  assert.equal(s.heldBonus(foe(s, 'swarm'), 100, p), 100);
+  assert.equal(s.heldBonus(foe(s, 'swarm'), 100, p), 100);
+  assert.equal(s.heldBonus(foe(s, 'swarm'), 100, p), 250, 'the 4th dagger hit is a heavy crit');
+  s = mk('sword'); p = s.players[0];
+  assert.equal(s.heldBonus(foe(s, 'swarm'), 100, p), 150);
+  assert.equal(s.heldBonus(foe(s, 'big'), 100, p), 100);
+  s = mk('hammer'); p = s.players[0]; const e = foe(s, 'big');
+  s.heldBonus(e, 100, p); s.heldBonus(e, 100, p); s.heldBonus(e, 100, p);
+  assert.ok(e.freezeUntil > 0, 'the 3rd hammer blow stuns');
+  s = mk('scythe'); p = s.players[0]; p.hp = 1;
+  const w = foe(s, 'swarm'); w.hp = 30;
+  assert.equal(s.heldBonus(w, 100, p), 150, 'wounded enemy');
+  for (let i = 0; i < 5; i++) s.heldBonus(w, 100, p);
+  assert.ok(p.hp > 1, 'every 6th scythe hit heals');
+  assert.ok(Object.values(WEAPON).filter((x) => x.held).every((x) => x.vs && x.vsm > 1 && x.procN > 0 && x.proc), 'every main-hand weapon has a bonus and a proc');
+});

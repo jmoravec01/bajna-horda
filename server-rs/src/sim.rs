@@ -102,6 +102,7 @@ pub struct Player {
     pub gone: bool,
     pub reward: f64,
     pub dmg_done: f64,
+    hc: Vec<u32>,
     pub dmg_taken: f64,
     pub revs: u32,
     ar_out: f64,   // seconds outside the boss arena since it formed, the ramp counts from the grace
@@ -168,6 +169,7 @@ pub struct Sim {
     rnd: Rng,
     dun: &'static Dungeon,
     pub tick: u64,
+    cw: Option<usize>,
     nid: i64,
     pub players: Vec<Player>,
     enemies: Vec<Enemy>,
@@ -214,7 +216,7 @@ impl Sim {
         let dun = dungeon(dungeon_id).expect("dungeon");
         let mut sim = Sim {
             rnd: Rng::new(seed), dun, tick: 0, nid: 1, players: vec![], enemies: vec![], objs: vec![], ebul: vec![], hazards: vec![], picks: vec![], ev: vec![], over: None,
-            spawn_acc: 0.0, elite_done: 0, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, fx_at: HashMap::new(), mods: mods.fixed(), piles: vec![], gust: None, mark: None, boss_arena: None,
+            spawn_acc: 0.0, elite_done: 0, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, fx_at: HashMap::new(), mods: mods.fixed(), piles: vec![], gust: None, mark: None, boss_arena: None, cw: None,
         };
         for (i, c) in players.into_iter().enumerate() { let p = sim.make_player(i as u32 + 1, c); sim.players.push(p); }
         let k = dun.shrines;                                   // team dungeons: shrines on a ring; no RNG is used when there are none
@@ -237,7 +239,7 @@ impl Sim {
         let cl = class(&c.cls).expect("class");
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
         let mut p = Player { id, cl, st: char_stats(&ch), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
-            inv: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: 2, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, gone: false, reward: 1.0, dmg_done: 0.0, dmg_taken: 0.0, revs: 0, ar_out: 0.0 };
+            inv: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: 2, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         let held_id = arm_of(&ch).0.id.trim_end_matches(|c: char| c.is_ascii_digit()).to_string();   // the main-hand attack of the weapon in the hero's hand
         p.weapons.push(PWeapon { wix: weapon_idx(&format!("h_{}", held_id)), lvl: 1, cd: 0.7, ang: 0.0 });
@@ -349,9 +351,31 @@ impl Sim {
     fn bound(&self, x: f64, y: f64, r: f64) -> (f64, f64) {
         match self.boss_arena { Some(ba) => in_arena(ba, x, y, 0.0), None => arena(x, y, r) }
     }
+    /// main-hand weapons: a damage bonus against one kind of enemy, and every Nth hit a special effect (the counter decides, no rnd)
+    fn held_bonus(&mut self, ei: usize, dmg: f64, pi: usize, cw: usize) -> f64 {
+        let w = &data().weapons[cw];
+        if w.vs.is_empty() { return dmg; }
+        let mut dmg = dmg;
+        let now = self.now();
+        let e = &self.enemies[ei];
+        let cat = if e.boss { "boss" } else if e.elite || e.big { "big" } else { "swarm" };
+        if w.vs == cat || (w.vs == "hurt" && e.hp < e.max_hp * 0.4) || (w.vs == "full" && e.hp > e.max_hp * 0.7) || (w.vs == "slowed" && (e.slow_until > now || e.freeze_until > now)) { dmg *= w.vsm; }
+        self.players[pi].hc[cw] += 1;
+        if self.players[pi].hc[cw] % w.proc_n == 0 {
+            match w.proc.as_str() {
+                "crit" => { dmg *= 2.5; let (x, y) = (r1(self.enemies[ei].x), r1(self.enemies[ei].y)); self.emit(Ev::Crit(x, y)); }
+                "bleed" => self.burn(ei, dmg * 0.6, 3.0, Some(pi)),
+                "stun" => { if !self.enemies[ei].boss { self.enemies[ei].freeze_until = now + 0.8; } }
+                "heal" => { let p = &mut self.players[pi]; p.hp = (p.hp + p.max_hp * 0.03).min(p.max_hp); }
+                _ => {}
+            }
+        }
+        dmg
+    }
     fn hurt_enemy(&mut self, ei: usize, dmg: f64, owner: Option<usize>, quiet: bool) {
         if self.enemies[ei].dead || (self.enemies[ei].boss && self.shielded(self.enemies[ei].stage)) { return; }
         let mut dmg = dmg;
+        if let (Some(pi), Some(cw)) = (owner, self.cw) { dmg = self.held_bonus(ei, dmg, pi, cw); }
         if let Some(pi) = owner {
             if !quiet {
                 let crit = 0.05 + self.players[pi].cl.crit;
@@ -549,7 +573,9 @@ impl Sim {
         self.update_piles(&alive);
         self.update_hazards(t, &alive);
         for pi in 0..self.players.len() { if !self.players[pi].dead { self.fire(pi, t); } }
+        self.cw = None;
         self.update_objs(t);
+        self.cw = None;
         self.update_picks(&alive);
         self.enemies.retain(|e| !e.dead);
         if self.over.is_none() && !self.mods.endless && t >= self.hard_end() { self.finish(false); }
@@ -1043,6 +1069,7 @@ impl Sim {
             let d = &data().weapons[wix];
             let st = weapon_stats(wix, lvl, extra);
             let dmg = st.dmg * dm;
+            self.cw = Some(wix);
             if d.kind == "orbit" { self.orbit(pi, wi, &st, wix, dmg, t); continue; }
             self.players[pi].weapons[wi].cd -= dt;
             if self.players[pi].weapons[wi].cd > 0.0 { continue; }
@@ -1211,6 +1238,7 @@ impl Sim {
             let mut o = std::mem::take(&mut list[i]);
             i += 1;
             if o.dummy { keep.push(o); continue; }
+            self.cw = Some(o.wix);
             let mut live = true;
             match o.kind {
                 OK::P => {
@@ -1986,6 +2014,7 @@ mod tests {
         let (mut qx, mut qy) = (sim.players[0].x, sim.players[0].y);
         let mut gap = dist2(bx, by, qx, qy).sqrt();
         for _ in 0..(20 * secs) {
+            for e in sim.enemies.iter_mut().filter(|e| e.boss) { e.hp = e.max_hp; }   // the test watches the moves: the hero's weapons must not kill the boss
             sim.players[0].hp = sim.players[0].max_hp;                    // standing and kept alive
             sim.step();
             let (px, py) = { let p = &sim.players[0]; (p.x, p.y) };
@@ -2160,7 +2189,7 @@ mod tests {
             sim.step();
             if [85, 100, 112].contains(&(sim.tick - spawn)) { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
-        assert_eq!(h, 59_050_845);   // the same number as SNAPSHOT_CHECKSUM in test/sim.test.js
+        assert_eq!(h, 692_384_268);   // the same number as SNAPSHOT_CHECKSUM in test/sim.test.js
     }
 
     /// The same two runs as test/sim.test.js `the two sims produce the same wind and gate snapshots`: s12 with the gust
@@ -2178,7 +2207,7 @@ mod tests {
             gates.set_input(1, 0.0, 0.0); gates.players[0].hp = gates.players[0].max_hp; gates.step();
             if i == 100 { fp_snapshot(&mut h, &gates.snapshot(1, None)); }
         }
-        assert_eq!(h, 805_936_172);   // the same number as SNAPSHOT_CHECKSUM_WIND_GATE in test/sim.test.js
+        assert_eq!(h, 361_386_994);   // the same number as SNAPSHOT_CHECKSUM_WIND_GATE in test/sim.test.js
     }
 
 
@@ -2197,7 +2226,7 @@ mod tests {
             sim.step();
             if [10, 40, 75, 100, 120, 150, 170, 200, 240, 260, 280].contains(&i) { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
-        assert_eq!(h, 388_063_467);   // the same number as SNAPSHOT_CHECKSUM_ARENA in test/sim.test.js
+        assert_eq!(h, 238_407_757);   // the same number as SNAPSHOT_CHECKSUM_ARENA in test/sim.test.js
     }
 
     /// Port of test/arena.test.js: the ring forms round the players, the boss starts inside, the ramp waits out the grace,
@@ -2458,8 +2487,8 @@ mod tests {
     fn piles_match_js() {
         let mut run = Sim::new(7, "s11", vec![input("bohatyr", 1)], Mods::default());
         for _ in 0..(20 * 25) { run.set_input(1, 0.0, 0.0); run.players[0].hp = run.players[0].max_hp; run.step(); }
-        assert_eq!(run.nid, 61);
-        assert_eq!(run.players[0].kills, 13);
+        assert_eq!(run.nid, 63);
+        assert_eq!(run.players[0].kills, 12);
     }
 
     /// Same run as test/sim.test.js `s12 gusts` (seed 5, a staff in hand, no shots): the wind angle, the push and the stop.

@@ -441,10 +441,14 @@
    "id": "h_sword",
    "kind": "sweep",
    "held": true,
-   "dmg": 10.22,
+   "dmg": 11.25,
    "cd": 1,
    "area": 28,
    "knock": 4,
+   "vs": "swarm",
+   "vsm": 1.5,
+   "procN": 6,
+   "proc": "bleed",
    "grow": [
     "area"
    ]
@@ -453,10 +457,14 @@
    "id": "h_dagger",
    "kind": "sweep",
    "held": true,
-   "dmg": 9.68,
+   "dmg": 4.4,
    "cd": 0.45,
    "area": 17,
    "knock": 0,
+   "vs": "boss",
+   "vsm": 1.5,
+   "procN": 4,
+   "proc": "crit",
    "grow": [
     "area"
    ]
@@ -465,10 +473,14 @@
    "id": "h_axe",
    "kind": "sweep",
    "held": true,
-   "dmg": 10.95,
+   "dmg": 12.02,
    "cd": 1.7,
    "area": 30,
    "knock": 8,
+   "vs": "big",
+   "vsm": 1.5,
+   "procN": 5,
+   "proc": "crit",
    "grow": [
     "area"
    ]
@@ -477,10 +489,14 @@
    "id": "h_hammer",
    "kind": "pulse",
    "held": true,
-   "dmg": 11.69,
+   "dmg": 11.65,
    "cd": 2.3,
    "area": 24,
    "knock": 18,
+   "vs": "big",
+   "vsm": 1.5,
+   "procN": 3,
+   "proc": "stun",
    "grow": [
     "area"
    ]
@@ -489,11 +505,15 @@
    "id": "h_mace",
    "kind": "pulse",
    "held": true,
-   "dmg": 8.44,
+   "dmg": 11.41,
    "cd": 1.7,
    "area": 26,
    "knock": 8,
    "stun": 0.3,
+   "vs": "slowed",
+   "vsm": 1.5,
+   "procN": 4,
+   "proc": "stun",
    "grow": [
     "area"
    ]
@@ -502,13 +522,17 @@
    "id": "h_spear",
    "kind": "proj",
    "held": true,
-   "dmg": 9.74,
+   "dmg": 9.08,
    "cd": 1.4,
    "count": 1,
    "speed": 200,
    "dur": 0.33,
    "pierce": 99,
    "area": 3,
+   "vs": "full",
+   "vsm": 1.5,
+   "procN": 6,
+   "proc": "crit",
    "grow": [
     "count"
    ]
@@ -517,7 +541,7 @@
    "id": "h_staff",
    "kind": "proj",
    "held": true,
-   "dmg": 12.25,
+   "dmg": 9.33,
    "cd": 1,
    "count": 1,
    "speed": 120,
@@ -525,6 +549,10 @@
    "pierce": 1,
    "area": 4,
    "slow": 0.2,
+   "vs": "boss",
+   "vsm": 1.5,
+   "procN": 5,
+   "proc": "bleed",
    "grow": [
     "count",
     "pierce"
@@ -534,13 +562,17 @@
    "id": "h_wand",
    "kind": "homing",
    "held": true,
-   "dmg": 12.2,
+   "dmg": 8.58,
    "cd": 1.2,
    "count": 2,
    "speed": 80,
    "dur": 2.2,
    "pierce": 0,
    "area": 4,
+   "vs": "swarm",
+   "vsm": 1.5,
+   "procN": 5,
+   "proc": "heal",
    "grow": [
     "count"
    ]
@@ -549,10 +581,14 @@
    "id": "h_scythe",
    "kind": "sweep",
    "held": true,
-   "dmg": 8.2,
+   "dmg": 13.93,
    "cd": 1.3,
    "area": 36,
    "knock": 5,
+   "vs": "hurt",
+   "vsm": 1.5,
+   "procN": 6,
+   "proc": "heal",
    "grow": [
     "area"
    ]
@@ -561,10 +597,14 @@
    "id": "h_club",
    "kind": "pulse",
    "held": true,
-   "dmg": 7.82,
+   "dmg": 9.16,
    "cd": 1.5,
    "area": 30,
    "knock": 14,
+   "vs": "swarm",
+   "vsm": 1.5,
+   "procN": 5,
+   "proc": "stun",
    "grow": [
     "area"
    ]
@@ -573,13 +613,17 @@
    "id": "h_bow",
    "kind": "proj",
    "held": true,
-   "dmg": 9.71,
+   "dmg": 6.66,
    "cd": 1,
    "count": 1,
    "speed": 200,
    "dur": 1.3,
    "pierce": 2,
    "area": 3,
+   "vs": "full",
+   "vsm": 1.5,
+   "procN": 5,
+   "proc": "crit",
    "grow": [
     "count",
     "pierce"
@@ -589,11 +633,15 @@
    "id": "h_flail",
    "kind": "orbit",
    "held": true,
-   "dmg": 16.65,
+   "dmg": 28.39,
    "cd": 0,
    "count": 1,
    "area": 22,
    "speed": 3.2,
+   "vs": "slowed",
+   "vsm": 1.5,
+   "procN": 5,
+   "proc": "stun",
    "grow": [
     "count"
    ]
@@ -602,10 +650,14 @@
    "id": "h_sabre",
    "kind": "sweep",
    "held": true,
-   "dmg": 6.48,
+   "dmg": 6.31,
    "cd": 0.65,
    "area": 26,
    "knock": 2,
+   "vs": "hurt",
+   "vsm": 1.5,
+   "procN": 5,
+   "proc": "crit",
    "grow": [
     "area"
    ]
@@ -614,10 +666,14 @@
    "id": "h_halberd",
    "kind": "sweep",
    "held": true,
-   "dmg": 7.58,
+   "dmg": 12.99,
    "cd": 1.4,
    "area": 40,
    "knock": 8,
+   "vs": "big",
+   "vsm": 1.5,
+   "procN": 6,
+   "proc": "bleed",
    "grow": [
     "area"
    ]
@@ -626,10 +682,14 @@
    "id": "h_gusle",
    "kind": "chain",
    "held": true,
-   "dmg": 12.51,
+   "dmg": 13.36,
    "cd": 1.5,
    "count": 3,
    "area": 55,
+   "vs": "slowed",
+   "vsm": 1.5,
+   "procN": 5,
+   "proc": "heal",
    "grow": [
     "count"
    ]
@@ -638,10 +698,14 @@
    "id": "h_whip",
    "kind": "sweep",
    "held": true,
-   "dmg": 5.35,
+   "dmg": 8.88,
    "cd": 0.75,
    "area": 44,
    "knock": 0,
+   "vs": "swarm",
+   "vsm": 1.5,
+   "procN": 5,
+   "proc": "bleed",
    "grow": [
     "area"
    ]
@@ -650,13 +714,17 @@
    "id": "h_trident",
    "kind": "proj",
    "held": true,
-   "dmg": 4.94,
+   "dmg": 3.43,
    "cd": 1.2,
    "count": 3,
    "speed": 150,
    "dur": 0.8,
    "pierce": 1,
    "area": 3,
+   "vs": "boss",
+   "vsm": 1.5,
+   "procN": 5,
+   "proc": "bleed",
    "grow": [
     "count"
    ]
@@ -665,10 +733,14 @@
    "id": "h_pick",
    "kind": "sweep",
    "held": true,
-   "dmg": 11.9,
+   "dmg": 15.88,
    "cd": 1.7,
    "area": 22,
    "knock": 2,
+   "vs": "big",
+   "vsm": 1.5,
+   "procN": 4,
+   "proc": "stun",
    "grow": [
     "area"
    ]
@@ -677,10 +749,14 @@
    "id": "h_glaive",
    "kind": "sweep",
    "held": true,
-   "dmg": 7.38,
+   "dmg": 9.34,
    "cd": 1.1,
    "area": 34,
    "knock": 4,
+   "vs": "full",
+   "vsm": 1.5,
+   "procN": 6,
+   "proc": "bleed",
    "grow": [
     "area"
    ]
@@ -689,13 +765,17 @@
    "id": "h_javelin",
    "kind": "proj",
    "held": true,
-   "dmg": 12.86,
+   "dmg": 10.28,
    "cd": 1.5,
    "count": 1,
    "speed": 170,
    "dur": 1,
    "pierce": 2,
    "area": 3,
+   "vs": "hurt",
+   "vsm": 1.5,
+   "procN": 4,
+   "proc": "crit",
    "grow": [
     "count",
     "pierce"

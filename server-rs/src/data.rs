@@ -104,6 +104,11 @@ pub struct Weapon {
     pub rate: f64,
     #[serde(default)]
     pub held: bool,        // main-hand attack of an armory type: never offered at level-up, takes no build slot
+    pub vs: String,        // the enemy kind it hits harder: swarm|big|boss|hurt|full|slowed
+    pub vsm: f64,
+    #[serde(rename = "procN")]
+    pub proc_n: u32,       // every Nth hit: crit|bleed|stun|heal
+    pub proc: String,
     pub grow: Vec<String>,
 }
 

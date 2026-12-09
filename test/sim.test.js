@@ -555,7 +555,7 @@ function foldSnapshot(h, s) {
   for (const k of OPTIONAL_FIELDS) { if (s[k] === undefined) push(0); else { push(1); flat([s[k]]); } }
   return h;
 }
-const SNAPSHOT_CHECKSUM = 59050845;   // the same number as the Rust test the_same_snapshot_checksum_as_the_js_sim
+const SNAPSHOT_CHECKSUM = 692384268;   // the same number as the Rust test the_same_snapshot_checksum_as_the_js_sim
 test('the two sims produce the same snapshot for the same seed, moves and ticks', () => {
   const sim = new Sim({ seed: 7, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
   sim.tick = 20 * 61; sim.step();
@@ -587,11 +587,11 @@ test('the two sims produce the same wind and gate snapshots (wd, gt)', () => {
   }
   assert.equal(h, SNAPSHOT_CHECKSUM_WIND_GATE);
 });
-const SNAPSHOT_CHECKSUM_WIND_GATE = 805936172;   // the same number as the Rust test the_same_wind_and_gate_snapshot_checksum_as_the_js_sim
+const SNAPSHOT_CHECKSUM_WIND_GATE = 361386994;   // the same number as the Rust test the_same_wind_and_gate_snapshot_checksum_as_the_js_sim
 
 // the boss arena: seed 7, s1, the first boss (rain), one bohatyr standing in the middle; he walks 4 s east (out of the ring), 4 s back
 // in, then stands. Snapshots at 0.5, 2, 3.75, 5, 6, 7.5, 8.5, 10, 13 s after the spawn carry ar (in and out of the ring).
-const SNAPSHOT_CHECKSUM_ARENA = 388063467;   // the same number as the Rust test the_same_arena_snapshot_checksum_as_the_js_sim
+const SNAPSHOT_CHECKSUM_ARENA = 238407757;   // the same number as the Rust test the_same_arena_snapshot_checksum_as_the_js_sim
 test('the two sims produce the same boss-arena snapshots (ar): a player walks out of the ring and back in', () => {
   const sim = new Sim({ seed: 7, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
   sim.tick = 20 * 61; sim.step();
@@ -782,7 +782,7 @@ test('s11 piles: a death may leave a pile, a pile raises a half-hp skel after 5 
   // by ulps between V8 and libm (atan2 / sin / cos), which is not a rule difference
   const run = new Sim({ seed: 7, dungeonId: 's11', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
   for (let i = 1; i <= 20 * 25; i++) { run.setInput(1, 0, 0); run.players[0].hp = run.players[0].maxHp; run.step(); }
-  assert.deepEqual([run.nid, run.players[0].kills], [61, 13]);
+  assert.deepEqual([run.nid, run.players[0].kills], [63, 12]);
 });
 
 // s12 Krakonoš: every 9 s one rnd picks the wind; for 3 s it pushes every living player and every enemy bullet at 46 units/s.

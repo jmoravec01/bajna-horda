@@ -50,7 +50,7 @@ export class Sim {
     }
     this.tick = 0; this.nid = 1;
     this.players = []; this.enemies = []; this.objs = []; this.ebul = []; this.picks = []; this.hazards = [];
-    this.ev = []; this.over = null; this.spawnAcc = 0; this.eliteDone = 0; this.bossN = 0; this.piles = []; this.gust = null; this.mark = null;   // r2: the horn's mark { pid, until }
+    this.cw = -1; this.ev = []; this.over = null; this.spawnAcc = 0; this.eliteDone = 0; this.bossN = 0; this.piles = []; this.gust = null; this.mark = null;   // r2: the horn's mark { pid, until }
     this.bossArena = null;   // the boss arena { x, y, R, t0, owner }: set when a stage boss spawns, cleared when that boss dies
     this.fxAt = new Map();   // weapon slot -> tick of its last 'f' event (output only, never read by the game)
     this.grid = new Map();
@@ -69,7 +69,7 @@ export class Sim {
   makePlayer(id, c) {
     const cl = CLASS[c.cls], st = charStats(c);
     const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0, gateCd: 0,
-      inv: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, coins: 0, weapons: [], passives: {}, pending: [], rr: 2, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0 };
+      inv: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, coins: 0, weapons: [], passives: {}, pending: [], rr: 2, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0 };
     p.weapons.push({ id: cl.weapon, lvl: 1, cd: 0.4, ang: 0 });
     p.weapons.push({ id: heldAttack(armOf(c)[0].id), lvl: 1, cd: 0.7, ang: 0 });   // the main-hand attack of the weapon in the hero's hand
     this.recalc(p); p.hp = p.maxHp;
@@ -164,8 +164,25 @@ export class Sim {
       if (p.hp <= 0) { p.hp = 0; p.dead = true; p.rev = 0; this.emit('x', p.id); }
     }
   }
+  // main-hand weapons: a damage bonus against one kind of enemy, and every Nth hit a special effect (no rnd: the counter decides)
+  heldBonus(e, dmg, p) {
+    const w = WEAPONS[this.cw];
+    if (!w.vs) return dmg;
+    const T = this.tick * DT;
+    const cat = e.boss ? 'boss' : (e.elite || e.big) ? 'big' : 'swarm';
+    if (w.vs === cat || (w.vs === 'hurt' && e.hp < e.maxHp * 0.4) || (w.vs === 'full' && e.hp > e.maxHp * 0.7) || (w.vs === 'slowed' && (e.slowUntil > T || e.freezeUntil > T))) dmg *= w.vsm;
+    const n = p.hc[this.cw] = (p.hc[this.cw] || 0) + 1;
+    if (n % w.procN === 0) {
+      if (w.proc === 'crit') { dmg *= 2.5; this.emit('k', r1(e.x), r1(e.y)); }
+      else if (w.proc === 'bleed') this.burn(e, dmg * 0.6, 3, p);
+      else if (w.proc === 'stun') { if (!e.boss) e.freezeUntil = T + 0.8; }
+      else if (w.proc === 'heal') p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.03);
+    }
+    return dmg;
+  }
   hurtEnemy(e, dmg, p, quiet) {
     if (e.dead) return;
+    if (p && this.cw >= 0) dmg = this.heldBonus(e, dmg, p);
     if (p && !quiet) {
       if (this.rnd() < this.critChance(p)) { dmg *= 2; this.emit('k', r1(e.x), r1(e.y)); }
       if (p.cl.burn) this.burn(e, dmg * p.cl.burn, 2, p);
@@ -291,7 +308,9 @@ export class Sim {
     this.updatePiles(alive);
     this.updateHazards(T, alive);
     for (const p of this.players) if (!p.dead) this.fire(p, T);
+    this.cw = -1;
     this.updateObjs(T);
+    this.cw = -1;
     this.updatePicks(alive);
     this.enemies = this.enemies.filter((e) => !e.dead);
     if (!this.over && !this.endless && T >= HARD_END) this.finish(false);
@@ -621,6 +640,7 @@ export class Sim {
     for (const [wi, w] of p.weapons.entries()) {
       const d = WEAPON[w.id], st = weaponStats(w.id, w.lvl, p.cl.extra || 0), wix = WEAPON_IDX[w.id];
       const dmg = st.dmg * dm;
+      this.cw = wix;
       if (d.kind === 'orbit') { this.orbit(p, w, st, wi, wix, dmg, T); continue; }
       if ((w.cd -= DT) > 0) continue;
       const cd = st.cd * cm;
@@ -744,6 +764,7 @@ export class Sim {
     const keep = [];
     for (const o of this.objs) {
       if (o.dummy) { keep.push(o); continue; }
+      this.cw = o.wix === undefined ? -1 : o.wix;
       let live = true;
       switch (o.kind) {
         case 'p':
