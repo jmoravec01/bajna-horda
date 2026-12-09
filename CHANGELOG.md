@@ -3,6 +3,7 @@
 ## 2026-12-10
 - Weapons: the weapon in your hand now decides your main attack. Bow and javelin shoot, sword, sabre, axe and scythe slash in an arc, hammer, mace and club smash around you, spear and trident thrust or throw, staff and wand cast, flail circles you, gusle chains sound. Each type has its own damage, speed and reach (an axe hits harder and slower than a sword; a halberd and a whip reach furthest). Tier and +upgrade scale it. It is in addition to the class weapon and takes no build slot.
 - Pause menu: quick graphics level and sound switch.
+- Weapons balance: damage of the 20 main-hand attacks tuned with `tools/weapon-dps.mjs` so every type deals within about 10 % of the average (heavy ones a little above, dagger below), in standing and walking runs.
 
 ## 2026-12-09 (co-op release)
 - Co-op: lobby ready flag and host kick, party HP rows, edge markers, spectating, ping wheel with emoji and quick phrases.

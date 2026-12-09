@@ -2160,7 +2160,7 @@ mod tests {
             sim.step();
             if [85, 100, 112].contains(&(sim.tick - spawn)) { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
-        assert_eq!(h, 602_748_443);   // the same number as SNAPSHOT_CHECKSUM in test/sim.test.js
+        assert_eq!(h, 59_050_845);   // the same number as SNAPSHOT_CHECKSUM in test/sim.test.js
     }
 
     /// The same two runs as test/sim.test.js `the two sims produce the same wind and gate snapshots`: s12 with the gust
@@ -2178,7 +2178,7 @@ mod tests {
             gates.set_input(1, 0.0, 0.0); gates.players[0].hp = gates.players[0].max_hp; gates.step();
             if i == 100 { fp_snapshot(&mut h, &gates.snapshot(1, None)); }
         }
-        assert_eq!(h, 424_625_875);   // the same number as SNAPSHOT_CHECKSUM_WIND_GATE in test/sim.test.js
+        assert_eq!(h, 805_936_172);   // the same number as SNAPSHOT_CHECKSUM_WIND_GATE in test/sim.test.js
     }
 
 
@@ -2197,7 +2197,7 @@ mod tests {
             sim.step();
             if [10, 40, 75, 100, 120, 150, 170, 200, 240, 260, 280].contains(&i) { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
-        assert_eq!(h, 236_560_808);   // the same number as SNAPSHOT_CHECKSUM_ARENA in test/sim.test.js
+        assert_eq!(h, 388_063_467);   // the same number as SNAPSHOT_CHECKSUM_ARENA in test/sim.test.js
     }
 
     /// Port of test/arena.test.js: the ring forms round the players, the boss starts inside, the ramp waits out the grace,
@@ -2458,8 +2458,8 @@ mod tests {
     fn piles_match_js() {
         let mut run = Sim::new(7, "s11", vec![input("bohatyr", 1)], Mods::default());
         for _ in 0..(20 * 25) { run.set_input(1, 0.0, 0.0); run.players[0].hp = run.players[0].max_hp; run.step(); }
-        assert_eq!(run.nid, 58);
-        assert_eq!(run.players[0].kills, 9);
+        assert_eq!(run.nid, 61);
+        assert_eq!(run.players[0].kills, 13);
     }
 
     /// Same run as test/sim.test.js `s12 gusts` (seed 5, a staff in hand, no shots): the wind angle, the push and the stop.
@@ -2602,8 +2602,8 @@ mod tests {
             for i in 1..ticks.len() { assert!(ticks[i] - ticks[i - 1] >= 3, "at least 150 ms apart"); }
             for t in (0..=380u64).step_by(20) { assert!(ticks.iter().filter(|&&x| x > t && x <= t + 20).count() <= 8, "at most 8 in a second"); }
         }
-        assert_eq!(n, 46);
-        assert_eq!(h, 1_044_442);   // the same number as FIRE_CHECKSUM in test/sim.test.js
+        assert_eq!(n, 41);
+        assert_eq!(h, 407_980_862);   // the same number as FIRE_CHECKSUM in test/sim.test.js
     }
 
     #[test]
