@@ -288,7 +288,7 @@ export class Run {
     set('xp', '.xpcoin', Math.round(m.xp / m.need * 100), (e, v) => { e.style.setProperty('--p', v + '%'); });
     set('lv', '.lv', m.level, (e, v) => { e.innerHTML = `<small>${t('lv')}</small>${v}`; e.parentNode.setAttribute('aria-label', `${t('level')} ${v}`); });
     set('tm', '.tm', Math.floor(snap.T), (e, v) => { e.textContent = fmtTime(v); });
-    set('bank', '.bank', m.coins, (e, v) => { e.innerHTML = `${v}<i class="gem">◆</i>`; });
+    set('bank', '.bank', m.coins, (e, v) => { e.innerHTML = `${v}<i class="gem"></i>`; });
     set('kills', '.kills b', m.kills, (e, v) => { e.textContent = v; });
     set('pg', '.prog i', Math.min(100, Math.round(snap.T / this.dunData.secs * 200) / 2), (e, v) => { e.style.width = v + '%'; });
     set('pgb', '.prog', Math.floor(snap.T), (e, T) => { e.querySelectorAll('.bm').forEach((u, n) => u.classList.toggle('done', T >= this.dunData.stages[n].at)); });
