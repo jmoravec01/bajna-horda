@@ -52,9 +52,9 @@ Size: S = under half a day, M = a day.
 - Done when: bots with 150 ms and 3 % loss complete a run without desync warnings.
 
 ### Day 7: balance and release (M) — M6
-- [ ] Bot sweep for 2, 3 and 4 players per co-op dungeon; target clear rate 30 to 60 % at mid power. Tune `threat` factor 0.25 if 4-player is too easy.
-- [ ] 30-minute soak with 4 bots, memory flat.
-- [ ] CHANGELOG, tag, deploy, announce. Honest note of what was only tested with bots.
+- [x] Bot sweep for 2, 3 and 4 players per co-op dungeon; target clear rate 30 to 60 % at mid power. Tune `threat` factor 0.25 if 4-player is too easy.
+- [x] 30-minute soak with 4 bots, memory flat.
+- [x] CHANGELOG, tag, deploy, announce. Honest note of what was only tested with bots.
 
 ## Parked ideas (launch one at a time when the week is done)
 
