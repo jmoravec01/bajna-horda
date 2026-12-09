@@ -10,7 +10,7 @@ import { weatherFor, drawWeather } from './weather.js';
 export const view = { res: 1, low: false };     // res 2 = HD: a 2x canvas, camera and sprites move in half-pixel steps; low = no weather layer (set from the graphics setting)
 import { drawArena, arenaTrack, arenaHint, drawArenaHint, bossWarn } from './arena.js';
 import { t, nm, t as tr, EMO } from './i18n.js';
-const emo = (ctx, s, x, y, px = 14) => { ctx.font = px + 'px sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillText(s, x, y); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; };
+const emo = (ctx, s, x, y, px = 14) => { ctx.shadowColor = '#000'; ctx.shadowBlur = 3; ctx.font = px + 'px sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillText(s, x, y); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.shadowBlur = 0; ctx.shadowColor = 'transparent'; };
 
 export class Scene {
   constructor(dun, meId, players) {
@@ -302,7 +302,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
       if (e[5] && e[8] > 0) { ctx.fillStyle = '#000'; ctx.fillRect(px - 8, py - 12, 16, 3); ctx.fillStyle = '#7f7'; ctx.fillRect(px - 7, py - 11, Math.round(14 * Math.min(1, e[8] / 3)), 1); }
       if (sc.players.length > 1) { const nm = pl.name.slice(0, 8), w = textWidth(nm); text(ctx, nm, px - (w >> 1), py - 16, e[0] === sc.meId ? '#fe7' : '#fff'); }
       const sy_ = sc.says?.[e[0]];
-      if (sy_ && now - sy_.at < 3000) { const w = 16; ctx.globalAlpha = Math.min(1, (3000 - (now - sy_.at)) / 500); ctx.fillStyle = '#000'; ctx.fillRect(px - 11, py - 40, 22, 20); ctx.fillStyle = '#fff'; ctx.fillRect(px - 10, py - 39, 20, 18); emo(ctx, EMO.say[sy_.k], px, py - 29, 14); ctx.globalAlpha = 1; }
+      if (sy_ && now - sy_.at < 3000) { const w = 16; ctx.globalAlpha = Math.min(1, (3000 - (now - sy_.at)) / 500); emo(ctx, EMO.say[sy_.k], px, py - 30, 16); ctx.globalAlpha = 1; }
       if (e[0] !== sc.meId && !e[5]) { ctx.fillStyle = '#000'; ctx.fillRect(px - 7, py - 11, 14, 2); ctx.fillStyle = '#e44'; ctx.fillRect(px - 7, py - 11, Math.round(14 * e[3] / e[4]), 2); }
     }
   }
@@ -401,7 +401,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
     for (const m of sc.marks) {
       const col = PC[(m.pid - 1) % 4], mx = sx(m.x), my = sy(m.y), lbl = t('ping_' + m.k), lw = textWidth(lbl), fade = Math.min(1, (4000 - (now - m.at)) / 600);
       ctx.globalAlpha = fade;
-      if (vis(m.x, m.y, 0)) { const r = 8 + ((now - m.at) / 60) % 10; ring(ctx, mx, my, r, col, 0.9); ring(ctx, mx, my, 5, '#000', 0.9); ctx.fillStyle = '#000c'; ctx.fillRect(mx - 11, my - 36, 22, 20); emo(ctx, EMO.ping[m.k], mx, my - 26, 15); }
+      if (vis(m.x, m.y, 0)) { const r = 8 + ((now - m.at) / 60) % 10; ring(ctx, mx, my, r, col, 0.9); ring(ctx, mx, my, 5, '#000', 0.9); emo(ctx, EMO.ping[m.k], mx, my - 26, 18); }
       else { const a0 = Math.atan2(my - H / 2, mx - W / 2), k = Math.min((W / 2 - 12) / Math.max(1e-3, Math.abs(Math.cos(a0))), (H / 2 - 12) / Math.max(1e-3, Math.abs(Math.sin(a0)))), ax = Math.round(W / 2 + Math.cos(a0) * k), ay = Math.round(H / 2 + Math.sin(a0) * k);
         ctx.fillStyle = '#000'; ctx.fillRect(ax - 5, ay - 5, 11, 11); ctx.fillStyle = col; ctx.fillRect(ax - 4, ay - 4, 9, 9); emo(ctx, EMO.ping[m.k], Math.min(W - 10, Math.max(10, ax)), ay < H / 2 ? ay + 17 : ay - 17, 14); }
       ctx.globalAlpha = 1;
