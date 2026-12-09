@@ -39,13 +39,17 @@ function fillHeroes() {
     c.style.setProperty('--glow', armGlow(+c.dataset.plus) || 'transparent');
   }
 }
+const SCROLLERS = '.grow, .items, .tiles';
 function view(html, bind) {
+  const same = S.shown === S.screen;      // a refresh of the same screen (an upgrade, a lobby update) keeps the scroll position instead of jumping to the top
+  const keep = same ? [$app.scrollTop, ...[...$app.querySelectorAll(SCROLLERS)].map((e) => e.scrollTop)] : null;
   $app.innerHTML = html;
   for (const e of $app.querySelectorAll('[data-w]')) e.style.width = e.dataset.w + '%';
   fillHeroes();
   for (const e of $app.querySelectorAll('[data-act=lang],[data-act=snd]')) e.title = e.ariaLabel = t(e.dataset.act === 'lang' ? 'tip_lang' : 'tip_snd');
   S.bind = bind;
   bind?.($app);
+  if (keep) { $app.scrollTop = keep[0]; $app.querySelectorAll(SCROLLERS).forEach((e, i) => { e.scrollTop = keep[i + 1] || 0; }); }
   initMenus($app);           // ambient embers on the title screen, off under reduce
   if (S.shown !== S.screen) screenTransition();        // pixel-dissolve + fade on a new screen only, not on a refresh of the same one (lobby updates, language toggle); off under reduce
   S.shown = S.screen;

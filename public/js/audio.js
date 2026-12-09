@@ -20,6 +20,12 @@ function unlock() {
   const b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0);
   if (c.state === 'running' && want && !song) startMusic();     // never restart a tune that is already playing
 }
+// the page is hidden (another app, another tab, screen off): silence until it is back
+let autoSuspended = false;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (ctx && ctx.state === 'running') { autoSuspended = true; ctx.suspend(); } }
+  else if (autoSuspended) { autoSuspended = false; ctx?.resume(); }
+});
 for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(ev, unlock, { capture: true });
 
 function tone(freq, dur, type = 'square', vol = 0.2, slide = 0, delay = 0, dest) {

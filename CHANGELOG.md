@@ -4,6 +4,7 @@
 - Weapons: the weapon in your hand now decides your main attack. Bow and javelin shoot, sword, sabre, axe and scythe slash in an arc, hammer, mace and club smash around you, spear and trident thrust or throw, staff and wand cast, flail circles you, gusle chains sound. Each type has its own damage, speed and reach (an axe hits harder and slower than a sword; a halberd and a whip reach furthest). Tier and +upgrade scale it. It is in addition to the class weapon and takes no build slot.
 - Pause menu: quick graphics level and sound switch.
 - Weapons balance: damage of the 20 main-hand attacks tuned with `tools/weapon-dps.mjs` so every type deals within about 10 % of the average (heavy ones a little above, dagger below), in standing and walking runs.
+- Fix: upgrading a character no longer jumps the screen back to the top (a same-screen refresh keeps the scroll position). Music and sounds stop when the page is hidden (another app or tab) and resume on return.
 - Weapon specialities: every main-hand weapon deals +50 % to one kind of enemy (swords/clubs/wands/whips: ordinary monsters; axes/hammers/halberds/picks: elites and big monsters; daggers/staves/tridents: bosses; scythes/sabres/javelins: wounded enemies; spears/bows/glaives: healthy ones; maces/flails/gusle: slowed or stunned ones) and has a special effect on every 3rd-6th hit (heavy crit, bleeding, stun, or healing 3 %). Re-balanced with `tools/weapon-dps.mjs` (swarm, elites and boss weighted equally). The hit counter decides, no random numbers.
 
 ## 2026-12-09 (co-op release)
