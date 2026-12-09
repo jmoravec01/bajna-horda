@@ -141,10 +141,12 @@ const SCREENS = {
       <div class="card"><h3>${t('auto_sell_common')}</h3><p>${t('auto_sell_common_d')}</p>
         <label class="tog"><input type="checkbox" id="autoSellCommon" ${store.d.autoSellCommon ? 'checked' : ''}><span></span></label>
       </div>
+      <div class="card"><h3>${t('gfx')}</h3><div class="row">${['low', 'std', 'hd'].map((v) => `<button class="btn small ${prefs.gfx === v ? '' : 'ghost'}" data-gfx="${v}">${t('gfx_' + v)}</button>`).join('')}</div><small>${t('gfx_d')}</small></div>
       <div class="card"><h3>${t('shake')}</h3><input type="range" id="pf-shake" min="0" max="2" step="0.5" value="${prefs.shake}"></div>
-      ${[['reduce', 'reduce_motion'], ['cb', 'cb_bullets'], ['vivid', 'vivid'], ['haptic', 'haptics'], ['autoPause', 'auto_pause']].map(([k, l]) => `<div class="card"><h3>${t(l)}</h3><label class="tog"><input type="checkbox" data-pf="${k}" ${prefs[k] ? 'checked' : ''}><span></span></label></div>`).join('')}
+      ${[['reduce', 'reduce_motion'], ['cb', 'cb_bullets'], ['haptic', 'haptics'], ['autoPause', 'auto_pause']].map(([k, l]) => `<div class="card"><h3>${t(l)}</h3><label class="tog"><input type="checkbox" data-pf="${k}" ${prefs[k] ? 'checked' : ''}><span></span></label></div>`).join('')}
       </div></div>`, (root) => wire(root, (e) => {
         const save = () => { store.d.prefs = { ...prefs }; store.save(); };
+        const gf = e.target.closest('[data-gfx]'); if (gf) { prefs.gfx = gf.dataset.gfx; save(); sfx('click'); return SCREENS.settings(); }
         const ui = e.target.closest('[data-ui]'); if (ui) { prefs.ui = +ui.dataset.ui; save(); applyUi(); sfx('click'); return SCREENS.settings(); }
         for (const i of root.querySelectorAll('[data-pf]')) i.onchange = () => { prefs[i.dataset.pf] = i.checked; save(); sfx('click'); };
         const sh = root.querySelector('#pf-shake'); if (sh) sh.oninput = () => { prefs.shake = +sh.value; save(); };

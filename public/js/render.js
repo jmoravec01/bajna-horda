@@ -7,6 +7,7 @@ import { shakeOffset, drawParticle, drawCrack, prefs } from './fx.js';
 import { fxPool } from './pixelfx.js';
 import { drawDecals, drawJuice, pruneJuice, getWhiteSilhouette, hitFlashState, drawHitSparks, drawHitFeedback, drawBossIntro } from './juice.js';
 import { weatherFor, drawWeather } from './weather.js';
+export const view = { res: 1, low: false };     // res 2 = HD: a 2x canvas, camera and sprites move in half-pixel steps; low = no weather layer (set from the graphics setting)
 import { drawArena, arenaTrack, arenaHint, drawArenaHint, bossWarn } from './arena.js';
 import { t, nm, t as tr } from './i18n.js';
 
@@ -169,14 +170,14 @@ export function render(ctx, W, H, sc, now, lastDir) {
   const pme = sc.pm.p.get(me[0]) || me;
   const cx = sc.camOverride ? sc.camOverride[0] : lerp(pme[1], me[1], a), cy = sc.camOverride ? sc.camOverride[1] : lerp(pme[2], me[2], a);
   const [shx, shy] = shakeOffset(now);                    // the world shakes, the HUD is DOM and does not
-  const camX = Math.round(cx - W / 2) + shx, camY = Math.round(cy - H / 2) + shy;
+  const R = view.res, camX = Math.round((cx - W / 2) * R) / R + shx, camY = Math.round((cy - H / 2) * R) / R + shy;
   const gp = ground(ctx, d);
   ctx.save();
   ctx.fillStyle = gp; ctx.translate(-((camX % gp.size) + gp.size) % gp.size, -((camY % gp.size) + gp.size) % gp.size);
   ctx.fillRect(0, 0, W + gp.size, H + gp.size);
   ctx.restore();
   drawDecals(ctx, camX, camY, W, H, d?.deco, now);
-  const sx = (x) => Math.round(x - camX), sy = (y) => Math.round(y - camY);
+  const sx = (x) => Math.round((x - camX) * R) / R, sy = (y) => Math.round((y - camY) * R) / R;
   const vis = (x, y, m = 20) => x > camX - m && x < camX + W + m && y > camY - m && y < camY + H + m;
 
   // m5 tide: the water outside the shore is a flat blue wash, the shore a pale ring (tr = shore radius)
@@ -375,7 +376,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
   drawJuice(ctx, camX, camY, W, H, now, prefs);
   pruneJuice(now);
   // ambient weather of the dungeon (weather.js): a few cheap layers, at most 25 % opacity, under the HUD
-  drawWeather(ctx, weatherFor(d?.id), now, W, H);
+  if (!view.low) drawWeather(ctx, weatherFor(d?.id), now, W, H);
   // the boss arena (arena.js): the ring of the closed fight and the veil outside it, from the snapshot's ar (none: nothing, or a fade)
   const av0 = arenaTrack.view(c.ar, now), av = av0 && { ...av0, warn: bossWarn(c.me?.boss || 0) };   // warn: the stage boss is below 10 % (the ring blinks before it opens)
   drawArena(ctx, now, av, sx, sy, W, H, d?.deco, d?.arena?.r || 0);

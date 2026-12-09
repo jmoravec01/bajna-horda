@@ -6,6 +6,7 @@ import { Scene, render } from './render.js';
 import { objSprite, passiveSprite, text } from './sprites.js';
 import { bossSprite } from './bosses.js';
 import { setTempo, sfx, music, roar } from './audio.js';
+import { view } from './render.js';
 import { introFx, killFx, bossDeathFx, banner, shake, flash, prefs } from './fx.js';
 import { fxPool, fxEvents, fxSnapshot, loadPixelFx } from './pixelfx.js';
 import { addKillDecal, addBossDecal, addStreak, addPop, addShock, addCritBurst, setLowHp, bossIntro } from './juice.js';
@@ -138,10 +139,11 @@ export class Run {
     const wide = window.innerWidth > 700;                  // desktop window: fill all of it, ~270 px of world high and at most 540 wide (the server only sends what is within 290 px of the hero)
     const cw = wide ? window.innerWidth : Math.min(window.innerWidth, 500), s = wide ? Math.max(2, Math.round(window.innerHeight / 270), Math.ceil(window.innerWidth / 540)) : Math.max(2, Math.round(cw / 190));
     const W = Math.floor(cw / s), H = wide ? Math.floor(window.innerHeight / s) : Math.min(480, Math.floor(window.innerHeight / s));
-    this.W = this.cv.width = W; this.H = this.cv.height = H; this.s = s;
+    const R = prefs.gfx === 'hd' ? 2 : 1; view.res = R; view.low = prefs.gfx === 'low';
+    this.W = W; this.H = H; this.cv.width = W * R; this.cv.height = H * R; this.s = s;
     this.cv.style.width = W * s + 'px'; this.cv.style.height = H * s + 'px';
     this.ctx.imageSmoothingEnabled = false;
-    this.cv.style.filter = prefs.vivid ? 'saturate(1.3) contrast(1.08) brightness(1.04)' : '';   // vivid colours (setting), the sim and sprites stay untouched
+    this.cv.style.filter = prefs.gfx !== 'low' ? 'saturate(1.3) contrast(1.08) brightness(1.04)' : '';   // vivid colours (setting), the sim and sprites stay untouched
     const z = wide ? s / 2 : 1;                           // the HUD is CSS-sized: grow it with the pixel scale on a big window
     for (const el of this.root.querySelectorAll('.hud, .sheet')) el.style.zoom = z;
   }
@@ -194,6 +196,7 @@ export class Run {
       this.sendInput(hold ? [0, 0] : dir, now);
       this.predict(hold ? [0, 0] : dir, dt, now);
     }
+    this.ctx.setTransform(view.res, 0, 0, view.res, 0, 0);
     render(this.ctx, this.W, this.H, this.scene, now, dir[0] || dir[1] ? 1 : 0);
     this.raf = requestAnimationFrame((n) => this.frame(n));
   }
