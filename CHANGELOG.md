@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-09 (co-op release)
+- Co-op: lobby ready flag and host kick, party HP rows, edge markers, spectating, ping wheel with emoji and quick phrases.
+- Co-op result table: damage, kills, revives, damage taken, most damage marked (JS and Rust sims, parity tests).
+- Co-op net quality: adaptive snapshot delay against jitter, reconnect overlay with a 30 s resume (accounts), takeover of a half-open socket.
+- Look: gold is a coin everywhere, snowflakes behind the menus, enemies and pickups without dark outlines (low-contrast enemies are recoloured), HD graphics by default, desktop HUD in the corners.
+- Balance: level-up heals 50 % HP; m4, r1 and r2 made easier.
+- Tested with bots only: 4 bots for 30 minutes (server memory flat at 48 MB, no drops) and a netem run at 260 ms RTT with 3 % loss. Not yet tried by two real players.
+
 ## 2026-12-02
 - UI: every menu screen fits one viewport (phone portrait and landscape), only inner lists scroll.
 - Class select: detail panel with stat bars, starting weapon and unlock info; padlocks; UI size setting; tooltips; focus ring; 44 px tap targets.
