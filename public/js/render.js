@@ -2,7 +2,7 @@
 import { DUNGEON, ARCH, CLASS, ARM, WEAPONS } from '../shared/data.js';
 import { SWEEP_ARC } from '../shared/sim.js';
 import { bossSprite } from './bosses.js';
-import { armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth, outlined } from './sprites.js';
+import { armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth, contrasted } from './sprites.js';
 import { shakeOffset, drawParticle, drawCrack, prefs } from './fx.js';
 import { fxPool } from './pixelfx.js';
 import { drawDecals, drawJuice, pruneJuice, getWhiteSilhouette, hitFlashState, drawHitSparks, drawHitFeedback, drawBossIntro } from './juice.js';
@@ -262,7 +262,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
       ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(px - (w >> 1) + 1, py + (h >> 1) - 1, w - 2, 2);
       if (e[1] === 5) { const rr = (Math.max(w, h) >> 1) + 3, cy = py - (h >> 1); disc(ctx, px, cy, rr, '#ffd23f', 0.12); ring(ctx, px, cy, rr, '#ffd23f', 0.5 + 0.4 * Math.sin(now / 220)); }   // an elite wears a pulsing golden ring, under the sprite
       // a low-contrast enemy gets the readability outline; bosses keep their red aura instead
-      let img = boss ? spr : outlined(spr, groundAvg(d, gp)); const fl = e[5];
+      let img = boss ? spr : contrasted(spr, groundAvg(d, gp)); const fl = e[5];
       const hf = hitFlashState(e[0], fl & 1, boss ? 3 : e[1] === 5 ? 2 : 1, now, prefs.reduce);   // white hit-flash for 80 ms, stronger sparks on elite and boss
       if (hf) img = getWhiteSilhouette(spr); else if (fl & 2) img = tinted(spr, '#9fe8ff'); else if ((fl & 4) && (now / 120 | 0) % 2) img = tinted(spr, '#ff8a30');
       ctx.save();

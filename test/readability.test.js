@@ -14,7 +14,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { installCanvasStub } from '../tools/canvas-stub.mjs';
 import { contrast as wcag, groundAvg } from '../tools/contrast.mjs';
 const mk = installCanvasStub();
-const { ground, bulletSprite, PICK_COLS, enemyFor, enemySprite, enemyRadius, outlined } = await import('../public/js/sprites.js');
+const { ground, bulletSprite, PICK_COLS, enemyFor, enemySprite, enemyRadius, contrasted } = await import('../public/js/sprites.js');
 const { BULLET_COL, Scene, render } = await import('../public/js/render.js');
 const { DUNGEONS, DUNGEON, ARCH } = await import('../shared/data.js');
 
@@ -109,27 +109,25 @@ test('render() draws the enemy bullet with its white core on the bullet position
   }
 });
 
-// ---------- enemy readability outlines (POLISH-PLAN.md A4) ----------
-// Measured on the stub canvas with the same groundAvg() the WCAG tests use: the s1 slime sprite
-// averages rgb 56,103,46, ratio 1.18 vs the Meadow ground, so it gets the outline. The s2 ogre
-// averages rgb 69,60,79, ratio 1.16 vs the Crypt ground - even closer to its ground than the
-// slime, so the plan's "ogre on s2 does not" does not hold under the plan's own metric and the
-// ogre is outlined too; the no-outline branch is proven with the s2 skeleton (ratio 2.07).
-test('a low-contrast enemy sprite gets a 1px outline: the slime on Meadow yes, the skeleton on the Crypt no', () => {
+// ---------- enemy readability by colour (no outlines) ----------
+// Measured on the stub canvas with the same groundAvg() the WCAG tests use: the s1 slime averages
+// rgb 56,103,46, ratio 1.18 vs the Meadow ground; the s2 skeleton has 2.07 vs the Crypt and stays.
+test('a low-contrast enemy sprite is recoloured to WCAG >= 2.0 vs its ground: the slime on Meadow yes, the skeleton on the Crypt no', () => {
   const d1 = DUNGEON['s1'], d2 = DUNGEON['s2'];
   const spr = (d, t) => enemySprite(...enemyFor(d, t))[0];
   const slime = spr(d1, 0), skel = spr(d2, 0), ogre = spr(d2, 4);
-  const o = outlined(slime, groundAvg(d1));
-  assert.notEqual(o, slime, 'the slime averages 1.18 vs the Meadow ground and is outlined');
-  assert.equal(o.width, slime.width + 2, 'the outlined copy is padded by 1px on every side');
+  const avg = (c) => { const b = c.ctx.buf; let r = 0, g = 0, bl = 0, n = 0; for (let i = 0; i < b.length; i += 4) if (b[i + 3]) { r += b[i]; g += b[i + 1]; bl += b[i + 2]; n++; } return [r / n, g / n, bl / n]; };
+  const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const ratio = (c, g) => { const [a, b] = [lum(c), lum(g.map((v) => v * 255))].sort((x, y) => y - x); return (a + 0.05) / (b + 0.05); };
+  const o = contrasted(slime, groundAvg(d1));
+  assert.notEqual(o, slime, 'the slime is recoloured');
+  assert.equal(o.width, slime.width, 'same size: no outline pad');
   assert.equal(o.lw, slime.lw, 'the logical art size is unchanged');
-  assert.equal(enemySprite(...enemyFor(d1, 0))[0], slime, 'the cached sprite itself is not touched');
-  // every pixel the outline added is white, and it never repaints the sprite itself
-  const added = (out, src) => { let n = 0; for (let j = 0; j < out.height; j++) for (let i = 0; i < out.width; i++) { const oo = (j * out.width + i) * 4; if (!out.ctx.buf[oo + 3]) continue; const so = ((j - 1) * src.width + i - 1) * 4; if (i > 0 && j > 0 && i < out.width - 1 && j < out.height - 1 && src.ctx.buf[so + 3]) continue; if (out.ctx.buf[oo] !== 255 || out.ctx.buf[oo + 1] !== 255 || out.ctx.buf[oo + 2] !== 255) return -1; n++; } return n; };
-  assert.ok(added(o, slime) > 30, 'the outline adds a white 1px ring around the slime silhouette');
-  assert.equal(outlined(slime, groundAvg(d1)), o, 'the outline is computed once per (sprite, ground)');
-  assert.equal(outlined(skel, groundAvg(d2)), skel, 'the skeleton averages 2.07 vs the Crypt ground and keeps its sprite');
-  assert.notEqual(outlined(ogre, groundAvg(d2)), ogre, 'the ogre averages 1.16 vs the Crypt ground and is outlined too');
+  assert.ok(ratio(avg(o), groundAvg(d1)) >= 1.95, 'the slime now stands out from the Meadow');
+  assert.ok(ratio(avg(slime), groundAvg(d1)) < 2, 'the cached sprite itself is not touched');
+  assert.equal(contrasted(slime, groundAvg(d1)), o, 'computed once per (sprite, ground)');
+  assert.equal(contrasted(skel, groundAvg(d2)), skel, 'the skeleton keeps its sprite');
+  assert.notEqual(contrasted(ogre, groundAvg(d2)), ogre, 'the ogre is close to its ground and is recoloured');
 });
 
 // ---------- the elite ring (POLISH-PLAN.md A6) ----------

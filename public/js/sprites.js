@@ -91,13 +91,14 @@ export function enemyFor(d, type) {
 // WCAG-style relative luminance of an RGB 0..255 colour
 const relLum = (r, g, b) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
 const avgCol = new WeakMap();        // sprite -> its average opaque colour (0..255), once per sprite
-const outlinedCache = new WeakMap(); // sprite -> ground key -> outlined copy (or the sprite itself)
-// An enemy sprite whose average opaque colour has WCAG ratio < 2.0 against the dungeon ground
-// average gets a 1px outline: white on dark grounds, near-black on light ones. Bosses are never
-// outlined, so render.js only hands this the rest.
-export function outlined(spr, ground) {   // ground: the dungeon ground average as RGB 0..1
-  let per = outlinedCache.get(spr);
-  if (!per) outlinedCache.set(spr, per = new Map());
+const tintedCache = new WeakMap(); // sprite -> ground key -> recoloured copy (or the sprite itself)
+// An enemy sprite whose average opaque colour has WCAG ratio < 2.0 against the dungeon ground is
+// recoloured instead of outlined: lightened on a dark ground, darkened on a light one, in the
+// smallest steps that reach 2.0 (hue is kept). Bosses are never touched, so render.js only hands
+// this the rest.
+export function contrasted(spr, ground) {   // ground: the dungeon ground average as RGB 0..1
+  let per = tintedCache.get(spr);
+  if (!per) tintedCache.set(spr, per = new Map());
   const key = ground.map((v) => Math.round(v * 4096)).join('.');   // dungeons differ by far more than 1/4096
   if (per.has(key)) return per.get(key);
   let out = spr;
@@ -110,12 +111,16 @@ export function outlined(spr, ground) {   // ground: the dungeon ground average 
     avgCol.set(spr, a);
   }
   if (a) {
-    const ga = ground.map((v) => v * 255);
-    const [l1, l2] = [relLum(a[0], a[1], a[2]), relLum(ga[0], ga[1], ga[2])].sort((x, y) => y - x);
-    if ((l1 + 0.05) / (l2 + 0.05) < 2.0) {
-      const c = mk(spr.width + 2, spr.height + 2), x = c.getContext('2d');
-      x.drawImage(spr, 1, 1);
-      out = outline(c, relLum(ga[0], ga[1], ga[2]) < 0.3 ? [255, 255, 255] : [16, 8, 26]);
+    const ga = ground.map((v) => v * 255), lg = relLum(ga[0], ga[1], ga[2]);
+    const ratio = (c) => { const [l1, l2] = [relLum(c[0], c[1], c[2]), lg].sort((x, y) => y - x); return (l1 + 0.05) / (l2 + 0.05); };
+    if (ratio(a) < 2.0) {
+      const to = lg < 0.3 ? 255 : 0, mix = (c, k) => c.map((v) => v + (to - v) * k);
+      let k = 0.1; while (k < 0.9 && ratio(mix(a, k)) < 2.0) k += 0.05;
+      out = mk(spr.width, spr.height);
+      const x = out.getContext('2d'); x.drawImage(spr, 0, 0);
+      const im = x.getImageData(0, 0, spr.width, spr.height), d = im.data;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3]) for (let c = 0; c < 3; c++) d[i + c] = d[i + c] + (to - d[i + c]) * k;
+      x.putImageData(im, 0, 0);
       out.lw = spr.lw; out.lh = spr.lh;
     }
   }
@@ -298,7 +303,7 @@ const P = [
   () => make(3, 4, (x) => rects(x, [[1, 0, 1, 4, '#4fc3f7'], [0, 1, 3, 2, '#4fc3f7']]), false),
   () => make(4, 5, (x) => rects(x, [[1, 0, 2, 5, '#66e07a'], [0, 1, 4, 3, '#66e07a'], [1, 1, 1, 1, '#d8ffe0']]), false),
   () => make(5, 6, (x) => rects(x, [[2, 0, 1, 6, '#c77dff'], [1, 1, 3, 4, '#c77dff'], [0, 2, 5, 2, '#c77dff'], [1, 2, 1, 1, '#f0d8ff']]), false),
-  () => fromArt(['..oooo..', '.oyyyyo.', 'oyhhyyyo', 'oyhyyyyo', 'oyyyyddo', 'oyyyyddo', '.oyyddo.', '..oooo..'], { o: '#2a1a00', y: '#ffd23f', h: '#fff2a0', d: '#c98a1a' }),
+  () => fromArt(['..oooo..', '.oyyyyo.', 'oyhhyyyo', 'oyhyyyyo', 'oyyyyddo', 'oyyyyddo', '.oyyddo.', '..oooo..'], { o: '#b8860b', y: '#ffd23f', h: '#fff2a0', d: '#c98a1a' }),
   () => make(7, 6, (x) => rects(x, [[0, 0, 3, 3, '#e33'], [4, 0, 3, 3, '#e33'], [1, 2, 5, 2, '#e33'], [2, 4, 3, 1, '#e33'], [3, 5, 1, 1, '#e33'], [1, 1, 1, 1, '#fcc']]), false),
   () => make(7, 7, (x) => rects(x, [[0, 0, 2, 5, '#bbb'], [5, 0, 2, 5, '#bbb'], [0, 5, 7, 2, '#bbb'], [0, 0, 2, 2, '#e33'], [5, 0, 2, 2, '#38f']]), false),
   () => make(9, 8, (x) => rects(x, [[0, 2, 9, 6, '#8a5a2a'], [0, 0, 9, 3, '#a0702e'], [4, 3, 1, 3, '#ffd23f'], [3, 3, 3, 1, '#ffd23f']]), false),
