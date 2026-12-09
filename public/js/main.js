@@ -351,7 +351,7 @@ const SCREENS = {
       <div class="grow"><div class="card stats"><div><span>${t('time')}</span><b>${mmss(res.time)}</b></div>${bestRow}<div><span>${t('kills')}</span><b>${res.kills ?? 0}</b></div>${buildBox}
       ${res.custom ? `<div><span>${t('mods')}</span><b>${esc(modList)}</b></div><p class="note">${t('custom_note')}</p>` : `<div><span>${t('coins')}</span><b>+${rw.coins ?? 0} ◆</b></div><div><span>${t('xp')}</span><b>+${rw.xp ?? 0}</b></div>`}
       ${res.drops?.length ? `<div class="loot"><span>${t('boss_drops')}</span>${res.drops.map((id) => wTile(id)).join('')}</div>` : ''}${res.carry > 1.05 ? `<div><span>${t('carry')}</span><b>×${res.carry.toFixed(1)}</b></div>` : ''}${res.levelUp > 0 ? `<div class="up"><span>${t('lvlup')}</span><b>${res.level}</b></div>` : ''}</div>
-      ${res.chest ? chestBox() : ''}</div><div class="acts">${res.multi ? `<button class="btn big" data-act="back">${t('back')}</button>` : `<button class="btn big" data-act="again">${t('again')}</button>${nxt ? `<button class="btn alt" data-act="next">${t('next_dun')}: ${esc(nm(nxt))}</button>` : ''}<button class="btn ghost" data-act="back">${t('menu')}</button>`}
+      ${teamBox(res.team)}${res.chest ? chestBox() : ''}</div><div class="acts">${res.multi ? `<button class="btn big" data-act="back">${t('back')}</button>` : `<button class="btn big" data-act="again">${t('again')}</button>${nxt ? `<button class="btn alt" data-act="next">${t('next_dun')}: ${esc(nm(nxt))}</button>` : ''}<button class="btn ghost" data-act="back">${t('menu')}</button>`}
       <button class="btn alt" data-act="share">↗ ${t('share')}</button></div></div>`, (root) => wire(root, (e) => {
       if (e.target.closest('[data-act=again]')) { if (!leaveOk()) return; if (res.custom) return go('custom'); return startSingle(res.dun); }   // 'again' in a custom run goes back to the modifiers
       if (e.target.closest('[data-act=next]')) { if (leaveOk()) startSingle(nxt.id); return; }
@@ -372,6 +372,14 @@ function chestBox() {
   const tiles = (ids) => `<div class="loot">${ids.map((id) => wTile(id)).join('')}</div>`;
   if (ch.taken) return `<div class="card chest taken"><h3>${t('chest')}</h3>${tiles(ch.taken.items)}<p class="${ch.taken.mine ? 'gold' : 'note'}">${ch.taken.mine ? `${t('chest_mine')}!` : `${t('chest_by')} ${esc(ch.taken.by)} · ${t('chest_other')}`}</p></div>`;
   return `<div class="card chest"><h3>${t('chest')}</h3>${tiles(ch.items)}<button class="btn big gold" data-act="loot" ${profile.isGuest ? 'disabled' : ''}>${t('chest_open')}</button><small>${profile.isGuest ? t('need_login_d') : t('chest_hint')}</small></div>`;
+}
+
+// co-op result: one row per player, the most damage gets the trophy
+function teamBox(team) {
+  if (!team || team.length < 2) return '';
+  const top = team.reduce((a, b) => (b.dmg > a.dmg ? b : a));
+  const fmt = (n) => (n >= 10000 ? Math.round(n / 1000) + 'k' : n);
+  return `<div class="card teamres"><div class="th"><span></span><b title="${t('t_dmg')}">⚔</b><b title="${t('kills')}">☠</b><b title="${t('t_revs')}">♥</b><b title="${t('t_taken')}">🛡</b></div>${team.map((q) => `<div class="tr${q === top ? ' mvp' : ''}"><span>${q === top ? '🏆 ' : ''}${esc(q.name)}</span><b>${fmt(q.dmg)}</b><b>${q.kills}</b><b>${q.revs}</b><b>${fmt(q.taken)}</b></div>`).join('')}<p class="note">${t('t_legend')}</p></div>`;
 }
 
 // ---------- share the run result as an image ----------
@@ -510,9 +518,10 @@ function onNet(m) {
       break;
     case 'end': {
       const run = S.run; S.run = null; run?.destroy();
+      const team = (m.team || []).map((q) => ({ ...q, name: run?.players?.find((p) => p.id === q.id)?.name || '#' + q.id }));
       const solo = S.solo; S.chest = m.chest ? { items: m.chest.items, taken: null } : null;
       if (solo) { S.solo = false; if (!S.chest) { const n = S.net; S.net = null; n?.close(); } }      // a chest keeps the connection until it is opened
-      profile.load().catch(() => {}).finally(() => go('result', { multi: !solo, dun: solo ? S.curDun : S.room?.dun, cleared: m.over.cleared, time: m.over.time, kills: m.kills, reward: m.reward, levelUp: m.levelUp || 0, level: m.level, carry: m.carry, drops: m.drops, chest: !!m.chest, party: (S.room?.members || []).map((q) => ({ name: q.name, cls: q.cls, level: q.level })) }));
+      profile.load().catch(() => {}).finally(() => go('result', { multi: !solo, dun: solo ? S.curDun : S.room?.dun, cleared: m.over.cleared, time: m.over.time, kills: m.kills, team, reward: m.reward, levelUp: m.levelUp || 0, level: m.level, carry: m.carry, drops: m.drops, chest: !!m.chest, party: (S.room?.members || []).map((q) => ({ name: q.name, cls: q.cls, level: q.level })) }));
       break;
     }
   }

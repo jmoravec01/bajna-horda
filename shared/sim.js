@@ -69,7 +69,7 @@ export class Sim {
   makePlayer(id, c) {
     const cl = CLASS[c.cls], st = charStats(c);
     const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0, gateCd: 0,
-      inv: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, coins: 0, weapons: [], passives: {}, pending: [], rr: 2, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, dmgDone: 0, auraAcc: 0, arOut: 0 };
+      inv: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, coins: 0, weapons: [], passives: {}, pending: [], rr: 2, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0 };
     p.weapons.push({ id: cl.weapon, lvl: 1, cd: 0.4, ang: 0 });
     this.recalc(p); p.hp = p.maxHp;
     return p;
@@ -229,7 +229,7 @@ export class Sim {
     }
     if (this.mark && this.mark.pid === p.id && this.tick * DT < this.mark.until) dmg *= 1.3;   // r2: the marked player takes 30 % more
     dmg *= (p.cl.armor || 1);
-    p.hp -= dmg; p.inv = 0.5; p.lastHurt = this.tick * DT;
+    p.dmgTaken += dmg; p.hp -= dmg; p.inv = 0.5; p.lastHurt = this.tick * DT;
     this.emit('u', p.id);
     if (p.hp <= 0) { p.hp = 0; p.dead = true; p.rev = 0; this.emit('x', p.id); }
   }
@@ -249,7 +249,7 @@ export class Sim {
         if (this.players.length > 1 && !p.gone) {
           const helper = alive.find((q) => (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 18 * 18);
           p.rev = helper ? p.rev + DT : Math.max(0, p.rev - DT);
-          if (p.rev >= 3) { p.dead = false; p.hp = Math.ceil(p.maxHp / 2); p.inv = 2; p.rev = 0; this.emit('v', p.id); }
+          if (p.rev >= 3) { helper.revs++; p.dead = false; p.hp = Math.ceil(p.maxHp / 2); p.inv = 2; p.rev = 0; this.emit('v', p.id); }
         }
         continue;
       }
@@ -297,7 +297,7 @@ export class Sim {
   }
 
   finish(cleared) {
-    this.over = { cleared, time: this.tick * DT, players: this.players.map((p) => ({ id: p.id, kills: p.kills, coins: p.coins, reward: p.reward, dead: p.dead })) };
+    this.over = { cleared, time: this.tick * DT, players: this.players.map((p) => ({ id: p.id, kills: p.kills, coins: p.coins, reward: p.reward, dead: p.dead, dmg: Math.round(p.dmgDone), taken: Math.round(p.dmgTaken), revs: p.revs })) };
   }
 
   // ---------- enemy spawning ----------

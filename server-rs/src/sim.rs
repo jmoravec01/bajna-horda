@@ -102,6 +102,8 @@ pub struct Player {
     pub gone: bool,
     pub reward: f64,
     pub dmg_done: f64,
+    pub dmg_taken: f64,
+    pub revs: u32,
     ar_out: f64,   // seconds outside the boss arena since it formed, the ramp counts from the grace
 }
 
@@ -157,7 +159,7 @@ pub enum Ev {
     Chest(u32, bool),      // C: the owner's chest pickup; true when the chest holds an evolution
 }
 
-pub struct OverPlayer { pub kills: u32, pub coins: f64, pub reward: f64 }
+pub struct OverPlayer { pub kills: u32, pub coins: f64, pub reward: f64, pub dmg: f64, pub taken: f64, pub revs: u32 }
 pub struct Over { pub cleared: bool, pub time: f64, pub players: Vec<OverPlayer> }
 
 pub struct SimPlayerIn { pub name: String, pub cls: String, pub level: u32, pub equip: crate::meta::Equip, pub arms: std::collections::BTreeMap<String, u32>, pub held: String }
@@ -235,7 +237,7 @@ impl Sim {
         let cl = class(&c.cls).expect("class");
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
         let mut p = Player { id, cl, st: char_stats(&ch), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
-            inv: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: 2, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, gone: false, reward: 1.0, dmg_done: 0.0, ar_out: 0.0 };
+            inv: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: 2, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, gone: false, reward: 1.0, dmg_done: 0.0, dmg_taken: 0.0, revs: 0, ar_out: 0.0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         Self::recalc(&mut p);
         p.hp = p.max_hp;
@@ -439,7 +441,7 @@ impl Sim {
         }
         let dmg = match self.mark { Some((pid, until)) if pid == self.players[pi].id && self.now() < until => dmg * 1.3, _ => dmg };   // r2: the marked player takes 30 % more
         let p = &mut self.players[pi];
-        p.hp -= dmg * or1(p.cl.armor); p.inv = 0.5;
+        p.dmg_taken += dmg * or1(p.cl.armor); p.hp -= dmg * or1(p.cl.armor); p.inv = 0.5;
         let id = p.id;
         let died = p.hp <= 0.0;
         if died { p.hp = 0.0; p.dead = true; p.rev = 0.0; }
@@ -464,10 +466,10 @@ impl Sim {
             if self.players[pi].dead {
                 if self.players.len() > 1 && !self.players[pi].gone {
                     let (px, py) = (self.players[pi].x, self.players[pi].y);
-                    let helper = alive.iter().any(|&q| dist2(self.players[q].x, self.players[q].y, px, py) < 18.0 * 18.0);
+                    let helper = alive.iter().copied().find(|&q| dist2(self.players[q].x, self.players[q].y, px, py) < 18.0 * 18.0);
                     let p = &mut self.players[pi];
-                    p.rev = if helper { p.rev + dt } else { (p.rev - dt).max(0.0) };
-                    if p.rev >= 3.0 { p.dead = false; p.hp = (p.max_hp / 2.0).ceil(); p.inv = 2.0; p.rev = 0.0; let id = p.id; self.emit(Ev::Personal('v', id)); }
+                    p.rev = if helper.is_some() { p.rev + dt } else { (p.rev - dt).max(0.0) };
+                    if p.rev >= 3.0 { p.dead = false; p.hp = (p.max_hp / 2.0).ceil(); p.inv = 2.0; p.rev = 0.0; let id = p.id; if let Some(h) = helper { self.players[h].revs += 1; } self.emit(Ev::Personal('v', id)); }
                 }
                 continue;
             }
@@ -553,7 +555,7 @@ impl Sim {
 
     pub fn finish_now(&mut self) { self.finish(false); }
     fn finish(&mut self, cleared: bool) {
-        self.over = Some(Over { cleared, time: self.now(), players: self.players.iter().map(|p| OverPlayer { kills: p.kills, coins: p.coins, reward: p.reward }).collect() });
+        self.over = Some(Over { cleared, time: self.now(), players: self.players.iter().map(|p| OverPlayer { kills: p.kills, coins: p.coins, reward: p.reward, dmg: p.dmg_done.round(), taken: p.dmg_taken.round(), revs: p.revs }).collect() });
     }
 
     // ---------- shrines ----------
@@ -1496,7 +1498,7 @@ impl Sim {
             s["sh"] = json!(self.shrines.iter().map(|h| json!([js_round(h.x) as i64, js_round(h.y) as i64, js_round(h.prog * 100.0) as i64, if h.held { 1 } else { 0 }])).collect::<Vec<_>>());
         }
         if let Some(o) = &self.over {
-            s["over"] = json!({ "cleared": o.cleared, "time": o.time, "players": o.players.iter().enumerate().map(|(i, p)| json!({ "id": i + 1, "kills": p.kills, "coins": p.coins, "reward": p.reward, "dead": self.players[i].dead })).collect::<Vec<_>>() });
+            s["over"] = json!({ "cleared": o.cleared, "time": o.time, "players": o.players.iter().enumerate().map(|(i, p)| json!({ "id": i + 1, "kills": p.kills, "coins": p.coins, "reward": p.reward, "dead": self.players[i].dead, "dmg": p.dmg, "taken": p.taken, "revs": p.revs })).collect::<Vec<_>>() });
         }
         s
     }
@@ -1851,6 +1853,9 @@ mod tests {
         s.players[0].dead = true; s.players[0].hp = 0.0; s.players[0].x = 0.0; s.players[0].y = 0.0; s.players[1].x = 0.0; s.players[1].y = 0.0;
         for _ in 0..80 { s.step(); }
         assert!(!s.players[0].dead && s.players[0].hp > 0.0);
+        assert_eq!((s.players[1].revs, s.players[0].revs), (1, 0));   // the helper gets the revive (same as test/sim.test.js)
+        s.players[1].inv = 0.0; s.hurt_player(1, 10.0, 0.0, 0.0); s.players[1].dmg_done = 99.6; s.finish(false);
+        let o = &s.over.as_ref().unwrap().players[1]; assert!(o.revs == 1 && o.taken > 0.0 && o.dmg == 100.0);
         let mut b = Sim::new(2, "s1", vec![input("golem", 30)], Mods::default());
         bosses_in_turn(&mut b, 2);
         let bi = b.enemies.iter().position(|e| e.boss && !e.dead && e.stage == 2).expect("last boss spawned");

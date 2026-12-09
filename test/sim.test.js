@@ -157,6 +157,10 @@ test('co-op: a downed player is revived by standing next to him', () => {
   const [a, b] = sim.players; a.dead = true; a.hp = 0; a.x = b.x = 0; a.y = b.y = 0;
   for (let i = 0; i < 20 * 4; i++) sim.step();
   assert.equal(a.dead, false); assert.ok(a.hp > 0);
+  assert.equal(b.revs, 1); assert.equal(a.revs, 0);              // the helper gets the revive
+  b.inv = 0; sim.hurtPlayer(b, 10, 0, 0); b.dmgDone = 99.6;
+  sim.finish(false);
+  const o = sim.over.players[1]; assert.equal(o.revs, 1); assert.ok(o.taken > 0); assert.equal(o.dmg, 100);   // result table numbers
 });
 
 // the stage bosses in turn: each spawns when due (the one before it is dead, one stage boss at a time); the earlier ones are killed on the way
