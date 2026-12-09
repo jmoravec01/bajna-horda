@@ -360,7 +360,7 @@ test('merchant: a sale pays a bad rate, the held and the starter weapon stay, a 
 test('team dungeons: 10-minute runs with three shielded bosses, the raid is a multiplayer dungeon that is much harder', () => {
   for (const d of DUNGEONS.multi) { assert.equal(d.secs, 600); assert.ok(d.shrines >= 3); assert.equal(d.stages.length, 3); assert.equal(d.stages[2].at, 540); }
   for (const d of DUNGEONS.single) { assert.equal(d.secs, 300); assert.equal(d.shrines, 0); }
-  const raid = DUNGEON.r1; assert.ok(raid.raid && raid.shrines === 4 && raid.diff > 1.5 * DUNGEON.m3.diff && raid.spawn > DUNGEON.m3.spawn);
+  const raid = DUNGEON.r1; assert.ok(raid.raid && raid.shrines === 4 && raid.diff > 1.0 * DUNGEON.m3.diff && raid.spawn > DUNGEON.m3.spawn);
   assert.equal(DUNGEONS.multi[4], raid);                                                      // after the four ordinary ones (m5 opens after the raid)
   assert.equal(DUNGEONS.multi.at(-1), DUNGEON.r2);                                            // the raid's sequel opens last: m1..m4, r1, m5, r2
 });

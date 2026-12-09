@@ -2211,7 +2211,7 @@
   {
    "id": "m4",
    "mode": "multi",
-   "diff": 3.35,
+   "diff": 2.68,
    "xp": 2.4,
    "secs": 600,
    "shrines": 3,
@@ -2317,7 +2317,7 @@
   {
    "id": "r1",
    "mode": "multi",
-   "diff": 3.31,
+   "diff": 2.3,
    "xp": 4,
    "secs": 600,
    "shrines": 4,
@@ -2559,7 +2559,7 @@
   {
    "id": "r2",
    "mode": "multi",
-   "diff": 4.2,
+   "diff": 3.36,
    "xp": 4.6,
    "secs": 600,
    "shrines": 4,

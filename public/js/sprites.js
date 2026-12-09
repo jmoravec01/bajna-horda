@@ -303,7 +303,7 @@ const P = [
   () => make(3, 4, (x) => rects(x, [[1, 0, 1, 4, '#4fc3f7'], [0, 1, 3, 2, '#4fc3f7']]), false, true),
   () => make(4, 5, (x) => rects(x, [[1, 0, 2, 5, '#66e07a'], [0, 1, 4, 3, '#66e07a'], [1, 1, 1, 1, '#d8ffe0']]), false, true),
   () => make(5, 6, (x) => rects(x, [[2, 0, 1, 6, '#c77dff'], [1, 1, 3, 4, '#c77dff'], [0, 2, 5, 2, '#c77dff'], [1, 2, 1, 1, '#f0d8ff']]), false, true),
-  () => fromArt(['..oooo..', '.oyyyyo.', 'oyhhyyyo', 'oyhyyyyo', 'oyyyyddo', 'oyyyyddo', '.oyyddo.', '..oooo..'], { o: '#b8860b', y: '#ffd23f', h: '#fff2a0', d: '#c98a1a' }, true),
+  () => fromArt(['.oooo.', 'oyhyyo', 'oyyyyo', 'oyyydo', 'oyyddo', '.oooo.'], { o: '#b8860b', y: '#ffd23f', h: '#fff2a0', d: '#c98a1a' }, true),
   () => make(7, 6, (x) => rects(x, [[0, 0, 3, 3, '#e33'], [4, 0, 3, 3, '#e33'], [1, 2, 5, 2, '#e33'], [2, 4, 3, 1, '#e33'], [3, 5, 1, 1, '#e33'], [1, 1, 1, 1, '#fcc']]), false, true),
   () => make(7, 7, (x) => rects(x, [[0, 0, 2, 5, '#bbb'], [5, 0, 2, 5, '#bbb'], [0, 5, 7, 2, '#bbb'], [0, 0, 2, 2, '#e33'], [5, 0, 2, 2, '#38f']]), false, true),
   () => make(9, 8, (x) => rects(x, [[0, 2, 9, 6, '#8a5a2a'], [0, 0, 9, 3, '#a0702e'], [4, 3, 1, 3, '#ffd23f'], [3, 3, 3, 1, '#ffd23f']]), false, true),
