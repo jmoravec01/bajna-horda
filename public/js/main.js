@@ -10,6 +10,7 @@ import { drawHeld, generateResultImage } from './render.js';
 import { prefs } from './fx.js';
 import { resultFx } from './resultfx.js';
 import { sfx, music, setMuted, isMuted } from './audio.js';
+import './snow.js';
 
 const $app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
