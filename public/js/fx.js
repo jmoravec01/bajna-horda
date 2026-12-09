@@ -4,7 +4,7 @@
 const RM = '(prefers-reduced-motion: reduce)';
 // client-only player prefs (set from main.js out of localStorage): shake scale 0..2, forced reduced motion,
 // colour-blind bullet palette, haptics, auto-pause when the tab loses focus
-export const prefs = { ui: 1, shake: 1, reduce: false, cb: false, haptic: true, autoPause: true };
+export const prefs = { ui: 1, shake: 1, reduce: false, cb: false, vivid: true, haptic: true, autoPause: true };
 const reduced = () => prefs.reduce || globalThis.matchMedia?.(RM).matches === true;
 const clock = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
 const prng = (seed) => { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };

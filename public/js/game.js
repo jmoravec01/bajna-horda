@@ -141,6 +141,7 @@ export class Run {
     this.W = this.cv.width = W; this.H = this.cv.height = H; this.s = s;
     this.cv.style.width = W * s + 'px'; this.cv.style.height = H * s + 'px';
     this.ctx.imageSmoothingEnabled = false;
+    this.cv.style.filter = prefs.vivid ? 'saturate(1.3) contrast(1.08) brightness(1.04)' : '';   // vivid colours (setting), the sim and sprites stay untouched
     const z = wide ? s / 2 : 1;                           // the HUD is CSS-sized: grow it with the pixel scale on a big window
     for (const el of this.root.querySelectorAll('.hud, .sheet')) el.style.zoom = z;
   }
