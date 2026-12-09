@@ -42,12 +42,12 @@ Size: S = under half a day, M = a day.
 ### Day 5: shared loot and run result (M) — M4
 - [x] Team result screen: damage, kills, revives, damage taken per player; MVP tag. Needs per-player counters in the sim snapshot at the end of the run only (sim change, parity test).
 - [ ] Chest roll: when one chest drops an item, all players see who got it; no loot stealing messages when the pick is simultaneous.
-- [x] Level-up pause rule for co-op: no pause. In co-op `pause` is ignored (only solo rooms pause); each player's level-up cards are personal (`pending`) and the world keeps running while he picks. Decision: keep it, no auto-pick (a downed or slow picker never blocks the team).
+- [x] Level-up pause rule for co-op: no manual pause. In co-op `pause` is ignored (only solo rooms pause); the world only holds when every living player is choosing at once; each player's level-up cards are personal (`pending`) and the world keeps running while he picks. Decision: keep it, no auto-pick (a downed or slow picker never blocks the team).
 - Done when: a finished 2-player run shows the team table on both screens.
 
 ### Day 6: network quality (M) — M5
-- [ ] Adaptive interpolation buffer from measured jitter; no rubber-banding at 150 ms RTT (test with `tc netem` on the bot).
-- [ ] Reconnect UX: "reconnecting… 30 s" overlay, then the player is back in the run; test a 5 s and a 40 s drop.
+- [x] Adaptive interpolation buffer from measured jitter; no rubber-banding at 150 ms RTT (test with `tc netem` on the bot).
+- [x] Reconnect UX: "reconnecting… 30 s" overlay, then the player is back in the run; test a 5 s and a 40 s drop.
 - [ ] Snapshot diet if Day 1 numbers show a problem (drop far entities, round floats). Protocol-compatible.
 - Done when: bots with 150 ms and 3 % loss complete a run without desync warnings.
 

@@ -364,3 +364,4 @@ img, canvas { -webkit-user-drag: none; }
 /* co-op result table */
 .teamres { display: flex; flex-direction: column; gap: 4px; } .teamres .th, .teamres .tr { display: grid; grid-template-columns: 1fr repeat(4, 44px); gap: 4px; align-items: center; text-align: right; font-size: 15px; } .teamres .th b { color: var(--dim); text-align: right; }
 .teamres .tr span { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .teamres .tr.mvp { color: var(--gold); }
+#reconn { position: fixed; top: 38%; left: 50%; transform: translateX(-50%); z-index: 50; padding: 10px 18px; border-radius: 10px; background: rgba(0,0,0,.8); color: #fff; font-size: 16px; pointer-events: none; }

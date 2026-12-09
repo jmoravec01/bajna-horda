@@ -78,12 +78,14 @@ export const profile = {
 export class Net {
   constructor(handlers) { this.h = handlers; this.ws = null; this.rtt = 80; this.open = false; }
   connect(opts) {
+    this.opts = opts;
     const url = new URL(BASE + 'ws', location.href); url.protocol = url.protocol.replace('http', 'ws');
     if (store.d.token) url.searchParams.set('token', store.d.token);
     else { url.searchParams.set('nick', opts.nick); url.searchParams.set('cls', opts.cls); }
     if (opts.char) url.searchParams.set('char', opts.char);
     this.ws = new WebSocket(url);
-    this.ws.onopen = () => { this.open = true; this.send(opts.solo ? { t: 'solo', dun: opts.solo, curses: opts.curses } : opts.code ? { t: 'join', code: opts.code } : { t: 'open' }); this.ping(); };
+    this.ws.onopen = () => { this.open = true; if (opts.resume) { this.ping(); return; }   // a resumed co-op run: the server hands the slot back by itself
+      this.send(opts.solo ? { t: 'solo', dun: opts.solo, curses: opts.curses } : opts.code ? { t: 'join', code: opts.code } : { t: 'open' }); this.ping(); };
     this.ws.onmessage = (ev) => {
       let m; try { m = JSON.parse(ev.data); } catch { return; }
       if (m.t === 'pong') { this.rtt = this.rtt * 0.7 + (performance.now() - m.n) * 0.3; return; }
@@ -92,6 +94,7 @@ export class Net {
     this.ws.onclose = () => { this.open = false; clearInterval(this.pt); this.h.close?.(); };
     this.ws.onerror = () => {};
   }
+  resume() { this.connect({ ...this.opts, resume: true }); }
   ping() { clearInterval(this.pt); this.pt = setInterval(() => this.send({ t: 'ping', n: performance.now() }), 2000); }
   send(m) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); }
   close() { clearInterval(this.pt); try { this.ws?.close(); } catch { /* ignore */ } this.ws = null; this.open = false; }

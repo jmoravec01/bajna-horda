@@ -476,6 +476,25 @@ function startSolo(dunId) {
   S.net.connect({ solo: dunId, curses: S.curses, char: c.id, nick: c.name, cls: c.cls });
 }
 
+// co-op drop: keep the run on screen, show a countdown and retry for 30 s (the server keeps the slot that long); accounts only, the server needs the token to match the slot
+const RECONNECT_MS = 30000;
+function tryResume() {
+  const n = S.net;
+  if (!n || !S.run || S.run.ended || S.solo || profile.isGuest || S.screen === 'result') return false;
+  n.dropAt ||= performance.now();
+  const left = RECONNECT_MS - (performance.now() - n.dropAt);
+  if (left <= 0) { reconnectBox(null); return false; }
+  reconnectBox(Math.ceil(left / 1000));
+  setTimeout(() => { if (S.net === n && !n.open) n.resume(); }, 1500);
+  return true;
+}
+function reconnectBox(sec) {
+  let el = document.getElementById('reconn');
+  if (sec == null) return el?.remove();
+  if (!el) { el = document.createElement('div'); el.id = 'reconn'; document.body.appendChild(el); }
+  el.textContent = `${t('reconnecting')} ${sec} s`;
+}
+
 function joinRoom(code) {
   const c = activeChar();
   if (!c) return go('create');
@@ -483,7 +502,7 @@ function joinRoom(code) {
   go('connecting');
   S.net = new Net({
     msg: onNet,
-    close: () => { if (S.run) { S.run.destroy(); S.run = null; } if (S.net) { S.net = null; S.room = null; if (S.screen !== 'result') { S.msg = t('lost'); go('multi'); } } },
+    close: () => { if (tryResume()) return; if (S.run) { S.run.destroy(); S.run = null; } if (S.net) { S.net = null; S.room = null; if (S.screen !== 'result') { S.msg = t('lost'); go('multi'); } } },
   });
   S.net.connect({ code, char: profile.isGuest ? 0 : c.id, nick: c.name, cls: c.cls });
 }
@@ -504,6 +523,7 @@ function onNet(m) {
       const k = { not_found: 'not_found', in_run: 'in_run', full: 'full_room', busy: 'busy', need_char: 'need_char', need_account: 'need_account', full_world: 'full_world', kicked: 'kicked' }[m.code]; S.msg = t(k || 'err_x'); const solo = S.solo; S.solo = false; leaveRoom(true); go(solo ? 'single' : 'multi'); break; }
     case 'start': {
       const c = activeChar();
+      if (S.net) S.net.dropAt = 0; reconnectBox(null); S.run?.destroy();   // a resumed run replaces the frozen one
       S.run = new Run({ root: $app, mode: 'multi', dun: m.dun, players: m.players, meId: m.you, net: S.net, onEnd: () => (S.solo ? S.net?.send({ t: 'leave' }) : leaveRoom()) });   // solo: the server answers a leave with the result
       setDungeonGrade(m.dun);   // per-dungeon colour tint over the game
       S.run.start(); break;

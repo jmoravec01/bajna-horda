@@ -43,7 +43,11 @@ impl Hub {
         let mut back: Option<(String, u32)> = None;
         if let Some(uid) = who.user_id {                // a second connection of the same account replaces the first
             if let Some(old) = s.by_user.get(&uid).copied() {
-                if let Some(m) = s.members.get(&old) { if m.dropped.is_some_and(|d| d.elapsed().as_secs() < RECONNECT_SECS) { back = Some((m.room.clone().unwrap_or_default(), m.pid)); } }
+                if let Some(m) = s.members.get(&old) {
+                    // a drop inside the grace period, or a half-open old socket of a running run (the phone lost the network, the server has not noticed yet): the new connection takes the slot over
+                    let running = m.room.as_ref().and_then(|c| s.rooms.get(c)).is_some_and(|r| r.running);
+                    if running && m.dropped.map_or(true, |d| d.elapsed().as_secs() < RECONNECT_SECS) { back = Some((m.room.clone().unwrap_or_default(), m.pid)); if m.dropped.is_none() { let _ = m.tx.try_send(Out::Close(1000)); } }
+                }
                 if back.is_some() { s.members.remove(&old); } else {
                 if let Some(m) = s.members.get(&old) { send(m, json!({"t": "err", "code": "busy"})); let _ = m.tx.try_send(Out::Close(1000)); }
                 self.leave_locked(&mut s, old);
@@ -476,6 +480,22 @@ mod tests {
         { let mut s = hub.lock(); s.members.get_mut(&b2).unwrap().dropped = Some(Instant::now() - std::time::Duration::from_secs(31)); }
         hub.heartbeat();
         assert!(!hub.lock().members.contains_key(&b2)); let _ = texts(&mut ra);
+    }
+
+    #[tokio::test]
+    async fn a_half_open_old_socket_is_taken_over_in_a_running_coop_run() {
+        let db = Arc::new(Db::open(":memory:").unwrap()); let hub = Hub::new(db.clone());
+        let (a, _, _ra) = player(&hub, &db, "Anna"); let (b, ub, _rb) = player(&hub, &db, "Bara");
+        hub.handle(a, r#"{"t":"open"}"#);
+        let code = hub.lock().members[&a].room.clone().unwrap();
+        hub.handle(b, &format!(r#"{{"t":"join","code":"{code}"}}"#));
+        hub.handle(a, r#"{"t":"start"}"#);
+        let pid = hub.lock().members[&b].pid;
+        // no closed(b): the server has not noticed the dead socket yet, the new one still gets the slot
+        let (tx, mut rx2) = tokio::sync::mpsc::channel(64);
+        let b2 = hub.connect(tx, Who { user_id: Some(ub), name: "Bara".into(), cls: "perun".into(), char_id: 0, ip: "t".into() });
+        { let s = hub.lock(); assert_eq!(s.members[&b2].pid, pid); assert!(!s.members.contains_key(&b)); assert_eq!(s.rooms[&code].members.iter().filter(|m| **m == b2).count(), 1); }
+        assert_eq!(texts(&mut rx2)[0]["t"].as_str(), Some("start"));
     }
 
     #[tokio::test]

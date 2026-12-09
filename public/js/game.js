@@ -12,6 +12,7 @@ import { fxPool, fxEvents, fxSnapshot, loadPixelFx } from './pixelfx.js';
 import { addKillDecal, addBossDecal, addStreak, addPop, addShock, addCritBurst, setLowHp, bossIntro } from './juice.js';
 import { initHud, updateHud, cardRarity, cardBadge } from './ui-polish.js';
 import { t, nm, dd, EMO } from './i18n.js';
+import { Jitter } from './jitter.js';
 
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -66,7 +67,7 @@ export class Run {
   constructor(o) {
     Object.assign(this, o);
     this.dunData = DUNGEON[this.dun];
-    this.scene = new Scene(this.dunData, this.meId, this.players);
+    this.scene = new Scene(this.dunData, this.meId, this.players); this.jit = new Jitter();
     this.dir = [0, 0]; this.keys = new Set(); this.touch = null; this.paused = false; this.ended = false;
     this.lastHud = {}; this.callAt = {}; this.picked = null; this.lastSend = 0; this.sentDir = [9, 9]; this.pp = null; this.acc = 0; this.prevT = 0; this.shown = null; this.bossKills = 0;
   }
@@ -193,6 +194,7 @@ export class Run {
       }
     } else {
       const c = this.scene.cur, hold = c && (c.me.pend > 0 || this.paused) && c.p.length === 1;   // a solo run waits for the upgrade pick or the menu, like the offline one
+      this.drain(now);
       this.sendInput(hold ? [0, 0] : dir, now);
       this.predict(hold ? [0, 0] : dir, dt, now);
     }
@@ -210,7 +212,7 @@ export class Run {
     const me = c.p.find((p) => p[0] === this.meId); if (!me) return;
     const spd = c.me.spd, dead = me[5];
     if (!this.pp) this.pp = [me[1], me[2]];
-    const lat = this.net.rtt / 2000 + (now - this.scene.tCur) / 1000;
+    const lat = (this.net.rtt / 2 + this.jit.delay + now - this.scene.tCur) / 1000;
     const tx = me[1] + (dead ? 0 : dir[0] * spd * lat), ty = me[2] + (dead ? 0 : dir[1] * spd * lat);
     if (!dead) { this.pp[0] += dir[0] * spd * dt; this.pp[1] += dir[1] * spd * dt; }
     const k = Math.min(1, 7 * dt);
@@ -222,7 +224,12 @@ export class Run {
     if (this.scene.spectate) { const m = mates[this.spec % mates.length]; this.cam ||= [m[1], m[2]]; const k = Math.min(1, 6 * dt); this.cam[0] += (m[1] - this.cam[0]) * k; this.cam[1] += (m[2] - this.cam[1]) * k; this.scene.camOverride = this.cam; } else this.cam = null;
   }
 
-  push(snap, now = performance.now()) {            // from the sim (single) or the server (co-op)
+  push(snap, now = performance.now()) {            // from the sim (single) or the server (co-op: held back by the adaptive jitter delay, drained every frame)
+    if (this.mode === 'single') return this.apply(snap, now);
+    this.jit.add(snap, now); this.drain(now);
+  }
+  drain(now) { for (const q of this.jit.due(now)) this.apply(q.snap, now); }
+  apply(snap, now) {
     this.scene.push(snap, now);
     this.events(snap); fxEvents(fxPool, snap, this.meId, now); fxSnapshot(fxPool, snap, this.meId, now, this.dunData); this.updateHud(snap); this.bossCalls(snap, now);
   }
