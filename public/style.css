@@ -369,3 +369,12 @@ img, canvas { -webkit-user-drag: none; }
 /* gold = a coin */
 .gem, .coinic { display: inline-block; width: 1em; height: 1em; vertical-align: -.15em; image-rendering: pixelated; background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%23b8860b' d='M2 0h4v1h1v1h1v4H7v1H6v1H2V7H1V6H0V2h1V1h1z'/><path fill='%23ffd23f' d='M2 1h4v1h1v4H6v1H2V6H1V2h1z'/><path fill='%23fff2a0' d='M2 2h2v1H3v2H2z'/><path fill='%23c98a1a' d='M5 4h1v2H4V5h1z'/></svg>") center / contain no-repeat; font-size: 0; }
 .coinic { font-size: inherit; margin-left: 3px; }
+
+/* menu polish: lit panels, glowing logo, hero spotlight, screen fade-in (all decoration, no layout change) */
+.card, .tile, .eq, .irow, .mem, .dun, .atile, .slot, .face { background-image: linear-gradient(180deg, #ffffff12, #0000 45%, #0000002a); }
+.card.detail { background-image: radial-gradient(circle at 18% 50%, #ffd23f2e, #0000 55%), linear-gradient(180deg, #ffffff12, #0000 45%, #0000002a); }
+.logo { filter: drop-shadow(0 0 14px #ffb34755); }
+@media (hover: hover) { .tile, .dun, .atile { transition: transform .1s steps(2); } .tile:hover, .dun:hover, .atile:hover { transform: translateY(-2px); } }
+@keyframes scrin { from { opacity: 0; transform: translateY(6px); } }
+.screen { animation: scrin .22s steps(4) both; }
+@media (prefers-reduced-motion: reduce) { .screen { animation: none; } }
