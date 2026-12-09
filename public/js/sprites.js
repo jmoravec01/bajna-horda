@@ -29,21 +29,21 @@ function bevel(c) {
   }
   x.putImageData(im, 0, 0);
 }
-export function make(w, h, fn, noOutline) {
+export function make(w, h, fn, noOutline, borderless) {   // borderless: keeps the lit/shaded rim, drops the dark outline (enemies, pickups)
   const c = mk(w + 2, h + 2), x = c.getContext('2d');
   x.translate(1, 1); fn(x, w, h);
   if (!noOutline) bevel(c);
-  const r = noOutline ? c : outline(c);
+  const r = noOutline || borderless ? c : outline(c);
   r.lw = w; r.lh = h;                               // logical art size, without the outline pad
   return r;
 }
 const rects = (x, list) => { for (const [px, py, w, h, col] of list) { x.fillStyle = col; x.fillRect(px, py, w, h); } };
 
-function fromArt(rows, pal) {
+function fromArt(rows, pal, borderless) {
   const w = Math.max(...rows.map((r) => r.length)), h = rows.length;
   return make(w, h, (x) => {
     rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) { const ch = r[i]; if (ch === '.') continue; x.fillStyle = pal[ch] || '#f0f'; x.fillRect(i, j, 1, 1); } });
-  });
+  }, false, borderless === true);
 }
 
 // ---------- enemies ----------
@@ -65,9 +65,9 @@ export function enemySprite(arch, pal) {
   if (!s) {
     const p = { a: pal[0], b: pal[1], c: pal[2], w: '#fff', k: '#111' };
     // second frame: shifted down one pixel (a cheap walk bob)
-    const f0 = fromArt(ART[arch], p);
+    const f0 = fromArt(ART[arch], p, true);
     const art1 = ['.'.repeat(ART[arch][0].length), ...ART[arch].slice(0, -1)];
-    s = [f0, fromArt(art1, p)];
+    s = [f0, fromArt(art1, p, true)];
     enemyCache.set(key, s);
   }
   return s;
@@ -300,13 +300,13 @@ const pickCache = [];
 // (test/readability.test.js) keeps every one of them in contrast with every ground.
 export const PICK_COLS = ['#4fc3f7', '#66e07a', '#c77dff', '#ffd23f', '#e33', '#bbb', '#8a5a2a'];
 const P = [
-  () => make(3, 4, (x) => rects(x, [[1, 0, 1, 4, '#4fc3f7'], [0, 1, 3, 2, '#4fc3f7']]), false),
-  () => make(4, 5, (x) => rects(x, [[1, 0, 2, 5, '#66e07a'], [0, 1, 4, 3, '#66e07a'], [1, 1, 1, 1, '#d8ffe0']]), false),
-  () => make(5, 6, (x) => rects(x, [[2, 0, 1, 6, '#c77dff'], [1, 1, 3, 4, '#c77dff'], [0, 2, 5, 2, '#c77dff'], [1, 2, 1, 1, '#f0d8ff']]), false),
-  () => fromArt(['..oooo..', '.oyyyyo.', 'oyhhyyyo', 'oyhyyyyo', 'oyyyyddo', 'oyyyyddo', '.oyyddo.', '..oooo..'], { o: '#b8860b', y: '#ffd23f', h: '#fff2a0', d: '#c98a1a' }),
-  () => make(7, 6, (x) => rects(x, [[0, 0, 3, 3, '#e33'], [4, 0, 3, 3, '#e33'], [1, 2, 5, 2, '#e33'], [2, 4, 3, 1, '#e33'], [3, 5, 1, 1, '#e33'], [1, 1, 1, 1, '#fcc']]), false),
-  () => make(7, 7, (x) => rects(x, [[0, 0, 2, 5, '#bbb'], [5, 0, 2, 5, '#bbb'], [0, 5, 7, 2, '#bbb'], [0, 0, 2, 2, '#e33'], [5, 0, 2, 2, '#38f']]), false),
-  () => make(9, 8, (x) => rects(x, [[0, 2, 9, 6, '#8a5a2a'], [0, 0, 9, 3, '#a0702e'], [4, 3, 1, 3, '#ffd23f'], [3, 3, 3, 1, '#ffd23f']]), false),
+  () => make(3, 4, (x) => rects(x, [[1, 0, 1, 4, '#4fc3f7'], [0, 1, 3, 2, '#4fc3f7']]), false, true),
+  () => make(4, 5, (x) => rects(x, [[1, 0, 2, 5, '#66e07a'], [0, 1, 4, 3, '#66e07a'], [1, 1, 1, 1, '#d8ffe0']]), false, true),
+  () => make(5, 6, (x) => rects(x, [[2, 0, 1, 6, '#c77dff'], [1, 1, 3, 4, '#c77dff'], [0, 2, 5, 2, '#c77dff'], [1, 2, 1, 1, '#f0d8ff']]), false, true),
+  () => fromArt(['..oooo..', '.oyyyyo.', 'oyhhyyyo', 'oyhyyyyo', 'oyyyyddo', 'oyyyyddo', '.oyyddo.', '..oooo..'], { o: '#b8860b', y: '#ffd23f', h: '#fff2a0', d: '#c98a1a' }, true),
+  () => make(7, 6, (x) => rects(x, [[0, 0, 3, 3, '#e33'], [4, 0, 3, 3, '#e33'], [1, 2, 5, 2, '#e33'], [2, 4, 3, 1, '#e33'], [3, 5, 1, 1, '#e33'], [1, 1, 1, 1, '#fcc']]), false, true),
+  () => make(7, 7, (x) => rects(x, [[0, 0, 2, 5, '#bbb'], [5, 0, 2, 5, '#bbb'], [0, 5, 7, 2, '#bbb'], [0, 0, 2, 2, '#e33'], [5, 0, 2, 2, '#38f']]), false, true),
+  () => make(9, 8, (x) => rects(x, [[0, 2, 9, 6, '#8a5a2a'], [0, 0, 9, 3, '#a0702e'], [4, 3, 1, 3, '#ffd23f'], [3, 3, 3, 1, '#ffd23f']]), false, true),
 ];
 export function pickSprite(tier) { return pickCache[tier] || (pickCache[tier] = P[tier]()); }
 const bulletCache = {};

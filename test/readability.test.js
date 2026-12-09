@@ -110,24 +110,20 @@ test('render() draws the enemy bullet with its white core on the bullet position
 });
 
 // ---------- enemy readability by colour (no outlines) ----------
-// Measured on the stub canvas with the same groundAvg() the WCAG tests use: the s1 slime averages
-// rgb 56,103,46, ratio 1.18 vs the Meadow ground; the s2 skeleton has 2.07 vs the Crypt and stays.
-test('a low-contrast enemy sprite is recoloured to WCAG >= 2.0 vs its ground: the slime on Meadow yes, the skeleton on the Crypt no', () => {
-  const d1 = DUNGEON['s1'], d2 = DUNGEON['s2'];
-  const spr = (d, t) => enemySprite(...enemyFor(d, t))[0];
-  const slime = spr(d1, 0), skel = spr(d2, 0), ogre = spr(d2, 4);
+// Every enemy type on every dungeon ground: after contrasted() the sprite's average colour has WCAG >= 1.95
+// against the ground (the 2.0 target minus the stub canvas rounding), the size is unchanged and the result is cached.
+test('enemy sprites are recoloured, not outlined, until they stand out from their ground', () => {
   const avg = (c) => { const b = c.ctx.buf; let r = 0, g = 0, bl = 0, n = 0; for (let i = 0; i < b.length; i += 4) if (b[i + 3]) { r += b[i]; g += b[i + 1]; bl += b[i + 2]; n++; } return [r / n, g / n, bl / n]; };
   const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
   const ratio = (c, g) => { const [a, b] = [lum(c), lum(g.map((v) => v * 255))].sort((x, y) => y - x); return (a + 0.05) / (b + 0.05); };
-  const o = contrasted(slime, groundAvg(d1));
-  assert.notEqual(o, slime, 'the slime is recoloured');
-  assert.equal(o.width, slime.width, 'same size: no outline pad');
-  assert.equal(o.lw, slime.lw, 'the logical art size is unchanged');
-  assert.ok(ratio(avg(o), groundAvg(d1)) >= 1.95, 'the slime now stands out from the Meadow');
-  assert.ok(ratio(avg(slime), groundAvg(d1)) < 2, 'the cached sprite itself is not touched');
-  assert.equal(contrasted(slime, groundAvg(d1)), o, 'computed once per (sprite, ground)');
-  assert.equal(contrasted(skel, groundAvg(d2)), skel, 'the skeleton keeps its sprite');
-  assert.notEqual(contrasted(ogre, groundAvg(d2)), ogre, 'the ogre is close to its ground and is recoloured');
+  let changed = 0;
+  for (const d of Object.values(DUNGEON)) for (let t = 0; t <= 4; t++) {
+    const spr = enemySprite(...enemyFor(d, t))[0], g = groundAvg(d), o = contrasted(spr, g);
+    if (o !== spr) { changed++; assert.equal(o.width, spr.width); assert.equal(o.lw, spr.lw); }
+    assert.ok(ratio(avg(o), g) >= 1.95, `${d.id} type ${t}: ${ratio(avg(o), g).toFixed(2)}`);
+    assert.equal(contrasted(spr, g), o);
+  }
+  assert.ok(changed > 0, 'at least one enemy needed a recolour');
 });
 
 // ---------- the elite ring (POLISH-PLAN.md A6) ----------
