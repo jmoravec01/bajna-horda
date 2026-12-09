@@ -344,5 +344,20 @@ img, canvas { -webkit-user-drag: none; }
 .pingbtn { position: absolute; right: 8px; top: 60px; width: 28px; height: 28px; font-size: 13px; line-height: 1; padding: 0; pointer-events: auto; opacity: .85; }
 .pingwheel { position: absolute; right: 8px; top: 94px; display: grid; grid-template-columns: repeat(4, auto); gap: 4px; pointer-events: auto; } .pingwheel[hidden] { display: none; }
 .pingwheel button { min-height: 36px; min-width: 40px; padding: 0 6px; font-size: 20px !important; line-height: 1; background: none; color: #fff; border: 0; text-shadow: 0 0 3px #000, 0 0 6px #000; font: inherit; font-size: 13px; cursor: pointer; }
-/* desktop: pinned to the window's right edge, bottom (keys 1-5 also work) */
-@media (min-width: 701px) { .pingbtn { position: fixed; right: 10px; top: auto; bottom: 10px; } .pingwheel { position: fixed; right: 10px; top: auto; bottom: 46px; } }
+/* desktop (wide window): one thing per corner, progress and time in the middle; phones keep the layout above */
+@media (min-width: 701px) and (hover: hover) {
+  .hud { max-width: none; }
+  .xpcoin { top: 14px; left: 14px; }
+  .hpt { top: 66px; left: 18px; }
+  .shr { top: 66px; left: 90px; }
+  .toprow { left: auto; right: 14px; top: 14px; }
+  .prog { left: 50%; width: min(42%, 560px); top: 22px; transform: translateX(-50%); }
+  .prog .tm { left: 50%; top: 24px; margin: 0; transform: translateX(-50%); font-size: 18px; }
+  .bossbar { left: 50%; right: auto; width: min(52%, 640px); top: 74px; transform: translateX(-50%); }
+  .toast { top: 130px; }
+  .team { top: auto; bottom: 14px; left: 14px; width: 160px; }
+  .team .tm b { font-size: 12px; line-height: 13px; } .team .tm span { height: 6px; }
+  .pingbtn { right: 14px; top: auto; bottom: 14px; width: 34px; height: 34px; font-size: 16px; }
+  .pingwheel { right: 14px; top: auto; bottom: 54px; }
+  .spec { bottom: 24px; }
+}
