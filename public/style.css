@@ -345,7 +345,7 @@ img, canvas { -webkit-user-drag: none; }
 .pingwheel { position: absolute; right: 8px; top: 94px; display: grid; grid-template-columns: repeat(4, auto); gap: 4px; pointer-events: auto; } .pingwheel[hidden] { display: none; }
 .pingwheel button { min-height: 36px; min-width: 40px; padding: 0 6px; font-size: 20px !important; line-height: 1; background: none; color: #fff; border: 0; text-shadow: 0 0 3px #000, 0 0 6px #000; font: inherit; font-size: 13px; cursor: pointer; }
 /* desktop (wide window): one thing per corner, progress and time in the middle; phones keep the layout above */
-@media (min-width: 701px) and (hover: hover) {
+@media (min-width: 701px) and (not (pointer: coarse)) {
   .hud { max-width: none; }
   .xpcoin { top: 14px; left: 14px; }
   .hpt { top: 66px; left: 18px; }
