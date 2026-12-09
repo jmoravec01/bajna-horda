@@ -42,7 +42,7 @@ Size: S = under half a day, M = a day.
 ### Day 5: shared loot and run result (M) — M4
 - [x] Team result screen: damage, kills, revives, damage taken per player; MVP tag. Needs per-player counters in the sim snapshot at the end of the run only (sim change, parity test).
 - [ ] Chest roll: when one chest drops an item, all players see who got it; no loot stealing messages when the pick is simultaneous.
-- [ ] Level-up pause rule for co-op: decide and document (one player picks while others keep playing, with a 10 s auto-pick). Check the current `pause` behaviour first.
+- [x] Level-up pause rule for co-op: no pause. In co-op `pause` is ignored (only solo rooms pause); each player's level-up cards are personal (`pending`) and the world keeps running while he picks. Decision: keep it, no auto-pick (a downed or slow picker never blocks the team).
 - Done when: a finished 2-player run shows the team table on both screens.
 
 ### Day 6: network quality (M) — M5
