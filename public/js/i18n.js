@@ -102,6 +102,7 @@ const D = {
 let lang = 'cs';
 export function setLang(l) { lang = l === 'en' ? 'en' : 'cs'; document.documentElement.lang = lang; }
 export const getLang = () => lang;
+export const EMO = { ping: ['🚩', '🆘', '👹', '🔮', '💰'], say: ['🙏', '⏳', '💖', '⚠️', '👍', '💎'] };   // ping wheel and quick phrases as icons; the text stays as tooltip
 export const t = (k) => D[lang][k] ?? D.cs[k] ?? k;
 export const nm = (o) => o[lang] || o.cs;                     // {cs, en} name of a data entry
 export const dd = (o) => o[`d_${lang}`] || o.d_cs || '';              // description of a weapon / passive (keys d_cs, d_en)

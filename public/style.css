@@ -342,7 +342,7 @@ img, canvas { -webkit-user-drag: none; }
 .goldcol .kills .mon { width: 16px; height: 16px; flex: none; } .goldcol .kills b { color: #ffb0a0; }
 /* co-op ping button and wheel: a small button right under the pause button */
 .pingbtn { position: absolute; right: 8px; top: 60px; width: 28px; height: 28px; font-size: 13px; line-height: 1; padding: 0; pointer-events: auto; opacity: .85; }
-.pingwheel { position: absolute; right: 8px; top: 94px; display: grid; grid-template-columns: repeat(2, auto); gap: 4px; pointer-events: auto; } .pingwheel[hidden] { display: none; }
-.pingwheel button { min-height: 30px; padding: 0 8px; background: #000c; color: #fff; border: 2px solid #ffd23f; font: inherit; font-size: 13px; cursor: pointer; } .pingwheel button.say { border-color: #5ab0ff; }
+.pingwheel { position: absolute; right: 8px; top: 94px; display: grid; grid-template-columns: repeat(4, auto); gap: 4px; pointer-events: auto; } .pingwheel[hidden] { display: none; }
+.pingwheel button { min-height: 36px; min-width: 40px; padding: 0 6px; font-size: 20px !important; line-height: 1; background: #000c; color: #fff; border: 2px solid #ffd23f; font: inherit; font-size: 13px; cursor: pointer; } .pingwheel button.say { border-color: #5ab0ff; }
 /* desktop: pinned to the window's right edge, bottom (keys 1-5 also work) */
 @media (min-width: 701px) { .pingbtn { position: fixed; right: 10px; top: auto; bottom: 10px; } .pingwheel { position: fixed; right: 10px; top: auto; bottom: 46px; } }
