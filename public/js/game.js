@@ -5,7 +5,7 @@ import { curseMods, curseBonus } from '../shared/meta.js';
 import { Scene, render } from './render.js';
 import { objSprite, passiveSprite, text } from './sprites.js';
 import { bossSprite } from './bosses.js';
-import { setTempo, sfx, music, roar } from './audio.js';
+import { setTempo, sfx, music, roar, setMuted, isMuted } from './audio.js';
 import { view } from './render.js';
 import { introFx, killFx, bossDeathFx, banner, shake, flash, prefs } from './fx.js';
 import { fxPool, fxEvents, fxSnapshot, loadPixelFx } from './pixelfx.js';
@@ -133,7 +133,13 @@ export class Run {
     this.on(window, 'keydown', (e) => { if (e.key === 'Tab' && this.mode === 'multi') { e.preventDefault(); this.spec++; } });
     this.on(this.q('.pbtn'), 'click', () => { sfx('click'); this.togglePause(); });
     this.on(this.q('.lvlup'), 'click', (e) => { const b = e.target.closest('[data-ban]'), r = e.target.closest('[data-rr]'), c = e.target.closest('[data-i]'); if (b) this.lvAct('banish', +b.dataset.ban); else if (r) this.lvAct('reroll'); else if (c) this.pick(+c.dataset.i); });
-    this.on(this.q('.pausebox'), 'click', (e) => { const a = e.target.closest('[data-act]')?.dataset.act; if (a === 'resume') this.togglePause(); if (a === 'quit') this.quit(); });
+    this.on(this.q('.pausebox'), 'click', (e) => { const a = e.target.closest('[data-act]')?.dataset.act; if (a === 'resume') this.togglePause(); if (a === 'quit') this.quit();
+      const g = e.target.closest('[data-gfx]')?.dataset.gfx, sn = e.target.closest('[data-snd]');   // data-snd, not data-act: main.js owns data-act=snd
+      if (g || sn) import('./net.js').then(({ store }) => {      // loaded lazily: net.js needs a real DOM                              // quick settings: graphics level and sound, saved like the ones in the menu
+        if (g) { prefs.gfx = g; store.d.prefs = { ...prefs }; this.resize(); } else { setMuted(!isMuted()); store.d.muted = isMuted(); }
+        store.save(); sfx('click'); this.pauseQuick();
+      });
+    });
   }
 
   resize() {
@@ -162,9 +168,14 @@ export class Run {
     const b = this.q('.pausebox');
     b.hidden = !this.paused;
     if (this.paused) {
-      b.innerHTML = `<h2>${this.mode === 'single' ? t('pause') : t('menu')}</h2><div class="items">${this.itemRows(this.scene.cur?.me)}</div><button class="btn" data-act="resume">${t('resume')}</button><button class="btn danger" data-act="quit">${t('quit')}</button>`;
+      b.innerHTML = `<h2>${this.mode === 'single' ? t('pause') : t('menu')}</h2><div class="items">${this.itemRows(this.scene.cur?.me)}</div><div class="quick"></div><button class="btn" data-act="resume">${t('resume')}</button><button class="btn danger" data-act="quit">${t('quit')}</button>`;
       for (const e of b.querySelectorAll('.ic')) e.append(iconCanvas(e.dataset.k, e.dataset.id));
+      this.pauseQuick();
     }
+  }
+
+  pauseQuick() {
+    this.q('.pausebox .quick').innerHTML = `<div class="row">${['low', 'std', 'hd'].map((v) => `<button class="btn small ${prefs.gfx === v ? '' : 'ghost'}" data-gfx="${v}">${t('gfx_' + v)}</button>`).join('')}<button class="btn small ${isMuted() ? 'ghost' : ''}" data-snd="1">${isMuted() ? t('snd_off') : t('snd_on')}</button></div>`;
   }
   // the upgrades picked so far, with what each one adds (shown in the pause menu, not on the play field)
   itemRows(m) {
