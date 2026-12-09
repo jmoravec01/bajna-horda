@@ -45,8 +45,8 @@ const finite = (xs) => xs.every((o) => Object.values(o).every((v) => typeof v !=
 
 test('WEAPONS keeps its first 12 and appends the new ones (12..18) with the planned kinds', () => {
   assert.deepEqual(WEAPONS.slice(0, 12).map((w) => w.id), ['hul', 'valaska', 'blesk', 'peklo', 'kyj', 'jed', 'louze', 'poledne', 'pest', 'cepice', 'led', 'chaloupka']);
-  assert.deepEqual(WEAPONS.slice(12).map((w) => w.id), NEW_IDS);
-  const byId = Object.fromEntries(WEAPONS.slice(12).map((w) => [w.id, w]));
+  assert.deepEqual(WEAPONS.slice(12, 20).map((w) => w.id), NEW_IDS);
+  const byId = Object.fromEntries(WEAPONS.slice(12, 20).map((w) => [w.id, w]));
   assert.deepEqual(NEW_IDS.map((id) => byId[id].kind), ['sweep', 'proj', 'homing', 'proj', 'pulse', 'proj', 'proj', 'proj']);
   assert.deepEqual([byId.kosa.dmg, byId.kosa.cd, byId.kosa.area, byId.kosa.knock, byId.kosa.grow], [12, 1.4, 30, 6, ['area']]);
   assert.deepEqual([byId.luk.dmg, byId.luk.cd, byId.luk.count, byId.luk.speed, byId.luk.dur, byId.luk.pierce, byId.luk.area], [10, 1.1, 1, 190, 1.2, 3, 3]);
@@ -130,7 +130,7 @@ test('the level-up choice pool can offer every weapon, the six new ones included
   const p = sim.players[0]; p.weapons = [];                              // nothing owned: every weapon is a candidate
   const seen = new Set();
   for (let i = 0; i < 300; i++) for (const c of sim.choices(p)) if (c[0] === 'w') seen.add(c[1]);
-  for (const w of WEAPONS) assert.ok(seen.has(w.id), w.id + ' is never offered');
+  for (const w of WEAPONS) assert.equal(seen.has(w.id), !w.held, w.id + (w.held ? ' (main hand) must never be offered' : ' is never offered'));
 });
 
 test('the sim is deterministic: same seed + inputs = same state', () => {
@@ -555,7 +555,7 @@ function foldSnapshot(h, s) {
   for (const k of OPTIONAL_FIELDS) { if (s[k] === undefined) push(0); else { push(1); flat([s[k]]); } }
   return h;
 }
-const SNAPSHOT_CHECKSUM = 31389828;   // the same number as the Rust test the_same_snapshot_checksum_as_the_js_sim
+const SNAPSHOT_CHECKSUM = 602748443;   // the same number as the Rust test the_same_snapshot_checksum_as_the_js_sim
 test('the two sims produce the same snapshot for the same seed, moves and ticks', () => {
   const sim = new Sim({ seed: 7, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
   sim.tick = 20 * 61; sim.step();
@@ -587,11 +587,11 @@ test('the two sims produce the same wind and gate snapshots (wd, gt)', () => {
   }
   assert.equal(h, SNAPSHOT_CHECKSUM_WIND_GATE);
 });
-const SNAPSHOT_CHECKSUM_WIND_GATE = 927411013;   // the same number as the Rust test the_same_wind_and_gate_snapshot_checksum_as_the_js_sim
+const SNAPSHOT_CHECKSUM_WIND_GATE = 424625875;   // the same number as the Rust test the_same_wind_and_gate_snapshot_checksum_as_the_js_sim
 
 // the boss arena: seed 7, s1, the first boss (rain), one bohatyr standing in the middle; he walks 4 s east (out of the ring), 4 s back
 // in, then stands. Snapshots at 0.5, 2, 3.75, 5, 6, 7.5, 8.5, 10, 13 s after the spawn carry ar (in and out of the ring).
-const SNAPSHOT_CHECKSUM_ARENA = 141172489;   // the same number as the Rust test the_same_arena_snapshot_checksum_as_the_js_sim
+const SNAPSHOT_CHECKSUM_ARENA = 236560808;   // the same number as the Rust test the_same_arena_snapshot_checksum_as_the_js_sim
 test('the two sims produce the same boss-arena snapshots (ar): a player walks out of the ring and back in', () => {
   const sim = new Sim({ seed: 7, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
   sim.tick = 20 * 61; sim.step();
@@ -782,7 +782,7 @@ test('s11 piles: a death may leave a pile, a pile raises a half-hp skel after 5 
   // by ulps between V8 and libm (atan2 / sin / cos), which is not a rule difference
   const run = new Sim({ seed: 7, dungeonId: 's11', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
   for (let i = 1; i <= 20 * 25; i++) { run.setInput(1, 0, 0); run.players[0].hp = run.players[0].maxHp; run.step(); }
-  assert.equal(run.nid, 38); assert.equal(run.players[0].kills, 11);
+  assert.deepEqual([run.nid, run.players[0].kills], [58, 9]);
 });
 
 // s12 Krakonoš: every 9 s one rnd picks the wind; for 3 s it pushes every living player and every enemy bullet at 46 units/s.
@@ -895,7 +895,7 @@ function castRun() {
   }
   return fires;
 }
-const FIRE_COUNT = 32, FIRE_CHECKSUM = 96705438;   // the same numbers as the Rust test the_same_cast_events_as_the_js_sim
+const FIRE_COUNT = 46, FIRE_CHECKSUM = 1044442;   // the same numbers as the Rust test the_same_cast_events_as_the_js_sim
 function foldFire(fires) {
   let h = 0;
   const push = (v) => { h = (h * 31 + v) % 1000000007; }, R = (v) => Math.floor(v * 100 + 0.5);
@@ -910,7 +910,7 @@ test('weapons send a cast event per shot, at most ~8 a second per weapon, and th
     for (let i = 1; i < ticks.length; i++) assert.ok(ticks[i] - ticks[i - 1] >= 3, 'at least 150 ms apart');
     for (let t = 0; t + 20 <= 400; t += 20) assert.ok(ticks.filter((x) => x > t && x <= t + 20).length <= 8, 'at most 8 in a second');
   }
-  assert.equal(fires.length, FIRE_COUNT);
+  assert.deepEqual([fires.length, foldFire(fires)], [FIRE_COUNT, FIRE_CHECKSUM]);
   assert.equal(foldFire(fires), FIRE_CHECKSUM);
 });
 test('the evolution chest carries a flag on its C event; an ordinary chest does not', () => {

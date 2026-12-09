@@ -1,7 +1,7 @@
 // Deterministic game simulation. One Sim = one run (1..6 players). The same file runs in the browser (single player)
 // and on the server (co-op). Everything random goes through this.rnd(), never Math.random().
-import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_KINDS, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES, EVOLUTIONS, WATER_DMG } from './data.js';
-import { charStats, power } from './meta.js';
+import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_KINDS, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES, EVOLUTIONS, WATER_DMG, heldAttack } from './data.js';
+import { charStats, power, armOf } from './meta.js';
 
 export const CULL = 290;            // entities farther than this from a player are not sent to him (the Rust server uses the same 290)
 const BASE_SPEED = 52, BASE_HP = 100, PICKUP_R = 26, TOUCH_R = 10, CELL = 24;
@@ -71,6 +71,7 @@ export class Sim {
     const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0, gateCd: 0,
       inv: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, coins: 0, weapons: [], passives: {}, pending: [], rr: 2, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0 };
     p.weapons.push({ id: cl.weapon, lvl: 1, cd: 0.4, ang: 0 });
+    p.weapons.push({ id: heldAttack(armOf(c)[0].id), lvl: 1, cd: 0.7, ang: 0 });   // the main-hand attack of the weapon in the hero's hand
     this.recalc(p); p.hp = p.maxHp;
     return p;
   }
@@ -853,8 +854,8 @@ export class Sim {
     const evo = chest ? EVOLUTIONS.filter((e) => p.weapons.some((w) => w.id === e.w && w.lvl === MAX_ITEM_LVL) && p.passives[e.p] > 0 && !p.banned.includes('w' + e.w)).map((e) => ['w', e.w, MAX_ITEM_LVL + 1]) : [];
     let pool = [];
     for (const w of p.weapons) if (w.lvl < MAX_ITEM_LVL) pool.push(['w', w.id, w.lvl + 1]);
-    const room = p.weapons.length + Object.keys(p.passives).length < MAX_KINDS;
-    if (room) for (const w of WEAPONS) if (!p.weapons.some((x) => x.id === w.id)) pool.push(['w', w.id, 1]);
+    const room = p.weapons.filter((w) => !WEAPON[w.id].held).length + Object.keys(p.passives).length < MAX_KINDS;   // the main-hand attack takes no build slot
+    if (room) for (const w of WEAPONS) if (!w.held && !p.weapons.some((x) => x.id === w.id)) pool.push(['w', w.id, 1]);
     for (const [id, l] of Object.entries(p.passives)) if (l < MAX_ITEM_LVL) pool.push(['p', id, l + 1]);
     if (room) for (const q of PASSIVES) if (!p.passives[q.id]) pool.push(['p', q.id, 1]);
     pool = pool.filter((c) => !p.banned.includes(c[0] + c[1]));

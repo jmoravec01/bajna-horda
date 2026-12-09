@@ -102,6 +102,8 @@ pub struct Weapon {
     pub burn: f64,
     pub tick: f64,
     pub rate: f64,
+    #[serde(default)]
+    pub held: bool,        // main-hand attack of an armory type: never offered at level-up, takes no build slot
     pub grow: Vec<String>,
 }
 

@@ -32,17 +32,17 @@ const ringR = (r, d, now) => Math.round(r * Math.min(1, now / d * 2.2));    // h
 const IDLE = () => painted(frame([]));
 const fakeEl = () => { const e = { hidden: false, html: '', classList: { toggle() {} }, querySelectorAll: () => [] }; Object.defineProperty(e, 'innerHTML', { get: () => e.html, set: (v) => { e.html = v; } }); return e; };
 
-test('all 20 in-run weapons have an icon that paints pixels', () => {
+test('all 40 in-run weapons (20 offered + 20 main-hand) have an icon that paints pixels', () => {
   for (const w of WEAPONS) {
     const s = objSprite(WEAPON_IDX[w.id]);
     assert.ok(s, `objSprite(${WEAPON_IDX[w.id]}) missing for ${w.id}`);
     assert.ok(painted(s) >= 8, `${w.id} icon paints only ${painted(s)} px`);
   }
-  assert.equal(WEAPONS.length, 20);
+  assert.equal(WEAPONS.filter((w) => !w.held).length, 20); assert.equal(WEAPONS.filter((w) => w.held).length, 20);
 });
 
 test('the new icons are 5..12 px art and are cached', () => {
-  for (const w of WEAPONS.filter((x) => WEAPON_IDX[x.id] >= 12)) {
+  for (const w of WEAPONS.filter((x) => !x.held && WEAPON_IDX[x.id] >= 12)) {
     const s = objSprite(WEAPON_IDX[w.id]);
     assert.ok(s.lw >= 5 && s.lw <= 12 && s.lh >= 5 && s.lh <= 12, `${w.id} is ${s.lw}x${s.lh} px art`);
     assert.equal(objSprite(WEAPON_IDX[w.id]), s, 'the icon cache must hand back the same canvas');
@@ -178,4 +178,31 @@ test('the legendary tier 5 still renders with the legendary palette of both mate
     assert.ok(s && painted(s) > 12, `${type}5 does not render`);
     assert.ok([...colourSet(s)].some((c) => !colourSet(low).has(c)), `${type}5 uses the ordinary tier palette`);
   }
+});
+test('every armory type has its own main-hand attack; the weapon in the hand decides which one a hero carries and how hard it hits', async () => {
+  const { Sim } = await import('../shared/sim.js');
+  const { ARM_TYPES, WEAPON, heldAttack } = await import('../shared/data.js');
+  const { newChar } = await import('../shared/meta.js');
+  const kinds = new Set(), dmg = {};
+  for (const type of Object.keys(ARM_TYPES)) {
+    const w = WEAPON[heldAttack(type + '1')];
+    assert.ok(w && w.held, type + ' has a main-hand attack');
+    kinds.add(w.kind);
+    const c = { ...newChar(1, 't', 'bohatyr'), level: 1, held: type + '1', arms: { [type + '1']: 0 } };
+    const sim = new Sim({ seed: 4, dungeonId: 's1', players: [c] });
+    assert.deepEqual(sim.players[0].weapons.map((x) => x.id), ['kyj', 'h_' + type], type + ': class weapon + main hand');
+    for (let i = 0; i < 20 * 40; i++) { sim.setInput(1, 0, 0); sim.players[0].hp = sim.players[0].maxHp; sim.step(); }
+    dmg[type] = sim.players[0].dmgDone;
+  }
+  assert.ok(kinds.size >= 5, 'the types differ in how they attack: ' + [...kinds]);
+  assert.ok(WEAPON.h_axe.dmg > WEAPON.h_sword.dmg && WEAPON.h_axe.cd > WEAPON.h_sword.cd, 'an axe hits harder and slower than a sword');
+  assert.ok(WEAPON.h_bow.speed > 0 && WEAPON.h_sword.area < WEAPON.h_halberd.area, 'a bow shoots, a halberd outreaches a sword');
+});
+
+test('a higher tier or upgrade makes the same main-hand attack hit harder', async () => {
+  const { Sim } = await import('../shared/sim.js');
+  const { newChar } = await import('../shared/meta.js');
+  const run = (id, plus) => { const c = { ...newChar(1, 't', 'bohatyr'), level: 1, held: id, arms: { [id]: plus } }; const s = new Sim({ seed: 4, dungeonId: 's1', players: [c] }); const p = s.players[0]; p.weapons = [p.weapons[1]]; for (let i = 0; i < 20 * 30; i++) { s.setInput(1, 0, 0); p.hp = p.maxHp; s.step(); } return p.dmgDone; };
+  assert.ok(run('sword4', 0) > run('sword1', 0) * 1.2);
+  assert.ok(run('sword1', 9) > run('sword1', 0));
 });

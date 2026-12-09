@@ -1,5 +1,5 @@
 // Procedural pixel art: heroes, enemies, items, ground and a tiny 3x5 text font. All sprites are drawn once into small canvases.
-import { CLASS, DUNGEON, ARCH, ARM_TYPES } from '../shared/data.js';
+import { CLASS, DUNGEON, ARCH, ARM_TYPES, WEAPONS } from '../shared/data.js';
 
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const OUT = [17, 17, 17];
@@ -298,9 +298,12 @@ const O = {
   18: () => fromArt(['.bbbbb.', '.bwwwbb', 'bwwbbbb', 'bbbbbbb', 'bbababb', 'bbbbbbb', '.bbbbb.', '..bbb..'], { b: '#4aa8d8', w: '#cfeeff', a: '#eaf8ff' }), // boure: a water orb with a foam fleck
   19: () => fromArt(['..rr...', '.rrrr..', 'rrrrr..', '.rrrrr.', '..rrrr.', '...rr..', '..gg...', '.ggg...', 'ggg....'], { r: '#a01818', g: '#4a7a2a' }), // krvavylist: a blood leaf on a stem
 };
+// main-hand attacks (held weapons): thrown ones reuse a flying sprite, the rest show the armory weapon itself
+const HELD_FLIES = { bow: 13, javelin: 15, spear: 15, trident: 15, staff: 14, wand: 14 };
 export function objSprite(wix) {
   let s = objCache.get(wix);
   if (!s && O[wix]) { s = O[wix](); objCache.set(wix, s); }
+  if (!s && WEAPONS[wix]?.held) { const type = WEAPONS[wix].id.slice(2); s = HELD_FLIES[type] ? objSprite(HELD_FLIES[type]) : armSprite(type + '1'); objCache.set(wix, s); }
   return s;
 }
 const pickCache = [];

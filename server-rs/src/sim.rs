@@ -1,6 +1,6 @@
 // Deterministic game simulation (port of shared/sim.js). One Sim = one run with 1..6 players, stepped at 20 Hz.
 use crate::data::{class, data, dungeon, move_params, or1, weapon_idx, Class, Dungeon, MoveParams};
-use crate::meta::{char_stats, js_round, power, Char, Stats};
+use crate::meta::{arm_of, char_stats, js_round, power, Char, Stats};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
@@ -239,6 +239,8 @@ impl Sim {
         let mut p = Player { id, cl, st: char_stats(&ch), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
             inv: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: 2, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, gone: false, reward: 1.0, dmg_done: 0.0, dmg_taken: 0.0, revs: 0, ar_out: 0.0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
+        let held_id = arm_of(&ch).0.id.trim_end_matches(|c: char| c.is_ascii_digit()).to_string();   // the main-hand attack of the weapon in the hero's hand
+        p.weapons.push(PWeapon { wix: weapon_idx(&format!("h_{}", held_id)), lvl: 1, cd: 0.7, ang: 0.0 });
         Self::recalc(&mut p);
         p.hp = p.max_hp;
         p
@@ -1380,8 +1382,8 @@ impl Sim {
                 && !p.banned.contains(&format!("w{}", e.w))
         }).map(|e| Choice('w', e.w.clone(), c.max_item_lvl + 1)).collect() };
         for w in &p.weapons { if w.lvl < c.max_item_lvl { pool.push(Choice('w', data().weapons[w.wix].id.clone(), w.lvl + 1)); } }
-        let room = p.weapons.len() + p.passives.len() < c.max_kinds;
-        if room { for (wi, w) in data().weapons.iter().enumerate() { if !p.weapons.iter().any(|x| x.wix == wi) { pool.push(Choice('w', w.id.clone(), 1)); } } }
+        let room = p.weapons.iter().filter(|w| !data().weapons[w.wix].held).count() + p.passives.len() < c.max_kinds;
+        if room { for (wi, w) in data().weapons.iter().enumerate() { if !w.held && !p.weapons.iter().any(|x| x.wix == wi) { pool.push(Choice('w', w.id.clone(), 1)); } } }
         for &(k, l) in &p.passives { if l < c.max_item_lvl { pool.push(Choice('p', data().passives[k].clone(), l + 1)); } }
         if room { for (k, q) in data().passives.iter().enumerate() { if !p.passives.iter().any(|(x, _)| *x == k) { pool.push(Choice('p', q.clone(), 1)); } } }
         pool.retain(|c| !p.banned.contains(&format!("{}{}", c.0, c.1)));
@@ -1545,7 +1547,8 @@ mod tests {
     #[test]
     fn the_new_weapons_are_appended_to_the_weapon_table() {
         let w = &data().weapons;
-        assert_eq!(w.len(), 20);
+        assert_eq!(w.len(), 40);                              // 20 offered weapons + 20 main-hand attacks
+        assert_eq!(w.iter().filter(|x| x.held).count(), 20);
         assert_eq!(w[12].id, "kosa"); assert_eq!(w[12].kind, "sweep");
         assert_eq!(w[13].id, "luk"); assert_eq!(w[13].kind, "proj");
         assert_eq!(w[14].id, "duch"); assert_eq!(w[14].kind, "homing");
@@ -1673,7 +1676,7 @@ mod tests {
         let mut seen: Vec<String> = vec![];
         for _ in 0..300 { for c in sim.choices(0, false) { if c.0 == 'w' { seen.push(c.1.clone()); } } }
         for (i, w) in data().weapons.iter().enumerate() {
-            assert!(seen.iter().any(|s| s == &w.id), "weapon {} is never offered", i);
+            assert_eq!(seen.iter().any(|s| s == &w.id), !w.held, "weapon {} offered wrongly", i);
         }
     }
 
@@ -2157,7 +2160,7 @@ mod tests {
             sim.step();
             if [85, 100, 112].contains(&(sim.tick - spawn)) { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
-        assert_eq!(h, 31_389_828);   // the same number as SNAPSHOT_CHECKSUM in test/sim.test.js
+        assert_eq!(h, 602_748_443);   // the same number as SNAPSHOT_CHECKSUM in test/sim.test.js
     }
 
     /// The same two runs as test/sim.test.js `the two sims produce the same wind and gate snapshots`: s12 with the gust
@@ -2175,7 +2178,7 @@ mod tests {
             gates.set_input(1, 0.0, 0.0); gates.players[0].hp = gates.players[0].max_hp; gates.step();
             if i == 100 { fp_snapshot(&mut h, &gates.snapshot(1, None)); }
         }
-        assert_eq!(h, 927_411_013);   // the same number as SNAPSHOT_CHECKSUM_WIND_GATE in test/sim.test.js
+        assert_eq!(h, 424_625_875);   // the same number as SNAPSHOT_CHECKSUM_WIND_GATE in test/sim.test.js
     }
 
 
@@ -2194,7 +2197,7 @@ mod tests {
             sim.step();
             if [10, 40, 75, 100, 120, 150, 170, 200, 240, 260, 280].contains(&i) { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
-        assert_eq!(h, 141_172_489);   // the same number as SNAPSHOT_CHECKSUM_ARENA in test/sim.test.js
+        assert_eq!(h, 236_560_808);   // the same number as SNAPSHOT_CHECKSUM_ARENA in test/sim.test.js
     }
 
     /// Port of test/arena.test.js: the ring forms round the players, the boss starts inside, the ramp waits out the grace,
@@ -2455,8 +2458,8 @@ mod tests {
     fn piles_match_js() {
         let mut run = Sim::new(7, "s11", vec![input("bohatyr", 1)], Mods::default());
         for _ in 0..(20 * 25) { run.set_input(1, 0.0, 0.0); run.players[0].hp = run.players[0].max_hp; run.step(); }
-        assert_eq!(run.nid, 38);
-        assert_eq!(run.players[0].kills, 11);
+        assert_eq!(run.nid, 58);
+        assert_eq!(run.players[0].kills, 9);
     }
 
     /// Same run as test/sim.test.js `s12 gusts` (seed 5, a staff in hand, no shots): the wind angle, the push and the stop.
@@ -2599,8 +2602,8 @@ mod tests {
             for i in 1..ticks.len() { assert!(ticks[i] - ticks[i - 1] >= 3, "at least 150 ms apart"); }
             for t in (0..=380u64).step_by(20) { assert!(ticks.iter().filter(|&&x| x > t && x <= t + 20).count() <= 8, "at most 8 in a second"); }
         }
-        assert_eq!(n, 32);
-        assert_eq!(h, 96_705_438);   // the same number as FIRE_CHECKSUM in test/sim.test.js
+        assert_eq!(n, 46);
+        assert_eq!(h, 1_044_442);   // the same number as FIRE_CHECKSUM in test/sim.test.js
     }
 
     #[test]
