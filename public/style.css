@@ -340,7 +340,7 @@ img, canvas { -webkit-user-drag: none; }
 .goldcol .bank, .goldcol .kills { display: flex; align-items: center; justify-content: flex-end; gap: 5px; font-size: 16px; line-height: 18px; }
 .goldcol .bank .gem { display: block; width: 16px; text-align: center; font-style: normal; font-size: 14px; }
 .goldcol .kills .mon { width: 16px; height: 16px; flex: none; } .goldcol .kills b { color: #ffb0a0; }
-/* co-op ping button and wheel */
-.pingbtn { position: absolute; right: 12px; bottom: 96px; pointer-events: auto; font-size: 20px; }
-.pingwheel { position: absolute; right: 12px; bottom: 148px; display: grid; grid-template-columns: repeat(2, auto); gap: 6px; pointer-events: auto; } .pingwheel[hidden] { display: none; }
-.pingwheel button { min-height: 40px; padding: 0 12px; background: #000c; color: #fff; border: 2px solid #ffd23f; font: inherit; cursor: pointer; } .pingwheel button.say { border-color: #5ab0ff; }
+/* co-op ping button and wheel: a small button right under the pause button */
+.pingbtn { position: absolute; right: 16px; top: 60px; width: 28px; height: 28px; font-size: 13px; line-height: 1; padding: 0; pointer-events: auto; opacity: .85; }
+.pingwheel { position: absolute; right: 8px; top: 94px; display: grid; grid-template-columns: repeat(2, auto); gap: 4px; pointer-events: auto; } .pingwheel[hidden] { display: none; }
+.pingwheel button { min-height: 30px; padding: 0 8px; background: #000c; color: #fff; border: 2px solid #ffd23f; font: inherit; font-size: 13px; cursor: pointer; } .pingwheel button.say { border-color: #5ab0ff; }
