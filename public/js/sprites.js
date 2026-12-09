@@ -47,27 +47,35 @@ function fromArt(rows, pal, borderless) {
 }
 
 // ---------- enemies ----------
+// Two hand-drawn frames per enemy (walk / flap / wobble). Keys: a base, b dark, c accent (eyes), h highlight, d deep shade, w white, k black.
 const ART = {
-  slime: ['...aaaa...', '..aaaaaa..', '.aaaaaaaa.', '.aawaawaa.', '.aakaakaa.', 'aaaaaaaaaa', 'abbbbbbbba', '.bbbbbbbb.'],
-  bat: ['b..........b', 'bb...aa...bb', 'bbb.aaaa.bbb', 'bbbbaccabbbb', '.bbbaaaabbb.', '..bb.aa.bb..', '...b....b...'],
-  skel: ['..aaaa..', '.aaaaaa.', '.acaaca.', '.aaaaaa.', '..akka..', '...aa...', '.aaaaaa.', 'a.abba.a', '..abba..', '..aaaa..', '..a..a..', '.aa..aa.'],
-  wolf: ['..........a.a.', '.........aaaaa.', 'aa.....aaaaaack', '.aaaaaaaaaaaaaa', '..aaaaaaaaaaaa.', '..aaaaaaaaaaa..', '..ab.ab..ab.ab.', '..bb.bb..bb.bb.'],
-  spider: ['b..b....b..b', '.bbb.aa.bbb.', '..bbaaaabb..', 'bbbaacaacbbb', '..bbaaaabb..', '.bb.aaaa.bb.', 'b..b.aa.b..b'],
-  ghost: ['...aaaa...', '..aaaaaa..', '.aaaaaaaa.', '.aakaakaa.', '.aakaakaa.', '.aaaaaaaa.', '.aaabbaaa.', '.aaaaaaaa.', '.aaaaaaaa.', '.aa.aa.aa.', '.a..a..a..'],
-  ogre: ['.....bbbbbb.....', '....bbaaaabb....', '...baaaaaaaab...', '...baacaacaab...', '...baaaaaaaab...', '...bawwwwwwab...', '....baaaaaab....', '..bbbaaaaaabbb..', '.bbaabbbbbbaabb.', 'bbaaabaaaabaaabb', 'baaaabaaaabaaaab', 'baaaabaaaabaaaab', '.bbbbbaaaabbbbb.', '....baab.baab...', '....bbb...bbb...', '...bbbb...bbbb..'],
-  boar: ['..bb........bb', '.baabbbbbbbbaab', 'baaaaaaaaaaaaaa', 'baaaaaaaaaaaakw', 'baaaaaaaaaaaaaw', '.baaaaaaaaaaaa.', '..bbaabbbbaabb.', '..bb.b....b.bb.'],
-  imp: ['b........b', 'bb.aaaa.bb', '.baaaaaab.', '..aacaac..', '..aaaaaa..', '..aawwaa..', '...aaaa...', '..bbaabb..', '.bbaaaabb.', '..aa..aa..', '..bb..bb..'],
+  slime: [['...hhhh...', '..hhaaaa..', '.haaaaaaa.', '.aawaawaa.', '.aakaakaa.', 'aaaaaaaaaa', 'abbbbbbbba', '.dbbbbbbd.'],
+          ['..........', '...hhhh...', '.hhaaaaaa.', '.aawaawaa.', '.aakaakaa.', 'aaaaaaaaaa', 'abbbbbbbba', 'dbbbbbbbbd']],
+  bat: [['bb........bb', 'bbb..dd..bbb', 'bbbbhaahbbbb', '.bbbaccabbb.', '..bbbaabbb..', '...b.aa.b...', '............'],
+        ['............', '....d..d....', '...hhaahh...', 'bb.baccab.bb', 'bbbbbaabbbbb', '.bbb.aa.bbb.', '..b......b..']],
+  skel: [['..hhhh..', '.haaaaa.', '.acaaca.', '.aaaaaa.', '..akka..', '...bb...', '.aaddaa.', 'a.abba.a', '..abba..', '..dddd..', '..a..a..', '.aa..aa.'],
+         ['..hhhh..', '.haaaaa.', '.acaaca.', '.aaaaaa.', '..akka..', '...bb...', '.aaddaa.', 'a.abba.a', '..abba..', '..dddd..', '...aa...', '..aaaa..']],
+  wolf: [['..........a.a..', '.........aaaaa.', 'aa.....hhaacaak', '.hhhhhhhaaaaaaa', '..aaaaaaaaaaaa.', '..aaaaaaaaaaa..', '..ab.ab..ab.ab.', '..bb.bb..bb.bb.'],
+         ['..........a.a..', '.........aaaaa.', 'aa.....hhaacaak', '.hhhhhhhaaaaaaa', '..aaaaaaaaaaaa.', '..aaaaaaaaaaa..', '.ab.ab...ab.ab.', '.bb.bb...bb.bb.']],
+  spider: [['b..b....b..b', '.bbb.hh.bbb.', '..bbhaahbb..', 'bbbacaacabbb', '..bbaddabb..', '.bb.aaaa.bb.', 'b..b.aa.b..b'],
+           ['.b..b..b..b.', '..bb.hh.bb..', '...bhaahb...', '.bbacaacabb.', '..bbaddabb..', '..b.aaaa.b..', '.b...aa...b.']],
+  ghost: [['...hhhh...', '..hhhhaa..', '.hhaaaaaa.', '.aakaakaa.', '.aakaakaa.', '.aaaaaaaa.', '.aaabbaaa.', '.aaaaaaaa.', '.aaaaaaaa.', '.aa.aa.aa.', '.a..a..a..'],
+          ['...hhhh...', '..hhhhaa..', '.hhaaaaaa.', '.aakaakaa.', '.aakaakaa.', '.aaaaaaaa.', '.aaabbaaa.', '.aaaaaaaa.', '.aaaaaaaa.', '..aa.aa.aa', '..a..a..a.']],
+  ogre: [['.....dddddd.....', '....dhhhhaad....', '...dhhaaaaaad...', '...dhacaacaad...', '...daaaaaaaad...', '...dawwwwwwad...', '....daaaaaad....', '..dddhaaaabddd..', '.ddaabbbbbbaadd.', 'ddaaabaaaabaaadd', 'dhaaabaaaabaaabd', 'daaaabaaaabaaaad', '..dbbbaaaabbbd..', '....baab.baab...', '....bbb...bbb...', '...bbbb...bbbb..'],
+         ['.....dddddd.....', '....dhhhhaad....', '...dhhaaaaaad...', '...dhacaacaad...', '...daaaaaaaad...', '...dawwwwwwad...', '....daaaaaad....', '..dddhaaaabddd..', '.ddaabbbbbbaadd.', 'ddaaabaaaabaaadd', 'dhaaabaaaabaaabd', 'daaaabaaaabaaaad', '..dbbbaaaabbbd..', '...baab...baab..', '...bbb.....bbb..', '..bbbb.....bbbb.']],
+  boar: [['..bb.........bb', '.bhhbbbbbbbbaab', 'bhhhhaaaaaaaaaa', 'baaaaaaaaaaackw', 'baaaaaaaaaaaaaw', '.baaaaaaaaaaab.', '..bbaabbbbaabb.', '..bb.b....b.bb.'],
+         ['..bb.........bb', '.bhhbbbbbbbbaab', 'bhhhhaaaaaaaaaa', 'baaaaaaaaaaackw', 'baaaaaaaaaaaaaw', '.baaaaaaaaaaab.', '..bbbaabbbbaab.', '..b.bb...b.bb..']],
+  imp: [['b........b', 'bb.hhhh.bb', '.bhaaaahb.', '..aacaac..', '..aaaaaa..', '..aawwaa..', '...aaaa...', '..bbaabb..', '.bbaaaabb.', '..aa..aa..', '..bb..bb..'],
+        ['..........', 'b..hhhh..b', 'bbhaaaahbb', '..aacaac..', '..aaaaaa..', '..aawwaa..', '...aaaa...', '..bbaabb..', '.bbaaaabb.', '.aa....aa.', '.bb....bb.']],
 };
 const enemyCache = new Map();
 export function enemySprite(arch, pal) {
   const key = arch + pal.join('');
   let s = enemyCache.get(key);
   if (!s) {
-    const p = { a: pal[0], b: pal[1], c: pal[2], w: '#fff', k: '#111' };
-    // second frame: shifted down one pixel (a cheap walk bob)
-    const f0 = fromArt(ART[arch], p, true);
-    const art1 = ['.'.repeat(ART[arch][0].length), ...ART[arch].slice(0, -1)];
-    s = [f0, fromArt(art1, p, true)];
+    const mix = (c, t, k) => '#' + [1, 3, 5].map((o) => Math.round(parseInt(c.substr(o, 2), 16) * (1 - k) + t * k).toString(16).padStart(2, '0')).join('');
+    const p = { a: pal[0], b: pal[1], c: pal[2], w: '#fff', k: '#111', h: mix(pal[0], 255, 0.3), d: mix(pal[1], 0, 0.35) };
+    s = ART[arch].map((rows) => fromArt(rows, p, true));
     enemyCache.set(key, s);
   }
   return s;
