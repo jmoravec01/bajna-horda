@@ -27,7 +27,7 @@ export class Scene {
     this.prev = this.cur; this.cur = snap; this.tCur = now;
     for (const v of snap.v) this.addFx(v, now);
   }
-  alpha(now) { return Math.min(1.1, Math.max(0, (now - this.tCur) / this.interval)); }
+  alpha(now) { return this.fa ?? Math.min(1.1, Math.max(0, (now - this.tCur) / this.interval)); }   // fa: offline run, progress inside the current sim step (not wall-clock, which beats against the display refresh rate)
   addFx(v, now) {
     const k = v[0];
     if (k === 'h') this.fx.push({ k, x: v[1], y: v[2], t: now, d: 110 });

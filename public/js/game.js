@@ -209,6 +209,7 @@ export class Run {
       this.sendInput(hold ? [0, 0] : dir, now);
       this.predict(hold ? [0, 0] : dir, dt, now);
     }
+    if (this.mode === 'single') this.scene.fa = this.paused || this.sim.players[0].pending.length ? 1 : Math.min(1, this.acc / DT);
     this.ctx.setTransform(view.res, 0, 0, view.res, 0, 0);
     render(this.ctx, this.W, this.H, this.scene, now, dir[0] || dir[1] ? 1 : 0);
     this.raf = requestAnimationFrame((n) => this.frame(n));
