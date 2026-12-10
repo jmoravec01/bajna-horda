@@ -555,7 +555,7 @@ function foldSnapshot(h, s) {
   for (const k of OPTIONAL_FIELDS) { if (s[k] === undefined) push(0); else { push(1); flat([s[k]]); } }
   return h;
 }
-const SNAPSHOT_CHECKSUM = 803782949;   // the same number as the Rust test the_same_snapshot_checksum_as_the_js_sim
+const SNAPSHOT_CHECKSUM = 766391387;   // the same number as the Rust test the_same_snapshot_checksum_as_the_js_sim
 test('the two sims produce the same snapshot for the same seed, moves and ticks', () => {
   const sim = new Sim({ seed: 7, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
   sim.tick = 20 * 61; sim.step();
@@ -932,7 +932,7 @@ test('a hit event carries its damage and flags: [h, x, y, dmg, bits] (1 = type b
     for (const v of sim.snapshot(1).v || []) if (v[0] === 'h') hits.push(v);
   }
   assert.ok(hits.length > 0, 'the hero hit something');
-  for (const v of hits) { assert.equal(v.length, 5); assert.ok(Number.isInteger(v[3]) && v[3] > 0); assert.ok(v[4] >= 0 && v[4] <= 3); }
+  for (const v of hits) { assert.equal(v.length, 5); assert.ok(Number.isInteger(v[3]) && v[3] > 0); assert.ok(v[4] >= 0 && v[4] < 32); }
   assert.ok(hits.some((v) => v[4] & 1), 'the sword (vs ordinary monsters) shows its bonus');
 });
 

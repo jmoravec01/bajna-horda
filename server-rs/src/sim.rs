@@ -365,9 +365,9 @@ impl Sim {
         if self.players[pi].hc[cw] % w.proc_n == 0 {
             match w.proc.as_str() {
                 "crit" => { dmg *= 2.5; bf |= 2; let (x, y) = (r1(self.enemies[ei].x), r1(self.enemies[ei].y)); self.emit(Ev::Crit(x, y)); }
-                "bleed" => self.burn(ei, dmg * 0.6, 3.0, Some(pi)),
-                "stun" => { if !self.enemies[ei].boss { self.enemies[ei].freeze_until = now + 0.8; } }
-                "heal" => { let p = &mut self.players[pi]; p.hp = (p.hp + p.max_hp * 0.03).min(p.max_hp); }
+                "bleed" => { self.burn(ei, dmg * 0.6, 3.0, Some(pi)); bf |= 4; }
+                "stun" => { if !self.enemies[ei].boss { self.enemies[ei].freeze_until = now + 0.8; bf |= 8; } }
+                "heal" => { let p = &mut self.players[pi]; p.hp = (p.hp + p.max_hp * 0.03).min(p.max_hp); bf |= 16; }
                 _ => {}
             }
         }
@@ -2207,7 +2207,7 @@ mod tests {
             sim.step();
             if [85, 100, 112].contains(&(sim.tick - spawn)) { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
-        assert_eq!(h, 803_782_949);   // the same number as SNAPSHOT_CHECKSUM in test/sim.test.js
+        assert_eq!(h, 766_391_387);   // the same number as SNAPSHOT_CHECKSUM in test/sim.test.js
     }
 
     /// The same two runs as test/sim.test.js `the two sims produce the same wind and gate snapshots`: s12 with the gust

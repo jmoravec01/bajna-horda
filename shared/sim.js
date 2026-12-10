@@ -174,15 +174,15 @@ export class Sim {
     const n = p.hc[this.cw] = (p.hc[this.cw] || 0) + 1;
     if (n % w.procN === 0) {
       if (w.proc === 'crit') { dmg *= 2.5; this.bf |= 2; this.emit('k', r1(e.x), r1(e.y)); }
-      else if (w.proc === 'bleed') this.burn(e, dmg * 0.6, 3, p);
-      else if (w.proc === 'stun') { if (!e.boss) e.freezeUntil = T + 0.8; }
-      else if (w.proc === 'heal') p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.03);
+      else if (w.proc === 'bleed') { this.burn(e, dmg * 0.6, 3, p); this.bf |= 4; }
+      else if (w.proc === 'stun') { if (!e.boss) { e.freezeUntil = T + 0.8; this.bf |= 8; } }
+      else if (w.proc === 'heal') { p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.03); this.bf |= 16; }
     }
     return dmg;
   }
   hurtEnemy(e, dmg, p, quiet) {
     if (e.dead) return;
-    this.bf = 0;            // what this hit was: 1 = the weapon's type bonus, 2 = a critical hit
+    this.bf = 0;            // what this hit was: 1 type bonus, 2 critical, 4 bleed, 8 stun, 16 heal
     if (p && this.cw >= 0) dmg = this.heldBonus(e, dmg, p);
     if (p && !quiet) {
       if (this.rnd() < this.critChance(p)) { dmg *= 2; this.bf |= 2; this.emit('k', r1(e.x), r1(e.y)); }

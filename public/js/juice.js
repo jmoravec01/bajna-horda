@@ -136,13 +136,14 @@ function drawDmgs(ctx, camX, camY, now) {
   for (const p of dmgs) {
     const age = now - p.t0, k = age / DMG_LIFE;
     if (k >= 1) continue;
-    const crit = p.fl & 2, bonus = p.fl & 1, px = crit ? 11 : bonus ? 9 : 8;
+    const crit = p.fl & 2, bonus = p.fl & 1, px = crit ? 11 : (p.fl & 28) || bonus ? 9 : 8;
     const x = Math.round(p.x - camX), y = Math.round(p.y - camY - k * 16 - (k < 0.15 ? k * 20 : 3));
     ctx.font = `${px}px Jersey, 'Courier New', monospace`;
     ctx.globalAlpha = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
     const s = dmgText(p.d);
     ctx.fillStyle = '#000'; ctx.fillText(s, x + 1, y + 1);
-    ctx.fillStyle = crit && bonus ? '#ff5a3c' : crit ? '#ffd23f' : bonus ? '#ff9a3c' : '#ffffff'; ctx.fillText(s, x, y);
+    const fl = p.fl;
+    ctx.fillStyle = crit && bonus ? '#ff5a3c' : crit ? '#ffd23f' : fl & 8 ? '#7fe3ff' : fl & 4 ? '#e0324a' : fl & 16 ? '#7fe36a' : bonus ? '#ff9a3c' : '#ffffff'; ctx.fillText(s, x, y);
   }
   ctx.globalAlpha = 1; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
 }
