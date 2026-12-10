@@ -286,6 +286,12 @@ pub fn create_char(p: &mut Profile, name: &str, cls: &str, id: i64) -> Option<&'
 mod tests {
     use super::*;
 
+    #[test]
+    fn the_daily_seed_matches_shared_meta_js() {
+        assert_eq!(daily_seed("s1", 20000), 812280617);   // the same numbers as the dailySeed test in test/meta.test.js
+        assert_eq!(daily_seed("m5", 20432), 1510406567);
+    }
+
     fn profile() -> Profile { let mut p = new_profile(); create_char(&mut p, "Kuba", "perun", 1); p }
 
     #[test]
@@ -381,6 +387,14 @@ mod tests {
 }
 
 /// Run curses: unknown and duplicate ids are dropped (port of cleanCurses / curseMods / curseBonus).
+/// The daily seed: the same for everyone on a UTC day and dungeon (shared/meta.js has the same formula).
+pub fn day_number() -> i64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| (d.as_secs() / 86400) as i64).unwrap_or(0) }
+pub fn daily_seed(dun: &str, day: i64) -> u32 {
+    let mut h: u32 = 2166136261;
+    for c in dun.chars() { h = (h ^ (c as u32 & 0xffff)).wrapping_mul(16777619); }
+    ((day as u32).wrapping_mul(1000003).wrapping_add(h)) & 0x7fffffff
+}
+
 pub fn clean_curses(v: Option<&serde_json::Value>) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     for id in v.and_then(|v| v.as_array()).into_iter().flatten().filter_map(|x| x.as_str()) {

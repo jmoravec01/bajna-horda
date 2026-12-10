@@ -21,7 +21,7 @@ struct Chest { items: Vec<String>, members: Vec<u64>, by: Option<String>, born: 
 const CHEST_SECS: u64 = 120;
 const RECONNECT_SECS: u64 = 30;   // a dropped player keeps the slot in a running co-op run this long
 struct Room {
-    code: String, owner_id: i64, owner_name: String, members: Vec<u64>, running: bool, dun: String, sim: Option<Sim>, evbuf: Vec<Ev>, last: Instant, acc: f64, gen: u64, solo: bool, paused: bool, curses: Vec<String>, start: Value,
+    code: String, owner_id: i64, owner_name: String, members: Vec<u64>, running: bool, dun: String, sim: Option<Sim>, evbuf: Vec<Ev>, last: Instant, acc: f64, gen: u64, solo: bool, daily: bool, paused: bool, curses: Vec<String>, start: Value,
 }
 #[derive(Default)]
 struct State { ip_miss: HashMap<String, (u32, Instant)>, rooms: HashMap<String, Room>, members: HashMap<u64, Member>, by_user: HashMap<i64, u64>, next_id: u64, next_gen: u64, chests: HashMap<u64, Chest>, next_chest: u64, last_open: HashMap<u64, Instant> }
@@ -117,7 +117,7 @@ impl Hub {
                 s.members.get_mut(&id).unwrap().mark_at = Some(Instant::now());
             }
             "open" => self.open(&mut s, id),
-            "solo" => { let dun = d.get("dun").and_then(|v| v.as_str()).unwrap_or("").to_string(); let curses = crate::meta::clean_curses(d.get("curses")); self.solo(&mut s, id, &dun, curses); }
+            "solo" => { let dun = d.get("dun").and_then(|v| v.as_str()).unwrap_or("").to_string(); let curses = crate::meta::clean_curses(d.get("curses")); let daily = d.get("daily").and_then(|v| v.as_bool()).unwrap_or(false); self.solo(&mut s, id, &dun, curses, daily); }
             "join" => { let code: String = d.get("code").and_then(|v| v.as_str()).unwrap_or("").to_uppercase().chars().take(8).collect(); self.join(&mut s, id, &code); }
             "in" => {
                 if let (Some(code), Some(m)) = (room_code, s.members.get(&id)) {
@@ -219,13 +219,13 @@ impl Hub {
         let code = (0..200).map(|_| (0..3).map(|_| (b'A' + (rng.next_u32() % 12) as u8) as char).collect::<String>()).find(|c| !s.rooms.contains_key(c));
         let Some(code) = code else { return err(s, "full_world") };
         s.next_gen += 1; let gen = s.next_gen;
-        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: "m1".into(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: false, paused: false, curses: vec![], start: Value::Null });
+        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: "m1".into(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: false, daily: false, paused: false, curses: vec![], start: Value::Null });
         s.members.get_mut(&id).unwrap().room = Some(code.clone());
         self.broadcast(s, &code);
     }
 
     // A single-player run is a private one-player room: the server runs the sim, so coins/xp/progress cannot be faked.
-    fn solo(&self, s: &mut State, id: u64, dun: &str, curses: Vec<String>) {
+    fn solo(&self, s: &mut State, id: u64, dun: &str, curses: Vec<String>, daily: bool) {
         let (has_room, user_id, char_id, name) = { let m = s.members.get(&id).unwrap(); (m.room.is_some(), m.user_id, m.ch.as_ref().map(|c| c.id).unwrap_or(0), m.name.clone()) };
         if has_room { return; }
         let err = |s: &State, c: &str| { if let Some(m) = s.members.get(&id) { send(m, json!({"t": "err", "code": c})); } };
@@ -235,7 +235,7 @@ impl Hub {
         if !ok { return err(s, "bad"); }
         s.next_gen += 1; let gen = s.next_gen;
         let code = format!("~{id}");
-        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: dun.to_string(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: true, paused: false, curses, start: Value::Null });
+        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: dun.to_string(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: true, daily, paused: false, curses, start: Value::Null });
         s.members.get_mut(&id).unwrap().room = Some(code.clone());
         self.start_run(s, &code);
     }
@@ -291,8 +291,8 @@ impl Hub {
     fn start_run(&self, s: &mut State, code: &str) {
         let members: Vec<u64> = s.rooms[code].members.clone();
         let players: Vec<SimPlayerIn> = members.iter().map(|m| { let c = s.members[m].ch.as_ref().unwrap(); SimPlayerIn { name: c.name.clone(), cls: c.cls.clone(), level: c.level, equip: c.equip.clone(), arms: c.arms.clone(), held: c.held.clone() } }).collect();
-        let seed: u32 = rand::random::<u32>() >> 1;
         let dun = s.rooms[code].dun.clone();
+        let seed: u32 = if s.rooms[code].daily { crate::meta::daily_seed(&dun, crate::meta::day_number()) } else { rand::random::<u32>() >> 1 };
         let sim = Sim::new(seed, &dun, players, crate::meta::curse_mods(&s.rooms[code].curses));
         let list: Vec<Value> = members.iter().enumerate().map(|(i, m)| { let c = s.members[m].ch.as_ref().unwrap(); let (w, plus) = crate::meta::arm_of(c); json!({"id": i + 1, "name": c.name, "cls": c.cls, "arm": w.id, "plus": plus}) }).collect();
         for (i, m) in members.iter().enumerate() {
@@ -350,7 +350,7 @@ impl Hub {
     }
 
     fn end_run(&self, s: &mut State, code: &str) {
-        let (sim, dun, members, curses) = { let r = s.rooms.get_mut(code).unwrap(); (r.sim.take().unwrap(), r.dun.clone(), r.members.clone(), r.curses.clone()) };
+        let (sim, dun, members, curses, daily) = { let r = s.rooms.get_mut(code).unwrap(); (r.sim.take().unwrap(), r.dun.clone(), r.members.clone(), r.curses.clone(), r.daily) };
         let over = sim.over.as_ref().unwrap();
         let d = dungeon(&dun).expect("dungeon");
         let team: Vec<serde_json::Value> = over.players.iter().enumerate().map(|(i, p)| json!({"id": i + 1, "kills": p.kills, "dmg": p.dmg, "taken": p.taken, "revs": p.revs})).collect();   // result table: every player's numbers
@@ -371,6 +371,7 @@ impl Hub {
                     if let Some(mut prof) = self.db.load_profile(uid) {
                         let before = prof.chars.iter().find(|q| q.id == c.id).map(|q| q.level as i64).unwrap_or(1);
                         let cleared = over.cleared && r.kills > 0;     // an idle alt does not get the clear
+                        if daily && cleared { self.db.daily_record(crate::meta::day_number(), &dun, uid, &s.members[&mid].name, over.time.round() as i64); }
                         if let Some(rw) = apply_run(&mut prof, c.id, &RunResult { dungeon_id: &dun, kills: r.kills as f64, coins_picked: r.coins, time_sec: over.time, cleared, reward_mul: r.reward, curses: &curses }) {
                             reward = json!({"xp": rw.xp, "coins": rw.coins});
                             if cleared { drops = boss_drops(d); for w in &drops { if !auto_sell_drop(&mut prof, w) { add_to_bag(&mut prof, w); } } }

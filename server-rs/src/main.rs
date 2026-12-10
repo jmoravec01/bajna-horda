@@ -129,6 +129,11 @@ async fn api(app: &Arc<App>, method: &Method, path: &str, headers: &HeaderMap, a
             if let Some(t) = headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()).map(|s| s.strip_prefix("Bearer ").unwrap_or(s)) { if !t.is_empty() { app.db.del_session(t); } }
             Ok(json!({"ok": true}))
         }
+        ("GET", p) if p.starts_with("daily/") => {
+            let dun: String = p[6..].chars().take(8).collect(); let day = meta::day_number();
+            let top: Vec<Value> = app.db.daily_top(day, &dun, 10).into_iter().map(|(n, t)| json!([n, t])).collect();
+            Ok(json!({"day": day, "dun": dun, "top": top}))
+        }
         ("GET", "me") => { let u = app.need(headers)?; Ok(json!({"user": u.name, "room": u.room, "profile": App::profile_json(&app.profile(u.id)?)})) }
         ("POST", "chars") => {
             let u = app.need(headers)?; let b = read_json(body).await?;

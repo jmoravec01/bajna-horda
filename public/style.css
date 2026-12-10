@@ -387,3 +387,4 @@ img, canvas { -webkit-user-drag: none; }
   .screen.create .tiles { grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .screen.create .sub { display: block; }
 }
+.dailybd { font-size: 14px; color: var(--dim); line-height: 1.35; } .dailybd:empty { display: none; } .dailybd b { color: var(--gold); }

@@ -26,6 +26,7 @@ async function call(method, path, body) {
 // ---- profile service: one interface for an account (server) and a guest (this browser) ----
 export const profile = {
   p: null, room: null, user: null,
+  daily(dun) { return call('GET', 'daily/' + encodeURIComponent(dun)); },
   get isGuest() { return !store.d.token; },
   async load() {
     if (store.d.token) {
@@ -85,7 +86,7 @@ export class Net {
     if (opts.char) url.searchParams.set('char', opts.char);
     this.ws = new WebSocket(url);
     this.ws.onopen = () => { this.open = true; if (opts.resume) { this.ping(); return; }   // a resumed co-op run: the server hands the slot back by itself
-      this.send(opts.solo ? { t: 'solo', dun: opts.solo, curses: opts.curses } : opts.code ? { t: 'join', code: opts.code } : { t: 'open' }); this.ping(); };
+      this.send(opts.solo ? { t: 'solo', dun: opts.solo, curses: opts.curses, daily: !!opts.daily } : opts.code ? { t: 'join', code: opts.code } : { t: 'open' }); this.ping(); };
     this.ws.onmessage = (ev) => {
       let m; try { m = JSON.parse(ev.data); } catch { return; }
       if (m.t === 'pong') { this.rtt = this.rtt * 0.7 + (performance.now() - m.n) * 0.3; return; }

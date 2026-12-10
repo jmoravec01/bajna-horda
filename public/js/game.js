@@ -89,7 +89,7 @@ export class Run {
     initHud(this.root);
     music(this.dunData.id);
     if (this.mode === 'single') {
-      this.sim = new Sim({ seed: (Math.random() * 2 ** 31) | 0, dungeonId: this.dun, players: [this.char], mods: this.mods || (this.curses?.length ? curseMods(this.curses) : null) });
+      this.sim = new Sim({ seed: this.seed ?? ((Math.random() * 2 ** 31) | 0), dungeonId: this.dun, players: [this.char], mods: this.mods || (this.curses?.length ? curseMods(this.curses) : null) });
       this.push(this.sim.snapshot(1));
     }
     this.raf = requestAnimationFrame((n) => this.frame(n));

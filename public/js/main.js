@@ -1,6 +1,6 @@
 // Screens and navigation.
 import { CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf, WEAPONS, PASSIVE } from '../shared/data.js';
-import { curseBonus, charStats, power, xpNeed, upgradeCost, unlocked, classUnlocked, validName, armOf, armDmg, armUpCost, armSell } from '../shared/meta.js';
+import { dailySeed, curseBonus, charStats, power, xpNeed, upgradeCost, unlocked, classUnlocked, validName, armOf, armDmg, armUpCost, armSell } from '../shared/meta.js';
 import { t, nm, ds, setLang, getLang, detectLang, errText } from './i18n.js';
 import { store, profile, Net, OFFLINE } from './net.js';
 import { Run, buildOf } from './game.js';
@@ -15,7 +15,7 @@ import './snow.js';
 const $app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const REC = { s1: 100, s2: 190, s3: 300, s4: 450, s5: 700, s6: 780, s7: 880, s8: 960, s9: 1050, s10: 1150, s11: 1250, s12: 1350, s13: 1450, m1: 130, m2: 230, m3: 340, m4: 520, r1: 600, m5: 650, r2: 750 };      // recommended power
-const S = { screen: 'title', run: null, net: null, room: null, pick: 'bohatyr', msg: '', chest: null, wantDun: null, curses: [], mods: null, custDun: null };
+const S = { daily: false, screen: 'title', run: null, net: null, room: null, pick: 'bohatyr', msg: '', chest: null, wantDun: null, curses: [], mods: null, custDun: null };
 const MODS = [['hp', 'mod_hp'], ['dmg', 'mod_dmg'], ['spd', 'mod_spd'], ['spawn', 'mod_spawn']];   // custom-run sliders: key → label
 const perkText = (w, pl) => { const v = w.perkVal * (1 + pl / MAX_PLUS), k = { hp: 1, spd: 0.5, cd: 1, magnet: 3 }[w.perk]; return w.perk ? `+${(v * k * 100).toFixed(1).replace('.0', '')} % ${t('perk_' + w.perk)}` : t('perk_none'); };
 const wTile = (id, plus = 0) => `<div class="atile t${ARM[id].tier}">${armCv(id, plus, 3)}<small>${esc(nm(ARM[id]))}</small></div>`;      // a weapon icon with its name
@@ -222,11 +222,16 @@ const SCREENS = {
     S.args = []; const c = activeChar(), pw = power(c);
     const cards = DUNGEONS.single.map((d) => dunCard(d, unlocked(profile.p, d), pw, t('locked'))).join('');
     view(`<div class="screen single fit">${topbar('home')}<h2>${t('single')}: ${t('dungeons')}</h2><div class="grow">${charCard(c, true)}<div class="duns">${cards}</div>
+      <div class="curses"><span>📅 ${t('daily')}</span><button class="chip${S.daily ? ' on' : ''}" data-daily="1">${t('daily_seed')}</button></div>
+      <div class="dailybd">${S.daily ? t('daily_d') : ''}</div>
       <div class="curses"><span>☠ ${t('curses')}</span>${CURSES.map((c) => `<button class="chip${S.curses.includes(c.id) ? ' on' : ''}" data-curse="${c.id}">${t('curse_' + c.id)} +${Math.round(c.bonus * 100)}%</button>`).join('')}</div>
       <div class="row"><button class="btn alt" data-go="custom">${t('custom')}</button></div></div><p class="msg">${esc(S.msg)}</p></div>`, (root) => wire(root, (e) => {
+      const dl = e.target.closest('[data-daily]'); if (dl) { S.daily = !S.daily; sfx('click'); return SCREENS.single(); }
       const k = e.target.closest('[data-curse]'); if (k) { const i = S.curses.indexOf(k.dataset.curse); if (i < 0) S.curses.push(k.dataset.curse); else S.curses.splice(i, 1); sfx('click'); return SCREENS.single(); }
       const d = e.target.closest('[data-d]'); if (d) { S.msg = ''; withHelp(() => startSingle(d.dataset.d)); }
     }));
+    if (S.daily && !profile.isGuest && !OFFLINE) profile.daily(lastDun().id).then((j) => { const el = $app.querySelector('.dailybd'); if (el && S.screen === 'single') el.innerHTML = `${t('daily_d')}<br><b>${t('daily_board')} · ${esc(lastDun().id)}</b>` + (j.top.length ? j.top.map(([n, sec], i) => `<br>${i + 1}. ${esc(n)} · ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`).join('') : '<br>—'); }).catch(() => {});
+
   },
 
   custom() {
@@ -450,7 +455,7 @@ async function startSingle(dunId) {
   const c = activeChar(); S.curDun = dunId; store.d.lastDun = dunId; store.save();
   if (!profile.isGuest && !OFFLINE) return startSolo(dunId);
   // guest / offline: the run is simulated here and the result stays in this browser
-  S.run = new Run({ root: $app, mode: 'single', dun: dunId, curses: [...S.curses], tips: !store.d.tipsDone, onTips: () => { store.d.tipsDone = 1; store.save(); }, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, char: { ...c }, onEnd: (over, st) => {
+  S.run = new Run({ root: $app, mode: 'single', dun: dunId, seed: S.daily ? dailySeed(dunId) : undefined, curses: [...S.curses], tips: !store.d.tipsDone, onTips: () => { store.d.tipsDone = 1; store.save(); }, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, char: { ...c }, onEnd: (over, st) => {
     S.run = null;
     const j = profile.runFinishLocal(c.id, { dungeonId: dunId, kills: st.kills, coinsPicked: st.coinsPicked, timeSec: st.timeSec, cleared: st.cleared, curses: S.curses });
     go('result', { dun: dunId, cleared: st.cleared, time: st.timeSec, kills: st.kills, reward: j.reward, levelUp: j.levelUp, level: activeChar().level, party: [{ name: c.name, cls: c.cls, level: c.level }] });
@@ -478,7 +483,7 @@ function startSolo(dunId) {
     msg: onNet,
     close: () => { if (S.run) { S.run.destroy(); S.run = null; } if (S.net) { S.net = null; S.solo = false; if (S.screen !== 'result') { S.msg = t('lost'); go('single'); } } },
   });
-  S.net.connect({ solo: dunId, curses: S.curses, char: c.id, nick: c.name, cls: c.cls });
+  S.net.connect({ solo: dunId, daily: S.daily, curses: S.curses, char: c.id, nick: c.name, cls: c.cls });
 }
 
 // co-op drop: keep the run on screen, show a countdown and retry for 30 s (the server keeps the slot that long); accounts only, the server needs the token to match the slot

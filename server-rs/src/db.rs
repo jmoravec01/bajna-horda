@@ -73,6 +73,15 @@ pub fn ct_eq(a: &[u8], b: &[u8]) -> bool {
 }
 /// HMAC-SHA256, base64url, first 32 characters (same as the JS `sign`).
 impl Db {
+    /// A cleared daily run: keeps the player's fastest time of the day for this dungeon.
+    pub fn daily_record(&self, day: i64, dun: &str, user_id: i64, name: &str, secs: i64) {
+        let _ = self.c().execute("INSERT INTO daily (day, dun, user_id, name, secs) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(day, dun, user_id) DO UPDATE SET secs = MIN(secs, excluded.secs), name = excluded.name", rusqlite::params![day, dun, user_id, name, secs]);
+    }
+    pub fn daily_top(&self, day: i64, dun: &str, limit: i64) -> Vec<(String, i64)> {
+        let c = self.c();
+        let Ok(mut st) = c.prepare("SELECT name, secs FROM daily WHERE day = ?1 AND dun = ?2 ORDER BY secs ASC, user_id ASC LIMIT ?3") else { return vec![] };
+        st.query_map(rusqlite::params![day, dun, limit], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))).map(|it| it.flatten().collect()).unwrap_or_default()
+    }
     pub fn alive(&self) -> bool { self.c().query_row("SELECT 1", [], |r| r.get::<_, i64>(0)).is_ok() }
     pub fn open(path: &str) -> rusqlite::Result<Db> {
         let c = Connection::open(path)?;
@@ -93,6 +102,7 @@ impl Db {
           CREATE INDEX IF NOT EXISTS chars_user ON chars(user_id);
           CREATE TABLE IF NOT EXISTS used_tickets (nonce TEXT PRIMARY KEY, expires INTEGER NOT NULL);
           CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+          CREATE TABLE IF NOT EXISTS daily (day INTEGER NOT NULL, dun TEXT NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, secs INTEGER NOT NULL, PRIMARY KEY (day, dun, user_id));
         ")?;
         // armory columns (added after the first release); old rows are converted lazily by fix_arms
         let have_bag: bool = c.prepare("PRAGMA table_info(users)")?.query_map([], |r| r.get::<_, String>(1))?.flatten().any(|n| n == "bag");
@@ -178,4 +188,19 @@ fn row_char(r: &rusqlite::Row) -> Char {
     let arms: Option<std::collections::BTreeMap<String, u32>> = serde_json::from_str(&r.get::<_, String>(9).unwrap_or_default()).ok();
     fix_arms(&mut c, arms, r.get(5).unwrap_or(1));
     c
+}
+
+#[cfg(test)]
+mod daily_tests {
+    use super::*;
+    #[test]
+    fn the_daily_board_keeps_each_players_fastest_time_and_sorts_ascending() {
+        let db = Db::open(":memory:").unwrap();
+        let (a, b) = (db.create_user("Ana", "x").unwrap(), db.create_user("Bob", "x").unwrap());
+        db.daily_record(5, "s1", a, "Ana", 300); db.daily_record(5, "s1", b, "Bob", 250);
+        db.daily_record(5, "s1", a, "Ana", 280); db.daily_record(5, "s1", a, "Ana", 400);      // slower: ignored
+        db.daily_record(6, "s1", a, "Ana", 100); db.daily_record(5, "s2", a, "Ana", 100);        // other day / dungeon
+        assert_eq!(db.daily_top(5, "s1", 10), vec![("Bob".to_string(), 250), ("Ana".to_string(), 280)]);
+        assert_eq!(db.daily_top(5, "s1", 1).len(), 1);
+    }
 }

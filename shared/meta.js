@@ -138,3 +138,10 @@ export function createChar(profile, name, cls, id) {
   profile.chars.push(newChar(id, name.trim(), cls));
   return null;
 }
+// the daily seed: every player gets the same dungeon run on the same UTC day (the Rust server uses the same formula)
+export const dayNumber = (ms = Date.now()) => Math.floor(ms / 86400000);
+export function dailySeed(dun, day = dayNumber()) {
+  let h = 2166136261;
+  for (const c of dun) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  return ((Math.imul(day, 1000003) + h) >>> 0) & 0x7fffffff;
+}
