@@ -62,6 +62,17 @@ function weaponDps(id, lvl) {
   return s.dmg * s.count / s.cd;
 }
 
+// ?perf=1 on the URL: a small overlay listing frames slower than 40 ms (gap since the last frame, the JS time spent in render and in the whole frame callback)
+const PERF = typeof location !== 'undefined' && /[?&]perf=1/.test(location.search);
+let pf = null, pLast = 0, pRender = 0, pT0 = 0, pLog = [];
+function perfTick(now) {
+  const t = performance.now();
+  if (!pf) { pf = document.createElement('pre'); pf.style.cssText = 'position:fixed;left:2px;top:2px;z-index:99;margin:0;font:10px monospace;color:#0f0;background:#000a;pointer-events:none'; document.body.append(pf); pT0 = t; }
+  if (pLast && now - pLast > 40) { pLog.push(`${((t - pT0) / 1000).toFixed(1)}s gap ${Math.round(now - pLast)}ms prev-render ${pRender.toFixed(0)}ms heap ${((performance.memory?.usedJSHeapSize || 0) / 1e6).toFixed(0)}MB`); if (pLog.length > 12) pLog.shift(); pf.textContent = pLog.join('\n'); }
+  pLast = now;
+}
+const perfRender = (ms) => { pRender = ms; };
+
 export class Run {
   // opts: root, mode, dun, players [{id,name,cls}], meId, char (single), net (multi), mods (custom run), curses (ids of the picked run curses), onEnd(over, stats)
   constructor(o) {
@@ -190,6 +201,7 @@ export class Run {
   // ---- loop ----
   frame(now) {
     if (this.ended) return;
+    if (PERF) perfTick(now);
     const dt = Math.min(0.1, (now - (this.prevT || now)) / 1000); this.prevT = now;
     const dir = this.curDir();
     if (this.mode === 'single') {
@@ -211,7 +223,9 @@ export class Run {
     }
     if (this.mode === 'single') this.scene.fa = this.paused || this.sim.players[0].pending.length ? 1 : Math.min(1, this.acc / DT);
     this.ctx.setTransform(view.res, 0, 0, view.res, 0, 0);
+    const r0 = PERF ? performance.now() : 0;
     render(this.ctx, this.W, this.H, this.scene, now, dir[0] || dir[1] ? 1 : 0);
+    if (PERF) perfRender(performance.now() - r0);
     this.raf = requestAnimationFrame((n) => this.frame(n));
   }
 
