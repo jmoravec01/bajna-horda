@@ -15,6 +15,7 @@ const out = {
   slots: D.SLOTS,
   curses: D.CURSES,
   evolutions: D.EVOLUTIONS,
+  evolution_configs: Object.fromEntries(Object.entries(D.EVOLUTION_CONFIG).map(([k, v]) => [k, { level: v.level, tint: v.tint, name_suffix: v.nameSuffix }])),
   arms: D.ARMS.map((w) => ({ id: w.id, tier: w.tier, dmg: w.dmg, perk: w.perk, perk_val: w.perkVal, need: w.need, price: w.price, legend: w.legend ?? null })),
 };
 writeFileSync(new URL('../server-rs/data.json', import.meta.url), JSON.stringify(out, null, 1) + '\n');

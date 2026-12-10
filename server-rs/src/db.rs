@@ -115,6 +115,16 @@ impl Db {
             let have: bool = c.prepare("PRAGMA table_info(chars)")?.query_map([], |r| r.get::<_, String>(1))?.flatten().any(|n| n == col);
             if !have { c.execute_batch(&format!("ALTER TABLE chars ADD COLUMN {col} TEXT NOT NULL DEFAULT ''"))?; }
         }
+        // weapon evolutions: per player, per in-run weapon, the level at which it evolved (0 = not evolved)
+        c.execute_batch("
+          CREATE TABLE IF NOT EXISTS player_weapons (
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            char_id INTEGER NOT NULL REFERENCES chars(id) ON DELETE CASCADE,
+            wid TEXT NOT NULL,
+            evolution_level INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (user_id, char_id, wid)
+          );
+        ")?;
         Ok(Db { conn: Mutex::new(c), write: Mutex::new(()) })
     }
     fn c(&self) -> std::sync::MutexGuard<'_, Connection> { self.conn.lock().unwrap_or_else(|e| e.into_inner()) }

@@ -61,7 +61,17 @@ const SWEEP_ARC: f64 = 1.745329;                         // the kosa sweep: 100 
 const HOMING_TURN: f64 = 4.0;                            // rad/s a homing orb may turn
 const HOMING_RANGE: f64 = 250.0;                         // how far an orb still sees a target; with none it flies straight
 
+#[derive(Clone)]
 pub struct WStats { pub dmg: f64, pub cd: f64, pub count: usize, pub area: f64, pub pierce: i32, pub dur: f64, pub speed: f64, pub knock: f64, pub stun: f64, pub slow: f64, pub burn: f64, pub tick: f64, pub rate: f64 }
+
+#[derive(Clone)]
+#[allow(dead_code)]   // the binary reads it once the render path lands; tests cover it now
+pub struct EvolutionStats {
+    pub base: WStats,
+    pub tint: String,
+    pub name_suffix: String,
+    pub evolved: bool,
+}
 
 pub fn weapon_stats(wix: usize, l: u32, extra: usize) -> WStats {
     let d = &data().weapons[wix];
@@ -78,6 +88,21 @@ pub fn weapon_stats(wix: usize, l: u32, extra: usize) -> WStats {
         dur: d.dur * if g("dur") { 1.0 + 0.1 * k } else { 1.0 },
         speed: d.speed, knock: d.knock, stun: d.stun, slow: d.slow, burn: d.burn, tick: d.tick, rate: d.rate,
     }
+}
+
+/// Returns evolved weapon stats if the weapon has an evolution at the given level, None otherwise.
+#[allow(dead_code)]   // used by tests; wired into the snapshot path once the client consumes it
+pub fn apply_evolution(weapon_id: &str, level: u32) -> Option<EvolutionStats> {
+    let cfg = data().evolution_configs.get(weapon_id)?;
+    if level != cfg.level { return None; }
+    let wix = weapon_idx(weapon_id);
+    let base = weapon_stats(wix, level, 0);
+    Some(EvolutionStats {
+        base,
+        tint: cfg.tint.clone(),
+        name_suffix: cfg.name_suffix.clone(),
+        evolved: true,
+    })
 }
 
 #[derive(Clone)]
@@ -1698,6 +1723,36 @@ mod tests {
         assert_eq!((c[0].0, c[0].1.as_str(), c[0].2), ('w', "kosa", max + 1));
         let (a, b) = (weapon_stats(kosa, max, 0), weapon_stats(kosa, max + 1, 0));
         assert!(b.dmg > a.dmg * 1.6 && b.cd < a.cd);
+    }
+
+    #[test]
+    fn apply_evolution_returns_evolved_stats_for_configured_weapons() {
+        let max = data().consts.max_item_lvl;
+        let evo_lvl = max + 1;
+        // kosa
+        let evo = apply_evolution("kosa", evo_lvl).expect("kosa has evolution");
+        assert!(evo.evolved);
+        assert_eq!(evo.tint, "#8b0000");
+        assert_eq!(evo.name_suffix, ": Žatva");
+        assert!(evo.base.dmg > weapon_stats(weapon_idx("kosa"), max, 0).dmg);
+        // valaska
+        let evo = apply_evolution("valaska", evo_lvl).expect("valaska has evolution");
+        assert!(evo.evolved);
+        assert_eq!(evo.tint, "#ff4500");
+        assert_eq!(evo.name_suffix, ": Křoví");
+        // hul
+        let evo = apply_evolution("hul", evo_lvl).expect("hul has evolution");
+        assert!(evo.evolved);
+        assert_eq!(evo.tint, "#4b0082");
+        assert_eq!(evo.name_suffix, ": Duch");
+        // blesk
+        let evo = apply_evolution("blesk", evo_lvl).expect("blesk has evolution");
+        assert!(evo.evolved);
+        assert_eq!(evo.tint, "#ffff00");
+        assert_eq!(evo.name_suffix, ": Bouře");
+        // non-evolved weapon returns None
+        assert!(apply_evolution("kosa", max).is_none(), "not at evolution level");
+        assert!(apply_evolution("led", evo_lvl).is_none(), "led has no evolution");
     }
 
     #[test]

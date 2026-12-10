@@ -3250,6 +3250,28 @@
    "p": "spech"
   }
  ],
+ "evolution_configs": {
+  "kosa": {
+   "level": 9,
+   "tint": "#8b0000",
+   "name_suffix": ": Žatva"
+  },
+  "valaska": {
+   "level": 9,
+   "tint": "#ff4500",
+   "name_suffix": ": Křoví"
+  },
+  "hul": {
+   "level": 9,
+   "tint": "#4b0082",
+   "name_suffix": ": Duch"
+  },
+  "blesk": {
+   "level": 9,
+   "tint": "#ffff00",
+   "name_suffix": ": Bouře"
+  }
+ },
  "arms": [
   {
    "id": "sword1",

@@ -215,6 +215,12 @@ button.card .ct small { background: #0006; padding: 1px 7px; } button.card .ct s
 @media (max-height: 520px) { .lvlup button.card { padding: 6px 10px; } button.card .ic canvas { width: 40px; height: 40px; } .lvlup button.card { grid-template-columns: 40px 1fr; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 
+/* evolution: tint overlay on evolved weapon cards and name suffix badge */
+button.card.evolved .ic canvas { filter: drop-shadow(0 0 4px var(--evo-tint)); }
+button.card.evolved .ic canvas:hover { filter: drop-shadow(0 0 8px var(--evo-tint)) brightness(1.1); }
+.evo-badge { font-size: 14px; font-weight: 700; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; margin-left: 4px; }
+button.card.evolved .ct { align-items: center; }
+
 /* slavic folk frame: a cross-stitch (kroj) band on the top edge of the framed panels, parchment dialogs, ornament dividers */
 :root { --kroj: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6' shape-rendering='crispEdges'%3E%3Crect width='12' height='6' fill='%23541a2a'/%3E%3Cpath d='M0 3h2v1H0zM2 2h2v1H2zM4 1h2v1H4zM6 2h2v1H6zM8 3h2v1H8zM10 2h2v1h-2zM4 4h2v1H4z' fill='%23e04a4a'/%3E%3Cpath d='M2 3h1v1H2zM6 3h1v1H6zM10 3h1v1h-1z' fill='%23f3eefc'/%3E%3C/svg%3E");
   --parchment: linear-gradient(#e9d9b0, #d8c28a); }

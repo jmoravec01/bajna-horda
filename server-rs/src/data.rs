@@ -189,6 +189,7 @@ pub struct Data {
     pub arms: Vec<Arm>,
     pub curses: Vec<Curse>,
     pub evolutions: Vec<Evolution>,
+    pub evolution_configs: HashMap<String, EvolutionConfig>,
 }
 
 pub fn data() -> &'static Data {
@@ -236,3 +237,6 @@ pub struct CurseMods { pub hp: Option<f64>, pub dmg: Option<f64>, pub spd: Optio
 pub struct Curse { pub id: String, pub mods: CurseMods, pub bonus: f64 }
 #[derive(Deserialize, Debug)]
 pub struct Evolution { pub w: String, pub p: String }
+#[derive(Deserialize, Debug)]
+#[allow(dead_code)]   // read by apply_evolution (sim.rs), which the binary currently only reaches through tests
+pub struct EvolutionConfig { pub level: u32, pub tint: String, pub name_suffix: String }

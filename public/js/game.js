@@ -1,5 +1,5 @@
 // One run on screen: canvas, joystick, HUD, level-up cards. Single player steps its own Sim; co-op is fed snapshots by the server.
-import { Sim, weaponStats } from '../shared/sim.js';
+import { Sim, weaponStats, applyEvolution } from '../shared/sim.js';
 import { DT, DUNGEON, WEAPONS, PASSIVE, WEAPON_IDX } from '../shared/data.js';
 import { curseMods, curseBonus } from '../shared/meta.js';
 import { Scene, render } from './render.js';
@@ -375,6 +375,10 @@ export class Run {
       let name, desc, lv;
       if (k === 'w') {
         const w = WEAPONS[WEAPON_IDX[id]]; name = nm(w); lv = lvl;
+        // evolution visual: tint overlay and name suffix
+        const evo = applyEvolution(id, lvl);
+        const evoSuffix = evo ? evo.nameSuffix : '';
+        const evoTint = evo ? evo.tint : null;
         const ndps = weaponDps(id, lvl);
         if (lvl > 1) {
           const odps = weaponDps(id, lvl - 1);
@@ -387,6 +391,9 @@ export class Run {
             ? `${dd(w)} (${weaponNow(id, 1)}) · DPS: ${Math.round(ndps)} (${dv >= 0 ? '+' : ''}${dv}% vs current)`
             : `${dd(w)} (${weaponNow(id, 1)}) · DPS: ${Math.round(ndps)}`;
         }
+        // add evolution indicator to card
+        const evoHtml = evoSuffix ? `<span class="evo-badge" style="color:${evoTint}">${esc(evoSuffix)}</span>` : '';
+        return `<button class="card${evoSuffix ? ' evolved' : ''}" data-i="${i}"${evoTint ? ` style="--evo-tint:${evoTint}"` : ''}>${m.bn > 0 && k !== 'h' ? `<span class="ban" data-ban="${i}" title="${t('banish')}">✕</span>` : ''}<span class="ic" data-k="${k === 'h' ? 'p' : k}" data-id="${k === 'h' ? 'srdce' : esc(id)}"></span><span class="ct"><b>${esc(name)}${evoHtml}</b><small class="${lv === 1 ? 'new' : ''}">${lv === 1 ? t('new') : lv ? 'Lv ' + lv : ''}</small></span><span class="cd">${esc(desc)}</span></button>`;
       }
       else if (k === 'p') { const p = PASSIVE[id], d = dd(p); name = nm(p); desc = lvl > 1 ? `${d} (${t('total')} ${passiveTotal(d, lvl)})` : d; lv = lvl; }
       else { name = t('heal'); desc = t('heal_d'); lv = 0; }

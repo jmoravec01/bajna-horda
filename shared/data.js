@@ -337,3 +337,11 @@ export const EVOLUTIONS = [
   { w: 'hul', p: 'srdce' },
   { w: 'blesk', p: 'spech' },
 ];
+
+// evolution config per weapon: level at which it evolves, visual tint, and name suffix
+export const EVOLUTION_CONFIG = {
+  kosa:     { level: MAX_ITEM_LVL + 1, tint: '#8b0000', nameSuffix: ': Žatva' },      // dark red
+  valaska:  { level: MAX_ITEM_LVL + 1, tint: '#ff4500', nameSuffix: ': Křoví' },      // orange red
+  hul:      { level: MAX_ITEM_LVL + 1, tint: '#4b0082', nameSuffix: ': Duch' },        // indigo
+  blesk:    { level: MAX_ITEM_LVL + 1, tint: '#ffff00', nameSuffix: ': Bouře' },      // yellow
+};

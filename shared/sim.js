@@ -1,8 +1,7 @@
 // Deterministic game simulation. One Sim = one run (1..6 players). The same file runs in the browser (single player)
 // and on the server (co-op). Everything random goes through this.rnd(), never Math.random().
-import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_KINDS, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES, EVOLUTIONS, WATER_DMG, heldAttack } from './data.js';
+import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_KINDS, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES, EVOLUTIONS, EVOLUTION_CONFIG, WATER_DMG, heldAttack } from './data.js';
 import { charStats, power, armOf } from './meta.js';
-
 export const CULL = 290;            // entities farther than this from a player are not sent to him (the Rust server uses the same 290)
 const BASE_SPEED = 52, BASE_HP = 100, PICKUP_R = 26, TOUCH_R = 10, CELL = 24;
 const PERSONAL = new Set(['L', 'u', 'x', 'g', '$', '+', 'M', 'C', 'm', 'v']);   // events only the owner needs
@@ -35,6 +34,14 @@ export function weaponStats(id, L, extra = 0) {
     dur: (d.dur || 0) * (g('dur') ? 1 + 0.1 * k : 1),
     speed: d.speed || 0, knock: d.knock || 0, slow: d.slow || 0, burn: d.burn || 0, tick: d.tick || 0, rate: d.rate || 0, stun: d.stun || 0,
   };
+}
+
+// returns evolved weapon data if the weapon has an evolution at the given level, null otherwise
+export function applyEvolution(weaponId, level) {
+  const cfg = EVOLUTION_CONFIG[weaponId];
+  if (!cfg || level !== cfg.level) return null;
+  const base = weaponStats(weaponId, level);
+  return { ...base, tint: cfg.tint, nameSuffix: cfg.nameSuffix, evolved: true };
 }
 
 export class Sim {

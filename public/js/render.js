@@ -1,6 +1,6 @@
 // Scene: interpolates between two snapshots. Renderer: draws one frame onto the small pixel canvas.
 import { DUNGEON, ARCH, CLASS, ARM, WEAPONS } from '../shared/data.js';
-import { SWEEP_ARC } from '../shared/sim.js';
+import { SWEEP_ARC, applyEvolution } from '../shared/sim.js';
 import { bossSprite } from './bosses.js';
 import { armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth, contrasted } from './sprites.js';
 import { shakeOffset, drawParticle, drawCrack, prefs } from './fx.js';
@@ -102,10 +102,10 @@ export function drawHeld(x, held, gx, gy, ang, now) {
 }
 // ---------- attack animation: the hero swings / throws / casts when a weapon fires ----------
 const ATK_MS = 300;
-function atkFx(x, kind, wix, hx, hy, ang, t, skin, sleeve, held, now) {
+function atkFx(x, kind, wix, hx, hy, ang, t, skin, sleeve, held, now, weaponLevel = 1) {
   const ca = Math.cos(ang), sa = Math.sin(ang), e = Math.sin(Math.PI * t), R = Math.round;
   const hand = (ex, ey, hold) => { line(x, hx, hy, ex, ey, sleeve); if (hold && held) drawHeld(x, held, ex, ey, Math.atan2(ey - hy, ex - hx) + Math.PI / 2, now); x.fillStyle = skin; x.fillRect(R(ex) - 1, R(ey) - 1, 2, 2); };
-  const obj = (ex, ey, a) => { const s = objSprite(wix); if (!s) return; x.save(); x.translate(R(ex), R(ey)); x.rotate(a + Math.PI / 2); x.drawImage(s, -(s.width >> 1), -(s.height >> 1)); x.restore(); };
+  const obj = (ex, ey, a) => { const s = objSprite(wix); if (!s) return; x.save(); x.translate(R(ex), R(ey)); x.rotate(a + Math.PI / 2); x.drawImage(s, -(s.width >> 1), -(s.height >> 1)); if (weaponLevel > 1) { const evo = applyEvolution(WEAPONS[wix].id, weaponLevel); if (evo) { x.globalAlpha = 0.35; x.drawImage(tinted(s, evo.tint), -(s.width >> 1), -(s.height >> 1)); x.globalAlpha = 1; } } x.restore(); };
   const spark = (cx, cy, cols, n, spread) => { const f = (t * 24) | 0; for (let i = 0; i < n; i++) { x.fillStyle = cols[i % cols.length]; x.fillRect(R(cx) + ((i * 5 + f * 3) % (spread * 2 + 1)) - spread, R(cy) + ((i * 3 + f * 5) % (spread * 2 + 1)) - spread, 1, 1); } };
   switch (kind) {
     case 'pulse':
@@ -298,7 +298,11 @@ export function render(ctx, W, H, sc, now, lastDir) {
         if (arm && !(atk && ARM_IN_HAND.has(atk[0]))) drawHeld(ctx, arm, pl.cls === 'golem' ? 7 : 5, 2 + fr, 0.45, now);     // idle: in the right hand
       }
       ctx.restore();
-      if (atk) atkFx(ctx, atk[0], atk[1], px, py - 3, atk[2], atk[3], heroSkin(pl.cls), CLASS[pl.cls].col, arm, now);
+      if (atk) {
+        const meWeapon = c.me?.w?.find(([wi]) => wi === atk[1]);
+        const weaponLevel = meWeapon ? meWeapon[1] : 1;
+        atkFx(ctx, atk[0], atk[1], px, py - 3, atk[2], atk[3], heroSkin(pl.cls), CLASS[pl.cls].col, arm, now, weaponLevel);
+      }
       if (c.mk === e[0]) ring(ctx, px, py, 12, '#ff3030', 0.5 + 0.5 * Math.sin(now / 150));   // r2: the horn's mark
       if (e[5] && e[8] > 0) { ctx.fillStyle = '#000'; ctx.fillRect(px - 8, py - 12, 16, 3); ctx.fillStyle = '#7f7'; ctx.fillRect(px - 7, py - 11, Math.round(14 * Math.min(1, e[8] / 3)), 1); }
       if (sc.players.length > 1) { const nm = pl.name.slice(0, 8), w = textWidth(nm); text(ctx, nm, px - (w >> 1), py - 16, e[0] === sc.meId ? '#fe7' : '#fff'); }
@@ -316,10 +320,15 @@ export function render(ctx, W, H, sc, now, lastDir) {
     const s = objSprite(o[1]);
     if (!s) continue;
     const px = sx(x), py = sy(y);
+    // check if this weapon is evolved (tint overlay)
+    const wix = o[1];
+    const meWeapon = c.me?.w?.find(([wi]) => wi === wix);
+    const evo = meWeapon ? applyEvolution(WEAPONS[wix].id, meWeapon[1]) : null;
     if (o[1] === 11) { ctx.drawImage(s, px - (s.width >> 1), py - (s.height >> 1) + Math.round(Math.sin(now / 150 + o[0]) * 1)); continue; }
     ctx.save(); ctx.translate(px, py);
     ctx.rotate(o[1] === 0 ? o[4] + Math.PI / 2 : o[1] === 9 ? o[4] : o[4] + (o[1] === 1 ? Math.PI * 0.5 + now / 60 : Math.PI / 2));
     ctx.drawImage(s, -(s.width >> 1), -(s.height >> 1));
+    if (evo) { ctx.globalAlpha = 0.35; ctx.drawImage(tinted(s, evo.tint), -(s.width >> 1), -(s.height >> 1)); ctx.globalAlpha = 1; }   // evolution tint follows the sprite silhouette
     ctx.restore();
   }
   // enemy bullets: the cached cross with a hot centre in a white ring
