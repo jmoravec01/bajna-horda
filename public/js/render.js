@@ -384,6 +384,11 @@ export function render(ctx, W, H, sc, now, lastDir) {
   // the edge hint: an arrow toward the ring's centre when the ring is off screen or I am at its wall (my world position, lerped)
   drawArenaHint(ctx, arenaHint(av, { x: lerp(pme[1], me[1], a), y: lerp(pme[2], me[2], a) }, sx, sy, W, H), d?.deco);
   if (av && av.ramp > 0) { const msg = t('arena_back'); text(ctx, msg, Math.round((W - textWidth(msg)) / 2), Math.round(H * 0.2), '#ffd0c0'); }   // outside the ring: say so
+  // the boss names the attack it is starting (me.bm), above its head
+  if (c.me?.bm && !prefs.reduce) {
+    const bb = (c.e || []).find((e) => e[1] >= 6 && e[1] < 10), msg = t('bm_' + c.me.bm);
+    if (bb && msg && vis(bb[2], bb[3], 40)) text(ctx, msg, Math.round(sx(bb[2]) - textWidth(msg) / 2), Math.round(sy(bb[3]) - 40), '#ffd23f');
+  }
   // off-screen enemies: an arrow at the screen edge for each boss (red) and elite (amber) out of view, the nearest four, with a short label
   const offs = (c.e || []).filter((e) => (e[1] === 5 || (e[1] >= 6 && e[1] < 10)) && !vis(e[2], e[3], 30))
     .sort((u, v) => ((u[2] - camX - W / 2) ** 2 + (u[3] - camY - H / 2) ** 2) - ((v[2] - camX - W / 2) ** 2 + (v[3] - camY - H / 2) ** 2)).slice(0, 4);

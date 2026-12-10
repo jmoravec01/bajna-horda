@@ -358,7 +358,7 @@ export class Run {
       const rarity = cardRarity(k, lvl);
       const badge = cardBadge(k, id, lvl, ownedWeapons, ownedPassives);
       const badgeEl = badge ? `<span class="card-badge ${badge.toLowerCase()}">${esc(badge)}</span>` : '';
-      return `<button class="card" data-i="${i}" data-rarity="${rarity}">${badgeEl}${m.bn > 0 && k !== 'h' ? `<span class="ban" data-ban="${i}" title="${t('banish')}">✕</span>` : ''}<span class="ic" data-k="${k === 'h' ? 'p' : k}" data-id="${k === 'h' ? 'srdce' : esc(id)}"></span><span class="ct"><b>${esc(name)}</b><small class="${lv === 1 ? 'new' : ''}">${lv === 1 ? t('new') : lv ? 'Lv ' + lv : ''}</small></span><span class="cd">${esc(desc)}</span></button>`;
+      return `<button class="card" data-i="${i}" data-rarity="${rarity}">${badgeEl}${m.bn > 0 && k !== 'h' ? `<span class="ban" data-ban="${i}" title="${t('banish')}">✕</span>` : ''}<span class="ic" data-k="${k === 'h' ? 'p' : k}" data-id="${k === 'h' ? 'srdce' : esc(id)}"></span><span class="ct"><b>${esc(name)}</b><small class="${lv === 1 ? 'new' : ''}">${lv === 1 ? t('new') : rarity === 'evolution' ? t('evolution') : lv ? 'Lv ' + lv : ''}</small></span><span class="cd">${esc(desc)}</span></button>`;
     }).join('');
     const rr = `<div class="lvtools">${m.rr > 0 ? `<button class="lvrr" data-rr>⟳ ${t('reroll')} ×${m.rr}</button>` : ''}${m.bn > 0 ? `<span class="lvbn">✕ ${t('banish')} ×${m.bn}</span>` : ''}</div>`;
     box.innerHTML = `<div class="lvpanel"><h2>${t('levelup')}</h2><p>${t('choose')}</p>${cards}${rr}</div>`;

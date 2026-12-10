@@ -494,7 +494,7 @@ export class Sim {
     for (let i = 0; i < e.mt.length; i++) {
       if ((e.mt[i] -= DT) > 0 || e.mhold > 0) continue;
       const [id, m] = e.mlist[i];
-      e.mt[i] = m.cd / enrage; e.mhold = 1.5;
+      e.mt[i] = m.cd / enrage; e.mhold = 1.5; e.lastMove = id;
       this.startMove(e, id, m, T, tp);
     }
     if (e.mv) this.moveTick(e, e.mv, T);
@@ -934,7 +934,8 @@ export class Sim {
     if (this.dun.mech === 'tide') s.tr = Math.round(this.arenaR(this.tick * DT));
     if (this.gust) s.wd = [r1(this.gust.dx), r1(this.gust.dy), r1(this.gust.left)];   // the wind, only while it blows
     s.me = { xp: Math.floor(me.xp), need: lvlNeed(me.level), level: me.level, coins: Math.floor(me.coins), kills: me.kills, spd: r1(me.spd), pend: me.pending.length, rr: me.rr, bn: me.bn, ch: me.pending[0] || null,
-      w: me.weapons.map((w) => [WEAPON_IDX[w.id], w.lvl]), ps: me.passives, dead: me.dead, boss: ((b) => (b ? Math.max(1, Math.round(b.hp / b.maxHp * 100)) : 0))(this.enemies.find((e) => e.boss && !e.dead)) };
+      w: me.weapons.map((w) => [WEAPON_IDX[w.id], w.lvl]), ps: me.passives, dead: me.dead, boss: ((b) => (b ? Math.max(1, Math.round(b.hp / b.maxHp * 100)) : 0))(this.enemies.find((e) => e.boss && !e.dead)),
+      bm: ((b) => (b && b.lastMove && (b.mv || b.mhold > 0.4) ? b.lastMove : ''))(this.enemies.find((e) => e.boss && !e.dead)) };       // bm: the move the boss is doing now (the client labels it)
     if (this.over) s.over = this.over;
     return s;
   }

@@ -114,7 +114,7 @@ pub struct Enemy {
     kx: f64, ky: f64, t: f64, dead: bool, flash: i32, slow_until: f64, slow_f: f64, freeze_until: f64,
     burn_until: f64, burn_dps: f64, burn_owner: Option<usize>, hm: HashMap<i64, f64>,
     boss: bool, stage: usize, elite: bool, big: bool, st: f64, dash_x: f64, dash_y: f64, bt: f64, bs: f64, arch_spd: f64, hunt: bool,
-    mlist: Vec<(String, MoveParams)>, mt: Vec<f64>, mhold: f64, mv: Option<MvState>,
+    mlist: Vec<(String, MoveParams)>, mt: Vec<f64>, mhold: f64, mv: Option<MvState>, last_move: String,
 }
 
 /// The state of a move that keeps running after it started (spiral arms turning, charge run, ...).
@@ -882,7 +882,7 @@ impl Sim {
             let fire = { let e = &mut self.enemies[i]; e.mt[k] -= dt; e.mt[k] <= 0.0 && e.mhold <= 0.0 };
             if !fire { continue; }
             let (id, m) = { let e = &self.enemies[i]; (e.mlist[k].0.clone(), e.mlist[k].1) };
-            { let e = &mut self.enemies[i]; e.mt[k] = m.cd / enrage; e.mhold = MOVE_HOLD; }
+            { let e = &mut self.enemies[i]; e.mt[k] = m.cd / enrage; e.mhold = MOVE_HOLD; e.last_move = id.clone(); }
             self.start_move(i, &id, m, t, tp);
         }
         if self.enemies[i].mv.is_some() { self.move_tick(i, t); }
@@ -1510,11 +1510,12 @@ impl Sim {
         let mut ps = serde_json::Map::new();
         for &(k, l) in &me.passives { ps.insert(data().passives[k].clone(), json!(l)); }
         let boss_pct = match self.enemies.iter().find(|e| e.boss && !e.dead) { Some(b) => js_round(b.hp / b.max_hp * 100.0).max(1.0), None => 0.0 };
+        let boss_move = self.enemies.iter().find(|e| e.boss && !e.dead).map(|b| if b.mv.is_some() || b.mhold > 0.4 { b.last_move.clone() } else { String::new() }).unwrap_or_default();   // the move the boss is doing now (the client labels it)
         let ch = me.pending.first().map(|c| c.iter().map(|Choice(k, id, l)| json!([k.to_string(), id, l])).collect::<Vec<_>>());
         let mut s = json!({
             "k": self.tick, "T": r1(now), "p": players, "e": es, "o": os, "b": bs, "g": gs, "hz": hs, "pl": pls, "v": v,
             "me": { "xp": me.xp.floor(), "need": lvl_need(me.level), "level": me.level, "coins": me.coins.floor(), "kills": me.kills, "spd": r1(me.spd), "pend": me.pending.len(), "rr": me.rr, "bn": me.bn,
-                    "ch": ch, "w": me.weapons.iter().map(|w| json!([w.wix, w.lvl])).collect::<Vec<_>>(), "ps": ps, "dead": me.dead, "boss": boss_pct, "shield": self.enemies.iter().any(|e| e.boss && !e.dead && self.shielded(e.stage)) },
+                    "ch": ch, "w": me.weapons.iter().map(|w| json!([w.wix, w.lvl])).collect::<Vec<_>>(), "ps": ps, "dead": me.dead, "boss": boss_pct, "bm": boss_move, "shield": self.enemies.iter().any(|e| e.boss && !e.dead && self.shielded(e.stage)) },
         });
         if let Some(g) = self.gust { s["wd"] = json!([r1(g.dx), r1(g.dy), r1(g.left)]); }   // the wind, only while it blows
         if self.dun.mech == "tide" { s["tr"] = json!(js_round(self.arena_r(now))); }
@@ -2041,6 +2042,21 @@ mod tests {
         MoveRun { sim, hz, bul, zones, visual, boss_jump, boss_path, player_path, min_gap, max_gap_step }
     }
     fn mv(id: &'static str) -> (&'static str, Value) { (id, serde_json::json!({})) }
+
+    #[test]
+    fn the_snapshot_names_the_boss_move_in_progress() {
+        let mut sim = Sim::new(7, "s1", vec![input("bohatyr", 1)], Mods::default());
+        sim.tick = 20 * 61; sim.step();
+        let bi = sim.enemies.iter().position(|e| e.boss).expect("boss spawned");
+        { let e = &mut sim.enemies[bi]; e.mt = vec![FIRST_MOVE]; e.mhold = 0.0; e.mv = None; e.mlist = vec![("slam".to_string(), move_params("slam", &json!({})))]; }
+        let mut seen = false;
+        for _ in 0..(20 * 8) {
+            for e in sim.enemies.iter_mut().filter(|e| e.boss) { e.hp = e.max_hp; }
+            sim.players[0].hp = sim.players[0].max_hp; sim.step();
+            if sim.snapshot(1, None)["me"]["bm"] == "slam" { seen = true; }
+        }
+        assert!(seen, "bm named the slam while it ran");
+    }
 
     #[test]
     fn every_boss_move_fires() {

@@ -935,3 +935,14 @@ test('a hit event carries its damage and flags: [h, x, y, dmg, bits] (1 = type b
   for (const v of hits) { assert.equal(v.length, 5); assert.ok(Number.isInteger(v[3]) && v[3] > 0); assert.ok(v[4] >= 0 && v[4] <= 3); }
   assert.ok(hits.some((v) => v[4] & 1), 'the sword (vs ordinary monsters) shows its bonus');
 });
+
+test('the snapshot names the boss move in progress (me.bm)', () => {
+  const sim = new Sim({ seed: 7, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
+  sim.tick = 20 * 61; sim.step();
+  const boss = sim.enemies.find((e) => e.boss);
+  boss.mlist = moveSet('slam'); boss.mt = [4]; boss.mhold = 0; boss.mv = null;
+  let seen = false;
+  for (let i = 0; i < 20 * 8; i++) { sim.setInput(1, 0, 0); sim.players[0].hp = sim.players[0].maxHp; boss.hp = boss.maxHp; sim.step(); if (sim.snapshot(1).me.bm === 'slam') seen = true; }
+  assert.ok(seen);
+  assert.equal(typeof sim.snapshot(1).me.bm, 'string');
+});
