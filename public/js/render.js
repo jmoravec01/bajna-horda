@@ -171,6 +171,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
   const pme = sc.pm.p.get(me[0]) || me;
   const cx = sc.camOverride ? sc.camOverride[0] : lerp(pme[1], me[1], a), cy = sc.camOverride ? sc.camOverride[1] : lerp(pme[2], me[2], a);
   const [shx, shy] = shakeOffset(now);                    // the world shakes, the HUD is DOM and does not
+  sc.dbgCam = [cx, cy];
   const R = view.res, camX = Math.round((cx - W / 2) * R) / R + shx, camY = Math.round((cy - H / 2) * R) / R + shy;
   const gp = ground(ctx, d);
   ctx.save();

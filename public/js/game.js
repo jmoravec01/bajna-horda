@@ -72,11 +72,26 @@ function perfTick(now) {
     const g = now - pLast; pWin.push(g); if (pWin.length > 120) pWin.shift();
     const med = [...pWin].sort((x, y) => x - y)[pWin.length >> 1]; pN++;
     if (pWin.length > 30 && g > med * 1.35) { pSlow++; pLog.push(`${((t - pT0) / 1000).toFixed(1)}s gap ${g.toFixed(0)} (norm ${med.toFixed(1)}) render ${pRender.toFixed(1)}`); if (pLog.length > 10) pLog.shift(); }
-    if (pN % 10 === 0) pf.textContent = `frame ${med.toFixed(1)}ms  slow ${pSlow}/${pN}\n` + pLog.join('\n');
+    if (pN % 10 === 0) pf.textContent = `frame ${med.toFixed(1)}ms  slow ${pSlow}/${pN}  camjerk ${pf.dataset.j || '-'}\n` + pLog.join('\n');
   }
   pLast = now;
 }
-const perfRender = (ms) => { pRender = ms; };
+let pCam = null, pCamT = 0, pSp = [], pJerk = 0, pJN = 0;
+function perfRender(ms, cam, fa) {
+  pRender = ms;
+  if (!cam) return;
+  const t = pLast;
+  if (pCam && t > pCamT) {
+    const v = Math.hypot(cam[0] - pCam[0], cam[1] - pCam[1]) / (t - pCamT) * 1000;   // camera speed, px/s
+    if (v > 20) {
+      pSp.push(v); if (pSp.length > 60) pSp.shift();
+      const med = [...pSp].sort((x, y) => x - y)[pSp.length >> 1]; pJN++;
+      if (pSp.length > 20 && Math.abs(v - med) > med * 0.25) { pJerk++; pLog.push(`${((performance.now() - pT0) / 1000).toFixed(1)}s CAM speed ${v.toFixed(0)} (norm ${med.toFixed(0)}) fa ${(fa ?? 0).toFixed(2)}`); if (pLog.length > 10) pLog.shift(); }
+    }
+  }
+  pCam = cam.slice(); pCamT = t;
+  if (pf) pf.dataset.j = `${pJerk}/${pJN}`;
+}
 
 export class Run {
   // opts: root, mode, dun, players [{id,name,cls}], meId, char (single), net (multi), mods (custom run), curses (ids of the picked run curses), onEnd(over, stats)
@@ -230,7 +245,7 @@ export class Run {
     this.ctx.setTransform(view.res, 0, 0, view.res, 0, 0);
     const r0 = PERF ? performance.now() : 0;
     render(this.ctx, this.W, this.H, this.scene, now, dir[0] || dir[1] ? 1 : 0);
-    if (PERF) perfRender(performance.now() - r0);
+    if (PERF) perfRender(performance.now() - r0, this.scene.dbgCam, this.scene.fa);
     this.raf = requestAnimationFrame((n) => this.frame(n));
   }
 
