@@ -64,11 +64,16 @@ function weaponDps(id, lvl) {
 
 // ?perf=1 on the URL: a small overlay listing frames slower than 40 ms (gap since the last frame, the JS time spent in render and in the whole frame callback)
 const PERF = typeof location !== 'undefined' && /[?&]perf=1/.test(location.search);
-let pf = null, pLast = 0, pRender = 0, pT0 = 0, pLog = [];
+let pf = null, pLast = 0, pRender = 0, pT0 = 0, pLog = [], pWin = [], pN = 0, pSlow = 0;
 function perfTick(now) {
   const t = performance.now();
   if (!pf) { pf = document.createElement('pre'); pf.style.cssText = 'position:fixed;left:2px;top:2px;z-index:99;margin:0;font:10px monospace;color:#0f0;background:#000a;pointer-events:none'; document.body.append(pf); pT0 = t; }
-  if (pLast && now - pLast > 40) { pLog.push(`${((t - pT0) / 1000).toFixed(1)}s gap ${Math.round(now - pLast)}ms prev-render ${pRender.toFixed(0)}ms heap ${((performance.memory?.usedJSHeapSize || 0) / 1e6).toFixed(0)}MB`); if (pLog.length > 12) pLog.shift(); pf.textContent = pLog.join('\n'); }
+  if (pLast) {
+    const g = now - pLast; pWin.push(g); if (pWin.length > 120) pWin.shift();
+    const med = [...pWin].sort((x, y) => x - y)[pWin.length >> 1]; pN++;
+    if (pWin.length > 30 && g > med * 1.35) { pSlow++; pLog.push(`${((t - pT0) / 1000).toFixed(1)}s gap ${g.toFixed(0)} (norm ${med.toFixed(1)}) render ${pRender.toFixed(1)}`); if (pLog.length > 10) pLog.shift(); }
+    if (pN % 10 === 0) pf.textContent = `frame ${med.toFixed(1)}ms  slow ${pSlow}/${pN}\n` + pLog.join('\n');
+  }
   pLast = now;
 }
 const perfRender = (ms) => { pRender = ms; };
