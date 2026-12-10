@@ -274,7 +274,7 @@ export class Run {
     if (this.mode === 'single') return this.apply(snap, now);
     this.jit.add(snap, now); this.drain(now);
   }
-  drain(now) { for (const q of this.jit.due(now)) this.apply(q.snap, now); }
+  drain(now) { for (const q of this.jit.due(now)) this.apply(q.snap, q.at); }
   apply(snap, now) {
     this.scene.push(snap, now);
     this.events(snap); fxEvents(fxPool, snap, this.meId, now); fxSnapshot(fxPool, snap, this.meId, now, this.dunData); this.updateHud(snap); this.bossCalls(snap, now);

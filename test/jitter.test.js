@@ -22,3 +22,11 @@ test('a long pause (hidden tab) does not count as jitter; delay shrinks back slo
   for (let i = 0; i < 300; i++) { t += 50; j.add(i, t); }
   assert.ok(j.delay < hi / 2, `${j.delay} < ${hi}/2`);
 });
+
+test('release times stay evenly spaced although arrivals jitter (no 2-3-4 frame beat)', () => {
+  const j = new Jitter(); let s = 7; const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const at = [];
+  for (let i = 0; i < 300; i++) { j.add(i, 1000 + i * 50 + (rnd() - 0.5) * 12); for (const q of j.due(1e9)) at.push(q.at); }
+  const d = at.slice(1).map((x, i) => x - at[i]), m = d.reduce((a, b) => a + b) / d.length;
+  assert.ok(Math.sqrt(d.reduce((a, b) => a + (b - m) ** 2, 0) / d.length) < 2, 'interval spread under 2 ms (raw arrivals: ~3.5 ms)');
+});
