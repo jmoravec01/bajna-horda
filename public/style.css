@@ -378,3 +378,12 @@ img, canvas { -webkit-user-drag: none; }
 @keyframes scrin { from { opacity: 0; transform: translateY(6px); } }
 .screen { animation: scrin .22s steps(4) both; }
 @media (prefers-reduced-motion: reduce) { .screen { animation: none; } }
+
+/* new-character screen on a short landscape phone: the class tiles get their own column, the rest sits beside them */
+@media (max-height: 520px) and (orientation: landscape) {
+  .screen.create { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto auto auto auto 1fr; column-gap: 12px; align-content: start; }
+  .screen.create > * { grid-column: 2; }
+  .screen.create > .grow { grid-column: 1; grid-row: 1 / span 7; }
+  .screen.create .tiles { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .screen.create .sub { display: block; }
+}
