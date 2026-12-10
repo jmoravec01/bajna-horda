@@ -5,6 +5,7 @@
 - Pause menu: quick graphics level and sound switch.
 - Weapons balance: damage of the 20 main-hand attacks tuned with `tools/weapon-dps.mjs` so every type deals within about 10 % of the average (heavy ones a little above, dagger below), in standing and walking runs.
 - New-character screen on a short landscape phone: the class tiles get their own scrolling column beside the preview and the Create button (they were squeezed to 20 px before).
+- Fix: an open dungeon card on a narrow screen was cut off (the row with the boss drop was hidden); cards now keep their full height.
 - Daily seed: a chip on the single-player screen makes the run use today's seed (same randomness for everyone, per dungeon, UTC day). Cleared times of logged-in players go to a daily board (`GET /api/daily/<dungeon>`, top 10, shown on the screen). Guests get the same seed but no board.
 - Weapon procs show on the damage number: cyan = stun, crimson = bleed, green = heal (event bits 4 / 8 / 16).
 - Boss attack labels: the snapshot names the move in progress (`me.bm`, both sims) and the client prints it above the boss ("▶ Slam!"). Evolution cards say "Evolution ★" instead of "Lv 9".
