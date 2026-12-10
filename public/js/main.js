@@ -148,7 +148,7 @@ const SCREENS = {
       </div>
       <div class="card"><h3>${t('gfx')}</h3><div class="row">${['low', 'std', 'hd'].map((v) => `<button class="btn small ${prefs.gfx === v ? '' : 'ghost'}" data-gfx="${v}">${t('gfx_' + v)}</button>`).join('')}</div><small>${t('gfx_d')}</small></div>
       <div class="card"><h3>${t('shake')}</h3><input type="range" id="pf-shake" min="0" max="2" step="0.5" value="${prefs.shake}"></div>
-      ${[['reduce', 'reduce_motion'], ['cb', 'cb_bullets'], ['haptic', 'haptics'], ['autoPause', 'auto_pause']].map(([k, l]) => `<div class="card"><h3>${t(l)}</h3><label class="tog"><input type="checkbox" data-pf="${k}" ${prefs[k] ? 'checked' : ''}><span></span></label></div>`).join('')}
+      ${[['reduce', 'reduce_motion'], ['cb', 'cb_bullets'], ['dmg', 'dmg_numbers'], ['haptic', 'haptics'], ['autoPause', 'auto_pause']].map(([k, l]) => `<div class="card"><h3>${t(l)}</h3><label class="tog"><input type="checkbox" data-pf="${k}" ${prefs[k] ? 'checked' : ''}><span></span></label></div>`).join('')}
       </div></div>`, (root) => wire(root, (e) => {
         const save = () => { store.d.prefs = { ...prefs }; store.save(); };
         const gf = e.target.closest('[data-gfx]'); if (gf) { prefs.gfx = gf.dataset.gfx; save(); sfx('click'); return SCREENS.settings(); }

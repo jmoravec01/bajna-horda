@@ -9,7 +9,7 @@ import { setTempo, sfx, music, roar, setMuted, isMuted } from './audio.js';
 import { view } from './render.js';
 import { introFx, killFx, bossDeathFx, banner, shake, flash, prefs } from './fx.js';
 import { fxPool, fxEvents, fxSnapshot, loadPixelFx } from './pixelfx.js';
-import { addKillDecal, addBossDecal, addStreak, addPop, addShock, addCritBurst, setLowHp, bossIntro } from './juice.js';
+import { addKillDecal, addBossDecal, addStreak, addPop, addShock, addDmg, addCritBurst, setLowHp, bossIntro } from './juice.js';
 import { initHud, updateHud, cardRarity, cardBadge } from './ui-polish.js';
 import { t, nm, dd, EMO } from './i18n.js';
 import { Jitter } from './jitter.js';
@@ -247,9 +247,10 @@ export class Run {
 
   events(snap) {
     const me = snap.p.find((p) => p[0] === this.meId) || snap.p[0];
+    let shown = 0;      // at most 8 damage numbers per snapshot, so a crowd of hits stays readable
     for (const v of snap.v) {
       switch (v[0]) {
-        case 'h': sfx('hit'); break;
+        case 'h': sfx('hit'); if (v[3] && prefs.dmg !== false && shown++ < 8) addDmg(v[1], v[2], v[3], v[4] | 0); break;
         case 'g': sfx('gem'); if (me) { addStreak(v[1], v[2], me[1], me[2], '#4aa8e8'); addPop(v[1], v[2], '#4aa8e8'); } break;
         case '$': sfx('coin'); if (me) { addStreak(v[1], v[2], me[1], me[2], '#ffd23f'); addPop(v[1], v[2], '#ffd23f'); } break;
         case 'k': if (me) { const hit = (snap.e || []).find((q) => Math.abs(q[2] - v[1]) < 12 && Math.abs(q[3] - v[2]) < 12); addCritBurst(v[1], v[2], !hit ? 1 : hit[1] >= 6 ? 3 : hit[1] === 5 ? 2 : 1); } break;

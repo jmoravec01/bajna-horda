@@ -170,10 +170,10 @@ export class Sim {
     if (!w.vs) return dmg;
     const T = this.tick * DT;
     const cat = e.boss ? 'boss' : (e.elite || e.big) ? 'big' : 'swarm';
-    if (w.vs === cat || (w.vs === 'hurt' && e.hp < e.maxHp * 0.4) || (w.vs === 'full' && e.hp > e.maxHp * 0.7) || (w.vs === 'slowed' && (e.slowUntil > T || e.freezeUntil > T))) dmg *= w.vsm;
+    if (w.vs === cat || (w.vs === 'hurt' && e.hp < e.maxHp * 0.4) || (w.vs === 'full' && e.hp > e.maxHp * 0.7) || (w.vs === 'slowed' && (e.slowUntil > T || e.freezeUntil > T))) { dmg *= w.vsm; this.bf |= 1; }
     const n = p.hc[this.cw] = (p.hc[this.cw] || 0) + 1;
     if (n % w.procN === 0) {
-      if (w.proc === 'crit') { dmg *= 2.5; this.emit('k', r1(e.x), r1(e.y)); }
+      if (w.proc === 'crit') { dmg *= 2.5; this.bf |= 2; this.emit('k', r1(e.x), r1(e.y)); }
       else if (w.proc === 'bleed') this.burn(e, dmg * 0.6, 3, p);
       else if (w.proc === 'stun') { if (!e.boss) e.freezeUntil = T + 0.8; }
       else if (w.proc === 'heal') p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.03);
@@ -182,14 +182,15 @@ export class Sim {
   }
   hurtEnemy(e, dmg, p, quiet) {
     if (e.dead) return;
+    this.bf = 0;            // what this hit was: 1 = the weapon's type bonus, 2 = a critical hit
     if (p && this.cw >= 0) dmg = this.heldBonus(e, dmg, p);
     if (p && !quiet) {
-      if (this.rnd() < this.critChance(p)) { dmg *= 2; this.emit('k', r1(e.x), r1(e.y)); }
+      if (this.rnd() < this.critChance(p)) { dmg *= 2; this.bf |= 2; this.emit('k', r1(e.x), r1(e.y)); }
       if (p.cl.burn) this.burn(e, dmg * p.cl.burn, 2, p);
     }
     e.hp -= dmg; e.flash = 2;
     if (p) p.dmgDone += dmg;
-    if (!quiet) this.emit('h', r1(e.x), r1(e.y));
+    if (!quiet) this.emit('h', r1(e.x), r1(e.y), Math.ceil(dmg), this.bf);
     if (e.hp <= 0) this.kill(e, p);
   }
   burn(e, dps, secs, p) { e.burnDps = Math.max(e.burnDps || 0, dps); e.burnUntil = this.tick * DT + secs; e.burnOwner = p; }

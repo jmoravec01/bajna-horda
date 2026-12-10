@@ -154,7 +154,7 @@ const FX_FIRE: [&str; 5] = ["proj", "boomerang", "homing", "turret", "sweep"];
 const FX_GAP: u64 = 3;
 #[derive(Clone)]
 pub enum Ev {
-    Hit(f64, f64), Crit(f64, f64), Die(f64, f64, u8), Ring(f64, f64, f64, usize), Sweep(f64, f64, f64, usize, f64), Boom(f64, f64, f64), Chain(Vec<f64>), BossWarn(usize), Atk(f64, f64, u32, usize), Shrine(usize, bool),
+    Hit(f64, f64, u32, u8), Crit(f64, f64), Die(f64, f64, u8), Ring(f64, f64, f64, usize), Sweep(f64, f64, f64, usize, f64), Boom(f64, f64, f64), Chain(Vec<f64>), BossWarn(usize), Atk(f64, f64, u32, usize), Shrine(usize, bool),
     Fire(f64, f64, usize, Option<f64>),   // the cast: x, y, weapon index, direction when the weapon has one
     Personal(char, u32),   // L u x g $ + M m v: only the owner needs these
     Chest(u32, bool),      // C: the owner's chest pickup; true when the chest holds an evolution
@@ -352,34 +352,36 @@ impl Sim {
         match self.boss_arena { Some(ba) => in_arena(ba, x, y, 0.0), None => arena(x, y, r) }
     }
     /// main-hand weapons: a damage bonus against one kind of enemy, and every Nth hit a special effect (the counter decides, no rnd)
-    fn held_bonus(&mut self, ei: usize, dmg: f64, pi: usize, cw: usize) -> f64 {
+    fn held_bonus(&mut self, ei: usize, dmg: f64, pi: usize, cw: usize) -> (f64, u8) {
         let w = &data().weapons[cw];
-        if w.vs.is_empty() { return dmg; }
+        if w.vs.is_empty() { return (dmg, 0); }
+        let mut bf = 0u8;
         let mut dmg = dmg;
         let now = self.now();
         let e = &self.enemies[ei];
         let cat = if e.boss { "boss" } else if e.elite || e.big { "big" } else { "swarm" };
-        if w.vs == cat || (w.vs == "hurt" && e.hp < e.max_hp * 0.4) || (w.vs == "full" && e.hp > e.max_hp * 0.7) || (w.vs == "slowed" && (e.slow_until > now || e.freeze_until > now)) { dmg *= w.vsm; }
+        if w.vs == cat || (w.vs == "hurt" && e.hp < e.max_hp * 0.4) || (w.vs == "full" && e.hp > e.max_hp * 0.7) || (w.vs == "slowed" && (e.slow_until > now || e.freeze_until > now)) { dmg *= w.vsm; bf |= 1; }
         self.players[pi].hc[cw] += 1;
         if self.players[pi].hc[cw] % w.proc_n == 0 {
             match w.proc.as_str() {
-                "crit" => { dmg *= 2.5; let (x, y) = (r1(self.enemies[ei].x), r1(self.enemies[ei].y)); self.emit(Ev::Crit(x, y)); }
+                "crit" => { dmg *= 2.5; bf |= 2; let (x, y) = (r1(self.enemies[ei].x), r1(self.enemies[ei].y)); self.emit(Ev::Crit(x, y)); }
                 "bleed" => self.burn(ei, dmg * 0.6, 3.0, Some(pi)),
                 "stun" => { if !self.enemies[ei].boss { self.enemies[ei].freeze_until = now + 0.8; } }
                 "heal" => { let p = &mut self.players[pi]; p.hp = (p.hp + p.max_hp * 0.03).min(p.max_hp); }
                 _ => {}
             }
         }
-        dmg
+        (dmg, bf)
     }
     fn hurt_enemy(&mut self, ei: usize, dmg: f64, owner: Option<usize>, quiet: bool) {
         if self.enemies[ei].dead || (self.enemies[ei].boss && self.shielded(self.enemies[ei].stage)) { return; }
         let mut dmg = dmg;
-        if let (Some(pi), Some(cw)) = (owner, self.cw) { dmg = self.held_bonus(ei, dmg, pi, cw); }
+        let mut bf = 0u8;          // what this hit was: 1 = the weapon's type bonus, 2 = a critical hit
+        if let (Some(pi), Some(cw)) = (owner, self.cw) { let (d, f) = self.held_bonus(ei, dmg, pi, cw); dmg = d; bf = f; }
         if let Some(pi) = owner {
             if !quiet {
                 let crit = 0.05 + self.players[pi].cl.crit;
-                if self.rnd.next() < crit { dmg *= 2.0; let (x, y) = (r1(self.enemies[ei].x), r1(self.enemies[ei].y)); self.emit(Ev::Crit(x, y)); }
+                if self.rnd.next() < crit { dmg *= 2.0; bf |= 2; let (x, y) = (r1(self.enemies[ei].x), r1(self.enemies[ei].y)); self.emit(Ev::Crit(x, y)); }
                 let burn = self.players[pi].cl.burn;
                 if burn != 0.0 { self.burn(ei, dmg * burn, 2.0, Some(pi)); }
             }
@@ -388,7 +390,7 @@ impl Sim {
         e.hp -= dmg; e.flash = 2;
         let (x, y) = (r1(e.x), r1(e.y));
         if let Some(pi) = owner { self.players[pi].dmg_done += dmg; }
-        if !quiet { self.emit(Ev::Hit(x, y)); }
+        if !quiet { self.emit(Ev::Hit(x, y, dmg.ceil() as u32, bf)); }
         if self.enemies[ei].hp <= 0.0 { self.kill(ei, owner); }
     }
     fn burn(&mut self, ei: usize, dps: f64, secs: f64, owner: Option<usize>) {
@@ -1483,7 +1485,7 @@ impl Sim {
                 Ev::BossWarn(n) => v.push(json!(["B", n])),
                 Ev::Shrine(i, held) => v.push(json!(["S", i, if *held { 1 } else { 0 }])),
                 Ev::Chain(pts) => { if near(pts[0], pts[1]) { v.push(json!(["c", pts])); } }
-                Ev::Hit(x, y) => { if near(*x, *y) { v.push(json!(["h", x, y])); } }
+                Ev::Hit(x, y, d, f) => { if near(*x, *y) { v.push(json!(["h", x, y, d, f])); } }
                 Ev::Crit(x, y) => { if near(*x, *y) { v.push(json!(["k", x, y])); } }
                 Ev::Die(x, y, b) => { if near(*x, *y) { v.push(json!(["d", x, y, b])); } }
                 Ev::Ring(x, y, r, w) => { if near(*x, *y) { v.push(json!(["r", x, y, r, w])); } }
@@ -2189,7 +2191,7 @@ mod tests {
             sim.step();
             if [85, 100, 112].contains(&(sim.tick - spawn)) { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
-        assert_eq!(h, 692_384_268);   // the same number as SNAPSHOT_CHECKSUM in test/sim.test.js
+        assert_eq!(h, 803_782_949);   // the same number as SNAPSHOT_CHECKSUM in test/sim.test.js
     }
 
     /// The same two runs as test/sim.test.js `the two sims produce the same wind and gate snapshots`: s12 with the gust
@@ -2207,7 +2209,7 @@ mod tests {
             gates.set_input(1, 0.0, 0.0); gates.players[0].hp = gates.players[0].max_hp; gates.step();
             if i == 100 { fp_snapshot(&mut h, &gates.snapshot(1, None)); }
         }
-        assert_eq!(h, 361_386_994);   // the same number as SNAPSHOT_CHECKSUM_WIND_GATE in test/sim.test.js
+        assert_eq!(h, 927_469_713);   // the same number as SNAPSHOT_CHECKSUM_WIND_GATE in test/sim.test.js
     }
 
 

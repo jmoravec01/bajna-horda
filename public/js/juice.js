@@ -63,6 +63,8 @@ let dirty = true;
 
 let streaks = [];
 let pops = [];
+let dmgs = [];           // floating damage numbers
+const DMG_LIFE = 700;
 let shocks = [];
 
 let critBursts = [];
@@ -120,6 +122,29 @@ function addPop(x, y, col) {
   const now = (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
   pops.push({ x, y, t0: now, col });
   if (pops.length > 20) pops.shift();
+}
+
+// a damage number over an enemy: white = plain, orange = the weapon's type bonus, gold + bigger = critical, red = both
+function addDmg(x, y, d, fl = 0) {
+  if (!(d > 0)) return;
+  dmgs.push({ x: x + (Math.random() - 0.5) * 8, y: y - 6, t0: nowMs(), d, fl });
+  if (dmgs.length > 24) dmgs.shift();
+}
+const dmgText = (d) => d >= 10000 ? Math.round(d / 1000) + 'k' : d >= 1000 ? (d / 1000).toFixed(1) + 'k' : String(d);
+function drawDmgs(ctx, camX, camY, now) {
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const p of dmgs) {
+    const age = now - p.t0, k = age / DMG_LIFE;
+    if (k >= 1) continue;
+    const crit = p.fl & 2, bonus = p.fl & 1, px = crit ? 11 : bonus ? 9 : 8;
+    const x = Math.round(p.x - camX), y = Math.round(p.y - camY - k * 16 - (k < 0.15 ? k * 20 : 3));
+    ctx.font = `${px}px Jersey, 'Courier New', monospace`;
+    ctx.globalAlpha = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
+    const s = dmgText(p.d);
+    ctx.fillStyle = '#000'; ctx.fillText(s, x + 1, y + 1);
+    ctx.fillStyle = crit && bonus ? '#ff5a3c' : crit ? '#ffd23f' : bonus ? '#ff9a3c' : '#ffffff'; ctx.fillText(s, x, y);
+  }
+  ctx.globalAlpha = 1; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
 }
 
 function addShock(x, y, big = false) {
@@ -469,6 +494,7 @@ function drawJuice(ctx, camX, camY, W, H, now, prefs) {
   drawStreaks(ctx, camX, camY, now);
   drawPops(ctx, camX, camY, now);
   drawShocks(ctx, camX, camY, now, W, H);
+  if (!prefs || prefs.dmg !== false) drawDmgs(ctx, camX, camY, now);
 }
 
 function drawHitFeedback(ctx, camX, camY, W, H, now, prefs) {
@@ -483,6 +509,8 @@ function pruneJuice(now) {
   while (i--) if (now - pops[i].t0 >= POP_LIFE) pops.splice(i, 1);
   i = shocks.length;
   while (i--) if (now - shocks[i].t0 >= SHOCK_LIFE) shocks.splice(i, 1);
+  i = dmgs.length;
+  while (i--) if (now - dmgs[i].t0 >= DMG_LIFE) dmgs.splice(i, 1);
   i = critBursts.length;
   while (i--) if (now - critBursts[i].t0 >= CRIT_LIFE) critBursts.splice(i, 1);
   for (const [id, h] of hitFlashes) if (now - h.t0 >= HIT_FLASH_MS) hitFlashes.delete(id);
@@ -497,6 +525,7 @@ function clearDecals() {
 function clearJuice() {
   streaks.length = 0;
   pops.length = 0;
+  dmgs.length = 0;
   shocks.length = 0;
   critBursts.length = 0;
   hitFlashes.clear();
@@ -518,7 +547,7 @@ export {
   themeFor, capDecals, fadeAlpha,
   addKillDecal, addBossDecal, drawDecals, clearDecals,
   MAX_DECALS, FADE_MS, decals,
-  addStreak, addPop, addShock,
+  addStreak, addPop, addShock, addDmg,
   drawJuice, pruneJuice, clearJuice,
   STREAK_LIFE, POP_LIFE, SHOCK_LIFE, SHOCK_MAX_R,
   // hit feedback

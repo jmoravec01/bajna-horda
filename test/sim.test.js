@@ -555,7 +555,7 @@ function foldSnapshot(h, s) {
   for (const k of OPTIONAL_FIELDS) { if (s[k] === undefined) push(0); else { push(1); flat([s[k]]); } }
   return h;
 }
-const SNAPSHOT_CHECKSUM = 692384268;   // the same number as the Rust test the_same_snapshot_checksum_as_the_js_sim
+const SNAPSHOT_CHECKSUM = 803782949;   // the same number as the Rust test the_same_snapshot_checksum_as_the_js_sim
 test('the two sims produce the same snapshot for the same seed, moves and ticks', () => {
   const sim = new Sim({ seed: 7, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
   sim.tick = 20 * 61; sim.step();
@@ -587,7 +587,7 @@ test('the two sims produce the same wind and gate snapshots (wd, gt)', () => {
   }
   assert.equal(h, SNAPSHOT_CHECKSUM_WIND_GATE);
 });
-const SNAPSHOT_CHECKSUM_WIND_GATE = 361386994;   // the same number as the Rust test the_same_wind_and_gate_snapshot_checksum_as_the_js_sim
+const SNAPSHOT_CHECKSUM_WIND_GATE = 927469713;   // the same number as the Rust test the_same_wind_and_gate_snapshot_checksum_as_the_js_sim
 
 // the boss arena: seed 7, s1, the first boss (rain), one bohatyr standing in the middle; he walks 4 s east (out of the ring), 4 s back
 // in, then stands. Snapshots at 0.5, 2, 3.75, 5, 6, 7.5, 8.5, 10, 13 s after the spawn carry ar (in and out of the ring).
@@ -922,4 +922,16 @@ test('the evolution chest carries a flag on its C event; an ordinary chest does 
   p.weapons = [{ id: 'valaska', lvl: 1, cd: 1, ang: 0 }]; p.passives = {}; p.pending = [];
   sim.ev = []; sim.take(p, { id: 2, tier: 6, x: p.x, y: p.y, v: 0, mag: false }, [p]);
   assert.deepEqual(sim.ev.filter((v) => v[0] === 'C'), [['C', p.id]]);
+});
+
+test('a hit event carries its damage and flags: [h, x, y, dmg, bits] (1 = type bonus, 2 = critical)', () => {
+  const sim = new Sim({ seed: 3, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'sword1', arms: { sword1: 0 } }] });
+  const hits = [];
+  for (let i = 0; i < 60 * 40 && hits.length < 30; i++) {
+    sim.setInput(1, 0, 0); sim.players[0].hp = sim.players[0].maxHp; sim.step();
+    for (const v of sim.snapshot(1).v || []) if (v[0] === 'h') hits.push(v);
+  }
+  assert.ok(hits.length > 0, 'the hero hit something');
+  for (const v of hits) { assert.equal(v.length, 5); assert.ok(Number.isInteger(v[3]) && v[3] > 0); assert.ok(v[4] >= 0 && v[4] <= 3); }
+  assert.ok(hits.some((v) => v[4] & 1), 'the sword (vs ordinary monsters) shows its bonus');
 });
