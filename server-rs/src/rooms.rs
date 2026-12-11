@@ -14,7 +14,7 @@ pub enum Out { Text(String), Close(u16), Ping }
 
 struct Member {
     id: u64, tx: Sender<Out>, user_id: Option<i64>, name: String, ch: Option<Char>, room: Option<String>, pid: u32, left: bool,
-    msgs: u32, tick: Instant, last_seen: Instant, born: Instant, misses: u8, ip: String, chest: Option<u64>, mark_at: Option<Instant>, dropped: Option<Instant>, ready: bool,
+    msgs: u32, tick: Instant, last_seen: Instant, born: Instant, misses: u8, ip: String, chest: Option<u64>, mark_at: Option<Instant>, emo_at: Option<Instant>, dropped: Option<Instant>, ready: bool,
 }
 /// The end-of-run chest (20 % after a clear): every player of the run sees it, the first one to open it takes everything.
 struct Chest { items: Vec<String>, members: Vec<u64>, by: Option<String>, born: Instant }
@@ -59,7 +59,7 @@ impl Hub {
             Some(uid) => (if who.char_id != 0 { self.db.get_char(who.char_id, uid) } else { None }).or_else(|| self.db.load_profile(uid).and_then(|p| p.chars.into_iter().next())),
             None => Some(new_char(0, &who.name, &who.cls)),   // guests join with a fresh level-1 character
         };
-        s.members.insert(id, Member { id, tx, user_id: who.user_id, name: who.name, ch, room: None, pid: 0, left: false, msgs: 0, tick: Instant::now(), last_seen: Instant::now(), born: Instant::now(), misses: 0, ip: who.ip, chest: None, mark_at: None, dropped: None, ready: false });
+        s.members.insert(id, Member { id, tx, user_id: who.user_id, name: who.name, ch, room: None, pid: 0, left: false, msgs: 0, tick: Instant::now(), last_seen: Instant::now(), born: Instant::now(), misses: 0, ip: who.ip, chest: None, mark_at: None, emo_at: None, dropped: None, ready: false });
         if let Some((room, pid)) = back { self.rejoin(&mut s, id, room, pid); }
         id
     }
@@ -115,6 +115,17 @@ impl Hub {
                 let msg = json!({"t": t, "pid": m.pid, "k": k.trunc() as i64, "x": p.x, "y": p.y});
                 for mid in &room.members { if let Some(o) = s.members.get(mid) { send(o, msg.clone()); } }
                 s.members.get_mut(&id).unwrap().mark_at = Some(Instant::now());
+            }
+            "emo" => {  // cosmetic emote: k is 0..3 (whole number), one per second per player; no effect on the sim
+                let Some(m) = s.members.get(&id) else { return };
+                let Some(k) = d.get("k").and_then(|v| v.as_f64()) else { return };
+                if !(k.fract() == 0.0 && (0.0..4.0).contains(&k)) { return; }
+                if m.left || m.pid == 0 || m.emo_at.is_some_and(|t| t.elapsed().as_millis() < 1000) { return; }
+                let (Some(code), pid) = (room_code, m.pid) else { return };
+                let Some(room) = s.rooms.get(&code) else { return };
+                let msg = json!({"t": "emo", "pid": pid, "k": k as i64});
+                for mid in &room.members { if let Some(o) = s.members.get(mid) { send(o, msg.clone()); } }
+                s.members.get_mut(&id).unwrap().emo_at = Some(Instant::now());
             }
             "open" => self.open(&mut s, id),
             "solo" => { let dun = d.get("dun").and_then(|v| v.as_str()).unwrap_or("").to_string(); let curses = crate::meta::clean_curses(d.get("curses")); let daily = d.get("daily").and_then(|v| v.as_bool()).unwrap_or(false); self.solo(&mut s, id, &dun, curses, daily); }
@@ -459,6 +470,39 @@ mod tests {
         { let mut s = hub.lock(); s.chests.insert(1, Chest { items: vec!["club5".into()], members: vec![g], by: None, born: Instant::now() }); s.members.get_mut(&g).unwrap().chest = Some(1); }
         hub.handle(g, r#"{"t":"loot"}"#);
         assert_eq!(texts(&mut rx)[0]["code"], "need_account"); assert!(hub.lock().chests[&1].by.is_none());
+    }
+
+    #[tokio::test]
+    async fn emotes_are_whitelisted_rate_limited_and_go_to_the_room_only() {
+        let db = Arc::new(Db::open(":memory:").unwrap()); let hub = Hub::new(db.clone());
+        let (a, _, mut ra) = player(&hub, &db, "Anna"); let (b, _, mut rb) = player(&hub, &db, "Bara"); let (c, _, mut rc) = player(&hub, &db, "Cyril");
+        hub.handle(a, r#"{"t":"open"}"#);
+        let code = hub.lock().members[&a].room.clone().unwrap();
+        hub.handle(b, &format!(r#"{{"t":"join","code":"{code}"}}"#));
+        hub.handle(a, r#"{"t":"start"}"#);
+        let pid_b = hub.lock().members[&b].pid; assert!(pid_b != 0);
+        let _ = texts(&mut ra); let _ = texts(&mut rb); let _ = texts(&mut rc);
+        // only ids 0..3: out of range, fractions, strings and a missing id are dropped
+        for bad in [r#"{"t":"emo","k":4}"#, r#"{"t":"emo","k":-1}"#, r#"{"t":"emo","k":1.5}"#, r#"{"t":"emo","k":"2"}"#, r#"{"t":"emo"}"#] { hub.handle(b, bad); }
+        assert!(texts(&mut ra).is_empty(), "no invalid emote reaches the room");
+        // a valid one goes to everyone in the room with the sender's slot; a second within a second is dropped
+        hub.handle(b, r#"{"t":"emo","k":2}"#); hub.handle(b, r#"{"t":"emo","k":3}"#);
+        let got = texts(&mut ra);
+        assert_eq!(got.len(), 1, "one emote per second");
+        assert_eq!((got[0]["t"].as_str(), got[0]["pid"].as_u64(), got[0]["k"].as_i64()), (Some("emo"), Some(pid_b as u64), Some(2)));
+        assert_eq!(texts(&mut rb).len(), 1);
+        // it is cosmetic: the sim is untouched and the others' emote is not blocked by this player's limit
+        hub.handle(a, r#"{"t":"emo","k":0}"#);
+        assert_eq!(texts(&mut rb).last().unwrap()["pid"].as_u64(), Some(1));
+        // after a second the player may speak again
+        { hub.lock().members.get_mut(&b).unwrap().emo_at = Some(Instant::now() - std::time::Duration::from_millis(1001)); }
+        hub.handle(b, r#"{"t":"emo","k":0}"#);
+        assert_eq!(texts(&mut ra).len(), 2);
+        // a socket that is not in a run (never joined) cannot emote
+        let (d, _, mut rd) = player(&hub, &db, "Dana");
+        hub.handle(d, r#"{"t":"emo","k":1}"#);
+        assert!(texts(&mut ra).is_empty() && texts(&mut rd).is_empty());
+        let _ = c;
     }
 
     #[tokio::test]

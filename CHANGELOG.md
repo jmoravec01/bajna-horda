@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-11
+- Co-op polish: a downed friend shows a pixel ring that fills while you stand next to them (the 3 s revive, same rule as before); quick emotes (😂 😭 🔥 🎉) with keys 6-9 or the 📣 wheel, a bubble over the hero for 2 s, one per second per player on the server (cosmetic, no sim effect).
 - Endless mode: the last boss no longer ends the run. Killing it starts endless waves (automatic, no prompt): enemy hp and damage +15 % for every full minute after the boss, no hard end, the run ends with your death. Score = seconds survived after the last boss, shown on the result screen with your longest survival kept in this browser (not on the account). The old Nekonečno curse is removed (it started endless from the first minute). Same rule in the JS sim and the Rust server; the run's time is still the clear time.
 - Run curses: up to three per run (the fourth chip is disabled). Two new ones: Bez léčení / No healing (no heart drops, +15 % coins) and Křehký / Fragile (hero max HP -30 %, +15 % coins). Same rule in the JS sim and the Rust server; the server ignores unknown ids and keeps the first three.
 - Three new monsters in the single dungeons, one swapped into each of s1 to s7 (weight kept): Krtek (mole, burrows under the ground, untargetable, then pops up beside you), Roj (swarm, splits into two smaller ones on death) and Bombík (bomber, explodes beside you). Each has a bestiary entry and a two-frame sprite. Same rule in the JS sim and the Rust server.

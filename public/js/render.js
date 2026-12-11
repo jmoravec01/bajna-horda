@@ -67,6 +67,13 @@ function disc(x, cx, cy, r, col, alpha = 1) {
   for (let j = -r; j <= r; j++) { const hw = Math.floor(Math.sqrt(r * r - j * j)); x.fillRect(cx - hw, cy + j, hw * 2 + 1, 1); }
   x.globalAlpha = 1;
 }
+// the revive ring round a downed hero: 24 pixels, the green ones fill as the friend's 3 s run out (frac 0..1)
+function reviveRing(x, cx, cy, frac) {
+  const n = 24, on = Math.round(Math.min(1, frac) * n);
+  x.globalAlpha = 0.9;
+  for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + i / n * 6.2832; x.fillStyle = i < on ? '#7f7' : '#000'; x.fillRect(Math.round(cx + Math.cos(a) * 11), Math.round(cy + Math.sin(a) * 11), 2, 2); }
+  x.globalAlpha = 1;
+}
 function ring(x, cx, cy, r, col, alpha = 1) {
   x.fillStyle = col; x.globalAlpha = alpha;
   const n = Math.max(12, Math.round(r * 5));
@@ -306,15 +313,16 @@ export function render(ctx, W, H, sc, now, lastDir) {
         atkFx(ctx, atk[0], atk[1], px, py - 3, atk[2], atk[3], heroSkin(pl.cls), CLASS[pl.cls].col, arm, now, weaponLevel);
       }
       if (c.mk === e[0]) ring(ctx, px, py, 12, '#ff3030', 0.5 + 0.5 * Math.sin(now / 150));   // r2: the horn's mark
-      if (e[5] && e[8] > 0) { ctx.fillStyle = '#000'; ctx.fillRect(px - 8, py - 12, 16, 3); ctx.fillStyle = '#7f7'; ctx.fillRect(px - 7, py - 11, Math.round(14 * Math.min(1, e[8] / 3)), 1); }
+      if (e[5] && e[8] > 0) reviveRing(ctx, px, py, e[8] / 3);     // a downed hero: a pixel ring fills while a friend stands next to him (3 s)
       if (e[0] === sc.meId && sc.comp && !e[5]) {        // my companion floats behind me (the others' pick is not sent)
         const cs = companionSprite(sc.comp), bob = Math.round(Math.sin(now / 260));
         if (cs) ctx.drawImage(cs, Math.round(px - 15 - (cs.width >> 1)), Math.round(py - 4 + bob - (cs.height >> 1)));
       }
       if (sc.players.length > 1) { const nm = pl.name.slice(0, 8), w = textWidth(nm); text(ctx, nm, px - (w >> 1), py - 25, e[0] === sc.meId ? '#fe7' : '#fff'); }
       if (!e[5]) { ctx.save(); ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(bx - 8, by - 19, 16, 4); ctx.fillStyle = '#5a1010'; ctx.fillRect(bx - 7, by - 18, 14, 2); ctx.fillStyle = '#e22'; ctx.fillRect(bx - 7, by - 18, Math.max(0, Math.round(14 * e[3] / e[4])), 2); ctx.restore(); }   // everyone's HP bar, mine too, no numbers
-      const sy_ = sc.says?.[e[0]];
-      if (sy_ && now - sy_.at < 3000) { const w = 16; ctx.globalAlpha = Math.min(1, (3000 - (now - sy_.at)) / 500); emo(ctx, EMO.say[sy_.k], px, py - 38, 16); ctx.globalAlpha = 1; }
+      const sy_ = sc.says?.[e[0]], em = sc.emos?.[e[0]];
+      if (em && now - em.at < 2000) { ctx.globalAlpha = Math.min(1, (2000 - (now - em.at)) / 400); emo(ctx, EMO.emo[em.k], px, py - 38, 16); ctx.globalAlpha = 1; }   // an emote (2 s) replaces the phrase bubble
+      else if (sy_ && now - sy_.at < 3000) { ctx.globalAlpha = Math.min(1, (3000 - (now - sy_.at)) / 500); emo(ctx, EMO.say[sy_.k], px, py - 38, 16); ctx.globalAlpha = 1; }
     }
   }
 

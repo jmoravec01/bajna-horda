@@ -110,7 +110,7 @@ export class Run {
       <div class="hud"><div class="xpcoin" role="img"><b class="lv"></b></div>
         <div class="toprow"><span class="goldcol"><span class="bank"></span><div class="kills" title="${t('kills')}" aria-label="${t('kills')}"><b>0</b><i class="mon"></i></div></span>${this.mods ? `<span class="badge cust">${t('custom')}</span>` : this.curses?.length ? `<span class="badge cust">☠ +${Math.round(curseBonus(this.curses) * 100)}%</span>` : ''}<button class="icon-btn pbtn" aria-label="${t('pause')}">II</button></div>
         <div class="prog"><i></i><span class="tm"></span>${this.dunData.stages.map((b, n) => `<canvas class="bm" width="20" height="20" data-d="${this.dunData.boss.designs[n]}" style="left:${b.at / this.dunData.secs * 100}%"></canvas>`).join('')}</div>
-        <div class="hpt"><span>♥</span> <b></b></div>${this.dunData.shrines ? '<div class="shr"></div>' : ''}<div class="bossbar"><i></i><b>${t('boss')}</b></div><div class="team"></div><button class="spec" hidden></button>${this.mode === 'multi' ? `<button class="icon-btn pingbtn" aria-label="${t('ping_title')}">📣</button><div class="pingwheel" hidden>${[0, 1, 2, 3, 4].map((k) => `<button data-mk="${k}" title="${t('ping_' + k)}" aria-label="${t('ping_' + k)}">${EMO.ping[k]}</button>`).join('')}${[0, 1, 2, 3, 4, 5].map((k) => `<button data-say="${k}" class="say" title="${t('say_' + k)}" aria-label="${t('say_' + k)}">${EMO.say[k]}</button>`).join('')}</div>` : ''}
+        <div class="hpt"><span>♥</span> <b></b></div>${this.dunData.shrines ? '<div class="shr"></div>' : ''}<div class="bossbar"><i></i><b>${t('boss')}</b></div><div class="team"></div><button class="spec" hidden></button>${this.mode === 'multi' ? `<button class="icon-btn pingbtn" aria-label="${t('ping_title')}">📣</button><div class="pingwheel" hidden>${[0, 1, 2, 3, 4].map((k) => `<button data-mk="${k}" title="${t('ping_' + k)}" aria-label="${t('ping_' + k)}">${EMO.ping[k]}</button>`).join('')}${[0, 1, 2, 3, 4, 5].map((k) => `<button data-say="${k}" class="say" title="${t('say_' + k)}" aria-label="${t('say_' + k)}">${EMO.say[k]}</button>`).join('')}${[0, 1, 2, 3].map((k) => `<button data-emo="${k}" class="emo" title="${EMO.emo[k]} (${k + 6})" aria-label="${EMO.emo[k]}">${EMO.emo[k]}</button>`).join('')}</div>` : ''}
         <div class="hint">${this.dunData.shrines ? t('hint_team') : matchMedia('(pointer: coarse)').matches ? t('hint_move') : t('hint_move_kb')}</div><div class="toast"></div></div>
       <div class="stick"><div class="knob"></div></div>
       <div class="sheet lvlup" hidden></div><div class="sheet pausebox" hidden></div></div>`;
@@ -151,7 +151,7 @@ export class Run {
     });
     const up = (e) => { if (this.touch && e.pointerId === this.touch.id) { this.touch = null; this.dir = [0, 0]; stick.classList.remove('on'); } };
     this.on(play, 'pointerup', up); this.on(play, 'pointercancel', up);
-    this.on(window, 'keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(k)) { this.keys.add(k); e.preventDefault(); } if (k === 'escape') this.togglePause(); if (this.mode === 'multi' && this.net && /^[1-5]$/.test(k)) this.net.send({ t: 'mark', k: +k - 1 }); });
+    this.on(window, 'keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(k)) { this.keys.add(k); e.preventDefault(); } if (k === 'escape') this.togglePause(); if (this.mode === 'multi' && this.net && /^[1-5]$/.test(k)) this.net.send({ t: 'mark', k: +k - 1 }); if (this.mode === 'multi' && this.net && /^[6-9]$/.test(k)) this.net.send({ t: 'emo', k: +k - 6 }); });   // 1-5 ping, 6-9 emotes (1-4 are the pings already)
     this.on(window, 'keyup', (e) => this.keys.delete(e.key.toLowerCase()));
     this.on(window, 'blur', () => { this.keys.clear(); this.dir = [0, 0]; });
     this.on(document, 'visibilitychange', () => { if (document.hidden && prefs.autoPause && this.mode === 'single' && !this.paused) this.togglePause(); });   // co-op never pauses
@@ -159,7 +159,7 @@ export class Run {
     const pb = this.q('.pingbtn'), pw = this.q('.pingwheel');      // co-op: ping and quick phrases
     if (pb) {
       this.on(pb, 'click', () => { pw.hidden = !pw.hidden; sfx('click'); });
-      this.on(pw, 'click', (e) => { const b = e.target.closest('button'); if (!b) return; this.net.send(b.dataset.say != null ? { t: 'say', k: +b.dataset.say } : { t: 'mark', k: +b.dataset.mk }); pw.hidden = true; });
+      this.on(pw, 'click', (e) => { const b = e.target.closest('button'); if (!b) return; this.net.send(b.dataset.say != null ? { t: 'say', k: +b.dataset.say } : b.dataset.emo != null ? { t: 'emo', k: +b.dataset.emo } : { t: 'mark', k: +b.dataset.mk }); pw.hidden = true; });
     }
     this.spec = 0; this.on(this.q('.spec'), 'click', () => { this.spec++; sfx('click'); });
     this.on(window, 'keydown', (e) => { if (e.key === 'Tab' && this.mode === 'multi') { e.preventDefault(); this.spec++; } });
@@ -328,6 +328,7 @@ export class Run {
     this.toast(`${q?.name || ''}: ${t('ping_' + m.k)}`); sfx('click');
   }
   say(m) { if (this.scene) (this.scene.says ||= {})[m.pid] = { k: m.k, at: performance.now() }; }   // bubble over the hero for 3 s
+  emo(m) { if (this.scene) (this.scene.emos ||= {})[m.pid] = { k: m.k, at: performance.now() }; }   // emote bubble over the hero for 2 s (cosmetic)
   toast(s) { const e = this.q('.toast'); if (!e || !s) return; e.textContent = s; e.classList.remove('show'); void e.offsetWidth; e.classList.add('show'); }
 
   updateHud(snap) {

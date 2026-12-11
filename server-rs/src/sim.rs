@@ -2117,6 +2117,24 @@ mod tests {
     }
 
     #[test]
+    fn revive_needs_three_seconds_beside_the_friend() {
+        let mut s = Sim::new(9, "m1", vec![input("bohatyr", 1), input("bohatyr", 1)], Mods::default());
+        s.players[0].dead = true; s.players[0].hp = 0.0; s.players[0].x = 0.0; s.players[0].y = 0.0; s.players[1].x = 100.0; s.players[1].y = 0.0;
+        for _ in 0..80 { s.step(); }                                   // 4 s from afar: nothing counts
+        assert!(s.players[0].dead && s.players[0].rev == 0.0);
+        s.players[1].x = 0.0;
+        for _ in 0..40 { s.step(); }                                   // 2 s beside him: still down, progress ~2
+        assert!(s.players[0].dead && (s.players[0].rev - 2.0).abs() < 0.2);
+        s.players[1].x = 100.0;
+        for _ in 0..20 { s.step(); }                                   // 1 s away: the progress drains back to ~1
+        assert!(s.players[0].dead && (s.players[0].rev - 1.0).abs() < 0.2);
+        s.players[1].x = 0.0;
+        for _ in 0..44 { s.step(); }                                   // 2.2 s more beside him (1 s of progress was lost away): revived
+        assert!(!s.players[0].dead && s.players[0].hp > 0.0);
+        assert_eq!((s.players[1].revs, s.players[0].revs), (1, 0));
+    }
+
+    #[test]
     fn revive_boss_and_failure() {
         let mut s = Sim::new(9, "m1", vec![input("bohatyr", 1), input("bohatyr", 1)], Mods::default());
         s.players[0].dead = true; s.players[0].hp = 0.0; s.players[0].x = 0.0; s.players[0].y = 0.0; s.players[1].x = 0.0; s.players[1].y = 0.0;

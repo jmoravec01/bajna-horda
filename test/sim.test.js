@@ -152,6 +152,23 @@ test('difficulty scales with the strongest player in the group, not the weakest'
   assert.ok(power(ch('bohatyr', 100)) > power(ch('bohatyr', 20)));
 });
 
+test('co-op revive needs 3 s beside the friend (not from afar), and the progress drains away', () => {
+  const sim = new Sim({ seed: 9, dungeonId: 'm1', players: [ch('bohatyr'), ch('bohatyr')] });
+  const [a, b] = sim.players; a.dead = true; a.hp = 0; a.x = 0; a.y = 0; b.x = 100; b.y = 0;
+  for (let i = 0; i < 20 * 4; i++) sim.step();                   // 4 s from afar: nothing counts
+  assert.equal(a.dead, true); assert.equal(a.rev, 0);
+  b.x = 0;
+  for (let i = 0; i < 20 * 2; i++) sim.step();                   // 2 s beside him: still down
+  assert.equal(a.dead, true); assert.ok(Math.abs(a.rev - 2) < 0.2);
+  b.x = 100;
+  for (let i = 0; i < 20; i++) sim.step();                       // 1 s away: drains back to ~1
+  assert.equal(a.dead, true); assert.ok(Math.abs(a.rev - 1) < 0.2);
+  b.x = 0;
+  for (let i = 0; i < 44; i++) sim.step();                       // 2.2 s more beside him (1 s of progress was lost away): revived
+  assert.equal(a.dead, false); assert.ok(a.hp > 0);
+  assert.equal(b.revs, 1);
+});
+
 test('co-op: a downed player is revived by standing next to him', () => {
   const sim = new Sim({ seed: 9, dungeonId: 'm1', players: [ch('bohatyr'), ch('bohatyr')] });
   const [a, b] = sim.players; a.dead = true; a.hp = 0; a.x = b.x = 0; a.y = b.y = 0;
