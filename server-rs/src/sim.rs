@@ -152,6 +152,7 @@ pub struct Enemy {
     boss: bool, stage: usize, elite: bool, big: bool, st: f64, dash_x: f64, dash_y: f64, bt: f64, bs: f64, arch_spd: f64, hunt: bool,
     mlist: Vec<(String, MoveParams)>, mt: Vec<f64>, mhold: f64, mv: Option<MvState>, last_move: String,
     under: bool, child: bool,   // a mole under the ground (untargetable, no bite); a swarmling from a brood (60 % size, no split)
+    risen: bool, fx: f64, fy: f64,   // a revenant has risen once (wave A); a knight's facing (unit vector)
 }
 
 /// The state of a move that keeps running after it started (spiral arms turning, charge run, ...).
@@ -433,6 +434,13 @@ impl Sim {
                 if burn != 0.0 { self.burn(ei, dmg * burn, 2.0, Some(pi)); }
             }
         }
+        if let Some(pi) = owner {      // a knight's shield takes 70 % off a hit from the side it faces (as in shared/sim.js)
+            if self.enemies[ei].beh == "shield" {
+                let (px, py) = (self.players[pi].x, self.players[pi].y);
+                let e = &self.enemies[ei];
+                if (px - e.x) * e.fx + (py - e.y) * e.fy > 0.0 { dmg *= 0.3; }
+            }
+        }
         let e = &mut self.enemies[ei];
         e.hp -= dmg; e.flash = 2;
         let (x, y) = (r1(e.x), r1(e.y));
@@ -462,6 +470,9 @@ impl Sim {
         e.kx += dx / l * amt * k * 6.0; e.ky += dy / l * amt * k * 6.0;
     }
     fn kill(&mut self, ei: usize, owner: Option<usize>) {
+        if self.enemies[ei].beh == "revive" && !self.enemies[ei].risen {   // a revenant sinks into the earth on its first fall and rises at half hp
+            let e = &mut self.enemies[ei]; e.risen = true; e.hp = e.max_hp * 0.5; e.under = true; e.st = 1.2; return;
+        }
         self.enemies[ei].dead = true;
         let (x, y, boss, stage, elite, exp) = { let e = &self.enemies[ei]; (e.x, e.y, e.boss, e.stage, e.elite, e.xp) };
         self.emit(Ev::Die(r1(x), r1(y), if boss { 2 } else if elite { 1 } else { 0 }));
@@ -940,6 +951,45 @@ impl Sim {
                         self.enemies[i].dead = true;
                         self.emit(Ev::Die(r1(x), r1(y), 0));
                         continue;
+                    }
+                }
+                "revive" => {        // a revenant lies in the earth 1.2 s after its first fall, then walks again
+                    if self.enemies[i].under { sp = 0.0; self.enemies[i].st -= dt; if self.enemies[i].st <= 0.0 { self.enemies[i].under = false; } }
+                }
+                "mud" => {           // a mudman leaves a slowing puddle under its feet every 1.5 s (no damage; at most 8 puddles on the field)
+                    if self.enemies[i].t % 1.5 < dt && self.hazards.iter().filter(|h| h.mud).count() < 8 {
+                        let (x, y) = { let e = &self.enemies[i]; (e.x, e.y) };
+                        self.hazard(x, y, 16.0, 0.0, 0.0, ZONE, HazardExtra { life: 5.0, every: 0.5, slow: 0.5, mud: true, ..Default::default() });
+                    }
+                }
+                "leap" => {          // a werewolf crouches 0.85 s, pounces at 4x for 0.35 s, and bites 1.5x if it lands beside the hero
+                    if self.enemies[i].st > 0.0 {
+                        self.enemies[i].st -= dt;
+                        if self.enemies[i].st > 0.35 { sp = 0.0; } else { let e = &self.enemies[i]; mx = e.dash_x; my = e.dash_y; sp *= 4.0; }
+                        if self.enemies[i].st <= 0.0 && dist < 20.0 { let (ex, ey, dmg) = { let e = &self.enemies[i]; (e.x, e.y, e.dmg * 1.5) }; self.hurt_player(tp, dmg, ex, ey); }
+                    } else if dist < 110.0 && self.enemies[i].t % 3.0 < dt {
+                        let e = &mut self.enemies[i]; e.st = 0.85; e.dash_x = ux; e.dash_y = uy; sp = 0.0;
+                    }
+                }
+                "shield" => {        // a knight walks at the hero; its facing turns slowly toward him (no rnd, no trig)
+                    let e = &mut self.enemies[i];
+                    e.fx += (ux - e.fx) * 0.075; e.fy += (uy - e.fy) * 0.075;
+                    let fl = (e.fx * e.fx + e.fy * e.fy).sqrt(); let fl = if fl == 0.0 { 1.0 } else { fl };
+                    e.fx /= fl; e.fy /= fl;
+                }
+                "volley" => {        // a frost wolf keeps 120 px and fires three icicles in a fan every 2.5 s (the side ones 12 px/s off the aim)
+                    if dist < 120.0 {
+                        sp = 0.0;
+                        self.enemies[i].st -= dt;
+                        if self.enemies[i].st <= 0.0 {
+                            self.enemies[i].st = 2.5;
+                            let (ex, ey, dmg) = { let e = &self.enemies[i]; (e.x, e.y, e.dmg * 0.7) };
+                            let (px, py) = (-uy, ux);
+                            for s in [-12.0f64, 0.0, 12.0] {
+                                let id = self.nid; self.nid += 1;
+                                self.ebul.push(EBul { id, x: ex, y: ey, vx: ux * 48.0 + px * s, vy: uy * 48.0 + py * s, dmg, life: 4.0, col: 2, bounce: false });
+                            }
+                        }
                     }
                 }
                 "boss" => {
@@ -3189,7 +3239,122 @@ mod tests {
             bomb.players[0].hp = bomb.players[0].max_hp; bomb.set_input(1, 0.0, 0.0); bomb.step();
             if i % 10 == 0 { fp_snapshot(&mut h, &bomb.snapshot(1, None)); }
         }
-        assert_eq!(h, 753_433_701);   // the same number as NEW_MONSTERS_CHECKSUM in test/monsters-per-map.test.js
+        assert_eq!(h, 237_469_471);   // the same number as NEW_MONSTERS_CHECKSUM in test/monsters-per-map.test.js
+    }
+
+    // ---- wave A: six more monsters (test/monsters-per-map.test.js holds the same behaviour tests and the same scene) ----
+
+    fn enemy_index(sim: &Sim, id: i64) -> usize { sim.enemies.iter().position(|e| e.id == id).unwrap() }
+
+    #[test]
+    fn a_revenant_falls_once_then_rises_at_half_hp_and_the_second_fall_kills() {
+        let mut sim = Sim::new(5, "s2", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let id = sim.spawn(&[0], roster_idx("s2", "revenant"));
+        let i = enemy_index(&sim, id);
+        let max = sim.enemies[i].max_hp;
+        sim.hurt_enemy(i, 1e6, Some(0), true);
+        assert!(!sim.enemies[i].dead, "the first fall is not a death");
+        assert!(sim.enemies[i].under, "it sinks into the earth");
+        assert!((sim.enemies[i].hp - max * 0.5).abs() < 1e-9, "it rises at half hp");
+        for _ in 0..40 { sim.step(); }
+        let i = enemy_index(&sim, id);
+        assert!(!sim.enemies[i].under, "it rises");
+        sim.hurt_enemy(i, 1e6, Some(0), true);
+        assert!(sim.enemies[i].dead, "the second fall kills it");
+    }
+
+    #[test]
+    fn a_knight_takes_70_percent_less_from_the_side_it_faces_and_full_from_behind() {
+        let mut sim = Sim::new(5, "s5", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let id = sim.spawn(&[0], roster_idx("s5", "knight"));
+        let i = enemy_index(&sim, id);
+        sim.enemies[i].x = 0.0; sim.enemies[i].y = 0.0; sim.enemies[i].fx = 1.0; sim.enemies[i].fy = 0.0;
+        sim.players[0].x = 30.0; sim.players[0].y = 0.0;
+        let hp = sim.enemies[i].hp;
+        sim.hurt_enemy(i, 10.0, Some(0), true);
+        assert!(((hp - sim.enemies[i].hp) - 3.0).abs() < 1e-9, "a front hit: 30 %");
+        sim.players[0].x = -30.0;
+        let hp = sim.enemies[i].hp;
+        sim.hurt_enemy(i, 10.0, Some(0), true);
+        assert!(((hp - sim.enemies[i].hp) - 10.0).abs() < 1e-9, "a hit from behind: full");
+    }
+
+    #[test]
+    fn a_frost_wolf_keeps_its_distance_and_fires_a_fan_of_three_icicles() {
+        let mut sim = Sim::new(5, "s6", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let id = sim.spawn(&[0], roster_idx("s6", "frostwolf"));
+        let i = enemy_index(&sim, id);
+        sim.enemies[i].x = sim.players[0].x + 100.0; sim.enemies[i].y = sim.players[0].y;
+        let x0 = sim.enemies[i].x;
+        let before = sim.ebul.len();
+        sim.step();
+        assert_eq!(sim.ebul.len() - before, 3, "a volley of three");
+        assert!(sim.ebul[before..].iter().all(|b| b.col == 2 && b.dmg > 0.0), "icy bolts that hurt");
+        let i = enemy_index(&sim, id);
+        assert!((sim.enemies[i].x - x0).abs() < 1e-9, "it stands still while it fires");
+    }
+
+    #[test]
+    fn a_mudman_leaves_a_slowing_puddle_every_1_5_s_and_the_puddles_do_no_damage() {
+        let mut sim = Sim::new(5, "s3", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let id = sim.spawn(&[0], roster_idx("s3", "mudman"));
+        let i = enemy_index(&sim, id);
+        sim.enemies[i].x = sim.players[0].x + 150.0; sim.enemies[i].y = sim.players[0].y;
+        for _ in 0..80 { sim.step(); }
+        let puddles: Vec<&Hazard> = sim.hazards.iter().filter(|h| h.mud).collect();
+        assert!(puddles.len() == 2 || puddles.len() == 3, "two or three puddles in 4 s, got {}", puddles.len());
+        assert_eq!(puddles[0].kind, ZONE);
+        assert_eq!(puddles[0].dmg, 0.0, "no damage");
+        assert_eq!(puddles[0].slow, 0.5, "slows");
+    }
+
+    #[test]
+    fn a_werewolf_crouches_then_pounces_and_bites_when_it_lands() {
+        let mut sim = Sim::new(5, "s4", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let id = sim.spawn(&[0], roster_idx("s4", "werewolf"));
+        let i = enemy_index(&sim, id);
+        sim.enemies[i].x = sim.players[0].x + 50.0; sim.enemies[i].y = sim.players[0].y; sim.enemies[i].t = 2.99;
+        sim.step();
+        let i = enemy_index(&sim, id);
+        assert!((sim.enemies[i].x - (sim.players[0].x + 50.0)).abs() < 1e-9, "it crouches first, no move");
+        let mut moved: f64 = 0.0;
+        for _ in 0..20 {
+            let i = enemy_index(&sim, id);
+            let x0 = sim.enemies[i].x;
+            sim.step();
+            if let Some(j) = sim.enemies.iter().position(|e| e.id == id) { moved = moved.max((sim.enemies[j].x - x0).abs()); }
+        }
+        assert!(moved > 0.5, "it pounces");
+        assert!(sim.players[0].hp < sim.players[0].max_hp, "the landing bite hurts the hero");
+    }
+
+    /// The twin of wave_a_run in test/monsters-per-map.test.js: one standing hero, one monster, snapshots every `every` ticks.
+    fn wave_a_run(h: &mut i64, dun: &str, arch: &str, secs: i64, every: i64, kills: &[i64]) {
+        let mut sim = Sim::new(7, dun, vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let id = sim.spawn(&[0], roster_idx(dun, arch));
+        for i in 1..=(20 * secs) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            if kills.contains(&i) { if let Some(ei) = sim.enemies.iter().position(|e| e.id == id) { sim.hurt_enemy(ei, 1e6, Some(0), true); } }
+            if i % every == 0 { fp_snapshot(h, &sim.snapshot(1, None)); }
+        }
+    }
+
+    #[test]
+    fn the_same_wave_a_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        wave_a_run(&mut h, "s1", "caterpillar", 12, 20, &[60]);
+        wave_a_run(&mut h, "s2", "revenant", 10, 20, &[20, 80]);
+        wave_a_run(&mut h, "s3", "mudman", 8, 20, &[]);
+        wave_a_run(&mut h, "s4", "werewolf", 8, 10, &[]);
+        wave_a_run(&mut h, "s5", "knight", 10, 20, &[]);
+        wave_a_run(&mut h, "s6", "frostwolf", 10, 20, &[]);
+        assert_eq!(h, 691_623_281);   // the same number as WAVE_A_CHECKSUM in test/monsters-per-map.test.js
     }
 
 }
@@ -3280,7 +3445,7 @@ mod curse_parity_tests {
                 for v in [r(p.hp), r(p.max_hp), sim.picks.len() as i64, sim.picks.iter().filter(|g| g.tier == 4).count() as i64, sim.enemies.iter().filter(|e| !e.dead).count() as i64, r(sum)] { push(&mut h, v); }
             }
         }
-        assert_eq!(h, 110_261_118);   // the same number as CURSE_CHECKSUM in test/curses.test.js
+        assert_eq!(h, 20_597_730);   // the same number as CURSE_CHECKSUM in test/curses.test.js
     }
 
     #[test]

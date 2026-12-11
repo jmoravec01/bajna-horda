@@ -203,6 +203,7 @@ export class Sim {
       if (this.rnd() < this.critChance(p)) { dmg *= 2; this.bf |= 2; this.emit('k', r1(e.x), r1(e.y)); }
       if (p.cl.burn) this.burn(e, dmg * p.cl.burn, 2, p);
     }
+    if (p && e.beh === 'shield' && (p.x - e.x) * e.fx + (p.y - e.y) * e.fy > 0) dmg *= 0.3;   // a knight's shield takes 70 % off a hit from the side it faces
     e.hp -= dmg; e.flash = 2;
     if (p) p.dmgDone += dmg;
     if (!quiet) this.emit('h', r1(e.x), r1(e.y), Math.ceil(dmg), this.bf);
@@ -216,6 +217,7 @@ export class Sim {
     e.kx += dx / l * amt * (e.big ? 0.4 : 1) * 6; e.ky += dy / l * amt * (e.big ? 0.4 : 1) * 6;
   }
   kill(e, p) {
+    if (e.beh === 'revive' && !e.risen) { e.risen = true; e.hp = e.maxHp * 0.5; e.under = true; e.st = 1.2; return; }   // a revenant sinks into the earth on its first fall and rises at half hp
     e.dead = true;
     this.emit('d', r1(e.x), r1(e.y), e.boss ? 2 : e.elite ? 1 : 0);
     if (p) { p.kills++; p.kinds[e.kid] = (p.kinds[e.kid] || 0) + 1; }
@@ -474,7 +476,7 @@ export class Sim {
     const kid = boss ? 'b:' + d.id : idx >= 10 ? d.roster[Math.min(d.roster.length - 1, 2 + idx - 10)][0] : idx === 5 ? d.elite[0] : d.roster[idx][0];   // the bestiary key: the archetype, or the dungeon's boss
     const e = { id: this.nid++, type: idx, kid, arch, beh: arch.beh, x: spx, y: spy,
       hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : idx >= 10 ? 1.4 : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit * em, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12) * this.spdMod, r: arch.r * scale, xp: arch.xp * (elite ? 6 : idx >= 10 ? 4 : 1),
-      kx: 0, ky: 0, t: this.rnd() * 3, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss, elite, big: arch.r * scale >= 8, st: 0, dashX: 0, dashY: 0, under: false, child: false,
+      kx: 0, ky: 0, t: this.rnd() * 3, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss, elite, big: arch.r * scale >= 8, st: 0, dashX: 0, dashY: 0, under: false, child: false, risen: false, fx: 0, fy: 0,
       hunt: !!(this.mark && T < this.mark.until && idx < d.roster.length && d.roster[idx][0] === 'wolf') };   // a hound that comes during the mark hunts the marked player
     if (boss) {
       e.beh = 'boss'; e.bt = 3; e.bs = 2; e.xp = 0; e.stage = idx - 6;
@@ -523,6 +525,20 @@ export class Sim {
           break;
         case 'bomb':          // a bomber walks at the hero; within 26 px it explodes (an aoe hazard, 1.5x dmg) and leaves no drop
           if (dist < 26) { this.hazard(e.x, e.y, 38, 0.5, e.dmg * 1.5, 'aoe'); e.dead = true; this.emit('d', r1(e.x), r1(e.y), 0); continue; }
+          break;
+        case 'revive': if (e.under) { sp = 0; if ((e.st -= DT) <= 0) e.under = false; } break;   // a revenant lies in the earth 1.2 s after its first fall
+        case 'mud':            // a mudman leaves a slowing puddle under its feet every 1.5 s (no damage; at most 8 puddles on the field)
+          if (e.t % 1.5 < DT && this.hazards.filter((h) => h.mud).length < 8) this.hazard(e.x, e.y, 16, 0, 0, 'zone', { life: 5, every: 0.5, slow: 0.5, mud: true });
+          break;
+        case 'leap':           // a werewolf crouches 0.85 s, pounces at 4x for 0.35 s, and bites 1.5x if it lands beside the hero
+          if (e.st > 0) { e.st -= DT; if (e.st > 0.35) sp = 0; else { mx = e.dashX; my = e.dashY; sp *= 4; } if (e.st <= 0 && dist < 20) this.hurtPlayer(tp, e.dmg * 1.5, e.x, e.y); }
+          else if (dist < 110 && e.t % 3 < DT) { e.st = 0.85; e.dashX = ux; e.dashY = uy; sp = 0; }
+          break;
+        case 'shield':         // a knight walks at the hero; its facing turns slowly toward him (no rnd, no trig: the Rust sim does the same sums)
+          e.fx += (ux - e.fx) * 0.075; e.fy += (uy - e.fy) * 0.075; { const fl = Math.sqrt(e.fx * e.fx + e.fy * e.fy) || 1; e.fx /= fl; e.fy /= fl; }
+          break;
+        case 'volley':         // a frost wolf keeps 120 px and fires three icicles in a fan every 2.5 s (the side ones 12 px/s off the aim)
+          if (dist < 120) { sp = 0; if ((e.st -= DT) <= 0) { e.st = 2.5; const px = -uy, py = ux; for (const s of [-12, 0, 12]) this.ebul.push({ id: this.nid++, x: e.x, y: e.y, vx: ux * 48 + px * s, vy: uy * 48 + py * s, dmg: e.dmg * 0.7, life: 4, col: 2 }); } }
           break;
         case 'boss': this.bossAI(e, T, tp, ux, uy, dist); sp = e.spd * (e.slowUntil > T ? 1 - e.slowF * 0.4 : 1); break;
       }

@@ -924,6 +924,54 @@
    "r": 5,
    "xp": 2,
    "beh": "bomb"
+  },
+  "caterpillar": {
+   "hp": 16,
+   "dmg": 7,
+   "spd": 14,
+   "r": 6,
+   "xp": 2,
+   "beh": "split"
+  },
+  "revenant": {
+   "hp": 14,
+   "dmg": 10,
+   "spd": 22,
+   "r": 6,
+   "xp": 3,
+   "beh": "revive"
+  },
+  "mudman": {
+   "hp": 22,
+   "dmg": 8,
+   "spd": 20,
+   "r": 7,
+   "xp": 3,
+   "beh": "mud"
+  },
+  "werewolf": {
+   "hp": 20,
+   "dmg": 13,
+   "spd": 30,
+   "r": 6,
+   "xp": 4,
+   "beh": "leap"
+  },
+  "knight": {
+   "hp": 30,
+   "dmg": 12,
+   "spd": 16,
+   "r": 7,
+   "xp": 4,
+   "beh": "shield"
+  },
+  "frostwolf": {
+   "hp": 13,
+   "dmg": 9,
+   "spd": 28,
+   "r": 6,
+   "xp": 3,
+   "beh": "volley"
   }
  },
  "dungeons": [
@@ -955,7 +1003,7 @@
      "weight": 6
     },
     {
-     "arch": "bat",
+     "arch": "caterpillar",
      "at": 40,
      "weight": 3
     },
@@ -1042,7 +1090,7 @@
      "weight": 6
     },
     {
-     "arch": "bat",
+     "arch": "revenant",
      "at": 30,
      "weight": 3
     },
@@ -1133,7 +1181,7 @@
      "weight": 6
     },
     {
-     "arch": "bat",
+     "arch": "mudman",
      "at": 30,
      "weight": 3
     },
@@ -1240,7 +1288,7 @@
      "weight": 3
     },
     {
-     "arch": "boar",
+     "arch": "werewolf",
      "at": 170,
      "weight": 2
     },
@@ -1333,7 +1381,7 @@
      "weight": 3
     },
     {
-     "arch": "wolf",
+     "arch": "knight",
      "at": 160,
      "weight": 2.5
     },
@@ -1433,7 +1481,7 @@
      "weight": 4
     },
     {
-     "arch": "ghost",
+     "arch": "frostwolf",
      "at": 80,
      "weight": 3
     },

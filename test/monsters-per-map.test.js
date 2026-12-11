@@ -159,8 +159,134 @@ function newMonstersChecksum() {
   for (let i = 1; i <= 20 * 3; i++) { hero(bomb).hp = hero(bomb).maxHp; bomb.setInput(1, 0, 0); bomb.step(); if (i % 10 === 0) h = fold(h, bomb.snapshot(1)); }
   return h;
 }
-const NEW_MONSTERS_CHECKSUM = 753433701;   // pinned below; the same number as the Rust test the_same_new_monsters_checksum_as_the_js_sim
+const NEW_MONSTERS_CHECKSUM = 237469471;   // pinned below; the same number as the Rust test the_same_new_monsters_checksum_as_the_js_sim
 
 test('the scripted scene of the three new monsters: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(newMonstersChecksum(), NEW_MONSTERS_CHECKSUM);
+});
+
+// ---- wave A: six more monsters (caterpillar, revenant, mudman, werewolf, knight, frostwolf) ----
+const WAVE_A = ['caterpillar', 'revenant', 'mudman', 'werewolf', 'knight', 'frostwolf'];
+
+test('wave A: six archetypes with their own behaviours, a bestiary entry (cs + en), two sprite frames each', () => {
+  assert.deepEqual(WAVE_A.map((a) => ARCH[a].beh), ['split', 'revive', 'mud', 'leap', 'shield', 'volley']);
+  for (const a of WAVE_A) {
+    assert.ok(BESTIARY[a].cs && BESTIARY[a].en && BESTIARY[a].lore.cs && BESTIARY[a].lore.en, a);
+    const frames = enemySprite(a, ['#888888', '#444444', '#ff3333']);
+    assert.equal(frames.length, 2, `${a} has two frames`);
+    assert.ok(frames[0].width > 0 && frames[0].height > 0 && frames[1].width > 0, `${a} frames are drawn`);
+  }
+});
+
+test('wave A: each of s1..s6 swaps one slot for one of the six, the slot weight is kept', () => {
+  const swapped = { s1: ['caterpillar', 3], s2: ['revenant', 3], s3: ['mudman', 3], s4: ['werewolf', 2], s5: ['knight', 2.5], s6: ['frostwolf', 3] };
+  for (const [id, [arch, w]] of Object.entries(swapped)) {
+    const d = DUNGEONS.single.find((x) => x.id === id);
+    const news = d.roster.filter((r) => WAVE_A.includes(r[0]));
+    assert.deepEqual(news.map((r) => r[0]), [arch], `${id} has ${arch}`);
+    assert.equal(news[0][3], w, `${id} keeps the slot weight`);
+    assert.equal(d.roster.length, 5, `${id} keeps five roster slots`);
+  }
+});
+
+test('a revenant falls once: the first fall sinks it into the earth, it rises at half hp, the second fall kills it', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's2', players: [ch('bohatyr')] });
+  const p = hero(sim);
+  sim.enemies = [];
+  const r = sim.spawn([p], rosterIdx('s2', 'revenant'), false);
+  const max = r.maxHp;
+  sim.hurtEnemy(r, 1e6, p, true);
+  assert.equal(r.dead, false, 'the first fall is not a death');
+  assert.equal(r.under, true, 'it sinks into the earth');
+  assert.ok(Math.abs(r.hp - max * 0.5) < 1e-9, 'it rises at half hp');
+  for (let i = 0; i < 20 * 2; i++) sim.step();          // 1.2 s under the ground
+  assert.equal(r.under, false, 'it rises');
+  sim.hurtEnemy(r, 1e6, p, true);
+  assert.equal(r.dead, true, 'the second fall kills it');
+});
+
+test('a knight takes 70 % less from a hit from the side it faces, full damage from behind', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's5', players: [ch('bohatyr')] });
+  const p = hero(sim);
+  sim.enemies = [];
+  const k = sim.spawn([p], rosterIdx('s5', 'knight'), false);
+  k.x = 0; k.y = 0; k.fx = 1; k.fy = 0;                  // facing +x
+  p.x = 30; p.y = 0;
+  let hp = k.hp;
+  sim.hurtEnemy(k, 10, p, true);
+  assert.ok(Math.abs((hp - k.hp) - 3) < 1e-9, 'a front hit: 30 %');
+  p.x = -30;
+  hp = k.hp;
+  sim.hurtEnemy(k, 10, p, true);
+  assert.ok(Math.abs((hp - k.hp) - 10) < 1e-9, 'a hit from behind: full');
+});
+
+test('a frost wolf keeps its distance and fires a fan of three icicles', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's6', players: [ch('bohatyr')] });
+  const p = hero(sim);
+  sim.enemies = [];
+  const f = sim.spawn([p], rosterIdx('s6', 'frostwolf'), false);
+  f.x = p.x + 100; f.y = p.y;
+  const before = sim.ebul.length;
+  sim.step();
+  const shots = sim.ebul.slice(before);
+  assert.equal(shots.length, 3, 'a volley of three');
+  assert.ok(shots.every((b) => b.col === 2 && b.dmg > 0), 'icy bolts that hurt');
+  assert.ok(Math.abs(f.x - (p.x + 100)) < 1e-9, 'it stands still while it fires');
+});
+
+test('a mudman leaves a slowing puddle under its feet every 1.5 s; the puddles do no damage', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's3', players: [ch('bohatyr')] });
+  const p = hero(sim);
+  sim.enemies = [];
+  const m = sim.spawn([p], rosterIdx('s3', 'mudman'), false);
+  m.x = p.x + 150; m.y = p.y;
+  for (let i = 0; i < 20 * 4; i++) sim.step();
+  const puddles = sim.hazards.filter((h) => h.mud);
+  assert.ok(puddles.length === 2 || puddles.length === 3, `two or three puddles in 4 s, got ${puddles.length}`);
+  assert.equal(puddles[0].kind, 'zone');
+  assert.equal(puddles[0].dmg, 0, 'no damage');
+  assert.equal(puddles[0].slow, 0.5, 'slows');
+});
+
+test('a werewolf crouches, then pounces: it covers ground in the leap and bites when it lands', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's4', players: [ch('bohatyr')] });
+  const p = hero(sim);
+  sim.enemies = [];
+  const w = sim.spawn([p], rosterIdx('s4', 'werewolf'), false);
+  w.x = p.x + 50; w.y = p.y; w.t = 2.99;   // the crouch starts on the next step (t % 3 < DT)
+  sim.step();
+  assert.equal(w.x, p.x + 50, 'it crouches first, no move');
+  let moved = 0;
+  for (let i = 0; i < 20; i++) { const x0 = w.x; sim.step(); moved = Math.max(moved, Math.abs(w.x - x0)); }
+  assert.ok(moved > 0.5, 'it pounces');
+  assert.ok(p.hp < p.maxHp, 'the landing bite hurts the hero');
+});
+
+// the wave-A scene: one standing hero, one monster per dungeon (seed 7), snapshots every `every` ticks; `kills` are ticks with a sure hit
+function waveARun(h, dun, arch, secs, every, kills) {
+  const sim = new Sim({ seed: 7, dungeonId: dun, players: [scene()] });
+  sim.enemies = [];
+  const m = sim.spawn([hero(sim)], rosterIdx(dun, arch), false);
+  for (let i = 1; i <= 20 * secs; i++) {
+    hero(sim).hp = hero(sim).maxHp; sim.setInput(1, 0, 0); sim.step();
+    if (kills.includes(i)) sim.hurtEnemy(m, 1e6, hero(sim), true);
+    if (i % every === 0) h = fold(h, sim.snapshot(1));
+  }
+  return h;
+}
+function waveAChecksum() {
+  let h = 0;
+  h = waveARun(h, 's1', 'caterpillar', 12, 20, [60]);     // splits on death into two swarmlings
+  h = waveARun(h, 's2', 'revenant', 10, 20, [20, 80]);    // sinks, rises, then dies
+  h = waveARun(h, 's3', 'mudman', 8, 20, []);             // leaves puddles
+  h = waveARun(h, 's4', 'werewolf', 8, 10, []);           // crouches and pounces
+  h = waveARun(h, 's5', 'knight', 10, 20, []);            // shield, walks at the hero
+  h = waveARun(h, 's6', 'frostwolf', 10, 20, []);         // volleys from 120 px
+  return h;
+}
+const WAVE_A_CHECKSUM = 691623281;   // the same number as the Rust test the_same_wave_a_checksum_as_the_js_sim
+
+test('the wave-A scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(waveAChecksum(), WAVE_A_CHECKSUM);
 });

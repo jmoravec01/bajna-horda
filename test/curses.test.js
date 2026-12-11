@@ -37,7 +37,7 @@ test('krehky: the hero has 30 % less max hp', () => {
 
 // the same run as the Rust test the_same_curse_run_as_the_js_sim: seed 11, s1, a standing bohatyr topped up before each step,
 // 60 s with krehky + bez_leceni; the fold reads hp, max hp, pick count, heart picks, alive enemies and their hp every 2 s
-const CURSE_CHECKSUM = 110261118;
+const CURSE_CHECKSUM = 20597730;
 test('the curse run (krehky + bez_leceni) gives the pinned snapshot fold', () => {
   const R = (v) => Math.floor(v * 100 + 0.5);
   const sim = new Sim({ seed: 11, dungeonId: 's1', mods: curseMods(['krehky', 'bez_leceni']), players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });

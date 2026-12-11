@@ -128,10 +128,14 @@ export const PASSIVES = [
 export const PASSIVE = Object.fromEntries(PASSIVES.map((p) => [p.id, p]));
 
 // ---- enemies ----
-// archetypes: base stats + behaviour. beh: chase | zig | shoot | dash | ghost | burrow | split | bomb
+// archetypes: base stats + behaviour. beh: chase | zig | shoot | dash | ghost | burrow | split | bomb | revive | mud | leap | shield | volley
 // burrow (mole): 2.2 s under the ground (untargetable, faster, no bite), then pops up beside the hero for 1.4 s (bites)
 // split (brood): on death two smaller swarmlings (30 % hp, 80 % dmg, 60 % size) that do not split again
 // bomb: walks at the hero and explodes beside him (an aoe hazard, 1.5x dmg, 38 px); it leaves no drop and no kill
+// wave A: caterpillar (split, slow tank), revenant (revive: sinks on its first death, rises at 50 % hp after 1.2 s),
+// mudman (mud: a slowing puddle under its feet every 1.5 s, at most 8 on the field), werewolf (leap: crouches 0.85 s,
+// pounces at 4x for 0.35 s, 1.5x bite on landing beside the hero), knight (shield: hits from the side it faces take 70 % less,
+// the facing turns slowly toward the hero), frostwolf (volley: stops at 120 px, three icicles in a fan every 2.5 s)
 export const ARCH = {
   slime:  { hp: 8,  dmg: 6,  spd: 22, r: 5, xp: 1, beh: 'chase' },
   bat:    { hp: 5,  dmg: 5,  spd: 40, r: 4, xp: 1, beh: 'zig' },
@@ -145,6 +149,12 @@ export const ARCH = {
   mole:   { hp: 12, dmg: 9,  spd: 30, r: 5, xp: 2, beh: 'burrow' },
   brood:  { hp: 10, dmg: 6,  spd: 26, r: 6, xp: 1, beh: 'split' },
   bomb:   { hp: 7,  dmg: 8,  spd: 34, r: 5, xp: 2, beh: 'bomb' },
+  caterpillar: { hp: 16, dmg: 7,  spd: 14, r: 6, xp: 2, beh: 'split' },
+  revenant:    { hp: 14, dmg: 10, spd: 22, r: 6, xp: 3, beh: 'revive' },
+  mudman:      { hp: 22, dmg: 8,  spd: 20, r: 7, xp: 3, beh: 'mud' },
+  werewolf:    { hp: 20, dmg: 13, spd: 30, r: 6, xp: 4, beh: 'leap' },
+  knight:      { hp: 30, dmg: 12, spd: 16, r: 7, xp: 4, beh: 'shield' },
+  frostwolf:   { hp: 13, dmg: 9,  spd: 28, r: 6, xp: 3, beh: 'volley' },
 };
 
 // ---- dungeons ----
@@ -159,23 +169,23 @@ const dun = (o) => ({ ...(o.mode === 'multi' ? { secs: TEAM_SECONDS, stages: TEA
 export const DUNGEONS = {
   single: [
     dun({ id: 's1', mode: 'single', cs: 'Louka', en: 'Meadow', diff: 1.7, xp: 1, bg: ['#3d7a3a', '#356d33', '#4f8f45', '#2d5e2b'], deco: 'grass',
-      roster: [['slime', ['#6fd45a', '#2c7a22', '#fff'], 0, 6], ['bat', ['#8b5a3c', '#4a2c18', '#e33'], 40, 3], ['mole', ['#8b6a4a', '#4a3520', '#f8a'], 100, 3], ['boar', ['#7a4a2a', '#3a2010', '#fff'], 190, 2], ['ogre', ['#6a9a5a', '#2d4a24', '#ee5'], 280, 1]],
+      roster: [['slime', ['#6fd45a', '#2c7a22', '#fff'], 0, 6], ['caterpillar', ['#7ad04a', '#2e6a1e', '#ff6'], 40, 3], ['mole', ['#8b6a4a', '#4a3520', '#f8a'], 100, 3], ['boar', ['#7a4a2a', '#3a2010', '#fff'], 190, 2], ['ogre', ['#6a9a5a', '#2d4a24', '#ee5'], 280, 1]],
       elite: ['ogre', ['#c05a3a', '#5a2a1a', '#ff0']], boss: { arch: 'ogre', pal: ['#d4a017', '#6b4a05', '#f33'], names: ['Bořivoj', 'Spytihněv', 'Vratislav'], designs: ['fox', 'boar', 'tur'], hp: 1650, moves: [[['fan', { col: 0 }]], [['charge', { col: 1 }]], [['charge', { col: 1 }], ['slam', { col: 1 }]]] } }),
     dun({ id: 's2', mode: 'single', cs: 'Krypta', en: 'Crypt', diff: 1.35, xp: 1.3, bg: ['#3a3548', '#322d40', '#46405a', '#2a2636'], deco: 'bones',
-      roster: [['skel', ['#e8e4d0', '#8a8670', '#e33'], 0, 6], ['bat', ['#5a4a7a', '#2a2040', '#8ef'], 30, 3], ['ghost', ['#b8d8f0', '#5a7a9a', '#fff'], 90, 3], ['brood', ['#6a4a8a', '#2a1a3a', '#c8f'], 170, 2], ['ogre', ['#8a7a9a', '#3a2a4a', '#8ef'], 270, 1]],
+      roster: [['skel', ['#e8e4d0', '#8a8670', '#e33'], 0, 6], ['revenant', ['#a8c0a0', '#44543e', '#f33'], 30, 3], ['ghost', ['#b8d8f0', '#5a7a9a', '#fff'], 90, 3], ['brood', ['#6a4a8a', '#2a1a3a', '#c8f'], 170, 2], ['ogre', ['#8a7a9a', '#3a2a4a', '#8ef'], 270, 1]],
       elite: ['ogre', ['#6a6a8a', '#2a2a4a', '#ff0']], boss: { arch: 'skel', pal: ['#c8b8f0', '#4a3a7a', '#f3f'], names: ['Soběslav', 'Ctibor', 'Vladislav'], designs: ['havran', 'zmije', 'kun'], hp: 2300, scale: 3, moves: [[['fan', { n: 10, cd: 4, col: 0 }]], [['trail', { col: 3 }]], [['rain', { n: 9, cd: 6, col: 1 }], ['gapring', { col: 4 }]]] } }),
     dun({ id: 's3', mode: 'single', cs: 'Sopka', en: 'Volcano', diff: 1.8, xp: 1.7, bg: ['#452720', '#3a1e17', '#562f25', '#2b1611'], deco: 'lava',
-      roster: [['imp', ['#e8502a', '#7a1a0a', '#ff0'], 0, 6], ['bat', ['#8a2a1a', '#3a0a05', '#fa0'], 30, 3], ['bomb', ['#4a4a4a', '#151515', '#f60'], 90, 3], ['boar', ['#b03a1a', '#4a1008', '#fd0'], 170, 2], ['ogre', ['#5a3a3a', '#1a0f0f', '#f60'], 260, 1]],
+      roster: [['imp', ['#e8502a', '#7a1a0a', '#ff0'], 0, 6], ['mudman', ['#8a5a2a', '#3a2008', '#ffa030'], 30, 3], ['bomb', ['#4a4a4a', '#151515', '#f60'], 90, 3], ['boar', ['#b03a1a', '#4a1008', '#fd0'], 170, 2], ['ogre', ['#5a3a3a', '#1a0f0f', '#f60'], 260, 1]],
       elite: ['ogre', ['#e8502a', '#5a1005', '#ff0']], boss: { arch: 'ogre', pal: ['#f0a020', '#7a2005', '#fff'], names: ['Bohuslav', 'Václav', 'Jindřich'], designs: ['mlok', 'kohout', 'zarptak'], hp: 3100, scale: 2.6, moves: [[['slam', { col: 1 }]], [['fan', { n: 10, cd: 4, col: 0 }], ['mines', { col: 4 }]], [['rain', { n: 9, cd: 6, col: 1 }], ['leap', { col: 0 }]]] } }),
     dun({ id: 's4', mode: 'single', cs: 'Černý les', en: 'Black Forest', diff: 3.0, xp: 2.2, bg: ['#1a3a1a', '#102a10', '#2a4a2a', '#0a1a0a'], deco: 'forest',
-      roster: [['wolf', ['#4a4a5a', '#20202a', '#ee5'], 0, 5], ['brood', ['#3a5a2a', '#14200e', '#ee3'], 40, 3], ['ghost', ['#8aaacc', '#3a4a6a', '#fff'], 90, 3], ['boar', ['#5a3a2a', '#20100a', '#ff0'], 170, 2], ['ogre', ['#3a5a3a', '#102010', '#ee5'], 260, 1.5]],
+      roster: [['wolf', ['#4a4a5a', '#20202a', '#ee5'], 0, 5], ['brood', ['#3a5a2a', '#14200e', '#ee3'], 40, 3], ['ghost', ['#8aaacc', '#3a4a6a', '#fff'], 90, 3], ['werewolf', ['#6a5040', '#2a1a10', '#ffd040'], 170, 2], ['ogre', ['#3a5a3a', '#102010', '#ee5'], 260, 1.5]],
       elite: ['ogre', ['#2a7a4a', '#0a3a1a', '#ff0']], boss: { arch: 'ogre', pal: ['#2a6a2a', '#0a3a0a', '#f33'], names: ['Hynek', 'Vladimír', 'Oldřich'], designs: ['jelen', 'rosomak', 'zubr'], hp: 5600, scale: 2.8, moves: [[['charge', { col: 0 }]], [['trail', { col: 3 }], ['fan', { col: 0 }]], [['leap', { col: 0 }], ['mines', { col: 3 }]]] } }),
     dun({ id: 's5', mode: 'single', cs: 'Hradiště', en: 'Hill Fort', diff: 4.1, xp: 2.7, hit: 1.98, bg: ['#3a3a3a', '#2a2a2a', '#4a3a2a', '#1a1a1a'], deco: 'ruins',
-      roster: [['skel', ['#c8c8b0', '#7a7a6a', '#e33'], 0, 5], ['imp', ['#6a4a7a', '#2a1a3a', '#fa0'], 30, 3], ['bomb', ['#8a8a7a', '#3a3a30', '#fa0'], 80, 3], ['wolf', ['#6a6a7a', '#2a2a3a', '#ee5'], 160, 2.5], ['ogre', ['#5a5a6a', '#1a1a2a', '#ee5'], 250, 1.5]],
+      roster: [['skel', ['#c8c8b0', '#7a7a6a', '#e33'], 0, 5], ['imp', ['#6a4a7a', '#2a1a3a', '#fa0'], 30, 3], ['bomb', ['#8a8a7a', '#3a3a30', '#fa0'], 80, 3], ['knight', ['#9aa6b8', '#4a5468', '#ffcc33'], 160, 2.5], ['ogre', ['#5a5a6a', '#1a1a2a', '#ee5'], 250, 1.5]],
       elite: ['ogre', ['#4a4a5a', '#1a1a2a', '#ff0']], boss: { arch: 'ogre', pal: ['#7a5a3a', '#2a1a10', '#f33'], names: ['Jaromír', 'Miloslav', 'Radomír'], designs: ['orel', 'pes', 'bazilisek'], hp: 7000, scale: 3.0, moves: [[['fan', { n: 10, cd: 4, col: 0 }], ['blink', { col: 2 }]], [['charge', { dist: 143, cd: 6, col: 1 }], ['gapring', { col: 4 }]], [['vortex', { col: 2 }], ['rain', { n: 9, cd: 6, col: 1 }]]] } }),
     // s6 and s7 were added after the raid existed: they only extend the single list, so every earlier index stays put
     dun({ id: 's6', mode: 'single', cs: 'Žitné lány', en: 'Rye Fields', diff: 3.6, xp: 3.2, hit: 1.75, bg: ['#403a1e', '#383219', '#4a4224', '#2e2914'], deco: 'wheat',
-      roster: [['wolf', ['#a89a6a', '#5a4e2a', '#ee5'], 0, 5], ['bat', ['#2a2a35', '#0e0e14', '#fd0'], 30, 4], ['ghost', ['#f0e8b0', '#9a8a50', '#fff'], 80, 3], ['mole', ['#a8844a', '#5a4020', '#fff'], 160, 2.5], ['ogre', ['#c8a850', '#6a5a20', '#e33'], 250, 1.8]],
+      roster: [['wolf', ['#a89a6a', '#5a4e2a', '#ee5'], 0, 5], ['bat', ['#2a2a35', '#0e0e14', '#fd0'], 30, 4], ['frostwolf', ['#cfeaff', '#5a8ab0', '#3ff'], 80, 3], ['mole', ['#a8844a', '#5a4020', '#fff'], 160, 2.5], ['ogre', ['#c8a850', '#6a5a20', '#e33'], 250, 1.8]],
       elite: ['ogre', ['#8a3a2a', '#3a1008', '#ff0']], boss: { arch: 'ogre', pal: ['#e0c040', '#6a5010', '#f33'], names: ['Neklan', 'Mojmír', 'Svatopluk'], designs: ['vrana', 'zajic', 'strasak'], hp: 6100, scale: 3.0, moves: [[['fan', { n: 12, cd: 4, arc: 1.2, col: 0 }], ['mines', { n: 6, col: 3 }]], [['charge', { dist: 150, cd: 6, col: 1 }], ['spiral', { arms: 3, dur: 3, col: 3 }]], [['vortex', { pull: 32, col: 2 }], ['rain', { n: 10, cd: 6, col: 1 }], ['leap', { r: 26, col: 0 }]]] } }),
     dun({ id: 's7', mode: 'single', cs: 'Bouřná hora', en: 'Thunder Peak', diff: 3.9, xp: 3.8, hit: 1.9, bg: ['#2e3550', '#262c44', '#3a4262', '#1e2338'], deco: 'storm',
       roster: [['imp', ['#6a9aff', '#1a2a7a', '#ff0'], 0, 5], ['bat', ['#aab0c8', '#4a5070', '#ff0'], 30, 4], ['wolf', ['#6a7090', '#2a2e48', '#8ef'], 80, 3], ['brood', ['#5a5a7a', '#22223a', '#8ef'], 150, 2.5], ['ogre', ['#7a8098', '#2a3048', '#ff0'], 240, 1.8]],
@@ -427,6 +437,12 @@ export const BESTIARY = {
   mole:   { cs: 'Krtek', en: 'Mole', lore: { cs: 'Prokope se pod zemí až k tobě a vynoří se přímo vedle tebe. Pod zemí ho nezasáhneš.', en: 'Digs under the ground up to you and pops up right beside you. You cannot hit it underground.' } },
   brood:  { cs: 'Roj', en: 'Swarm', lore: { cs: 'Každý kus, který zasáhneš, se rozpadne na dva menší a každý táhne dál sám.', en: 'Every piece you hit splits into two smaller ones, and each keeps coming on its own.' } },
   bomb:   { cs: 'Bombík', en: 'Bomber', lore: { cs: 'Hořící pojistka a vražda na dosah. Kdo se k němu přiblíží, dostane výbuch.', en: 'A burning fuse and murder at arm\'s length. Whoever gets too close gets the blast.' } },
+  caterpillar: { cs: 'Housenka', en: 'Caterpillar', lore: { cs: 'Pomalu se plazí a okusuje všechno, co jí přijde do cesty. Rozseknutá se rozpadne na dvě menší.', en: 'Crawls slowly and gnaws at everything in its way. Cut in two, it splits into two smaller ones.' } },
+  revenant: { cs: 'Upír z hrobu', en: 'Revenant', lore: { cs: 'Když padne, propadne se do země a vstane znovu, s polovinou sil. Podruhé už nevstane.', en: 'When it falls it sinks into the earth and rises again at half strength. It rises only once.' } },
+  mudman: { cs: 'Blatník', en: 'Mudman', lore: { cs: 'Kráčí a za sebou nechává lepkavé louže, které zpomalí každého, kdo do nich šlápne.', en: 'Walks and leaves sticky puddles behind that slow whoever steps in them.' } },
+  werewolf: { cs: 'Vlkodlak', en: 'Werewolf', lore: { cs: 'Přikrčí se a skočí na tebe jedním obřím skokem. Kdo stojí přímo v dopadu, dostane víc.', en: 'Crouches and pounces in one huge leap. Whoever stands where it lands takes more.' } },
+  knight: { cs: 'Rytíř se štítem', en: 'Shield Knight', lore: { cs: 'Drží štít před sebou. Zepředu ho téměř nezraníš, zezadu ano, a na zbytek se musíš obejít.', en: 'Holds a shield in front of him. Hard to hurt from the front, easy from behind, so go round him.' } },
+  frostwolf: { cs: 'Mrazivý vlk', en: 'Frost Wolf', lore: { cs: 'Drží odstup a vypálí tři rampouchy v jednom vějíři. Dostaneš je, dokud se k němu nedostaneš.', en: 'Keeps its distance and fires three icicles in a fan. You take them until you reach it.' } },
 };
 // bosses: one per dungeon (the three stage bosses share its lore); the kill key is 'b:' + dungeon id
 export const BOSS_LORE = {

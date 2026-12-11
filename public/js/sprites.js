@@ -76,6 +76,24 @@ const ART = {
   // the bomber (bomb): a round bomb with a fuse spark (c); the spark flickers
   bomb: [['.......cc.', '......bb..', '.....bb...', '...hhhhh..', '..haaaaad.', '.haawaaaad', '.aawaaaaad', '.aaaaaaadd', '..dddddd..'],
          ['........c.', '......cc..', '.....bb...', '...hhhhh..', '..haaaaad.', '.haawaaaad', '.aawaaaaad', '.aaaaaaadd', '..dddddd..']],
+  // wave A: the caterpillar (split): a segmented green worm, the legs alternate
+  caterpillar: [['.hhhhhhh....', 'haaaaaaaah..', 'aakaaaaaaaad', 'aaaaaaaaaaad', '.dddddddddd.', 'b.b.b.b.b.b.'],
+                ['.hhhhhhh....', 'haaaaaaaah..', 'aakaaaaaaaad', 'aaaaaaaaaaad', '.dddddddddd.', '.b.b.b.b.b.b']],
+  // the revenant (revive): a pale corpse with its arms out; the feet step
+  revenant: [['...hhhh...', '..haaaah..', '..aawwaa..', 'aaaaaaaaaa', '.baaaaaab.', '..baaaab..', '..bbaabb..', '..bb..bb..', '.bb....bb.'],
+             ['...hhhh...', '..haaaah..', '..aawwaa..', 'aaaaaaaaaa', '.baaaaaab.', '..baaaab..', '..bbaabb..', '...bb.bb..', '..bb..bb..']],
+  // the mudman (mud): a dripping blob with one eye; the drips alternate
+  mudman: [['....bbbb....', '..bbaaaabb..', '.baakaaaaab.', 'baaaaaaaaaab', 'baaaaaaaaaab', '.bbbbbbbbbb.', '.bb.bb.bb.b.'],
+           ['....bbbb....', '..bbaaaabb..', '.baakaaaaab.', 'baaaaaaaaaab', 'baaaaaaaaaab', '.bbbbbbbbbb.', 'b.bb.bb.bb.b']],
+  // the werewolf (leap): ears up, the forelegs swap
+  werewolf: [['..bb....bb..', '..hbbbbbbh..', '.aaaaaaaaaaa', 'aawkaaaaaaaa', '.aaaaaaaaaaa', '..aaaaaaaa..', '..aa....aa..', '..bb....bb..'],
+             ['..bb....bb..', '..hbbbbbbh..', '.aaaaaaaaaaa', 'aawkaaaaaaaa', '.aaaaaaaaaaa', '..aaaaaaaa..', '.aa....aa...', '.bb....bb...']],
+  // the shield knight (shield): a helm with a slit visor, the round shield (c) on his front; the legs alternate
+  knight: [['...hhhh...', '..hhhhhh..', '..hwwwwh..', '..bkkkkb..', '.aaaaaaaa.', 'ccaaaaaaaad', '.caaaaaaa.', '..aa..aa..', '..bb..bb..'],
+           ['...hhhh...', '..hhhhhh..', '..hwwwwh..', '..bkkkkb..', '.aaaaaaaa.', 'ccaaaaaaaad', '.caaaaaaa.', '.aa...aa..', '.bb...bb..']],
+  // the frost wolf (volley): an icy wolf with pale ears and blue-white coat; the legs alternate
+  frostwolf: [['.hh.....hh..', '.haaaaaaaah.', 'aaaaaaaaaaaa', 'aackaaaaaaaa', '.aaaaaaaaaa.', '..aaaaaaaa..', '..aa....aa..', '..bb....bb..'],
+              ['.hh.....hh..', '.haaaaaaaah.', 'aaaaaaaaaaaa', 'aackaaaaaaaa', '.aaaaaaaaaa.', '..aaaaaaaa..', '.aa....aa...', '.bb....bb...']],
 };
 const enemyCache = new Map();
 export function enemySprite(arch, pal) {
