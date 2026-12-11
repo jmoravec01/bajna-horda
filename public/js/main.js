@@ -1,11 +1,12 @@
 // Screens and navigation.
-import { CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf, WEAPONS, PASSIVE, TALENTS, COMPANIONS } from '../shared/data.js';
+import { CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf, WEAPONS, PASSIVE, TALENTS, COMPANIONS, BESTIARY, BOSS_LORE, ACHIEVEMENTS } from '../shared/data.js';
 import { dailySeed, curseBonus, charStats, power, xpNeed, upgradeCost, unlocked, classUnlocked, validName, armOf, armDmg, armUpCost, armSell, talentCost } from '../shared/meta.js';
 import { t, nm, ds, setLang, getLang, detectLang, errText } from './i18n.js';
 import { store, profile, Net, OFFLINE } from './net.js';
 import { Run, buildOf } from './game.js';
 import { initHud, updateHud, initMenus, screenTransition, setDungeonGrade, clearDungeonGrade } from './ui-polish.js';
-import { heroSprite, armSprite, armGlow, ground } from './sprites.js';
+import { heroSprite, armSprite, armGlow, ground, enemySprite } from './sprites.js';
+import { bossSprite } from './bosses.js';
 import { drawHeld, generateResultImage } from './render.js';
 import { prefs } from './fx.js';
 import { resultFx } from './resultfx.js';
@@ -54,6 +55,21 @@ function view(html, bind) {
   if (S.shown !== S.screen) screenTransition();        // pixel-dissolve + fade on a new screen only, not on a refresh of the same one (lobby updates, language toggle); off under reduce
   S.shown = S.screen;
   clearDungeonGrade();       // the per-dungeon tint belongs to a run, not to menus
+}
+// a sprite drawn on a canvas; a locked entry is drawn as a black silhouette (CSS)
+function drawSprite(c, src, k, shown) {
+  c.width = src.width; c.height = src.height; c.style.width = src.width * k + 'px'; c.style.height = src.height * k + 'px';
+  c.getContext('2d').drawImage(src, 0, 0); c.classList.toggle('silhouette', !shown);
+}
+const monPal = (arch) => (DUNGEONS.single.flatMap((d) => d.roster).find((r) => r[0] === arch) || DUNGEONS.single[0].roster[0])[1];   // the first palette the monster wears in the single dungeons
+// unlocks (achievements) as toasts on the body, so they survive a screen change
+function toastAch(ids = []) {
+  for (const id of ids) {
+    const a = ACHIEVEMENTS.find((x) => x.id === id); if (!a) continue;
+    const el = document.createElement('div'); el.className = 'stoast achtoast'; el.style.bottom = 26 + 46 * document.querySelectorAll('.achtoast').length + 'px';
+    el.textContent = `🏆 ${t('ach_unlock')}: ${nm(a)} · +${a.coins}`; document.body.append(el); sfx('win');
+    setTimeout(() => el.remove(), 3200);
+  }
 }
 const wbar = (v, max) => `<div class="mini"><i data-w="${Math.min(100, Math.round(v / max * 100))}"></i></div>`;
 const go = (name, ...a) => { if (name === 'help') { S.from = S.screen; S.fromArgs = [...(S.args || [])]; } if (name !== S.screen) sfx('click'); S.screen = name; SCREENS[name](...a); };
@@ -118,7 +134,7 @@ const SCREENS = {
     const card = c ? charCard(c, true).replace('class="card char"', 'class="card char tap" data-go="chars" role="button"') : `<div class="card empty">${t('no_char')}</div>`;   // tap the hero card: character details
     view(`<div class="screen home">${topbar()}<div class="homegrid"><div class="homecol">${card}</div><div class="homecol">
       <button class="btn big playbtn" data-act="play" ${c ? '' : 'disabled'}>▶ ${t('play')}<small>${esc(nm(ld))}</small></button>
-      <div class="row"><button class="btn alt small" data-go="talents">◆ ${t('shrine')}</button><button class="btn ghost small" data-act="logout">${t('logout')}</button></div></div></div>
+      <div class="row"><button class="btn alt small" data-go="talents">◆ ${t('shrine')}</button><button class="btn alt small" data-go="bestiary">✧ ${t('bes_btn')}</button><button class="btn ghost small" data-act="logout">${t('logout')}</button></div></div></div>
       <nav class="tabbar"><button data-go="single" ${c ? '' : 'disabled'}><i>⚔</i>${t('single')}</button><button data-go="multi" ${c && !OFFLINE ? '' : 'disabled'}><i>♜</i>${t('multi')}</button><button data-go="chars"><i>☺</i>${t('chars')}</button><button data-go="inv" ${c ? '' : 'disabled'}><i>◆</i>${t('inventory')}${(profile.p.bag || []).length ? ` · ${profile.p.bag.length}` : ''}</button><button data-go="settings"><i>⚙</i>${t('settings')}</button></nav>`, (root) => wire(root, async (e) => {
       if (e.target.closest('[data-act=play]')) return withHelp(() => startSingle(ld.id));
       if (e.target.closest('[data-act=logout]')) { await profile.logout(); go('title'); }
@@ -317,6 +333,26 @@ const SCREENS = {
     }));
   },
 
+  bestiary(tab = 'mon') {                       // kill counters and lore (monsters and bosses), and the achievements in the same screen
+    S.args = [tab]; const p = profile.p, kills = p.kills || {}, got = new Set(p.ach || []);
+    const tabs = [['mon', 'bes_tab_mon'], ['ach', 'bes_tab_ach']].map(([k, l]) => `<button class="btn small ${tab === k ? '' : 'ghost'}" data-tab="${k}">${t(l)}</button>`).join('');
+    const mons = Object.entries(BESTIARY).map(([id, b]) => {
+      const n = kills[id] || 0;
+      return `<div class="talnode bes ${n ? 'on' : 'locked'}"><canvas data-mon="${id}"></canvas><b>${n ? nm(b) : '???'}</b>${n ? `<small>${t('bes_kills')}: ${n}</small><small>${nm(b.lore)}</small>` : `<small>${t('bes_unknown')}</small>`}</div>`;
+    }).join('');
+    const bosses = [...DUNGEONS.single, ...DUNGEONS.multi].map((d) => {
+      const n = kills['b:' + d.id] || 0;
+      return `<div class="talnode bes ${n ? 'on' : 'locked'}"><canvas data-boss="${d.id}"></canvas><b>${n ? d.boss.names.join(' · ') : '???'}</b>${n ? `<small>${nm(d)} · ${t('bes_kills')}: ${n}</small><small>${nm(BOSS_LORE[d.id])}</small>` : `<small>${t('bes_unknown')}</small>`}</div>`;
+    }).join('');
+    const achs = ACHIEVEMENTS.map((a) => `<div class="talnode ${got.has(a.id) ? 'on' : ''}"><b>${nm(a)}</b><small>${nm({ cs: a.cs_d, en: a.en_d })}</small><small>${got.has(a.id) ? t('ach_done') : t('ach_todo')} · +${a.coins} <i class="coinic"></i></small></div>`).join('');
+    const body = tab === 'ach' ? `<div class="talgrid">${achs}</div>` : `<h3>${t('bes_mon')}</h3><div class="talgrid">${mons}</div><h3>${t('bes_boss')}</h3><div class="talgrid">${bosses}</div>`;
+    view(`<div class="screen talents fit bestiary">${topbar('home')}<h2>${t('bes_title')}</h2><div class="row">${tabs}</div><div class="grow">${body}</div></div>`, (root) => {
+      for (const c of root.querySelectorAll('canvas[data-mon]')) drawSprite(c, enemySprite(c.dataset.mon, monPal(c.dataset.mon))[0], 3, (kills[c.dataset.mon] || 0) > 0);
+      for (const c of root.querySelectorAll('canvas[data-boss]')) { const d = DUNGEON[c.dataset.boss]; drawSprite(c, bossSprite(d.boss.designs.at(-1))[0], 2, (kills['b:' + d.id] || 0) > 0); }
+      wire(root, (e) => { const b = e.target.closest('[data-tab]'); if (b) SCREENS.bestiary(b.dataset.tab); });
+    });
+  },
+
   talents() {                                   // the shrine: account-wide perks bought with coins
     S.args = []; const p = profile.p, tal = p.talents || {};
     const cols = ['power', 'utility', 'survival'].map((br) => `<div class="card talcol"><h3>${t('tal_' + br)}</h3>${TALENTS.filter((n) => n.br === br).map((n) => {
@@ -332,9 +368,9 @@ const SCREENS = {
     }).join('');
     view(`<div class="screen talents fit">${topbar('home')}<h2>${t('shrine')}</h2><p class="sub">${t('shrine_d')}</p><div class="grow"><div class="talgrid">${cols}</div><h3>${t('comp_title')}</h3><p class="sub">${t('comp_d')}</p><div class="talgrid">${comps}</div></div><p class="msg"></p></div>`, (root) => wire(root, async (e) => {
       const b = e.target.closest('[data-tal]'), c = e.target.closest('[data-comp]');
-      if (c) { try { await profile.pickCompanion(c.dataset.comp); sfx('click'); SCREENS.talents(); } catch (er) { note(errText(er)); } return; }
+      if (c) { try { toastAch(await profile.pickCompanion(c.dataset.comp)); sfx('click'); SCREENS.talents(); } catch (er) { note(errText(er)); } return; }
       if (!b) return;
-      try { await profile.talent(b.dataset.tal); sfx('level'); SCREENS.talents(); } catch (er) { note(er.message === 'locked' ? t('tal_locked_d') : errText(er)); }
+      try { toastAch(await profile.talent(b.dataset.tal)); sfx('level'); SCREENS.talents(); } catch (er) { note(er.message === 'locked' ? t('tal_locked_d') : errText(er)); }
     }));
   },
 
@@ -478,7 +514,8 @@ async function startSingle(dunId) {
   // guest / offline: the run is simulated here and the result stays in this browser
   S.run = new Run({ root: $app, mode: 'single', dun: dunId, seed: S.daily ? dailySeed(dunId) : undefined, curses: [...S.curses], tips: !store.d.tipsDone, onTips: () => { store.d.tipsDone = 1; store.save(); }, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, comp: profile.p.companion, char: { ...c, talents: profile.p.talents, companion: profile.p.companion }, onEnd: (over, st) => {
     S.run = null;
-    const j = profile.runFinishLocal(c.id, { dungeonId: dunId, kills: st.kills, coinsPicked: st.coinsPicked, timeSec: st.timeSec, cleared: st.cleared, curses: S.curses });
+    const j = profile.runFinishLocal(c.id, { dungeonId: dunId, kills: st.kills, coinsPicked: st.coinsPicked, timeSec: st.timeSec, cleared: st.cleared, curses: S.curses, kinds: st.kinds, evo: st.evo });
+    toastAch(j.ach);
     go('result', { dun: dunId, cleared: st.cleared, time: st.timeSec, kills: st.kills, reward: j.reward, levelUp: j.levelUp, level: activeChar().level, party: [{ name: c.name, cls: c.cls, level: c.level }] });
   } });
   setDungeonGrade(dunId);      // per-dungeon colour tint over the game
@@ -568,7 +605,7 @@ function onNet(m) {
       profile.load().catch(() => {}).finally(() => { if (S.screen === 'result') SCREENS.result(...S.args); });
       break;
     case 'end': {
-      const run = S.run; S.run = null; run?.destroy();
+      const run = S.run; S.run = null; run?.destroy(); toastAch(m.ach);
       const team = (m.team || []).map((q) => ({ ...q, name: run?.players?.find((p) => p.id === q.id)?.name || '#' + q.id }));
       const solo = S.solo; S.chest = m.chest ? { items: m.chest.items, taken: null } : null;
       if (solo) { S.solo = false; if (!S.chest) { const n = S.net; S.net = null; n?.close(); } }      // a chest keeps the connection until it is opened

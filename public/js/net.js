@@ -1,5 +1,6 @@
 // Server API + WebSocket client + local (guest) profile. Everything the UI needs to talk to a profile lives here.
 import { newProfile, createChar, upgradeEquip, applyRun, armError, fixArms, talentError, companionError } from '../shared/meta.js';
+import { recordKills, checkAchievements } from '../shared/achievements.js';
 
 const META = document.querySelector('meta[name="horde-api"]')?.content || '';
 export const OFFLINE = META === 'none';
@@ -33,7 +34,7 @@ export const profile = {
       try { const j = await call('GET', 'me'); this.p = j.profile; this.room = j.room; this.user = j.user; if (this.p.auto_sell_common !== undefined) { store.d.autoSellCommon = this.p.auto_sell_common; store.save(); } return true; }
       catch (e) { if (e.message === 'unauthorized') { store.d.token = null; store.d.user = null; store.save(); } else throw e; }
     }
-    if (store.d.guest) { store.d.guest.chars.forEach(fixArms); this.p = store.d.guest; this.user = null; this.room = null; return true; }
+    if (store.d.guest) { store.d.guest.chars.forEach(fixArms); this.p = store.d.guest; this.p.kills ??= {}; this.p.ach ??= []; this.user = null; this.room = null; return true; }
     return false;
   },
   startGuest() { store.d.guest = store.d.guest || newProfile(); store.save(); this.p = store.d.guest; this.user = null; },
@@ -60,13 +61,13 @@ export const profile = {
     if (this.isGuest) { const err = armError(this.p, charId, op, id); if (err) throw new Error(err); store.save(); return; }
     this.p = (await call('POST', 'arm', { charId, op, id })).profile;
   },
-  async talent(id) {                            // buy one level of a shrine talent
-    if (this.isGuest) { const err = talentError(this.p, id); if (err) throw new Error(err); store.save(); return; }
-    this.p = (await call('POST', 'talent', { id })).profile;
+  async talent(id) {                            // buy one level of a shrine talent; returns the achievements it unlocked
+    if (this.isGuest) { const err = talentError(this.p, id); if (err) throw new Error(err); const ach = checkAchievements(this.p); store.save(); return ach; }
+    const j = await call('POST', 'talent', { id }); this.p = j.profile; return j.unlocked;
   },
-  async pickCompanion(id) {                     // the active companion for the next run ('' for none)
-    if (this.isGuest) { const err = companionError(this.p, id); if (err) throw new Error(err); store.save(); return; }
-    this.p = (await call('POST', 'companion', { id })).profile;
+  async pickCompanion(id) {                     // the active companion for the next run ('' for none); returns the achievements it unlocked
+    if (this.isGuest) { const err = companionError(this.p, id); if (err) throw new Error(err); const ach = checkAchievements(this.p); store.save(); return ach; }
+    const j = await call('POST', 'companion', { id }); this.p = j.profile; return j.unlocked;
   },
   async setAutoSellCommon(v) {                   // persist auto-sell setting (server for accounts)
     if (this.isGuest) { store.d.autoSellCommon = v; store.save(); return; }
@@ -78,8 +79,8 @@ export const profile = {
   // guests only: their progress lives in this browser. Signed-in runs are simulated and paid out by the server.
   runFinishLocal(charId, r) {
     const before = this.p.chars.find((c) => c.id === charId)?.level || 1;
-    const rew = applyRun(this.p, charId, r); store.save();
-    return { reward: rew, levelUp: this.p.chars.find((c) => c.id === charId).level - before };
+    const rew = applyRun(this.p, charId, r); recordKills(this.p, r.kinds); const ach = checkAchievements(this.p, r.evo); store.save();
+    return { reward: rew, levelUp: this.p.chars.find((c) => c.id === charId).level - before, ach };
   },
 };
 

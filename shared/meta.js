@@ -2,7 +2,7 @@
 import { CURSES, CLASS, DUNGEON, DUNGEONS, MAX_CHARS, MAX_LEVEL, MAX_EQUIP, SLOTS, ARM, starterOf, MAX_PLUS, TALENTS, TALENT, TALENT_COST, COMPANION } from './data.js';
 
 export const newChar = (id, name, cls) => ({ id, name, cls, level: 1, xp: 0, equip: { armor: 1, ring: 1, boots: 1 }, arms: { [starterOf(cls)]: 0 }, held: starterOf(cls) });
-export const newProfile = () => ({ coins: 0, chars: [], progress: { single: 1, multi: 1 }, best: {}, talents: {}, companion: '' });
+export const newProfile = () => ({ coins: 0, chars: [], progress: { single: 1, multi: 1 }, best: {}, talents: {}, companion: '', kills: {}, ach: [] });
 
 export const validName = (s) => typeof s === 'string' && /^[\p{L}\p{N} _.-]{2,16}$/u.test(s.trim());
 export const xpNeed = (level) => Math.round(60 + 30 * Math.pow(level - 1, 1.25));

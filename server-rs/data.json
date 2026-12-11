@@ -3403,6 +3403,92 @@
    "en_d": "+15 % pickup range."
   }
  ],
+ "achievements": [
+  {
+   "id": "first_kill",
+   "coins": 50,
+   "need": {
+    "kills": 1
+   }
+  },
+  {
+   "id": "kills_100",
+   "coins": 100,
+   "need": {
+    "kills": 100
+   }
+  },
+  {
+   "id": "kills_1000",
+   "coins": 300,
+   "need": {
+    "kills": 1000
+   }
+  },
+  {
+   "id": "kills_10000",
+   "coins": 1000,
+   "need": {
+    "kills": 10000
+   }
+  },
+  {
+   "id": "boss_first",
+   "coins": 150,
+   "need": {
+    "bosses": 1
+   }
+  },
+  {
+   "id": "boss_all",
+   "coins": 1000,
+   "need": {
+    "boss_all": 1
+   }
+  },
+  {
+   "id": "clear",
+   "coins": 150,
+   "need": {
+    "clears": 1
+   }
+  },
+  {
+   "id": "level_10",
+   "coins": 100,
+   "need": {
+    "level": 10
+   }
+  },
+  {
+   "id": "level_30",
+   "coins": 400,
+   "need": {
+    "level": 30
+   }
+  },
+  {
+   "id": "evolve",
+   "coins": 200,
+   "need": {
+    "evo": 1
+   }
+  },
+  {
+   "id": "talent",
+   "coins": 100,
+   "need": {
+    "talent": 1
+   }
+  },
+  {
+   "id": "companion",
+   "coins": 100,
+   "need": {
+    "companion": 1
+   }
+  }
+ ],
  "arms": [
   {
    "id": "sword1",

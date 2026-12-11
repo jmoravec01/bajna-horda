@@ -137,7 +137,7 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
 .baggrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; } .baggrid .atile { min-height: 58px; }
 .baggrid .note { grid-column: 1 / -1; }
 .talgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .talcol { display: flex; flex-direction: column; gap: 6px; } .talcol h3 { margin: 0; font-size: 13px; }
-.talnode { display: flex; flex-direction: column; gap: 3px; padding: 6px; background: var(--panel); } .talnode.on { box-shadow: 0 0 0 2px var(--gold); } .talnode b small { color: var(--dim); font-weight: 400; } .talnode .btn { font-size: 12px; }
+.talnode { display: flex; flex-direction: column; gap: 3px; padding: 6px; background: var(--panel); } .talnode canvas { image-rendering: pixelated; align-self: center; } .talnode.locked b { color: var(--dim); } canvas.silhouette { filter: brightness(0); } .talnode.on { box-shadow: 0 0 0 2px var(--gold); } .talnode b small { color: var(--dim); font-weight: 400; } .talnode .btn { font-size: 12px; }
 .loot { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; margin: 6px 0; } .loot > span { flex-basis: 100%; text-align: center; color: var(--dim); font-size: 14px; }
 .loot .atile { width: 64px; min-height: 0; cursor: default; padding: 2px 2px 3px; } .loot .atile small { font-size: 10px; line-height: 1; text-align: center; color: var(--text); }
 .card.chest { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; } .card.chest.taken { opacity: .9; }

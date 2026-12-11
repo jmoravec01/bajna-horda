@@ -76,7 +76,7 @@ export class Sim {
   makePlayer(id, c) {
     const cl = CLASS[c.cls], st = charStats(c, c.talents, c.companion);
     const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0, gateCd: 0,
-      inv: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0 };
+      inv: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0 };
     p.weapons.push({ id: cl.weapon, lvl: 1, cd: 0.4, ang: 0 });
     p.weapons.push({ id: heldAttack(armOf(c)[0].id), lvl: 1, cd: 0.7, ang: 0 });   // the main-hand attack of the weapon in the hero's hand
     this.recalc(p); p.hp = p.maxHp;
@@ -210,7 +210,7 @@ export class Sim {
   kill(e, p) {
     e.dead = true;
     this.emit('d', r1(e.x), r1(e.y), e.boss ? 2 : e.elite ? 1 : 0);
-    if (p) p.kills++;
+    if (p) { p.kills++; p.kinds[e.kid] = (p.kinds[e.kid] || 0) + 1; }
     if (e.boss) {
       if (this.bossArena && this.bossArena.owner === e.id) this.bossArena = null;   // the arena closes with its boss
       for (const h of this.enemies) if (h.type >= 10) h.dead = true;                  // the helpers leave with their boss
@@ -325,7 +325,7 @@ export class Sim {
   }
 
   finish(cleared) {
-    this.over = { cleared, time: this.tick * DT, players: this.players.map((p) => ({ id: p.id, kills: p.kills, coins: p.coins, reward: p.reward, dead: p.dead, dmg: Math.round(p.dmgDone), taken: Math.round(p.dmgTaken), revs: p.revs })) };
+    this.over = { cleared, time: this.tick * DT, players: this.players.map((p) => ({ id: p.id, kills: p.kills, kinds: p.kinds, evo: p.weapons.filter((w) => w.lvl > MAX_ITEM_LVL).length, coins: p.coins, reward: p.reward, dead: p.dead, dmg: Math.round(p.dmgDone), taken: Math.round(p.dmgTaken), revs: p.revs })) };
   }
 
   // ---------- enemy spawning ----------
@@ -386,7 +386,8 @@ export class Sim {
     else { arch = ARCH[d.roster[idx][0]]; hpBase = arch.hp; }
     const Tp = T * PACE, tsHp = 1 + Tp / 60 * 0.6, tsDmg = 1 + Tp / 60 * 0.12;
     const hp = hpBase * (boss ? 1 : tsHp) * this.eMul * d.diff;
-    const e = { id: this.nid++, type: idx, arch, beh: arch.beh, x: spx, y: spy,
+    const kid = boss ? 'b:' + d.id : idx >= 10 ? d.roster[Math.min(d.roster.length - 1, 2 + idx - 10)][0] : idx === 5 ? d.elite[0] : d.roster[idx][0];   // the bestiary key: the archetype, or the dungeon's boss
+    const e = { id: this.nid++, type: idx, kid, arch, beh: arch.beh, x: spx, y: spy,
       hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : idx >= 10 ? 1.4 : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12) * this.spdMod, r: arch.r * scale, xp: arch.xp * (elite ? 6 : idx >= 10 ? 4 : 1),
       kx: 0, ky: 0, t: this.rnd() * 3, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss, elite, big: arch.r * scale >= 8, st: 0, dashX: 0, dashY: 0,
       hunt: !!(this.mark && T < this.mark.until && idx < d.roster.length && d.roster[idx][0] === 'wolf') };   // a hound that comes during the mark hunts the marked player

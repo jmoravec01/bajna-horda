@@ -1,7 +1,7 @@
 // Co-op rooms (port of server/rooms.js). Every account owns one room (its code); friends connect to it over a WebSocket.
 use crate::data::{data, dungeon};
 use crate::db::Db;
-use crate::meta::{add_to_bag, apply_run, auto_sell_drop, boss_drops, chest_items, new_char, power, valid_name, Char, RunResult};
+use crate::meta::{add_to_bag, apply_run, auto_sell_drop, boss_drops, check_achievements, chest_items, new_char, power, record_kills, valid_name, Char, RunResult};
 use crate::sim::{Ev, Sim, SimPlayerIn};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -365,6 +365,7 @@ impl Hub {
             let (pid, user_id, ch) = { let m = &s.members[&mid]; (m.pid, m.user_id, m.ch.clone()) };
             let r = over.players.get((pid as usize).wrapping_sub(1));
             let (mut reward, mut level_up, mut level, mut drops) = (json!({}), 0i64, ch.as_ref().map(|c| c.level).unwrap_or(1) as i64, Vec::<String>::new());
+            let mut ach = Vec::<String>::new();     // achievements this run granted (saved with the profile, shown as toasts)
             if let (Some(uid), Some(c), Some(r)) = (user_id, ch.as_ref(), r) {
                 if c.id != 0 {
                     let _w = self.db.write.lock().unwrap_or_else(|e| e.into_inner());
@@ -375,11 +376,13 @@ impl Hub {
                         if let Some(rw) = apply_run(&mut prof, c.id, &RunResult { dungeon_id: &dun, kills: r.kills as f64, coins_picked: r.coins, time_sec: over.time, cleared, reward_mul: r.reward, curses: &curses }) {
                             reward = json!({"xp": rw.xp, "coins": rw.coins});
                             if cleared { drops = boss_drops(d); for w in &drops { if !auto_sell_drop(&mut prof, w) { add_to_bag(&mut prof, w); } } }
+                            record_kills(&mut prof, &r.kinds);
+                            ach = check_achievements(&mut prof, r.evo);
                             if self.db.save_profile(uid, &prof).is_ok() {
                                 level = prof.chars.iter().find(|q| q.id == c.id).map(|q| q.level as i64).unwrap_or(before);
                                 level_up = level - before;
                                 if let Some(nc) = self.db.get_char(c.id, uid) { s.members.get_mut(&mid).unwrap().ch = Some(nc); }
-                            } else { drops.clear(); }
+                            } else { drops.clear(); ach.clear(); }
                         }
                     }
                 }
@@ -387,7 +390,7 @@ impl Hub {
             let m = s.members.get_mut(&mid).unwrap();
             m.chest = chest.as_ref().map(|c| c.0);
             send(m, json!({"t": "end", "over": {"cleared": over.cleared, "time": over.time}, "team": team, "kills": r.map(|x| x.kills).unwrap_or(0), "reward": reward, "levelUp": level_up, "level": level, "carry": r.map(|x| x.reward).unwrap_or(1.0),
-                "drops": drops, "chest": chest.as_ref().map(|c| json!({"items": c.1}))}));
+                "drops": drops, "chest": chest.as_ref().map(|c| json!({"items": c.1})), "ach": ach}));
             m.pid = 0;
         }
         if s.rooms.get(code).map(|r| r.solo).unwrap_or(false) { s.rooms.remove(code); return; }
@@ -560,12 +563,13 @@ mod tests {
             { let mut s = hub.lock();
               let room = s.rooms.get_mut(&code).unwrap();
               room.sim.as_mut().unwrap().over = Some(crate::sim::Over { cleared: true, time: 61.0,     // the last boss is down: the run counts as cleared
-                  players: vec![crate::sim::OverPlayer { kills: 7, coins: 12.0, reward: 1.0, dmg: 0.0, taken: 0.0, revs: 0 }] });
+                  players: vec![crate::sim::OverPlayer { kills: 7, kinds: Default::default(), evo: 0, coins: 12.0, reward: 1.0, dmg: 0.0, taken: 0.0, revs: 0 }] });
               hub.end_run(&mut s, &code);
             }
             let after = db.load_profile(uid).unwrap();
             let rew = crate::meta::run_reward(&RunResult { dungeon_id: "s1", kills: 7.0, coins_picked: 12.0, time_sec: 61.0, cleared: true, reward_mul: 1.0, curses: &[] });
-            let sold = after.coins - before.coins - rew.coins;                // the drop's share of the payout
+            let granted: i64 = after.ach.iter().filter_map(|id| data().achievements.iter().find(|a| &a.id == id)).map(|a| a.coins).sum();   // a clear can unlock achievements, which pay coins too
+            let sold = after.coins - before.coins - rew.coins - granted;     // the drop's share of the payout
             let drop = after.bag.first().cloned();
             if auto_sell {
                 assert!(after.bag.is_empty(), "ON: the tier-1 drop was sold, no bag slot");

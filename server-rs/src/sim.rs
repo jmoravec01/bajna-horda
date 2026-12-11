@@ -2,7 +2,7 @@
 use crate::data::{class, data, dungeon, move_params, or1, weapon_idx, Class, Dungeon, MoveParams};
 use crate::meta::{arm_of, char_stats, js_round, power, talent_fx, Char, Stats};
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 pub const CULL: f64 = 290.0;     // a full-HD window shows up to ~275 px from the hero
 const BASE_SPEED: f64 = 52.0;
@@ -118,7 +118,7 @@ pub struct Player {
     pub x: f64, pub y: f64, dx: f64, dy: f64, face: i32,
     pub hp: f64, pub max_hp: f64, pub spd: f64,
     inv: f64, pub dead: bool, rev: f64,
-    pub level: u32, xp: f64, pub kills: u32, pub coins: f64,
+    pub level: u32, xp: f64, pub kills: u32, pub kinds: BTreeMap<String, u32>, pub coins: f64,
     pub weapons: Vec<PWeapon>,
     pub passives: Vec<(usize, u32)>,
     pub pending: Vec<Vec<Choice>>,
@@ -135,7 +135,7 @@ pub struct Player {
 
 #[derive(Default, Clone)]
 pub struct Enemy {
-    id: i64, typ: usize, beh: String, x: f64, y: f64, hp: f64, max_hp: f64, dmg: f64, spd: f64, r: f64, xp: f64,
+    id: i64, typ: usize, kid: String, beh: String, x: f64, y: f64, hp: f64, max_hp: f64, dmg: f64, spd: f64, r: f64, xp: f64,
     kx: f64, ky: f64, t: f64, dead: bool, flash: i32, slow_until: f64, slow_f: f64, freeze_until: f64,
     burn_until: f64, burn_dps: f64, burn_owner: Option<usize>, hm: HashMap<i64, f64>,
     boss: bool, stage: usize, elite: bool, big: bool, st: f64, dash_x: f64, dash_y: f64, bt: f64, bs: f64, arch_spd: f64, hunt: bool,
@@ -185,7 +185,7 @@ pub enum Ev {
     Chest(u32, bool),      // C: the owner's chest pickup; true when the chest holds an evolution
 }
 
-pub struct OverPlayer { pub kills: u32, pub coins: f64, pub reward: f64, pub dmg: f64, pub taken: f64, pub revs: u32 }
+pub struct OverPlayer { pub kills: u32, pub kinds: BTreeMap<String, u32>, pub evo: u32, pub coins: f64, pub reward: f64, pub dmg: f64, pub taken: f64, pub revs: u32 }
 pub struct Over { pub cleared: bool, pub time: f64, pub players: Vec<OverPlayer> }
 
 pub struct SimPlayerIn { pub name: String, pub cls: String, pub level: u32, pub equip: crate::meta::Equip, pub arms: std::collections::BTreeMap<String, u32>, pub held: String, pub talents: std::collections::BTreeMap<String, u32>, pub companion: String }
@@ -265,7 +265,7 @@ impl Sim {
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
         let rerolls = 2 + talent_fx(&c.talents).reroll as u32;
         let mut p = Player { id, cl, st: char_stats(&ch, &c.talents, &c.companion), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
-            inv: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0 };
+            inv: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         let held_id = arm_of(&ch).0.id.trim_end_matches(|c: char| c.is_ascii_digit()).to_string();   // the main-hand attack of the weapon in the hero's hand
         p.weapons.push(PWeapon { wix: weapon_idx(&format!("h_{}", held_id)), lvl: 1, cd: 0.7, ang: 0.0 });
@@ -444,7 +444,8 @@ impl Sim {
         self.enemies[ei].dead = true;
         let (x, y, boss, stage, elite, exp) = { let e = &self.enemies[ei]; (e.x, e.y, e.boss, e.stage, e.elite, e.xp) };
         self.emit(Ev::Die(r1(x), r1(y), if boss { 2 } else if elite { 1 } else { 0 }));
-        if let Some(pi) = owner { self.players[pi].kills += 1; }
+        let kid = self.enemies[ei].kid.clone();
+        if let Some(pi) = owner { self.players[pi].kills += 1; *self.players[pi].kinds.entry(kid).or_insert(0) += 1; }
         if boss {
             let eid = self.enemies[ei].id;
             if self.boss_arena.is_some_and(|b| b.owner == eid) { self.boss_arena = None; }   // the arena closes with its boss
@@ -611,7 +612,7 @@ impl Sim {
 
     pub fn finish_now(&mut self) { self.finish(false); }
     fn finish(&mut self, cleared: bool) {
-        self.over = Some(Over { cleared, time: self.now(), players: self.players.iter().map(|p| OverPlayer { kills: p.kills, coins: p.coins, reward: p.reward, dmg: p.dmg_done.round(), taken: p.dmg_taken.round(), revs: p.revs }).collect() });
+        self.over = Some(Over { cleared, time: self.now(), players: self.players.iter().map(|p| OverPlayer { kills: p.kills, kinds: p.kinds.clone(), evo: p.weapons.iter().filter(|w| w.lvl > data().consts.max_item_lvl).count() as u32, coins: p.coins, reward: p.reward, dmg: p.dmg_done.round(), taken: p.dmg_taken.round(), revs: p.revs }).collect() });
     }
 
     // ---------- shrines ----------
@@ -731,9 +732,11 @@ impl Sim {
         let (mut spx, mut spy) = (tx + a.cos() * dist, ty + a.sin() * dist);
         if self.dun.mech == "tide" { let rr = self.arena_r(t) - 20.0; let dd = (spx * spx + spy * spy).sqrt(); if dd > rr { spx *= rr / dd; spy *= rr / dd; } }   // m5: no spawns in the water
         if gr < 0.5 { let g = GATES.iter().fold(GATES[0], |b, q| if dist2(q.0, q.1, tx, ty) < dist2(b.0, b.1, tx, ty) { *q } else { b }); spx = g.0 + a.cos() * 12.0; spy = g.1 + a.sin() * 12.0; }
+        // the bestiary key: the archetype, or the dungeon's boss
+        let kid = if boss { format!("b:{}", d.id) } else if idx >= 10 { d.roster[(2 + idx - 10).min(d.roster.len() - 1)].arch.clone() } else if idx == 5 { d.elite.clone() } else { d.roster[idx].arch.clone() };
         let id = self.nid; self.nid += 1;
         let spd = arch.spd * if boss { 0.8 } else { 1.0 } * (1.0 + self.rnd.next() * 0.12) * self.mods.spd;
-        let mut e = Enemy { id, typ: idx, beh: arch.beh.clone(), x: spx, y: spy, hp, max_hp: hp,
+        let mut e = Enemy { id, typ: idx, kid, beh: arch.beh.clone(), x: spx, y: spy, hp, max_hp: hp,
             dmg: arch.dmg * if boss { 1.3 * bst.map_or(1.0, |b| b.dmg) } else if idx >= 10 { 1.4 } else { 1.0 } * ts_dmg * self.d_mul * (d.diff * self.mods.hp).sqrt() * d.hit * self.mods.dmg, spd, r: arch.r * scale, xp: arch.xp * if elite { 6.0 } else if idx >= 10 { 4.0 } else { 1.0 },
             t: self.rnd.next() * 3.0, boss, elite, big: arch.r * scale >= 8.0, arch_spd: arch.spd,
             hunt: self.mark.is_some_and(|(_, until)| t < until) && idx < d.roster.len() && d.roster[idx].arch == "wolf", ..Default::default() };   // a hound that comes during the mark hunts the marked player
@@ -2755,5 +2758,34 @@ mod companion_sim_tests {
         assert!((st("domovoj").0 / b_hp - 1.06).abs() < 1e-9);
         assert!((st("cerna_kocka").1 - 1.10).abs() < 1e-9);
         assert!((st("bludicka").2 / b_mag - 1.15).abs() < 1e-9);
+    }
+}
+
+#[cfg(test)]
+mod bestiary_sim_tests {
+    use super::*;
+    use crate::meta::Equip;
+    /// a kill by player 1 of the enemy the sim spawns for roster slot `idx` (5 = the elite, 6 = the first boss)
+    fn kill_at(sim: &mut Sim, idx: usize) {
+        let id = sim.spawn(&[0], idx);
+        let ei = sim.enemies.iter().position(|e| e.id == id).unwrap();
+        sim.kill(ei, Some(0));
+    }
+    #[test]
+    fn kills_are_counted_per_kind_and_the_result_reports_them_and_the_evolved_weapons() {
+        let hero = SimPlayerIn { name: "t".into(), cls: "bohatyr".into(), level: 5, equip: Equip::new(), arms: BTreeMap::from([("sword1".to_string(), 0)]), held: "sword1".into(), talents: BTreeMap::new(), companion: String::new() };
+        let mut sim = Sim::new(3, "s1", vec![hero], Mods::default());
+        kill_at(&mut sim, 0);     // Louka's first roster entry: a slime
+        kill_at(&mut sim, 5);     // the elite: an ogre
+        kill_at(&mut sim, 6);     // the first boss of Louka
+        let want = BTreeMap::from([("slime".to_string(), 1), ("ogre".to_string(), 1), ("b:s1".to_string(), 1)]);
+        assert_eq!(sim.players[0].kinds, want);
+        assert_eq!(sim.players[0].kills, 3);
+        sim.players[0].weapons[0].lvl = data().consts.max_item_lvl + 1;
+        sim.finish_now();
+        let op = &sim.over.as_ref().unwrap().players[0];
+        assert_eq!(op.kinds, want);
+        assert_eq!(op.evo, 1);
+        assert_eq!(op.kills, 3);
     }
 }

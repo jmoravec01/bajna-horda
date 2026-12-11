@@ -184,6 +184,14 @@ pub struct Talent {
     pub max: u32,
 }
 
+/// Achievement (ACHIEVEMENTS in shared/data.js): `need` is checked against the account's stats (meta.rs ach_stats); `coins` is granted once.
+#[derive(Deserialize, Debug)]
+pub struct Achievement {
+    pub id: String,
+    pub coins: i64,
+    pub need: std::collections::BTreeMap<String, u32>,
+}
+
 /// Companion (COMPANIONS in shared/data.js): picked on the shrine screen, unlocked by clearing `dun`; `fx` adds `per`.
 #[derive(Deserialize, Debug)]
 pub struct Companion {
@@ -213,6 +221,7 @@ pub struct Data {
     pub talents: Vec<Talent>,
     pub talent_cost: i64,
     pub companions: Vec<Companion>,
+    pub achievements: Vec<Achievement>,
 }
 
 pub fn data() -> &'static Data {

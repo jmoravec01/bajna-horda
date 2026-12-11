@@ -1,6 +1,7 @@
 // UI strings (Czech default, English toggle). Names/descriptions of classes, weapons and dungeons live in shared/data.js.
 const D = {
   cs: {
+    bes_btn: 'Bestiář', bes_title: 'Bestiář a úspěchy', bes_mon: 'Příšery', bes_boss: 'Bossové', bes_tab_mon: 'Bestiář', bes_tab_ach: 'Úspěchy', bes_kills: 'Zabito', bes_unknown: 'Neznámé: zabij jednu, uvidíš jméno a popis.', ach_done: 'Odemčeno', ach_todo: 'Zamčeno', ach_unlock: 'Úspěch odemčen',
     comp_title: 'Společníci', comp_d: 'Jeden společník chodí za tebou do runu. Každý se odemkne vyčištěním jednoho dungeonu.', comp_pick: 'Vybrat', comp_on: 'Aktivní', comp_locked: 'Zamčeno', comp_clear: 'Vyčisti',
     shrine: 'Svatyně', shrine_d: 'Trvalá vylepšení za mince. Platí pro všechny tvoje postavy.', tal_power: 'Síla', tal_utility: 'Užitek', tal_survival: 'Přežití',
     tal_locked: 'Zamčeno', tal_locked_d: 'Nejdřív kup předchozí uzel v této řadě.', tal_fx_dmg: '+{n} % poškození za úroveň', tal_fx_cd: '−{n} % čekání zbraní za úroveň', tal_fx_hp: '+{n} % HP za úroveň',
@@ -56,6 +57,7 @@ const D = {
     save: 'Uložit obrázek', saved: 'Obrázek stažen', close: 'Zavřít', share_err: 'Obrázek se nepovedlo udělat.',
   },
   en: {
+    bes_btn: 'Bestiary', bes_title: 'Bestiary and achievements', bes_mon: 'Monsters', bes_boss: 'Bosses', bes_tab_mon: 'Bestiary', bes_tab_ach: 'Achievements', bes_kills: 'Killed', bes_unknown: 'Unknown: kill one to see its name and lore.', ach_done: 'Unlocked', ach_todo: 'Locked', ach_unlock: 'Achievement unlocked',
     comp_title: 'Companions', comp_d: 'One companion follows you into a run. Each unlocks by clearing one dungeon.', comp_pick: 'Pick', comp_on: 'Active', comp_locked: 'Locked', comp_clear: 'Clear',
     shrine: 'Shrine', shrine_d: 'Permanent upgrades bought with coins. They apply to all your characters.', tal_power: 'Power', tal_utility: 'Utility', tal_survival: 'Survival',
     tal_locked: 'Locked', tal_locked_d: 'Buy the node before it in this branch first.', tal_fx_dmg: '+{n} % damage per level', tal_fx_cd: '−{n} % weapon cooldown per level', tal_fx_hp: '+{n} % HP per level',

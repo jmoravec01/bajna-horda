@@ -117,6 +117,10 @@ impl Db {
         }
         let have_talents: bool = c.prepare("PRAGMA table_info(users)")?.query_map([], |r| r.get::<_, String>(1))?.flatten().any(|n| n == "talents");
         if !have_talents { c.execute_batch("ALTER TABLE users ADD COLUMN talents TEXT NOT NULL DEFAULT '{}'")?; }   // shrine talents; old accounts start with none
+        for (col, def) in [("kills", "'{}'"), ("ach", "'[]'")] {   // bestiary kill counters and granted achievements; old accounts start with none
+            let have: bool = c.prepare("PRAGMA table_info(users)")?.query_map([], |r| r.get::<_, String>(1))?.flatten().any(|n| n == col);
+            if !have { c.execute_batch(&format!("ALTER TABLE users ADD COLUMN {col} TEXT NOT NULL DEFAULT {def}"))?; }
+        }
         let have_companion: bool = c.prepare("PRAGMA table_info(users)")?.query_map([], |r| r.get::<_, String>(1))?.flatten().any(|n| n == "companion");
         if !have_companion { c.execute_batch("ALTER TABLE users ADD COLUMN companion TEXT NOT NULL DEFAULT ''")?; }   // active companion; old accounts have none
         // weapon evolutions: per player, per in-run weapon, the level at which it evolved (0 = not evolved)
@@ -166,10 +170,11 @@ impl Db {
     }
     pub fn load_profile(&self, user_id: i64) -> Option<Profile> {
         let c = self.c();
-        let (coins, ps, pm, bag, best, auto_sell_common, talents): (i64, i64, i64, String, String, bool, String) = c.query_row("SELECT coins, prog_single, prog_multi, bag, best, auto_sell_common, talents FROM users WHERE id = ?", [user_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?))).optional().ok().flatten()?;
+        let (coins, ps, pm, bag, best, auto_sell_common, talents, kills, ach): (i64, i64, i64, String, String, bool, String, String, String) = c.query_row("SELECT coins, prog_single, prog_multi, bag, best, auto_sell_common, talents, kills, ach FROM users WHERE id = ?", [user_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?))).optional().ok().flatten()?;
         let mut p = new_profile();
         p.coins = coins; p.single = ps as usize; p.multi = pm as usize; p.bag = serde_json::from_str(&bag).unwrap_or_default(); p.best = serde_json::from_str(&best).unwrap_or_default(); p.auto_sell_common = auto_sell_common;
         p.talents = serde_json::from_str(&talents).unwrap_or_default();
+        p.kills = serde_json::from_str(&kills).unwrap_or_default(); p.ach = serde_json::from_str(&ach).unwrap_or_default();
         p.companion = c.query_row("SELECT companion FROM users WHERE id = ?", [user_id], |r| r.get(0)).optional().ok().flatten().unwrap_or_default();   // c is locked here: no load_companion
         let mut st = c.prepare("SELECT id, name, cls, level, xp, e_weapon, e_armor, e_ring, e_boots, arms, held FROM chars WHERE user_id = ? ORDER BY id").ok()?;
         let rows = st.query_map([user_id], |r| Ok(row_char(r))).ok()?;
@@ -179,7 +184,7 @@ impl Db {
     pub fn save_profile(&self, user_id: i64, p: &Profile) -> rusqlite::Result<()> {
         let mut c = self.c();
         let tx = c.transaction()?;
-        tx.execute("UPDATE users SET coins = ?, prog_single = ?, prog_multi = ?, bag = ?, best = ?, auto_sell_common = ?, talents = ?, companion = ? WHERE id = ?", params![p.coins, p.single as i64, p.multi as i64, serde_json::to_string(&p.bag).unwrap_or_default(), serde_json::to_string(&p.best).unwrap_or_default(), p.auto_sell_common, serde_json::to_string(&p.talents).unwrap_or_default(), p.companion, user_id])?;
+        tx.execute("UPDATE users SET coins = ?, prog_single = ?, prog_multi = ?, bag = ?, best = ?, auto_sell_common = ?, talents = ?, companion = ?, kills = ?, ach = ? WHERE id = ?", params![p.coins, p.single as i64, p.multi as i64, serde_json::to_string(&p.bag).unwrap_or_default(), serde_json::to_string(&p.best).unwrap_or_default(), p.auto_sell_common, serde_json::to_string(&p.talents).unwrap_or_default(), p.companion, serde_json::to_string(&p.kills).unwrap_or_default(), serde_json::to_string(&p.ach).unwrap_or_default(), user_id])?;
         for ch in &p.chars {
             tx.execute("UPDATE chars SET level = ?, xp = ?, e_armor = ?, e_ring = ?, e_boots = ?, arms = ?, held = ? WHERE id = ?", params![ch.level, ch.xp, ch.equip.armor, ch.equip.ring, ch.equip.boots, serde_json::to_string(&ch.arms).unwrap_or_default(), ch.held, ch.id])?;
         }
@@ -270,6 +275,31 @@ mod companion_db_tests {
         db.save_profile(1, &p).unwrap();
         assert_eq!(db.load_companion(1), "domovoj");
         assert_eq!(db.load_profile(1).unwrap().companion, "domovoj");
+        let _ = std::fs::remove_file(&path);
+    }
+}
+
+#[cfg(test)]
+mod achievement_db_tests {
+    use super::*;
+    #[test]
+    fn an_account_saved_before_the_bestiary_loads_empty_and_keeps_its_kills_after_a_save() {
+        let path = std::env::temp_dir().join(format!("horde-bestiary-{}.db", random_token(6)));
+        let path = path.to_str().unwrap().to_string();
+        {   // the schema before the kill counters and achievements: a row with no kills
+            let c = Connection::open(&path).unwrap();
+            c.execute_batch("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, pass TEXT NOT NULL, created INTEGER NOT NULL, room TEXT NOT NULL UNIQUE, coins INTEGER NOT NULL DEFAULT 0, prog_single INTEGER NOT NULL DEFAULT 1, prog_multi INTEGER NOT NULL DEFAULT 1, auto_sell_common INTEGER NOT NULL DEFAULT 0, bag TEXT NOT NULL DEFAULT '[]', best TEXT NOT NULL DEFAULT '{}'); INSERT INTO users (id, name, name_key, pass, created, room, coins) VALUES (1, 'Old', 'old', 'x', 0, 'AAAAA', 500);").unwrap();
+        }
+        let db = Db::open(&path).unwrap();
+        let mut p = db.load_profile(1).unwrap();
+        assert!(p.kills.is_empty() && p.ach.is_empty() && p.coins == 500);
+        crate::meta::record_kills(&mut p, &std::collections::BTreeMap::from([("slime".to_string(), 2u32)]));
+        assert_eq!(crate::meta::check_achievements(&mut p, 0), vec!["first_kill".to_string()]);
+        db.save_profile(1, &p).unwrap();
+        let q = db.load_profile(1).unwrap();
+        assert_eq!(q.kills.get("slime"), Some(&2));
+        assert_eq!(q.ach, vec!["first_kill".to_string()]);
+        assert_eq!(q.coins, 550);
         let _ = std::fs::remove_file(&path);
     }
 }

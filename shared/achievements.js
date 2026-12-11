@@ -1,0 +1,32 @@
+// Bestiary kill counters and achievements. Pure functions shared by the browser (guests) and the Rust server (accounts, meta.rs).
+import { ACHIEVEMENTS, DUNGEONS } from './data.js';
+
+const BOSS_KEYS = [...DUNGEONS.single, ...DUNGEONS.multi].map((d) => 'b:' + d.id);
+
+// the run's kinds ({ archetype or 'b:<dungeon>': n }) add to the account's counters
+export function recordKills(profile, kinds = {}) {
+  profile.kills ??= {};
+  for (const [k, n] of Object.entries(kinds)) profile.kills[k] = (profile.kills[k] || 0) + n;
+}
+
+// the numbers each achievement's `need` is checked against; `evo` is the run that just ended (0 when it had no evolved weapon)
+export function achStats(profile, evo = 0) {
+  const kills = profile.kills || {}, bosses = BOSS_KEYS.filter((k) => kills[k] > 0).length;
+  const talents = Object.values(profile.talents || {}).some((l) => l > 0);
+  return {
+    kills: Object.values(kills).reduce((a, b) => a + b, 0), bosses, boss_all: bosses === BOSS_KEYS.length ? 1 : 0,
+    clears: Object.keys(profile.best || {}).length, level: Math.max(0, ...(profile.chars || []).map((c) => c.level)),
+    evo: evo > 0 ? 1 : 0, talent: talents ? 1 : 0, companion: profile.companion ? 1 : 0,
+  };
+}
+
+// grants every achievement the account now meets and was not granted yet; returns the ids granted now (coins are credited)
+export function checkAchievements(profile, evo = 0) {
+  profile.ach ??= [];
+  const st = achStats(profile, evo), got = [];
+  for (const a of ACHIEVEMENTS) {
+    if (profile.ach.includes(a.id) || !Object.entries(a.need).every(([k, n]) => st[k] >= n)) continue;
+    profile.ach.push(a.id); profile.coins += a.coins; got.push(a.id);
+  }
+  return got;
+}

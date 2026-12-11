@@ -17,7 +17,7 @@ use db::Db;
 use flate2::write::GzEncoder;
 use flate2::Compression;
 use futures_util::{SinkExt, StreamExt};
-use meta::{arm_error, bag_error, companion_error, create_char, talent_error, upgrade_equip, valid_name, Profile};
+use meta::{arm_error, bag_error, check_achievements, companion_error, create_char, talent_error, upgrade_equip, valid_name, Profile};
 use rooms::{Hub, Out, Who};
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
@@ -85,7 +85,7 @@ impl App {
     fn profile_json(p: &Profile) -> Value {
         let chars: Vec<Value> = p.chars.iter().map(|c| json!({"id": c.id, "name": c.name, "cls": c.cls, "level": c.level, "xp": c.xp,
             "equip": {"armor": c.equip.armor, "ring": c.equip.ring, "boots": c.equip.boots}, "arms": c.arms, "held": c.held})).collect();
-        json!({"coins": p.coins, "chars": chars, "progress": {"single": p.single, "multi": p.multi}, "bag": p.bag, "best": p.best, "auto_sell_common": p.auto_sell_common, "talents": p.talents, "companion": p.companion})
+        json!({"coins": p.coins, "chars": chars, "progress": {"single": p.single, "multi": p.multi}, "bag": p.bag, "best": p.best, "auto_sell_common": p.auto_sell_common, "talents": p.talents, "companion": p.companion, "kills": p.kills, "ach": p.ach})
     }
     fn profile(&self, uid: i64) -> Result<Profile, ApiErr> { self.db.load_profile(uid).ok_or(ApiErr(500, "server")) }
     fn session(&self, id: i64) -> ApiResult {
@@ -196,8 +196,9 @@ async fn api(app: &Arc<App>, method: &Method, path: &str, headers: &HeaderMap, a
             let mut p = app.profile(u.id)?;
             let id = b.get("id").and_then(|v| v.as_str()).unwrap_or("");
             if let Some(err) = talent_error(&mut p, id) { return Err(ApiErr(400, err)); }
+            let unlocked = check_achievements(&mut p, 0);
             app.db.save_profile(u.id, &p).map_err(|_| ApiErr(500, "server"))?;
-            Ok(json!({"profile": App::profile_json(&p)}))
+            Ok(json!({"profile": App::profile_json(&p), "unlocked": unlocked}))
         }
         ("POST", "companion") => {            // pick the active companion (unlocked by clearing its dungeon); '' clears it
             let u = app.need(headers)?; let b = read_json(body).await?;
@@ -205,8 +206,9 @@ async fn api(app: &Arc<App>, method: &Method, path: &str, headers: &HeaderMap, a
             let mut p = app.profile(u.id)?;
             let id = b.get("id").and_then(|v| v.as_str()).unwrap_or("");
             if let Some(err) = companion_error(&mut p, id) { return Err(ApiErr(400, err)); }
+            let unlocked = check_achievements(&mut p, 0);
             app.db.save_profile(u.id, &p).map_err(|_| ApiErr(500, "server"))?;
-            Ok(json!({"profile": App::profile_json(&p)}))
+            Ok(json!({"profile": App::profile_json(&p), "unlocked": unlocked}))
         }
         ("GET", "daily/seed") => {
             // daily seed based on UTC date (days since epoch)

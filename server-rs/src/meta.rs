@@ -45,6 +45,8 @@ pub struct Profile {
     pub auto_sell_common: bool,    // auto-sell common (tier 1, non-legendary) weapons on pickup
     pub talents: BTreeMap<String, u32>,   // shrine talents: node id -> bought level (account-wide)
     pub companion: String,         // active companion id, '' for none
+    pub kills: BTreeMap<String, u64>,   // bestiary: kills per monster archetype or per boss ('b:<dungeon id>'), account-wide
+    pub ach: Vec<String>,          // achievements granted (each once)
 }
 impl Profile {
     pub fn progress(&self, mode: &str) -> usize { if mode == "single" { self.single } else { self.multi } }
@@ -56,7 +58,7 @@ pub fn new_char(id: i64, name: &str, cls: &str) -> Char {
         arms: BTreeMap::from([(starter_of(cls), 0)]), held: starter_of(cls) }
 }
 pub fn new_profile() -> Profile {
-    Profile { coins: 0, chars: vec![], single: 1, multi: 1, bag: vec![], best: BTreeMap::new(), auto_sell_common: false, talents: BTreeMap::new(), companion: String::new() }
+    Profile { coins: 0, chars: vec![], single: 1, multi: 1, bag: vec![], best: BTreeMap::new(), auto_sell_common: false, talents: BTreeMap::new(), companion: String::new(), kills: BTreeMap::new(), ach: vec![] }
 }
 
 pub fn valid_name(s: &str) -> bool {
@@ -280,6 +282,33 @@ pub fn apply_run(p: &mut Profile, char_id: i64, r: &RunResult) -> Option<Reward>
         if t > 0 { let b = p.best.entry(d.id.clone()).or_insert(i64::MAX); if t < *b { *b = t; } }
     }
     Some(rew)
+}
+
+/// Adds one run's kills to the bestiary counters (JS shared/achievements.js recordKills).
+pub fn record_kills(p: &mut Profile, kinds: &BTreeMap<String, u32>) {
+    for (k, n) in kinds { *p.kills.entry(k.clone()).or_insert(0) += *n as u64; }
+}
+
+/// The numbers an achievement's `need` is checked against (JS achStats); `evo` is the run that just ended.
+pub fn ach_stats(p: &Profile, evo: u32) -> BTreeMap<&'static str, u64> {
+    let bosses = data().dungeons.iter().filter(|d| p.kills.get(&format!("b:{}", d.id)).is_some_and(|n| *n > 0)).count() as u64;
+    BTreeMap::from([
+        ("kills", p.kills.values().sum()), ("bosses", bosses), ("boss_all", (bosses == data().dungeons.len() as u64) as u64),
+        ("clears", p.best.len() as u64), ("level", p.chars.iter().map(|c| c.level as u64).max().unwrap_or(0)),
+        ("evo", (evo > 0) as u64), ("talent", p.talents.values().any(|l| *l > 0) as u64), ("companion", (!p.companion.is_empty()) as u64),
+    ])
+}
+
+/// Grants every achievement the account meets and does not have yet, paying its coins; returns the ids granted now (JS checkAchievements).
+pub fn check_achievements(p: &mut Profile, evo: u32) -> Vec<String> {
+    let st = ach_stats(p, evo);
+    let mut got = vec![];
+    for a in &data().achievements {
+        let met = a.need.iter().all(|(k, n)| st.get(k.as_str()).copied().unwrap_or(0) >= *n as u64);
+        if p.ach.contains(&a.id) || !met { continue; }
+        p.ach.push(a.id.clone()); p.coins += a.coins; got.push(a.id.clone());
+    }
+    got
 }
 
 /// Picks the active companion ('' clears it); Some(error) or None after applying it (port of companionError).
@@ -525,5 +554,57 @@ mod companion_tests {
         assert!((char_stats(&p.chars[0], &BTreeMap::new(), "cerna_kocka").coin - 1.10).abs() < 1e-9);
         assert!((char_stats(&p.chars[0], &BTreeMap::new(), "bludicka").magnet / base.magnet - 1.15).abs() < 1e-9);
         assert_eq!(base.coin, 1.0);
+    }
+}
+
+#[cfg(test)]
+mod achievement_tests {
+    use super::*;
+    #[test]
+    fn achievements_grant_once_pay_their_coins_and_match_js() {
+        // the same sequence as test/bestiary.test.js (parity)
+        let mut p = new_profile(); p.chars.push(new_char(1, "Kuba", "perun"));
+        record_kills(&mut p, &BTreeMap::from([("slime".to_string(), 99)]));
+        assert_eq!(check_achievements(&mut p, 0), vec!["first_kill".to_string()]);
+        assert_eq!(p.coins, 50);
+        assert!(check_achievements(&mut p, 0).is_empty(), "not granted twice");
+        assert_eq!(p.coins, 50, "no second payment");
+        record_kills(&mut p, &BTreeMap::from([("bat".to_string(), 1)]));
+        assert_eq!(check_achievements(&mut p, 0), vec!["kills_100".to_string()]);
+        assert_eq!(p.coins, 150);
+        record_kills(&mut p, &BTreeMap::from([("ogre".to_string(), 900)]));
+        assert_eq!(check_achievements(&mut p, 0), vec!["kills_1000".to_string()]);
+        assert_eq!(p.coins, 450);
+        // bosses: one is "first boss"; all of them is "boss hunter"
+        record_kills(&mut p, &BTreeMap::from([("b:s1".to_string(), 1)]));
+        assert_eq!(check_achievements(&mut p, 0), vec!["boss_first".to_string()]);
+        let all: Vec<String> = data().dungeons.iter().map(|d| format!("b:{}", d.id)).collect();
+        for k in &all[1..all.len() - 1] { record_kills(&mut p, &BTreeMap::from([(k.clone(), 1)])); }
+        assert!(check_achievements(&mut p, 0).is_empty(), "all but one boss is not every boss");
+        record_kills(&mut p, &BTreeMap::from([(all[all.len() - 1].clone(), 1)]));
+        assert_eq!(check_achievements(&mut p, 0), vec!["boss_all".to_string()]);
+        // clear, levels, an evolved weapon in the run that just ended, a talent, a companion
+        p.best.insert("s1".to_string(), 300);
+        assert_eq!(check_achievements(&mut p, 0), vec!["clear".to_string()]);
+        p.chars[0].level = 10;
+        assert_eq!(check_achievements(&mut p, 0), vec!["level_10".to_string()]);
+        p.chars[0].level = 30;
+        assert_eq!(check_achievements(&mut p, 0), vec!["level_30".to_string()]);
+        assert_eq!(check_achievements(&mut p, 101), vec!["evolve".to_string()]);
+        p.talents.insert("p1".to_string(), 1);
+        assert_eq!(check_achievements(&mut p, 0), vec!["talent".to_string()]);
+        p.companion = "domovoj".to_string();
+        assert_eq!(check_achievements(&mut p, 0), vec!["companion".to_string()]);
+        assert_eq!(p.ach.len(), 11, "kills_10000 is out of reach here");
+    }
+    #[test]
+    fn kills_add_up_per_key_across_runs() {
+        let mut p = new_profile();
+        record_kills(&mut p, &BTreeMap::from([("slime".to_string(), 2), ("b:s1".to_string(), 1)]));
+        record_kills(&mut p, &BTreeMap::from([("slime".to_string(), 3)]));
+        assert_eq!(p.kills.get("slime"), Some(&5));
+        assert_eq!(p.kills.get("b:s1"), Some(&1));
+        assert_eq!(ach_stats(&p, 0)["kills"], 6);
+        assert_eq!(ach_stats(&p, 0)["bosses"], 1);
     }
 }

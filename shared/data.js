@@ -373,3 +373,55 @@ export const COMPANIONS = [
   { id: 'bludicka', dun: 's5', cs: 'Bludička', en: "Will-o'-wisp", fx: 'magnet', per: 0.15, cs_d: '+15 % dosah sběru.', en_d: '+15 % pickup range.' },
 ];
 export const COMPANION = Object.fromEntries(COMPANIONS.map((c) => [c.id, c]));
+
+// ---- bestiary: the kill counters are per account; a monster or boss shows its name and lore after its first kill ----
+// monsters: the enemy archetypes (ARCH keys); the elites and the boss helpers count under their archetype
+export const BESTIARY = {
+  slime:  { cs: 'Slizák', en: 'Slime', lore: { cs: 'Hloupý zelený hlt, který se plazí za každým, kdo mu přijde do cesty.', en: 'A dim green blob that creeps after anything that comes close.' } },
+  bat:    { cs: 'Netopýr', en: 'Bat', lore: { cs: 'Vrhne se z tmy a krouží kolem tebe, dokud ho neuděláš.', en: 'Swoops out of the dark and loops around you until you strike.' } },
+  skel:   { cs: 'Kostlivec', en: 'Skeleton', lore: { cs: 'Kosti, které si pamatují, jak se kdysi chodilo. Pomalu, ale vytrvale.', en: 'Bones that still remember how to walk. Slow, but never tired.' } },
+  wolf:   { cs: 'Vlk', en: 'Wolf', lore: { cs: 'Hladový lovec ze smečky. Kdo uteče, je na řadě jako další.', en: 'A hungry hunter of the pack. Whoever runs is next.' } },
+  spider: { cs: 'Pavouk', en: 'Spider', lore: { cs: 'Chrlí lepkavá vlákna z bezpečné vzdálenosti.', en: 'Spits sticky thread from a safe distance.' } },
+  ghost:  { cs: 'Přízrak', en: 'Ghost', lore: { cs: 'Prochází zdmi a šeptá jména těch, kdo zabloudili.', en: 'Passes through walls and whispers the names of those who got lost.' } },
+  boar:   { cs: 'Kanec', en: 'Boar', lore: { cs: 'Rozběhne se jako vlak a nezastaví se, dokud do něčeho nenarazí.', en: 'Charges like a train and does not stop until something gives way.' } },
+  imp:    { cs: 'Čertík', en: 'Imp', lore: { cs: 'Drzý pekelný skřítek, který rád metá ohnivé kuličky.', en: 'A cheeky hell sprite who loves throwing fireballs.' } },
+  ogre:   { cs: 'Obr', en: 'Ogre', lore: { cs: 'Těžký a pomalý, ale jedna jeho rána rozbije kámen.', en: 'Heavy and slow, but one blow can break a stone.' } },
+};
+// bosses: one per dungeon (the three stage bosses share its lore); the kill key is 'b:' + dungeon id
+export const BOSS_LORE = {
+  s1:  { cs: 'Ogr, který si myslel, že louka patří jemu. Pár poutníků ho přesvědčilo o opaku. Střeží cestu k prvnímu hradu a bere si každého, kdo se mu připlete pod nohy.', en: 'The ogre who thought the meadow was his. A few travellers corrected him. He guards the road to the first castle and takes anyone who gets under his feet.' },
+  s2:  { cs: 'Rytíř, který vstal z hrobu a slib střežit krypty nesložil. Krypta si pamatuje jeho jméno a žádný hrob ho nedrží déle než jednu noc.', en: 'A knight who rose from his tomb and never gave up his oath to guard the crypt. The crypt remembers his name, and no grave holds him for longer than a night.' },
+  s3:  { cs: 'Ohnivý obr, který se koupe v lávě. Pod kůží mu žhnou uhlí a z očí mu sálá vztek sopky.', en: 'A fire ogre who bathes in lava. Coals glow under his hide and the rage of the volcano shines from his eyes.' },
+  s4:  { cs: 'Lesní pán, který nosí stromy jako brnění. Kdo vstoupí do lesa bez světla, z něj nevyjde.', en: 'The lord of the forest wears trees as armour. Whoever enters the forest without a light never walks out.' },
+  s5:  { cs: 'Strážce opuštěného hradiště, který dál brání zdi, jež už nikdo nedrží.', en: 'The guardian of an abandoned hill fort, still defending walls that no one holds anymore.' },
+  s6:  { cs: 'Pán obilí, který o žních pokosí všechno, co se mu přiblíží.', en: 'The lord of the grain, who mows down everything that comes near at harvest.' },
+  s7:  { cs: 'Bouřný duch hory, který přivolává blesky. Kolem něj se točí hřmění.', en: 'The storm spirit of the mountain, calling down lightning. Thunder circles around him.' },
+  s8:  { cs: 'Ten, na jehož hrob nikdo nezapomněl, a přesto leží bez jména.', en: 'The one whose grave nobody forgot, and yet he lies there without a name.' },
+  s9:  { cs: 'Horský vítr, který víří po hřbetech a odnáší každého, kdo stojí moc vysoko.', en: 'The mountain wind that swirls over the ridges and carries away whoever stands too high.' },
+  s10: { cs: 'Bažinný přízrak z hlubokých rašelin. Kdo se do nich ponoří, už nevyplave.', en: 'A bog spectre from the deep peat. Whoever sinks in does not float back up.' },
+  s11: { cs: 'Kostnice v Sedlci: kosti tisíců mrtvých složené do oltáře. Jedna z nich se probudila hladová.', en: 'The Sedlec ossuary: the bones of thousands of dead stacked into an altar. One of them woke up hungry.' },
+  s12: { cs: 'Poslíček Krakonošovy vánice, který nese mráz a odhání každého z hor.', en: "Herald of Krakonoš's blizzard, carrying frost and driving everyone off the mountain." },
+  s13: { cs: 'Strážce pekelné brány, který hlídá obě vrata a nikoho nepustí dál.', en: 'The keeper of the hell gate, watching both doors and letting no one through.' },
+  m1:  { cs: 'Pán jeskyní, který vidí ve tmě a slyší každý krok nad sebou.', en: 'The lord of the caves sees in the dark and hears every step above him.' },
+  m2:  { cs: 'Bažinný král se svou družinou žab, vodních ptáků a pijavic.', en: 'The swamp king with his court of frogs, waterbirds and leeches.' },
+  m3:  { cs: 'Mamutí kníže z ledovce. Kdo ho porazí společně, přežije zimu.', en: 'The mammoth prince of the glacier. Those who defeat him together survive the winter.' },
+  m4:  { cs: 'Krystalový horník, který brání své žíly a každého vetřelce bere jako rudu.', en: 'A crystal miner guarding his veins, treating every intruder as ore.' },
+  m5:  { cs: 'Vodní kníže z hlubin jezera. Dýchá s pobřežím a vlny jsou jeho.', en: 'The water prince from the depths of the lake. He breathes with the shore, and the waves are his.' },
+  r1:  { cs: 'Pán Navie, který sedí na trůnu z kostí. Padne, až padnou všechny svatyně.', en: 'The lord of Navia, seated on a throne of bones. He falls only when all the shrines have fallen.' },
+  r2:  { cs: 'Vůdce Divokého lovu na černém koni. Žene svou kořist až do konce.', en: 'The leader of the Wild Hunt on a black horse. He chases his prey to the very end.' },
+};
+// achievements: `need` is checked against the account's stats (shared/achievements.js achStats); each one grants `coins` once
+export const ACHIEVEMENTS = [
+  { id: 'first_kill',  coins: 50,   need: { kills: 1 },     cs: 'První krev', en: 'First blood', cs_d: 'Zabij první příšeru.', en_d: 'Kill your first monster.' },
+  { id: 'kills_100',   coins: 100,  need: { kills: 100 },   cs: 'Stovka', en: 'Hundred', cs_d: 'Zabij 100 příšer.', en_d: 'Kill 100 monsters.' },
+  { id: 'kills_1000',  coins: 300,  need: { kills: 1000 },  cs: 'Tisícovka', en: 'Thousand', cs_d: 'Zabij 1 000 příšer.', en_d: 'Kill 1 000 monsters.' },
+  { id: 'kills_10000', coins: 1000, need: { kills: 10000 }, cs: 'Zkáza', en: 'Ruin', cs_d: 'Zabij 10 000 příšer.', en_d: 'Kill 10 000 monsters.' },
+  { id: 'boss_first',  coins: 150,  need: { bosses: 1 },    cs: 'První boss', en: 'First boss', cs_d: 'Poraz prvního bosse.', en_d: 'Defeat your first boss.' },
+  { id: 'boss_all',    coins: 1000, need: { boss_all: 1 },  cs: 'Lovec bossů', en: 'Boss hunter', cs_d: 'Poraz každého bosse ve hře.', en_d: 'Defeat every boss in the game.' },
+  { id: 'clear',       coins: 150,  need: { clears: 1 },    cs: 'Vyčištěno', en: 'Cleared', cs_d: 'Vyčisti jeden dungeon.', en_d: 'Clear a dungeon.' },
+  { id: 'level_10',    coins: 100,  need: { level: 10 },    cs: 'Zkušený', en: 'Seasoned', cs_d: 'Dosáhni úrovně 10 s některou postavou.', en_d: 'Reach level 10 with any character.' },
+  { id: 'level_30',    coins: 400,  need: { level: 30 },    cs: 'Veterán', en: 'Veteran', cs_d: 'Dosáhni úrovně 30 s některou postavou.', en_d: 'Reach level 30 with any character.' },
+  { id: 'evolve',      coins: 200,  need: { evo: 1 },       cs: 'Vývoj', en: 'Evolution', cs_d: 'Vyvinul jsi zbraň do druhé formy.', en_d: 'Evolve a weapon into its second form.' },
+  { id: 'talent',      coins: 100,  need: { talent: 1 },    cs: 'Vyvolený', en: 'Chosen', cs_d: 'Kup si první trvalé vylepšení ve svatyni.', en_d: 'Buy your first permanent upgrade in the shrine.' },
+  { id: 'companion',   coins: 100,  need: { companion: 1 }, cs: 'Přítel', en: 'Companion', cs_d: 'Vyber si společníka.', en_d: 'Adopt a companion.' },
+];
