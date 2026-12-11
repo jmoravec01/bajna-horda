@@ -132,7 +132,7 @@ const SCREENS = {
     music('menu'); S.args = [];
     const c = activeChar(), ld = lastDun();
     const chs = profile.p?.chars || [], ci = Math.max(0, chs.findIndex((x) => c && x.id === c.id));
-    const tile = (x, k) => `<div class="cs" data-i="${k % chs.length}">${heroCv(x.cls, 4, armOf(x))}<b>${esc(x.name)}</b><small>${esc(nm(CLASS[x.cls]))} · ${t('level')} ${x.level}</small></div>`;
+    const tile = (x, k) => { const cl = CLASS[x.cls], st = charStats(x), aw = armOf(x); return `<div class="cs" data-i="${k % chs.length}">${heroCv(x.cls, 4, armOf(x))}<div class="csi"><b>${esc(x.name)}</b><small>${esc(nm(cl))} · ${t('level')} ${x.level}</small><div class="csst"><span>HP <b>${Math.round(100 * cl.hp * st.hp)}</b></span><span>DMG <b>${Math.round(cl.dmg * st.dmg * 100)} %</b></span><span>${t('power')} <b>${power(x)}</b></span></div><small>${esc(nm(aw[0]))} +${aw[1]}</small></div></div>`; };
     const card = c ? `<div class="cscroll" id="cscroll">${[0, 1, 2].map((r) => chs.map((x, k) => tile(x, k)).join('')).join('')}</div><button class="btn small ghost" data-go="chars">${t('chars')}</button>` : `<div class="card empty">${t('no_char')}</div>`;   // tap the hero card: character details
     view(`<div class="screen home">${topbar()}<div class="homegrid"><div class="homecol">${card}</div><div class="homecol">
       <button class="btn big playbtn" data-act="play" ${c ? '' : 'disabled'}>▶ ${t('play')}<small>${esc(nm(ld))}</small></button>
@@ -142,16 +142,16 @@ const SCREENS = {
       if (e.target.closest('[data-act=logout]')) { await profile.logout(); go('title'); }
     }));
     const sc = $app.querySelector('#cscroll'); if (sc && chs.length) {
-      const n = chs.length, items = [...sc.children], w = () => items[1].offsetLeft - items[0].offsetLeft;
-      const at = (k) => { sc.style.scrollSnapType = 'none'; sc.scrollLeft = items[k].offsetLeft - (sc.clientWidth - items[k].offsetWidth) / 2; sc.style.scrollSnapType = ''; };
+      const n = chs.length, items = [...sc.children];
+      const at = (k) => { sc.style.scrollSnapType = 'none'; sc.scrollTop = items[k].offsetTop - (sc.clientHeight - items[k].offsetHeight) / 2; sc.style.scrollSnapType = ''; };
       requestAnimationFrame(() => { at(n + ci); items[n + ci].classList.add('on'); });      // start on the middle copy
       let tm = 0; sc.onscroll = () => { clearTimeout(tm); tm = setTimeout(() => {
-        const mid = sc.scrollLeft + sc.clientWidth / 2; let k = 0, best = 1e9;
-        items.forEach((it, j) => { const d = Math.abs(it.offsetLeft + it.offsetWidth / 2 - mid); if (d < best) { best = d; k = j; } });
+        const mid = sc.scrollTop + sc.clientHeight / 2; let k = 0, best = 1e9;
+        items.forEach((it, j) => { const d = Math.abs(it.offsetTop + it.offsetHeight / 2 - mid); if (d < best) { best = d; k = j; } });
         if (k < n || k >= 2 * n) { k = n + (k % n); at(k); }      // endless: hop back to the middle copy
         items.forEach((it, j) => it.classList.toggle('on', j === k)); const id = chs[k % n].id; if (store.d.active !== id) { store.d.active = id; store.save(); sfx('click'); }
       }, 120); };
-      sc.onclick = (e) => { const it = e.target.closest('.cs'); if (it) it.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); };
+      sc.onclick = (e) => { const it = e.target.closest('.cs'); if (it) it.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
     }
   },
 

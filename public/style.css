@@ -403,3 +403,8 @@ img, canvas { -webkit-user-drag: none; }
 .cs { flex: 0 0 38%; scroll-snap-align: center; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; background: var(--panel); opacity: .55; transform: scale(.88); transition: opacity .15s, transform .15s; cursor: pointer; } .cs small { color: var(--dim); }
 @media (min-width: 700px) { .cs { flex-basis: 30%; } }
 .cs.on { opacity: 1; transform: none; }
+
+.cscroll { flex-direction: column; overflow-x: hidden; overflow-y: auto; scroll-snap-type: y mandatory; height: min(300px, 48vh); overscroll-behavior: contain; touch-action: pan-y; }
+.cs { flex: 0 0 auto; flex-direction: row; align-items: center; gap: 12px; padding: 8px 12px; min-height: 92px; box-sizing: border-box; scroll-snap-align: center; }
+.cs .csi { display: flex; flex-direction: column; gap: 3px; min-width: 0; text-align: left; } .cs .csi > b { font-size: 18px; }
+.csst { display: flex; flex-wrap: wrap; gap: 4px 12px; } .csst b { color: #fe7; }
