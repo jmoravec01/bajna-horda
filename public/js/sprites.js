@@ -245,9 +245,9 @@ export function armSprite(id) {                 // id like 'sword3' = type + tie
   if (s) return s;
   const type = id.slice(0, -1), tier = +id.slice(-1), a = ARM_ART[type];
   if (!a) return null;
-  const mat = ARM_TYPES[type].mat === 'wood' ? ARM_WOOD : ARM_METAL;
+  const mat = ARM_TYPES[type].mat === 'wood' ? ARM_WOOD : ARM_METAL;   // a second legend of a type (id digit 6) takes the legendary palette
   const art = Array.isArray(a.art[0]) ? a.art[Math.min(tier, a.art.length) - 1] || a.art[a.art.length - 1] : a.art;
-  s = fromArt(art, mat[tier - 1]);
+  s = fromArt(art, mat[Math.min(tier, mat.length) - 1]);
   s.px = a.pv[0] + 1; s.py = a.pv[1] + 1;             // +1: the outline pad
   armCache.set(id, s);
   return s;

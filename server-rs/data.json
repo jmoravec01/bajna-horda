@@ -2265,6 +2265,336 @@
    }
   },
   {
+   "id": "s14",
+   "mode": "single",
+   "diff": 5.8,
+   "xp": 6.6,
+   "secs": 300,
+   "shrines": 0,
+   "pace": 1.1,
+   "spawn": 1.25,
+   "hit": 2.25,
+   "raid": false,
+   "mech": "mud",
+   "stages": "single",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
+   "roster": [
+    {
+     "arch": "slime",
+     "at": 0,
+     "weight": 5
+    },
+    {
+     "arch": "ghost",
+     "at": 30,
+     "weight": 4
+    },
+    {
+     "arch": "spider",
+     "at": 70,
+     "weight": 3
+    },
+    {
+     "arch": "boar",
+     "at": 150,
+     "weight": 2.5
+    },
+    {
+     "arch": "ogre",
+     "at": 240,
+     "weight": 2
+    }
+   ],
+   "elite": "ogre",
+   "boss": {
+    "arch": "slime",
+    "hp": 11000,
+    "scale": 3.4,
+    "moves": [
+     [
+      [
+       "sink",
+       {}
+      ],
+      [
+       "leap",
+       {
+        "r": 22,
+        "col": 0
+       }
+      ]
+     ],
+     [
+      [
+       "trail",
+       {
+        "dur": 6,
+        "r": 10,
+        "cd": 10,
+        "col": 3
+       }
+      ],
+      [
+       "fan",
+       {
+        "n": 8,
+        "cd": 5,
+        "col": 3
+       }
+      ]
+     ],
+     [
+      [
+       "sink",
+       {
+        "cd": 6
+       }
+      ],
+      [
+       "mines",
+       {
+        "n": 6,
+        "col": 3
+       }
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s15",
+   "mode": "single",
+   "diff": 6.1,
+   "xp": 7,
+   "secs": 300,
+   "shrines": 0,
+   "pace": 1.1,
+   "spawn": 1.25,
+   "hit": 2.3,
+   "raid": false,
+   "mech": "bell",
+   "stages": "single",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
+   "roster": [
+    {
+     "arch": "skel",
+     "at": 0,
+     "weight": 5
+    },
+    {
+     "arch": "bat",
+     "at": 30,
+     "weight": 4
+    },
+    {
+     "arch": "ghost",
+     "at": 70,
+     "weight": 3
+    },
+    {
+     "arch": "imp",
+     "at": 140,
+     "weight": 2.5
+    },
+    {
+     "arch": "ogre",
+     "at": 240,
+     "weight": 2
+    }
+   ],
+   "elite": "ogre",
+   "boss": {
+    "arch": "ogre",
+    "hp": 11500,
+    "scale": 3.4,
+    "moves": [
+     [
+      [
+       "toll",
+       {}
+      ],
+      [
+       "charge",
+       {
+        "dist": 120,
+        "cd": 7,
+        "col": 1
+       }
+      ]
+     ],
+     [
+      [
+       "gapring",
+       {
+        "n": 22,
+        "gap": 0.6,
+        "speed": 42,
+        "cd": 6,
+        "col": 4
+       }
+      ],
+      [
+       "toll",
+       {
+        "cd": 8
+       }
+      ]
+     ],
+     [
+      [
+       "toll",
+       {
+        "cd": 6
+       }
+      ],
+      [
+       "slam",
+       {
+        "r": 45,
+        "fuse": 1.1,
+        "cd": 6,
+        "col": 1
+       }
+      ],
+      [
+       "rain",
+       {
+        "n": 7,
+        "cd": 8,
+        "col": 1
+       }
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s16",
+   "mode": "single",
+   "diff": 6.4,
+   "xp": 7.4,
+   "secs": 300,
+   "shrines": 0,
+   "pace": 1.1,
+   "spawn": 1.25,
+   "hit": 2.35,
+   "raid": false,
+   "mech": "shards",
+   "stages": "single",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
+   "roster": [
+    {
+     "arch": "wolf",
+     "at": 0,
+     "weight": 5
+    },
+    {
+     "arch": "bat",
+     "at": 30,
+     "weight": 4
+    },
+    {
+     "arch": "ghost",
+     "at": 70,
+     "weight": 3
+    },
+    {
+     "arch": "spider",
+     "at": 140,
+     "weight": 2.5
+    },
+    {
+     "arch": "ogre",
+     "at": 240,
+     "weight": 2
+    }
+   ],
+   "elite": "ogre",
+   "boss": {
+    "arch": "ogre",
+    "hp": 12000,
+    "scale": 3.5,
+    "moves": [
+     [
+      [
+       "mirror",
+       {}
+      ],
+      [
+       "blink",
+       {
+        "dist": 70,
+        "cd": 7,
+        "col": 2
+       }
+      ]
+     ],
+     [
+      [
+       "fan",
+       {
+        "n": 9,
+        "cd": 5,
+        "col": 2
+       }
+      ],
+      [
+       "mirror",
+       {
+        "cd": 6
+       }
+      ]
+     ],
+     [
+      [
+       "mirror",
+       {
+        "n": 5,
+        "cd": 5
+       }
+      ],
+      [
+       "vortex",
+       {
+        "pull": 34,
+        "col": 2
+       }
+      ],
+      [
+       "slam",
+       {
+        "r": 45,
+        "fuse": 1.1,
+        "cd": 6,
+        "col": 2
+       }
+      ]
+     ]
+    ]
+   }
+  },
+  {
    "id": "m1",
    "mode": "multi",
    "diff": 1.25,
@@ -3087,6 +3417,29 @@
    "f": 0.6,
    "col": 0
   },
+  "sink": {
+   "r": 22,
+   "fuse": 1,
+   "cd": 7,
+   "f": 0.9,
+   "col": 3
+  },
+  "toll": {
+   "r": 110,
+   "inner": 94,
+   "fuse": 1.2,
+   "cd": 8,
+   "f": 1,
+   "col": 2
+  },
+  "mirror": {
+   "n": 3,
+   "arc": 0.5,
+   "speed": 60,
+   "cd": 6,
+   "f": 0.6,
+   "col": 2
+  },
   "spiral": {
    "arms": 2,
    "dur": 3,
@@ -3188,7 +3541,10 @@
   "s12": "staff5",
   "s13": "sabre5",
   "m5": "trident5",
-  "r2": "javelin5"
+  "r2": "javelin5",
+  "s14": "club6",
+  "s15": "hammer6",
+  "s16": "sword6"
  },
  "slots": [
   "armor",
@@ -4489,6 +4845,36 @@
    "need": 1,
    "price": 22000,
    "legend": "r2"
+  },
+  {
+   "id": "club6",
+   "tier": 5,
+   "dmg": 3.1,
+   "perk": "hp",
+   "perk_val": 0.14,
+   "need": 1,
+   "price": 16500,
+   "legend": "s14"
+  },
+  {
+   "id": "hammer6",
+   "tier": 5,
+   "dmg": 3.15,
+   "perk": "hp",
+   "perk_val": 0.14,
+   "need": 1,
+   "price": 17000,
+   "legend": "s15"
+  },
+  {
+   "id": "sword6",
+   "tier": 5,
+   "dmg": 3.2,
+   "perk": "hp",
+   "perk_val": 0.15,
+   "need": 1,
+   "price": 18000,
+   "legend": "s16"
   }
  ]
 }

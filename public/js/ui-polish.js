@@ -268,6 +268,9 @@ export const GRADE = Object.freeze({
   m4:  { col: '#8a5a2a', mix: 'multiply', str: 0.1 },    // Důl (crystals)
   m5:  { col: '#4a9ab8', mix: 'multiply', str: 0.1 },    // Rusalčí jezero (lake)
   r1:  { col: '#6a4a9a', mix: 'overlay',  str: 0.12 },   // Navia (raid)
+  s14: { col: '#6a7a3a', mix: 'multiply', str: 0.1 },    // Lysá bažina (bog)
+  s15: { col: '#b08a40', mix: 'overlay',  str: 0.1 },    // Zvonice (bell)
+  s16: { col: '#9ad0f0', mix: 'multiply', str: 0.12 },   // Skleněná hora (glass)
   r2:  { col: '#5a5a8a', mix: 'overlay',  str: 0.12 },   // Divoký lov (raid)
 });
 

@@ -144,7 +144,7 @@ pub struct MoveParams {
     pub n: f64, pub arc: f64, pub speed: f64, pub cd: f64, pub f: f64, pub col: f64,
     pub arms: f64, pub dur: f64, pub windup: f64, pub dist: f64, pub spd: f64,
     pub r: f64, pub fuse: f64, pub ring: f64, pub spread: f64, pub pull: f64,
-    pub life: f64, pub tick: f64, pub gap: f64,
+    pub life: f64, pub tick: f64, pub gap: f64, pub inner: f64,
 }
 
 /// Boss arena numbers (ARENA in shared/data.js, a dungeon may override any key): radius r, grow s, grace s, base/slope/cap per second.

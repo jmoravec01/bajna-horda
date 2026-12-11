@@ -191,6 +191,18 @@ export const DUNGEONS = {
     dun({ id: 's13', mode: 'single', cs: 'Houska', en: 'Houska Hell Gate', diff: 5.5, xp: 6.2, hit: 2.2, spawn: 1.25, mech: 'gates', bg: ['#3a1a1a', '#2e1414', '#4a2222', '#1e0c0c'], deco: 'castle',
       roster: [['imp', ['#e8502a', '#7a1a0a', '#ff0'], 0, 6], ['skel', ['#7a4a4a', '#2a1414', '#f33'], 30, 4], ['wolf', ['#4a2a2a', '#1a0808', '#f80'], 80, 3], ['spider', ['#5a1a1a', '#200808', '#f60'], 160, 2.5], ['ogre', ['#6a3a2a', '#24120a', '#f80'], 240, 2]],
       elite: ['ogre', ['#a03a1a', '#4a1408', '#ff0']], boss: { arch: 'ogre', pal: ['#ff7a20', '#5a1a05', '#fff'], names: ['Ludvík', 'Svatoslav', 'Bohdan'], designs: ['cerberus', 'ropuha', 'certoun'], hp: 10500, scale: 3.4, moves: [[['leap', { r: 24, cd: 8, col: 1 }], ['spiral', { arms: 2, dur: 3, col: 1 }]], [['trail', { dur: 6, r: 10, cd: 10, col: 3 }], ['blink', { dist: 70, cd: 7, col: 2 }]], [['slam', { r: 50, fuse: 1.2, cd: 5, col: 1 }], ['mines', { n: 8, r: 10, cd: 9, col: 4 }]]] } }),
+    // s14 (Dec 2026 plan): mud patches slow the players and the monsters inside them, never hurt (mech 'mud')
+    dun({ id: 's14', mode: 'single', cs: 'Lysá bažina', en: 'Lysa Mire', diff: 5.8, xp: 6.6, hit: 2.25, spawn: 1.25, mech: 'mud', bg: ['#2e3a22', '#263119', '#3a4a2a', '#1a2214'], deco: 'peat',
+      roster: [['slime', ['#6a8a3a', '#2a3a10', '#ff0'], 0, 5], ['ghost', ['#a8c8a0', '#3a5a40', '#fff'], 30, 4], ['spider', ['#3a4a2a', '#141a0a', '#ee3'], 70, 3], ['boar', ['#4a3a2a', '#1e140a', '#fff'], 150, 2.5], ['ogre', ['#4a5a3a', '#1a2210', '#ee5'], 240, 2]],
+      elite: ['ogre', ['#5a6a3a', '#1e2a10', '#ff0']], boss: { arch: 'slime', pal: ['#8a7a3a', '#3a3010', '#f33'], names: ['Dalibor', 'Lumír', 'Zdislav'], designs: ['bahnik', 'vodnik', 'kachna'], hp: 11000, scale: 3.4, moves: [[['sink', {}], ['leap', { r: 22, col: 0 }]], [['trail', { dur: 6, r: 10, cd: 10, col: 3 }], ['fan', { n: 8, cd: 5, col: 3 }]], [['sink', { cd: 6 }], ['mines', { n: 6, col: 3 }]]] } }),
+    // s15 (Dec 2026 plan): every 8 s the bell rings a shockwave ring round the tower; it hurts the players inside the ring only (mech 'bell')
+    dun({ id: 's15', mode: 'single', cs: 'Zvonice', en: 'Bell Tower', diff: 6.1, xp: 7.0, hit: 2.3, spawn: 1.25, mech: 'bell', bg: ['#3e3e4e', '#36364a', '#46465a', '#2a2a38'], deco: 'castle',
+      roster: [['skel', ['#d8d0b8', '#6a6250', '#e33'], 0, 5], ['bat', ['#5a5a6a', '#22222e', '#ff8'], 30, 4], ['ghost', ['#e0dcc8', '#7a7460', '#fff'], 70, 3], ['imp', ['#8a6a3a', '#3a2a10', '#fa0'], 140, 2.5], ['ogre', ['#6a6050', '#2a261a', '#ee5'], 240, 2]],
+      elite: ['ogre', ['#8a7a5a', '#3a3018', '#ff0']], boss: { arch: 'ogre', pal: ['#c8a040', '#5a4418', '#f33'], names: ['Radim', 'Zikmund', 'Prokop'], designs: ['holub', 'zvon', 'vrabec'], hp: 11500, scale: 3.4, moves: [[['toll', {}], ['charge', { dist: 120, cd: 7, col: 1 }]], [['gapring', { n: 22, gap: 0.6, speed: 42, cd: 6, col: 4 }], ['toll', { cd: 8 }]], [['toll', { cd: 6 }], ['slam', { r: 45, fuse: 1.1, cd: 6, col: 1 }], ['rain', { n: 7, cd: 8, col: 1 }]]] } }),
+    // s16 (Dec 2026 plan): a shard lands near a random player every 3 s (mech 'shards'); the boss's mirror bolts bounce once off the arena wall
+    dun({ id: 's16', mode: 'single', cs: 'Skleněná hora', en: 'Glass Mountain', diff: 6.4, xp: 7.4, hit: 2.35, spawn: 1.25, mech: 'shards', bg: ['#4a5a68', '#3e4c58', '#5c6e7c', '#2a3640'], deco: 'peaks',
+      roster: [['wolf', ['#c8e0f0', '#5a7a90', '#8ef'], 0, 5], ['bat', ['#9ab8d0', '#3a5068', '#8ef'], 30, 4], ['ghost', ['#e0f4ff', '#7aa0c0', '#fff'], 70, 3], ['spider', ['#6a8aa0', '#20303e', '#8ef'], 140, 2.5], ['ogre', ['#a8c8e0', '#40607a', '#8ef'], 240, 2]],
+      elite: ['ogre', ['#6aa0d0', '#1a3a5a', '#fff']], boss: { arch: 'ogre', pal: ['#d8f0ff', '#5a7a9a', '#8ef'], names: ['Vítek', 'Miroslav', 'Hostimil'], designs: ['krystal', 'kozorozec', 'liska'], hp: 12000, scale: 3.5, moves: [[['mirror', {}], ['blink', { dist: 70, cd: 7, col: 2 }]], [['fan', { n: 9, cd: 5, col: 2 }], ['mirror', { cd: 6 }]], [['mirror', { n: 5, cd: 5 }], ['vortex', { pull: 34, col: 2 }], ['slam', { r: 45, fuse: 1.1, cd: 6, col: 2 }]]] } }),
   ],
   multi: [
     dun({ id: 'm1', mode: 'multi', cs: 'Jeskyně', en: 'Cave', diff: 1.25, xp: 1.2, hit: 1.6, bg: ['#453c34', '#3a322c', '#51473d', '#2c2722'], deco: 'rocks',
@@ -226,6 +238,9 @@ export const DUNGEON = Object.fromEntries([...DUNGEONS.single, ...DUNGEONS.multi
 // f = damage as a factor of the boss dmg, col = bullet colour id (0 normal, 1 fire, 2 ice, 3 poison, 4 gold)
 export const BOSS_MOVES = {
   fan:     { n: 7, arc: 0.9, speed: 55, cd: 5, f: 0.6, col: 0 },
+  sink:    { r: 22, fuse: 1.0, cd: 7, f: 0.9, col: 3 },            // s14: an aoe on the player, and a slowing mud patch under the boss
+  toll:    { r: 110, inner: 94, fuse: 1.2, cd: 8, f: 1.0, col: 2 },  // s15: a bell ring round the boss; only the band hurts
+  mirror:  { n: 3, arc: 0.5, speed: 60, cd: 6, f: 0.6, col: 2 },    // s16: aimed bolts, each bounces once off the arena wall
   spiral:  { arms: 2, dur: 3, speed: 40, cd: 9, f: 0.6, col: 1 },
   charge:  { windup: 0.9, dist: 110, spd: 3.2, cd: 8, f: 0, col: 1 },
   slam:    { r: 38, fuse: 1.0, ring: 10, cd: 7, f: 1.2, col: 0 },
@@ -314,8 +329,12 @@ const LEGENDS = [
   ['s13', 'sabre', 3.00, 0.13, 16000, 'Šavle pekelné brány', 'Hellgate Sabre'],
   ['m5', 'trident', 3.05, 0.14, 17000, 'Rusalčin trojzubec', "Rusalka's Trident"],
   ['r2', 'javelin', 3.25, 0.15, 22000, 'Oštěp Divokého lovce', "Wild Hunter's Javelin"],
+  ['s14', 'club', 3.10, 0.14, 16500, 'Kyj strážce bažiny', "Mire Warden's Club", 6],
+  ['s15', 'hammer', 3.15, 0.14, 17000, 'Kladivo zvonaře', "Bell Ringer's Hammer", 6],
+  ['s16', 'sword', 3.20, 0.15, 18000, 'Střep skleněné hory', 'Glass Mountain Shard', 6],
 ];
-for (const [dun, type, dmg, perkVal, price, cs, en] of LEGENDS) ARMS.push({ id: type + '5', type, tier: 5, legend: dun, cs, en, dmg, perk: ARM_TYPES[type].perk, perkVal, need: 1, price });
+// the id digit is the sprite slot: 5 for the first legend of a type, 6 when a type already has one (s14-16 reuse club, hammer, sword); tier stays 5 for cost and need
+for (const [dun, type, dmg, perkVal, price, cs, en, slot = 5] of LEGENDS) ARMS.push({ id: type + slot, type, tier: 5, legend: dun, cs, en, dmg, perk: ARM_TYPES[type].perk, perkVal, need: 1, price });
 export const ARM = Object.fromEntries(ARMS.map((w) => [w.id, w]));
 export const LEGEND_OF = Object.fromEntries(ARMS.filter((w) => w.legend).map((w) => [w.legend, w.id]));
 // every character starts with the free tier-1 weapon of its class (a tank does not begin with a wooden staff)
@@ -402,6 +421,9 @@ export const BOSS_LORE = {
   s11: { cs: 'Kostnice v Sedlci: kosti tisíců mrtvých složené do oltáře. Jedna z nich se probudila hladová.', en: 'The Sedlec ossuary: the bones of thousands of dead stacked into an altar. One of them woke up hungry.' },
   s12: { cs: 'Poslíček Krakonošovy vánice, který nese mráz a odhání každého z hor.', en: "Herald of Krakonoš's blizzard, carrying frost and driving everyone off the mountain." },
   s13: { cs: 'Strážce pekelné brány, který hlídá obě vrata a nikoho nepustí dál.', en: 'The keeper of the hell gate, watching both doors and letting no one through.' },
+  s14: { cs: 'Strážce bažiny, který tahá do kalu každého, kdo šlápne mimo stezku.', en: 'The keeper of the mire, dragging into the mud anyone who steps off the path.' },
+  s15: { cs: 'Zvoník ze zvonice, jehož zvon otřásá zemí a bije do všeho kolem.', en: 'The bell-ringer of the tower, whose toll shakes the ground and strikes everything around.' },
+  s16: { cs: 'Duch Skleněné hory, který láme světlo na střepy a odráží každou ránu zpět.', en: 'The spirit of the Glass Mountain, breaking light into shards and throwing every blow back.' },
   m1:  { cs: 'Pán jeskyní, který vidí ve tmě a slyší každý krok nad sebou.', en: 'The lord of the caves sees in the dark and hears every step above him.' },
   m2:  { cs: 'Bažinný král se svou družinou žab, vodních ptáků a pijavic.', en: 'The swamp king with his court of frogs, waterbirds and leeches.' },
   m3:  { cs: 'Mamutí kníže z ledovce. Kdo ho porazí společně, přežije zimu.', en: 'The mammoth prince of the glacier. Those who defeat him together survive the winter.' },

@@ -9,6 +9,7 @@ const FX_FIRE = new Set(['proj', 'boomerang', 'homing', 'turret', 'sweep']);   /
 const FX_GAP = 3;                   // ticks (150 ms at 20 Hz) between two 'f' events of one weapon: at most ~6.7 per second
 const HARD_END = 480;               // seconds; the last boss has three minutes, then the run fails
 const ARENA_R = 900;
+const BELL_DMG = 14, SHARD_DMG = 10;   // s15 bell ring and s16 shard: the damage one hit does to a player
 const WALL_HOLD = 0.5;   // a player the wind or a gate puts into a boss arena is held this far inside its wall (float rounding must not read as outside)
 export const GATES = [[-180, 0], [180, 0]];   // s13 Houska: the two hell gates (radius 14; a player entering one comes out of the other)                // the play area is a ring this wide: the vortex pull and the leap / blink landings use it
 
@@ -354,6 +355,18 @@ export class Sim {
       const x = tp.x + (this.rnd() * 2 - 1) * 260, y = tp.y + (this.rnd() * 2 - 1) * 260;
       this.hazard(x, y, 22, 0, 0, 'zone', { life: 8, every: 1, slow: 0.4 });
     }
+    // s14 Bog: every 5 s a mud patch near a random player (2 rnd), at most 3 alive; it slows the players and the monsters inside, never hurts
+    if (d.mech === 'mud' && this.tick % 100 === 0 && this.hazards.filter((h) => h.mud).length < 3) {
+      const tp = alive[Math.floor(this.rnd() * alive.length)];
+      this.hazard(tp.x + (this.rnd() * 2 - 1) * 260, tp.y + (this.rnd() * 2 - 1) * 260, 26, 0, 0, 'zone', { life: 6, every: 0.5, slow: 0.5, mud: true });
+    }
+    // s15 Bell tower: every 8 s the bell rings a ring 178..200 round the tower (no rnd); it hurts only the players inside that band
+    if (d.mech === 'bell' && this.tick % 160 === 0) this.hazard(0, 0, 200, 1.6, BELL_DMG, 'aoe', { inner: 178 });
+    // s16 Glass mountain: every 3 s one shard lands near a random player (2 rnd): a small telegraph that hurts when it fires
+    if (d.mech === 'shards' && this.tick % 60 === 0) {
+      const tp = alive[Math.floor(this.rnd() * alive.length)];
+      this.hazard(tp.x + (this.rnd() * 2 - 1) * 160, tp.y + (this.rnd() * 2 - 1) * 160, 14, 1.0, SHARD_DMG, 'aoe');
+    }
     const ramp = Math.min(Tp, this.endless ? 1200 : 480) / 60;
     let rate = (0.7 + 0.9 * ramp) * this.cMul * d.spawn * (this.enemies.some((e) => e.boss && !e.dead) ? 0 : 1)   // no ordinary monsters while a boss lives: it brings its own helpers;
     const cap = Math.round((60 + 22 * ramp) * (1 + 0.5 * (n - 1)));
@@ -453,6 +466,10 @@ export class Sim {
     for (const b of this.ebul) {
       if (this.gust) { b.x += this.gust.dx * DT; b.y += this.gust.dy * DT; }   // the gust carries the bullets too
       b.x += b.vx * DT; b.y += b.vy * DT; b.life -= DT;
+      if (b.bounce && this.bossArena) {       // s16 mirror bolt: one bounce off the arena wall (sqrt, not hypot: the Rust sim does the same sum)
+        const A = this.bossArena, dx = b.x - A.x, dy = b.y - A.y, d = Math.sqrt(dx * dx + dy * dy), dot = b.vx * dx / d + b.vy * dy / d;
+        if (d > A.R) { b.bounce = false; if (dot > 0) { const nx = dx / d, ny = dy / d; b.vx -= 2 * dot * nx; b.vy -= 2 * dot * ny; b.x = A.x + nx * A.R; b.y = A.y + ny * A.R; } }
+      }
       for (const p of alive) if ((p.x - b.x) ** 2 + (p.y - b.y) ** 2 < 36) { this.hurtPlayer(p, b.dmg, b.x, b.y); b.life = 0; break; }
     }
     this.ebul = this.ebul.filter((b) => b.life > 0);
@@ -526,6 +543,17 @@ export class Sim {
         break;
       case 'rain': {         // n aoe hazards around the nearest player, fuses 0.12 s apart
         for (let i = 0; i < m.n; i++) this.hazard(tp.x + (this.rnd() * 2 - 1) * m.spread, tp.y + (this.rnd() * 2 - 1) * m.spread, m.r, m.fuse + i * 0.12, f, 'aoe');
+        break;
+      }
+      case 'sink': {         // an aoe on the player, and a slowing mud patch under the boss
+        this.hazard(tp.x, tp.y, m.r, m.fuse, f, 'aoe');
+        this.hazard(e.x, e.y, 26, 0, 0, 'zone', { life: 5, every: 0.5, slow: 0.5, mud: true });
+        break;
+      }
+      case 'toll': this.hazard(e.x, e.y, m.r, m.fuse, f, 'aoe', { inner: m.inner }); break;   // a bell ring round the boss: only the band hurts
+      case 'mirror': {       // aimed bolts; each bounces once off the arena wall
+        const n = m.n | 0, base = Math.atan2(tp.y - e.y, tp.x - e.x);
+        for (let i = 0; i < n; i++) { this.eb(e.x, e.y, base + (n > 1 ? i / (n - 1) - 0.5 : 0) * m.arc, m.speed, f, m.col); this.ebul.at(-1).bounce = true; }
         break;
       }
       case 'mines': {        // a ring of aoe hazards around the boss
@@ -624,10 +652,11 @@ export class Sim {
     for (const h of this.hazards) {
       if (h.kind === 'aoe') {
         if ((h.fuse -= DT) > 0) { keep.push(h); continue; }
-        if (h.dmg) for (const p of alive) if ((p.x - h.x) ** 2 + (p.y - h.y) ** 2 < h.r * h.r) this.hurtPlayer(p, h.dmg, h.x, h.y);   // dmg 0 = a telegraph circle only
+        if (h.dmg) for (const p of alive) { const d2 = (p.x - h.x) ** 2 + (p.y - h.y) ** 2; if (d2 < h.r * h.r && d2 >= (h.inner || 0) ** 2) this.hurtPlayer(p, h.dmg, h.x, h.y); }   // dmg 0 = a telegraph circle only; inner: only the band between inner and r (the bell)
         if (h.ring) { const off = this.rnd() * 6.283; for (let i = 0; i < h.ring; i++) this.eb(h.bx, h.by, off + i / h.ring * 6.283, 45, h.bdmg, h.bcol); }
         continue;
       }
+      if (h.mud) for (const e of this.enemies) if (!e.dead && !e.boss && (e.x - h.x) ** 2 + (e.y - h.y) ** 2 < h.r * h.r) this.slow(e, 0.3, 0.2);   // mud also slows the monsters inside (not the boss)
       h.life -= DT; h.tc -= DT;
       if (h.tc <= 0) { h.tc += h.tick; if (h.dmg) for (const p of alive) if ((p.x - h.x) ** 2 + (p.y - h.y) ** 2 < h.r * h.r) this.hurtPlayer(p, h.dmg, h.x, h.y); }
       if (h.life > 0) keep.push(h);
@@ -930,7 +959,7 @@ export class Sim {
     for (const e of this.enemies) if (!e.dead && near(e.x, e.y)) s.e.push([e.id, e.type, r1(e.x), r1(e.y), e.maxHp ? Math.max(1, Math.round(e.hp / e.maxHp * 100)) : 100, (e.flash ? 1 : 0) | (e.freezeUntil > this.tick * DT ? 2 : 0) | (e.burnUntil > this.tick * DT ? 4 : 0) | (e.slowUntil > this.tick * DT ? 8 : 0)]);
     for (const o of this.objs) if (near(o.x, o.y)) s.o.push([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang || 0), r1(o.r), o.kind === 'z' ? Math.round(o.life * 10) / 10 : 0]);
     for (const b of this.ebul) if (near(b.x, b.y)) s.b.push([b.id, r1(b.x), r1(b.y), b.col || 0]);
-    for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.kind === 'aoe' ? 0 : h.slow > 0 ? 2 : 1]);
+    for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.kind === 'aoe' ? 0 : h.mud ? 3 : h.slow > 0 ? 2 : 1, ...(h.inner ? [r1(h.inner)] : [])]);
     for (const g of this.picks) if (near(g.x, g.y)) s.g.push([g.id, g.tier, r1(g.x), r1(g.y)]);
     for (const pl of this.piles) if (near(pl.x, pl.y)) s.pl.push([r1(pl.x), r1(pl.y), Math.round(pl.t * 2) / 2]);
     if (this.dun.mech === 'gates') s.gt = GATES;

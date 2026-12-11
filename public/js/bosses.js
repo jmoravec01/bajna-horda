@@ -292,6 +292,36 @@ const ART = {
     T(x, 8, 6, 12, 14, a); R(x, 12, 1, 9, 8, a); R(x, 19, 4, 6, 3, b); R(x, 21, 7, 4, 2, d); R(x, 9, 0, 3, 3, b); R(x, 17, 0, 3, 3, b);
     eye(x, 14, 3, c); R(x, 9, 20, 3, 6, b); R(x, 17, 20, 3, 6, b); R(x, 4, 12, 4, 2, e); R(x, 4, 12, 1, 4, a);
   }],
+  // s14 Lysá bažina: a mud lump, a water goblin and a duck (olive, moss and yellow)
+  bahnik: [['#8a7a3a', '#3a3010', '#f33', '#6a5a2a', '#1a1408'], (x, a, b, c, d, e) => {
+    E(x, 14, 15, 11, 8, a); E(x, 22, 10, 5, 4, a); eye(x, 11, 12, c); eye(x, 19, 12, c); R(x, 6, 20, 2, 4, e); R(x, 20, 21, 2, 3, e); R(x, 12, 22, 3, 2, d);
+  }],
+  vodnik: [['#6a9a6a', '#1e3a1e', '#ff3', '#a8d8a0', '#0a1a0a'], (x, a, b, c, d, e) => {
+    E(x, 14, 8, 5, 5, a); R(x, 11, 13, 7, 8, b); R(x, 8, 15, 3, 6, a); R(x, 18, 15, 3, 6, a); legs(x, [11, 16], 21, 4, 2, d); eye(x, 12, 7, c); eye(x, 17, 7, c); R(x, 13, 4, 3, 1, e);
+  }],
+  kachna: [['#e8d060', '#7a6a20', '#ff8a2a', '#fff8e0', '#3a2a10'], (x, a, b, c, d, e) => {
+    E(x, 13, 16, 9, 5, a); E(x, 21, 10, 4, 4, a); R(x, 24, 10, 4, 2, c); eye(x, 22, 8, e); R(x, 6, 12, 4, 2, b); legs(x, [10, 15], 20, 3, 1, c); R(x, 10, 11, 4, 4, d);
+  }],
+  // s15 Zvonice: a pigeon, a bell creature and a sparrow (ochre, brass and grey)
+  holub: [['#9aa8b8', '#4a5868', '#ff6060', '#d8e0e8', '#2a3038'], (x, a, b, c, d, e) => {
+    E(x, 14, 15, 8, 6, a); E(x, 22, 9, 4, 4, a); R(x, 25, 9, 3, 2, c); eye(x, 23, 8, c); R(x, 8, 12, 6, 4, b); R(x, 10, 16, 8, 2, d); legs(x, [11, 16], 20, 3, 1, c);
+  }],
+  zvon: [['#c8a040', '#5a4418', '#f33', '#fff0c0', '#2a1e08'], (x, a, b, c, d, e) => {
+    R(x, 8, 4, 12, 14, a); R(x, 6, 16, 16, 3, b); R(x, 13, 0, 2, 4, d); eye(x, 12, 9, c); eye(x, 16, 9, c); R(x, 10, 19, 2, 4, e); R(x, 15, 19, 2, 4, e);
+  }],
+  vrabec: [['#8a6a4a', '#3a2a1a', '#ff3', '#d8c0a0', '#1a120a'], (x, a, b, c, d, e) => {
+    E(x, 14, 14, 7, 5, a); E(x, 22, 9, 4, 4, a); R(x, 25, 9, 3, 2, c); eye(x, 23, 8, c); R(x, 6, 10, 5, 3, b); R(x, 10, 14, 6, 3, d); legs(x, [11, 16], 19, 3, 1, e);
+  }],
+  // s16 Skleněná hora: a crystal golem, an ibex and a fox (glass blue, stone and ember)
+  krystal: [['#cfeeff', '#4a7aaa', '#ff3333', '#ffffff', '#1a3a5a'], (x, a, b, c, d, e) => {
+    R(x, 8, 4, 12, 18, a); R(x, 6, 8, 4, 8, a); R(x, 22, 8, 4, 8, a); R(x, 11, 2, 6, 4, b); eye(x, 12, 10, c); eye(x, 18, 10, c); R(x, 9, 22, 4, 4, d); R(x, 17, 22, 4, 4, d); R(x, 14, 8, 2, 10, e);
+  }],
+  kozorozec: [['#8a7a5a', '#3a2e1a', '#ffd23f', '#c8b8a0', '#1a140a'], (x, a, b, c, d, e) => {
+    E(x, 14, 15, 8, 5, a); E(x, 23, 9, 4, 4, a); R(x, 25, 3, 1, 6, d); R(x, 21, 2, 1, 6, d); eye(x, 24, 8, c); legs(x, [9, 13, 18, 22], 19, 6, 2, b); R(x, 4, 13, 2, 2, e);
+  }],
+  liska: [['#d8782a', '#6a3010', '#ffffff', '#f8e8d0', '#1a0a02'], (x, a, b, c, d, e) => {
+    E(x, 13, 15, 9, 5, a); E(x, 22, 11, 5, 4, a); R(x, 25, 11, 3, 2, e); eye(x, 23, 9, c); R(x, 2, 11, 7, 3, d); legs(x, [8, 12, 17, 21], 19, 5, 2, b); R(x, 20, 4, 2, 3, a);
+  }],
 };
 export const BOSS_DESIGNS = Object.keys(ART);
 

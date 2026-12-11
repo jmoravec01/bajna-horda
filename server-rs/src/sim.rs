@@ -18,6 +18,8 @@ const ARENA_R: f64 = 900.0;
 const WALL_HOLD: f64 = 0.5;   // a player the wind or a gate puts into a boss arena is held this far inside its wall (float rounding must not read as outside)
 /// s13 Houska: the two hell gates (radius 14; a player through one comes out of the other)
 const GATES: [(f64, f64); 2] = [(-180.0, 0.0), (180.0, 0.0)];       // the play area is a ring this wide: the vortex pull and the leap / blink landings use it
+const BELL_DMG: f64 = 14.0;       // s15 bell ring and s16 shard: the damage one hit does to a player (shared/sim.js)
+const SHARD_DMG: f64 = 10.0;
 const MOVE_HOLD: f64 = 1.5;       // two moves of one boss never start in the same tick
 const FIRST_MOVE: f64 = 4.0;      // a move is first used this many seconds after the spawn
 const SHRINE_R: f64 = 26.0;       // a shrine is captured by standing in this circle
@@ -151,10 +153,10 @@ struct MvState { id: String, m: MoveParams, left: f64, acc: f64, ang: f64, t: f6
 
 /// aoe: fuse counts down, then one hit and it is gone. zone: lives, hurts every tick. Neither hurts enemies.
 #[derive(Clone)]
-struct Hazard { id: i64, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, life: f64, tick: f64, tc: f64, ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, slow: f64 }
+struct Hazard { id: i64, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, life: f64, tick: f64, tc: f64, ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, slow: f64, inner: f64, mud: bool }
 
 #[derive(Default, Clone, Copy)]
-struct HazardExtra { ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, life: f64, every: f64, slow: f64 }
+struct HazardExtra { ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, life: f64, every: f64, slow: f64, inner: f64, mud: bool }
 
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
 enum OK { #[default] P, B, H, X, Z, T, O }
@@ -166,7 +168,7 @@ struct Obj {
     tick: f64, every: f64, cd: f64, rate: f64, speed: f64, louze: bool, dummy: bool,
 }
 
-struct EBul { id: i64, x: f64, y: f64, vx: f64, vy: f64, dmg: f64, life: f64, col: i64 }
+struct EBul { id: i64, x: f64, y: f64, vx: f64, vy: f64, dmg: f64, life: f64, col: i64, bounce: bool }
 struct Pick { id: i64, tier: u8, x: f64, y: f64, v: f64, mag: bool }
 /// s11 bone pile: a player within 20 clears it, after `t` seconds it raises a skel with half hp
 struct Pile { x: f64, y: f64, t: f64 }
@@ -693,6 +695,22 @@ impl Sim {
             let y = self.players[tpi].y + (self.rnd.next() * 2.0 - 1.0) * 260.0;
             self.hazard(x, y, 22.0, 0.0, 0.0, ZONE, HazardExtra { life: 8.0, every: 1.0, slow: 0.4, ..Default::default() });
         }
+        // s14 Bog: every 5 s a mud patch near a random player (2 rnd), at most 3 alive; it slows the players and the monsters inside, never hurts
+        if self.dun.mech == "mud" && self.tick % 100 == 0 && self.hazards.iter().filter(|h| h.mud).count() < 3 {
+            let tpi = alive[(self.rnd.next() * alive.len() as f64).floor() as usize % alive.len()];
+            let x = self.players[tpi].x + (self.rnd.next() * 2.0 - 1.0) * 260.0;
+            let y = self.players[tpi].y + (self.rnd.next() * 2.0 - 1.0) * 260.0;
+            self.hazard(x, y, 26.0, 0.0, 0.0, ZONE, HazardExtra { life: 6.0, every: 0.5, slow: 0.5, mud: true, ..Default::default() });
+        }
+        // s15 Bell tower: every 8 s the bell rings a ring 178..200 round the tower (no rnd); it hurts only the players inside that band
+        if self.dun.mech == "bell" && self.tick % 160 == 0 { self.hazard(0.0, 0.0, 200.0, 1.6, BELL_DMG, AOE, HazardExtra { inner: 178.0, ..Default::default() }); }
+        // s16 Glass mountain: every 3 s one shard lands near a random player (2 rnd): a small telegraph that hurts when it fires
+        if self.dun.mech == "shards" && self.tick % 60 == 0 {
+            let tpi = alive[(self.rnd.next() * alive.len() as f64).floor() as usize % alive.len()];
+            let x = self.players[tpi].x + (self.rnd.next() * 2.0 - 1.0) * 160.0;
+            let y = self.players[tpi].y + (self.rnd.next() * 2.0 - 1.0) * 160.0;
+            self.hazard(x, y, 14.0, 1.0, SHARD_DMG, AOE, HazardExtra::default());
+        }
         let ramp = tp.min(if self.mods.endless { 1200.0 } else { 480.0 }) / 60.0;
         let rate = (0.7 + 0.9 * ramp) * self.c_mul * self.dun.spawn * self.mods.spawn * if self.enemies.iter().any(|e| e.boss && !e.dead) { 0.0 } else { 1.0 };   // no ordinary monsters while a boss lives: it brings its own helpers
         let cap = js_round((60.0 + 22.0 * ramp) * (1.0 + 0.5 * (n as f64 - 1.0))) as usize;
@@ -799,7 +817,7 @@ impl Sim {
                             self.enemies[i].st = 2.2;
                             let id = self.nid; self.nid += 1;
                             let (x, y, dmg) = { let e = &self.enemies[i]; (e.x, e.y, e.dmg) };
-                            self.ebul.push(EBul { id, x, y, vx: ux * 52.0, vy: uy * 52.0, dmg, life: 4.0, col: 0 });
+                            self.ebul.push(EBul { id, x, y, vx: ux * 52.0, vy: uy * 52.0, dmg, life: 4.0, col: 0, bounce: false });
                         }
                     }
                 }
@@ -846,6 +864,14 @@ impl Sim {
         for b in bullets.iter_mut() {
             if let Some(g) = gust { b.x += g.dx * dt; b.y += g.dy * dt; }   // the gust carries the bullets too
             b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+            if b.bounce {                           // s16 mirror bolt: one bounce off the arena wall (same sum as shared/sim.js)
+                if let Some(ba) = self.boss_arena {
+                    let (dx, dy) = (b.x - ba.x, b.y - ba.y);
+                    let d = (dx * dx + dy * dy).sqrt();
+                    let dot = b.vx * dx / d + b.vy * dy / d;
+                    if d > ba.r { b.bounce = false; if dot > 0.0 { let (nx, ny) = (dx / d, dy / d); b.vx -= 2.0 * dot * nx; b.vy -= 2.0 * dot * ny; b.x = ba.x + nx * ba.r; b.y = ba.y + ny * ba.r; } }
+                }
+            }
             for &p in alive {
                 if dist2(self.players[p].x, self.players[p].y, b.x, b.y) < 36.0 { self.hurt_player(p, b.dmg, b.x, b.y); b.life = 0.0; break; }
             }
@@ -872,7 +898,7 @@ impl Sim {
             for k in 0..n {
                 let a = off + k as f64 / n as f64 * 6.283;
                 let id = self.nid; self.nid += 1;
-                self.ebul.push(EBul { id, x, y, vx: a.cos() * 45.0, vy: a.sin() * 45.0, dmg: dmg * 0.6, life: 5.0, col: 0 });
+                self.ebul.push(EBul { id, x, y, vx: a.cos() * 45.0, vy: a.sin() * 45.0, dmg: dmg * 0.6, life: 5.0, col: 0, bounce: false });
             }
         }
         self.enemies[i].bs -= dt;
@@ -894,11 +920,11 @@ impl Sim {
     // ---------- boss moves ----------
     fn eb(&mut self, x: f64, y: f64, a: f64, spd: f64, dmg: f64, col: i64) {
         let id = self.nid; self.nid += 1;
-        self.ebul.push(EBul { id, x, y, vx: a.cos() * spd, vy: a.sin() * spd, dmg, life: 5.0, col });
+        self.ebul.push(EBul { id, x, y, vx: a.cos() * spd, vy: a.sin() * spd, dmg, life: 5.0, col, bounce: false });
     }
     fn hazard(&mut self, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, ex: HazardExtra) {
         let id = self.nid; self.nid += 1;
-        let mut h = Hazard { id, x, y, r, fuse, dmg, kind, life: 0.0, tick: 0.0, tc: 0.0, ring: 0, bx: 0.0, by: 0.0, bdmg: 0.0, bcol: 0, slow: ex.slow };
+        let mut h = Hazard { id, x, y, r, fuse, dmg, kind, life: 0.0, tick: 0.0, tc: 0.0, ring: 0, bx: 0.0, by: 0.0, bdmg: 0.0, bcol: 0, slow: ex.slow, inner: ex.inner, mud: ex.mud };
         if kind == ZONE { h.life = ex.life; h.tick = ex.every; h.tc = ex.every; }
         if ex.ring > 0 { h.ring = ex.ring; h.bx = ex.bx; h.by = ex.by; h.bdmg = ex.bdmg; h.bcol = ex.bcol; }
         self.hazards.push(h);
@@ -943,6 +969,20 @@ impl Sim {
                     let x = tpx + (self.rnd.next() * 2.0 - 1.0) * m.spread;
                     let y = tpy + (self.rnd.next() * 2.0 - 1.0) * m.spread;
                     self.hazard(x, y, m.r, m.fuse + k as f64 * 0.12, f, AOE, HazardExtra::default());
+                }
+            }
+            "sink" => {                                                    // an aoe on the player, and a slowing mud patch under the boss
+                self.hazard(tpx, tpy, m.r, m.fuse, f, AOE, HazardExtra::default());
+                self.hazard(bx, by, 26.0, 0.0, 0.0, ZONE, HazardExtra { life: 5.0, every: 0.5, slow: 0.5, mud: true, ..Default::default() });
+            }
+            "toll" => self.hazard(bx, by, m.r, m.fuse, f, AOE, HazardExtra { inner: m.inner, ..Default::default() }),   // a bell ring round the boss: only the band hurts
+            "mirror" => {                                                 // aimed bolts; each bounces once off the arena wall
+                let n = m.n as usize;
+                let base = (tpy - by).atan2(tpx - bx);
+                for k in 0..n {
+                    let a = base + (if n > 1 { k as f64 / (n - 1) as f64 - 0.5 } else { 0.0 }) * m.arc;
+                    self.eb(bx, by, a, m.speed, f, col);
+                    if let Some(b) = self.ebul.last_mut() { b.bounce = true; }
                 }
             }
             "mines" => {                                                  // a ring of aoe hazards around the boss
@@ -1075,12 +1115,24 @@ impl Sim {
             };
             if h.kind == AOE {
                 if h.fuse - dt > 0.0 { keep.push(Hazard { fuse: h.fuse - dt, ..h }); continue; }
-                if hdmg > 0.0 { hurt(self, hx, hy, hr, hdmg); }              // dmg 0 = a telegraph circle only
+                if hdmg > 0.0 {                                              // dmg 0 = a telegraph circle only; inner: only the band between inner and r (the bell)
+                    for &pi in alive {
+                        let (px, py) = { let p = &self.players[pi]; (p.x, p.y) };
+                        let d2 = dist2(px, py, hx, hy);
+                        if d2 < hr * hr && d2 >= h.inner * h.inner { self.hurt_player(pi, hdmg, hx, hy); }
+                    }
+                }
                 if h.ring > 0 {
                     let off = self.rnd.next() * 6.283;
                     for k in 0..h.ring { let a = off + k as f64 / h.ring as f64 * 6.283; self.eb(h.bx, h.by, a, 45.0, h.bdmg, h.bcol); }
                 }
                 continue;
+            }
+            if h.mud {                                                  // mud also slows the monsters inside (not the boss)
+                for i in 0..self.enemies.len() {
+                    let (ex, ey, boss, dead) = { let e = &self.enemies[i]; (e.x, e.y, e.boss, e.dead) };
+                    if !dead && !boss && dist2(ex, ey, hx, hy) < hr * hr { self.slow(i, 0.3, 0.2); }
+                }
             }
             let life = h.life - dt;
             let mut tc = h.tc - dt;
@@ -1533,7 +1585,10 @@ impl Sim {
         }
         let os: Vec<Value> = self.objs.iter().filter(|o| near(o.x, o.y)).map(|o| json!([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang), r1(o.r), if o.kind == OK::Z { js_round(o.life * 10.0) / 10.0 } else { 0.0 }])).collect();
         let bs: Vec<Value> = self.ebul.iter().filter(|b| near(b.x, b.y)).map(|b| json!([b.id, r1(b.x), r1(b.y), b.col])).collect();
-        let hs: Vec<Value> = self.hazards.iter().filter(|h| near(h.x, h.y)).map(|h| json!([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), if h.kind == AOE { 0 } else if h.slow > 0.0 { 2 } else { 1 }])).collect();
+        let hs: Vec<Value> = self.hazards.iter().filter(|h| near(h.x, h.y)).map(|h| {
+            let k = if h.kind == AOE { 0 } else if h.mud { 3 } else if h.slow > 0.0 { 2 } else { 1 };
+            if h.inner > 0.0 { json!([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), k, r1(h.inner)]) } else { json!([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), k]) }
+        }).collect();
         let gs: Vec<Value> = self.picks.iter().filter(|g| near(g.x, g.y)).map(|g| json!([g.id, g.tier, r1(g.x), r1(g.y)])).collect();
         let pls: Vec<Value> = self.piles.iter().filter(|q| near(q.x, q.y)).map(|q| json!([r1(q.x), r1(q.y), js_round(q.t * 2.0) / 2.0])).collect();
         let mut ps = serde_json::Map::new();
@@ -2121,7 +2176,7 @@ mod tests {
     fn every_boss_move_fires() {
         let none = boss_move_run(&[], 20, 7);
         let keys: Vec<String> = data().boss_moves.keys().cloned().collect();
-        assert_eq!(keys.len(), 11);
+        assert_eq!(keys.len(), 14);
         for id in &keys {
             let r = boss_move_run(&[(id.as_str(), json!({}))], 20, 7);
             assert!(r.hz.len() > none.hz.len() || r.bul.len() > none.bul.len(), "{id} produced nothing");
@@ -2155,7 +2210,7 @@ mod tests {
 
     /// All eleven moves on one boss, 60 s, nothing may panic or go NaN.
     #[test]
-    fn all_eleven_moves_on_one_boss_for_60s() {
+    fn all_14_moves_on_one_boss_for_60s() {
         let mut moves: Vec<(String, Value)> = data().boss_moves.keys().map(|id| (id.clone(), json!({}))).collect();
         moves.sort_by(|a, b| a.0.cmp(&b.0)); // deterministic order
         let mut sim = Sim::new(13, "s1", vec![input("bohatyr", 1)], Mods::default());
@@ -2535,6 +2590,62 @@ mod tests {
         assert_eq!(at[1][1], (23946, 17574));
     }
 
+    /// Same runs as test/dungeons-s14-16.test.js (seed 7, a staff in hand, no shots): the mud patches at 5 s and 10 s
+    /// (x and y times 100, rounded). A patch lives 6 s, so only the second one is left at 12 s.
+    #[test]
+    fn s14_mud_patches_match_js() {
+        let mut sim = Sim::new(7, "s14", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].weapons.clear();
+        let mut at: Vec<Vec<(i64, i64)>> = vec![];
+        for i in 1..=240 {
+            sim.set_input(1, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp; sim.step();
+            if i == 100 || i == 240 { at.push(sim.hazards.iter().filter(|h| h.mud).map(|h| ((h.x * 100.0).round() as i64, (h.y * 100.0).round() as i64)).collect()); }
+        }
+        assert_eq!(at[0], vec![(-10871, 2491)]);
+        assert_eq!(at[1], vec![(-8488, -23731)]);
+    }
+
+    /// Same as test/dungeons-s14-16.test.js `s15`: the bell ring at 8 s (x, y times 100 and the fuse times 100 after one step).
+    #[test]
+    fn s15_bell_ring_matches_js() {
+        let mut sim = Sim::new(7, "s15", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].weapons.clear();
+        let mut ring: Vec<(i64, i64, i64)> = vec![];
+        for i in 1..=160 {
+            sim.set_input(1, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp; sim.step();
+            if i == 160 { ring = sim.hazards.iter().filter(|h| h.inner > 0.0).map(|h| ((h.x * 100.0).round() as i64, (h.y * 100.0).round() as i64, (h.fuse * 100.0).round() as i64)).collect(); }
+        }
+        assert_eq!(ring, vec![(0, 0, 155)]);
+    }
+
+    /// Same as test/dungeons-s14-16.test.js `s16`: the shards at 3 s and 6 s (x, y times 100, fuse times 100).
+    #[test]
+    fn s16_shards_match_js() {
+        let mut sim = Sim::new(7, "s16", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].weapons.clear();
+        let mut at: Vec<Vec<(i64, i64, i64)>> = vec![];
+        for i in 1..=120 {
+            sim.set_input(1, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp; sim.step();
+            if i == 60 || i == 120 { at.push(sim.hazards.iter().filter(|h| h.kind == AOE && h.r == 14.0 && h.fuse > 0.9).map(|h| ((h.x * 100.0).round() as i64, (h.y * 100.0).round() as i64, (h.fuse * 100.0).round() as i64)).collect()); }
+        }
+        assert_eq!(at[0], vec![(589, -9692, 95)]);
+        assert_eq!(at[1], vec![(3980, 13479, 95)]);
+    }
+
+    /// Same as test/dungeons-s14-16.test.js `s16 mirror`: a bolt at the wall turns back once and keeps flying.
+    #[test]
+    fn a_mirror_bolt_bounces_once_off_the_arena_wall() {
+        let mut sim = Sim::new(3, "s16", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].x = -300.0; sim.players[0].y = -300.0;
+        sim.boss_arena = Some(BossArena { x: 0.0, y: 0.0, r: 180.0, t0: 0, owner: -1 });
+        sim.ebul.push(EBul { id: 900001, x: 170.0, y: 0.0, vx: 60.0, vy: 0.0, dmg: 1.0, life: 5.0, col: 2, bounce: true });
+        for _ in 0..4 { sim.step(); }
+        let b = sim.ebul.iter().find(|q| q.id == 900001).expect("the bolt is still flying");
+        assert!(b.vx < 0.0 && (b.vx + 60.0).abs() < 1e-9, "it turned back: vx {}", b.vx);
+        assert!(!b.bounce);
+        assert!((b.x * b.x + b.y * b.y).sqrt() <= 180.0 + 1e-9);
+    }
+
     /// Same as test/sim.test.js `s11 piles`: a pile raises a half-hp skel after 5 s, a player on it clears it.
     #[test]
     fn a_pile_raises_a_half_hp_skel_and_a_player_clears_it() {
@@ -2589,7 +2700,7 @@ mod tests {
         let (x, y) = (sim.players[0].x, sim.players[0].y);
         assert_eq!(((x * 100.0).round() as i64, (y * 100.0).round() as i64), (-10666, -8756), "the wind stops after 3 s");
         assert!(sim.gust.is_none());
-        sim.ebul.push(EBul { id: 999999, x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, dmg: 0.0, life: 5.0, col: 0 });
+        sim.ebul.push(EBul { id: 999999, x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, dmg: 0.0, life: 5.0, col: 0, bounce: false });
         sim.gust = Some(Gust { dx: 46.0, dy: 0.0, left: 1.0 });
         hold(&mut sim);
         let b = sim.ebul.iter().find(|b| b.id == 999999).expect("the bullet");
@@ -2680,7 +2791,7 @@ mod tests {
                 assert!(seen.insert(key), "duplicate move set in dungeon {}", d.id);
             }
         }
-        assert_eq!(count, 60, "should have 60 boss stages");
+        assert_eq!(count, 69, "should have 69 boss stages");
     }
 
     /// The same scripted run as test/sim.test.js `weapons send a cast event per shot...`: seed 7, s1, a bohatyr and five more

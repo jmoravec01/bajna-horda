@@ -56,6 +56,15 @@ export const SCORES = {
   // Houska / Houska Hell Gate (single): a low, dark march with a rising tritone
   s13: { bpm: 104, u: 4, w: { lead: 'sawtooth', bass: 'square' }, bass: 2, chords: 'Dm Ab Bb Dm Dm Ab Gm A',
     lead: 'd4:4 f4:4 a4:4 d5:4  ab4:4 c5:4 eb5:4 ab5:4  bb4:4 d5:4 f5:4 bb5:4  d4:4 f4:4 a4:4 d5:4  d4:4 f4:4 ab4:4 d5:4  ab4:4 c5:4 eb5:4 ab5:4  g4:4 bb4:4 d5:4 g5:4  a4:4 c#5:4 e5:4 a4:4' },
+  // Lysá bažina / Lysa Mire (single): a slow, sticky march in E minor
+  s14: { bpm: 88, u: 4, w: { lead: 'triangle', bass: 'sine' }, bass: 2, chords: 'Em C D Em Em C D Em',
+    lead: 'e4:8 g4:4 b4:4  c4:8 e4:4 g4:4  d4:8 f#4:4 a4:4  e4:8 b3:4 e4:4  e4:8 g4:4 b4:4  c4:8 e4:4 g4:4  d4:8 f#4:4 a4:4  e4:8 -:8' },
+  // Zvonice / Bell Tower (single): a pealing A minor with a bright bell in the top line
+  s15: { bpm: 96, u: 4, w: { lead: 'triangle', bass: 'square' }, bass: 2, chords: 'Am F C G Am F G Am',
+    lead: 'a4:4 c5:4 e5:4 c5:4  f4:4 a4:4 c5:4 a4:4  c5:8 g4:4 e4:4  g4:4 b4:4 d5:4 b4:4  a4:8 e5:4 c5:4  f4:4 a4:4 c5:4 f5:4  g4:4 b4:4 d5:4 g5:4  a4:8 -:8' },
+  // Skleněná hora / Glass Mountain (single): a bright, glassy E-flat theme that rings like shards
+  s16: { bpm: 112, u: 4, w: { lead: 'sine', bass: 'triangle' }, bass: 2, chords: 'Eb Cm Ab Bb Eb Cm Bb Eb',
+    lead: 'eb5:4 g5:4 bb5:4 g5:4  c5:4 eb5:4 g5:4 eb5:4  ab4:4 c5:4 eb5:4 c5:4  bb4:4 d5:4 f5:4 d5:4  eb5:8 bb4:4 g4:4  c5:4 eb5:4 g5:4 eb5:4  bb4:4 d5:4 f5:4 bb5:4  eb5:8 -:8' },
   // Rusalčí jezero / Rusalka Lake (team): a slow water-hymn in 6/8, rising and falling like the shore
   m5: { bpm: 80, u: 2, bar: 12, harm: -12, chorus: 6, w: { lead: 'triangle', harm: 'sine', bass: 'sine', arp: 'triangle', pad: 'triangle' }, bass: 8, pad: true, arp: { p: [0, 1, 2, 1], e: 2 },
     chords: 'Dm Bb Gm A Dm Bb C Dm',
