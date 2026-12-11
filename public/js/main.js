@@ -131,7 +131,7 @@ const SCREENS = {
   home() {
     music('menu'); S.args = [];
     const c = activeChar(), ld = lastDun();
-    const chs = profile.p?.chars || [], COPIES = chs.length ? Math.ceil(400 / (chs.length * 90)) + 4 : 0, ci = Math.max(0, chs.findIndex((x) => c && x.id === c.id));
+    const chs = profile.p?.chars || [], COPIES = chs.length ? Math.ceil(5 / chs.length) : 0, ci = Math.max(0, chs.findIndex((x) => c && x.id === c.id));
     const tile = (x, k) => { const cl = CLASS[x.cls], st = charStats(x), aw = armOf(x); return `<div class="cs" data-i="${k % chs.length}">${heroCv(x.cls, 4, armOf(x))}<div class="csi"><b>${esc(x.name)}</b><small>${esc(nm(cl))} · ${t('level')} ${x.level}</small><div class="csst"><span>HP <b>${Math.round(100 * cl.hp * st.hp)}</b></span><span>DMG <b>${Math.round(cl.dmg * st.dmg * 100)} %</b></span><span>${t('power')} <b>${power(x)}</b></span></div><small>${esc(nm(aw[0]))} +${aw[1]}</small></div></div>`; };
     const card = c ? `<div class="cscroll" id="cscroll">${Array.from({ length: COPIES }, () => chs.map((x, k) => tile(x, k)).join('')).join('')}</div><button class="btn small ghost" data-go="chars">${t('chars')}</button>` : `<div class="card empty">${t('no_char')}</div>`;   // tap the hero card: character details
     view(`<div class="screen home">${topbar()}<div class="homegrid"><div class="homecol">${card}</div><div class="homecol">
@@ -142,22 +142,37 @@ const SCREENS = {
       if (e.target.closest('[data-act=logout]')) { await profile.logout(); go('title'); }
     }));
     const sc = $app.querySelector('#cscroll'); if (sc && chs.length) {
-      const n = chs.length, items = [...sc.children], mid0 = Math.floor(COPIES / 2);
-      const H = () => items[n].offsetTop - items[0].offsetTop;      // height of one full set of characters
-      const at = (k) => { sc.style.scrollSnapType = 'none'; sc.scrollTop = items[k].offsetTop - (sc.clientHeight - items[k].offsetHeight) / 2; sc.style.scrollSnapType = ''; };
-      requestAnimationFrame(() => { at(mid0 * n + ci); items[mid0 * n + ci].classList.add('on'); });
-      let tm = 0;
-      sc.onscroll = () => {
-        const h = H(), lo = h, hi = sc.scrollHeight - sc.clientHeight - h, J = h * Math.floor((sc.scrollHeight - sc.clientHeight - 2 * h) / h);      // endless: near either edge, hop a whole number of sets, invisible
-        if (J >= h && sc.scrollTop < lo) sc.scrollTop += J; else if (J >= h && sc.scrollTop > hi) sc.scrollTop -= J;
-        clearTimeout(tm); tm = setTimeout(() => {
-          const mid = sc.scrollTop + sc.clientHeight / 2; let k = 0, best = 1e9;
-          items.forEach((it, j) => { const d = Math.abs(it.offsetTop + it.offsetHeight / 2 - mid); if (d < best) { best = d; k = j; } });
-          items.forEach((it, j) => it.classList.toggle('on', j === k));
-          const id = chs[k % n].id; if (store.d.active !== id) { store.d.active = id; store.save(); sfx('click'); }
-        }, 120);
+      // endless vertical carousel without native scroll: items sit at (index - pos) rows from the centre, wrapped, so it loops both ways and behaves the same on every browser
+      const n = chs.length, items = [...sc.children], m = items.length, RH = 100, HH = sc.clientHeight;
+      let pos = ci, vel = 0, drag = null, goal = null, raf = 0, last = 0;
+      const wrap = (o) => ((o + m / 2) % m + m) % m - m / 2;
+      const draw = () => {
+        const cur = Math.round(pos);
+        items.forEach((it, j) => { const o = wrap(j - pos); it.style.transform = `translateY(${HH / 2 - 46 + o * RH}px) scale(${Math.abs(o) < 0.5 ? 1 : 0.88})`; it.style.opacity = Math.abs(o) > 2.6 ? 0 : 1 - Math.min(Math.abs(o), 1) * 0.45; it.classList.toggle('on', ((j - cur) % m + m) % m === 0); });
       };
-      sc.onclick = (e) => { const it = e.target.closest('.cs'); if (it) it.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+      const commit = () => { const id = chs[(((Math.round(pos) % m) + m) % m) % n].id; if (store.d.active !== id) { store.d.active = id; store.save(); sfx('click'); } };
+      const tick = (t) => {
+        const dt = Math.min(48, t - (last || t)); last = t;
+        if (!drag) {
+          if (goal !== null) { pos += (goal - pos) * Math.min(1, dt / 90); if (Math.abs(goal - pos) < 0.003) { pos = goal; goal = null; commit(); } }
+          else if (Math.abs(vel) > 0.0004) { pos += vel * dt; vel *= Math.pow(0.993, dt); if (Math.abs(vel) <= 0.0004) goal = Math.round(pos); }
+          else { vel = 0; raf = 0; last = 0; draw(); return; }
+        }
+        draw(); raf = requestAnimationFrame(tick);
+      };
+      const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
+      sc.onpointerdown = (e) => { drag = { y: e.clientY, p: pos, t: e.timeStamp, moved: 0, ly: e.clientY, lt: e.timeStamp }; vel = 0; goal = null; sc.setPointerCapture(e.pointerId); kick(); };
+      sc.onpointermove = (e) => { if (!drag) return; const dy = e.clientY - drag.y; drag.moved = Math.max(drag.moved, Math.abs(dy)); pos = drag.p - dy / RH; const dt = e.timeStamp - drag.lt; if (dt > 0) { vel = vel * 0.6 + (-(e.clientY - drag.ly) / RH / dt) * 0.4; } drag.ly = e.clientY; drag.lt = e.timeStamp; };
+      sc.onpointerup = sc.onpointercancel = (e) => {
+        if (!drag) return; const d = drag; drag = null;
+        if (d.moved < 8) { const it = document.elementFromPoint(e.clientX, e.clientY)?.closest('.cs');      // the pointer is captured, so e.target is the list itself
+           if (it) { goal = Math.round(pos) + wrap(items.indexOf(it) - pos); vel = 0; } }
+        else if (e.timeStamp - d.lt > 120 || e.type === 'pointercancel') vel = 0;
+        if (goal === null && Math.abs(vel) <= 0.0004) goal = Math.round(pos);
+        kick();
+      };
+      sc.onwheel = (e) => { e.preventDefault(); goal = Math.round(goal ?? pos) + Math.sign(e.deltaY); vel = 0; kick(); };
+      draw(); commit();
     }
   },
 
