@@ -1,6 +1,6 @@
 // Scene: interpolates between two snapshots. Renderer: draws one frame onto the small pixel canvas.
 import { DUNGEON, ARCH, CLASS, ARM, WEAPONS } from '../shared/data.js';
-import { SWEEP_ARC, applyEvolution } from '../shared/sim.js';
+import { SWEEP_ARC, applyEvolution, THORNS, THORN_R, THORN_HURT, FOG_R } from '../shared/sim.js';
 import { bossSprite } from './bosses.js';
 import { companionSprite, armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth, contrasted } from './sprites.js';
 import { shakeOffset, drawParticle, drawCrack, prefs } from './fx.js';
@@ -376,6 +376,9 @@ export function render(ctx, W, H, sc, now, lastDir) {
         ring(ctx, px, py, r, '#ff3030', alpha);
         if (seen > fuse) disc(ctx, px, py, Math.round(r * (1 - fuse / seen)), '#ff3030', 0.45);   // the telegraph
       }
+    } else if (h[5] === 4) { // lava crack (s18): a warning rim while its fuse runs, then glowing lava that hurts
+      if (h[4] > 0) ring(ctx, px, py, r, '#ffb030', 0.45 + 0.4 * Math.sin(now / 120));
+      else { disc(ctx, px, py, r, '#ff5a10', 0.55); ring(ctx, px, py, r, '#ffd23f', 0.85); }
     } else if (h[5] === 3) { // mud patch (s14): brown, slows the players and the monsters inside
       disc(ctx, px, py, r, '#5a3a1a', 0.6);
       ring(ctx, px, py, r, '#9a6a3a', 0.8);
@@ -388,6 +391,15 @@ export function render(ctx, W, H, sc, now, lastDir) {
     }
   }
   for (const id of [...sc.hzFuse.keys()]) if (!c.hz.some((h) => h[0] === id)) sc.hzFuse.delete(id);
+  // s19 thorns: the bushes block the way (solid disc), and the thorn ring round each one hurts and slows within THORN_HURT px
+  if (d?.mech === 'thorns') for (const [bx, by] of THORNS) if (vis(bx, by, THORN_HURT)) {
+    const px = sx(bx), py = sy(by);
+    ring(ctx, px, py, THORN_HURT, '#7a9a3a', 0.2);
+    disc(ctx, px, py, THORN_R, '#2e4a1e', 1); ring(ctx, px, py, THORN_R, '#1a2a10', 1);
+    for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; ctx.fillStyle = '#c8e070'; ctx.fillRect(Math.round(px + Math.cos(a) * (THORN_R - 3)), Math.round(py + Math.sin(a) * (THORN_R - 3)), 2, 2); }
+  }
+  // s17 fog: the moving murk disc (the sim already hides the monsters inside it beyond 130 px of a hero)
+  if (c.fg) { const fx = sx(c.fg[0]), fy = sy(c.fg[1]), fr = Math.round(c.fg[2] || FOG_R); disc(ctx, fx, fy, fr, '#b8c4c0', 0.2); ring(ctx, fx, fy, fr, '#dfe8e4', 0.3); }
 
   // effects
   sc.fx = sc.fx.filter((f) => now - f.t < f.d);
@@ -464,6 +476,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
   // s10 peat: standing in a pool fogs the screen, clear within 120 px of the hero
   if ((c.hz || []).some((h) => h[5] === 2 && (me[1] - h[1]) ** 2 + (me[2] - h[2]) ** 2 < h[3] * h[3])) { const fg = fogLayer(W, H); ctx.drawImage(fg, Math.round(hx - fg.width / 2), Math.round(hy - fg.height / 2)); }
   const lt = lightLayer(d, gp, W, H); ctx.drawImage(lt, Math.round(hx - lt.width / 2), Math.round(hy - lt.height / 2));      // vignette + hero light: one drawImage
+  if (d?.mech === 'night') { const nl = nightLayer(W, H); ctx.drawImage(nl, Math.round(hx - nl.width / 2), Math.round(hy - nl.height / 2)); }   // s20: only the lantern circle round the hero is lit
   // hit feedback: crit star-bursts and the low-HP pulse
   drawHitFeedback(ctx, camX, camY, W, H, now, prefs);
   // the boss intro (juice.js): the slight darkening of the 1.2 s cinematic when a stage boss spawns
@@ -485,6 +498,22 @@ function fogLayer(W, H) {
     x.fillStyle = gr; x.fillRect(0, 0, S, S);
   }
   fogCache.set(key, cv); return cv;
+}
+
+// s20 night: the dark everywhere but a lantern circle of ~0.2 of the short side round the hero (a canvas centred on the hero, cached by size)
+const nightCache = new Map();
+function nightLayer(W, H) {
+  const key = `${W}x${H}`; let cv = nightCache.get(key);
+  if (cv) return cv;
+  const S = Math.ceil(Math.hypot(W, H)) * 2, h = S / 2, lantern = Math.min(W, H) * 0.2;
+  cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const x = cv.getContext('2d');
+  if (x.createRadialGradient) {      // the unit-test canvas stub has no gradients
+    const gr = x.createRadialGradient(h, h, lantern, h, h, h);
+    gr.addColorStop(0, 'rgba(8,10,24,0)'); gr.addColorStop(0.5, 'rgba(8,10,24,0.7)'); gr.addColorStop(1, 'rgba(8,10,24,0.92)');
+    x.fillStyle = gr; x.fillRect(0, 0, S, S);
+  }
+  nightCache.set(key, cv); return cv;
 }
 
 // A soft darkness, tinted with the dungeon's own ground colour, with a clear pool of light around the hero.

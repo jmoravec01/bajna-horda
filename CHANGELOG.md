@@ -1,5 +1,7 @@
 # Changelog
 
+## 2026-12-12
+- Four new dungeons after Skleněná hora: s17 Mlžné údolí (a moving murk hides the monsters beyond 130 px of you; boss Mlhomír), s18 Lávové praskliny (a crack every 4 s, 1 s telegraph then 3 s of lava; boss Pálivec), s19 Trnová stezka (thorn bushes block the way, the thorns round them slow and hurt; boss Trnka), s20 Noční Blaník (night: only a lantern circle is lit, every monster has 40 % more hp and 20 % more damage; boss Ctibor); each with a legendary weapon (bow, axe, whip, dagger), bestiary lore (cs + en) and music. Same rules in the JS sim and the Rust server; balance not measured yet.
 ## 2026-12-11
 - Six more monsters, one swapped into each of s1 to s6 (weight kept): Housenka (caterpillar, slow, splits on death), Upír z hrobu (revenant, sinks on its first fall and rises once at half hp), Blatník (mudman, leaves slowing puddles), Vlkodlak (werewolf, crouches and pounces, 1.5x bite on landing), Rytíř se štítem (knight, takes 70 % less from the side it faces) and Mrazivý vlk (frost wolf, keeps 120 px and fires a three-icicle volley). Each has a bestiary entry (cs + en) and a two-frame sprite. Same rules in the JS sim and the Rust server; balance not measured yet.
 - Co-op polish: a downed friend shows a pixel ring that fills while you stand next to them (the 3 s revive, same rule as before); quick emotes (😂 😭 🔥 🎉) with keys 6-9 or the 📣 wheel, a bubble over the hero for 2 s, one per second per player on the server (cosmetic, no sim effect).

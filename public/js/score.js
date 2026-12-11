@@ -65,6 +65,18 @@ export const SCORES = {
   // Skleněná hora / Glass Mountain (single): a bright, glassy E-flat theme that rings like shards
   s16: { bpm: 112, u: 4, w: { lead: 'sine', bass: 'triangle' }, bass: 2, chords: 'Eb Cm Ab Bb Eb Cm Bb Eb',
     lead: 'eb5:4 g5:4 bb5:4 g5:4  c5:4 eb5:4 g5:4 eb5:4  ab4:4 c5:4 eb5:4 c5:4  bb4:4 d5:4 f5:4 d5:4  eb5:8 bb4:4 g4:4  c5:4 eb5:4 g5:4 eb5:4  bb4:4 d5:4 f5:4 bb5:4  eb5:8 -:8' },
+  // Mlžné údolí / Misty Valley (single): a hushed, drifting waltz in G minor
+  s17: { bpm: 84, u: 4, w: { lead: 'sine', bass: 'triangle' }, bass: 2, chords: 'Gm Eb Cm D Gm Eb D Gm',
+    lead: 'g4:8 bb4:4 d5:4  eb4:8 g4:4 bb4:4  c4:8 eb4:4 g4:4  d4:8 f#4:4 a4:4  g4:8 bb4:4 d5:4  eb4:8 g4:4 bb4:4  d4:8 f#4:4 a4:4  g4:8 -:8' },
+  // Lávové praskliny / Lava Cracks (single): a driving D minor with a hot, square bass
+  s18: { bpm: 120, u: 4, w: { lead: 'triangle', bass: 'square' }, bass: 2, chords: 'Dm Bb F C Dm Bb C Dm',
+    lead: 'd4:8 f4:4 a4:4  bb3:8 d4:4 f4:4  f4:8 a4:4 c5:4  c4:8 e4:4 g4:4  d4:8 f4:4 a4:4  bb3:8 d4:4 f4:4  c4:8 e4:4 g4:4  d4:8 -:8' },
+  // Trnová stezka / Thorn Path (single): a prickly A minor with a sawtooth lead
+  s19: { bpm: 100, u: 4, w: { lead: 'sawtooth', bass: 'triangle' }, bass: 2, chords: 'Am G Dm E Am G F E',
+    lead: 'a4:8 c5:4 e5:4  g4:8 b4:4 d5:4  d4:8 f4:4 a4:4  e4:8 g#4:4 b4:4  a4:8 c5:4 e5:4  g4:8 b4:4 d5:4  f4:8 a4:4 c5:4  e4:8 -:8' },
+  // Noční Blaník / Blaník at Night (single): a slow, low A minor lullaby with a hollow triangle lead
+  s20: { bpm: 76, u: 4, w: { lead: 'triangle', bass: 'sine' }, bass: 2, chords: 'Am Dm E Am Am Dm E Am',
+    lead: 'a4:8 c5:4 e5:4  d4:8 f4:4 a4:4  e4:8 g#4:4 b4:4  a3:8 c4:4 e4:4  a4:8 c5:4 e5:4  d4:8 f4:4 a4:4  e4:8 g#4:4 b4:4  a3:8 -:8' },
   // Rusalčí jezero / Rusalka Lake (team): a slow water-hymn in 6/8, rising and falling like the shore
   m5: { bpm: 80, u: 2, bar: 12, harm: -12, chorus: 6, w: { lead: 'triangle', harm: 'sine', bass: 'sine', arp: 'triangle', pad: 'triangle' }, bass: 8, pad: true, arp: { p: [0, 1, 2, 1], e: 2 },
     chords: 'Dm Bb Gm A Dm Bb C Dm',

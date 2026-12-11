@@ -271,6 +271,10 @@ export const GRADE = Object.freeze({
   s14: { col: '#6a7a3a', mix: 'multiply', str: 0.1 },    // Lysá bažina (bog)
   s15: { col: '#b08a40', mix: 'overlay',  str: 0.1 },    // Zvonice (bell)
   s16: { col: '#9ad0f0', mix: 'multiply', str: 0.12 },   // Skleněná hora (glass)
+  s17: { col: '#9aaa9a', mix: 'multiply', str: 0.12 },   // Mlžné údolí (murk)
+  s18: { col: '#c0501a', mix: 'overlay',  str: 0.12 },   // Lávové praskliny (lava)
+  s19: { col: '#6a8a3a', mix: 'multiply', str: 0.1 },    // Trnová stezka (thorns)
+  s20: { col: '#2a3a6a', mix: 'multiply', str: 0.12 },   // Noční Blaník (night)
   r2:  { col: '#5a5a8a', mix: 'overlay',  str: 0.12 },   // Divoký lov (raid)
   r3:  { col: '#6a4a3a', mix: 'overlay',  str: 0.12 },   // Čtyři kříže (raid)
 });

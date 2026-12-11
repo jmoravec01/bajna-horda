@@ -22,6 +22,37 @@ const WALL_HOLD: f64 = 0.5;   // a player the wind or a gate puts into a boss ar
 const GATES: [(f64, f64); 2] = [(-180.0, 0.0), (180.0, 0.0)];       // the play area is a ring this wide: the vortex pull and the leap / blink landings use it
 const BELL_DMG: f64 = 14.0;       // s15 bell ring and s16 shard: the damage one hit does to a player (shared/sim.js)
 const SHARD_DMG: f64 = 10.0;
+// s17-s20 (Dec 2026 plan): fog, lava cracks, thorns, night (the same numbers as shared/sim.js)
+const FOG_R: f64 = 220.0;
+const FOG_SEE: f64 = 130.0;       // s17: a monster inside the murk is hidden beyond this many px from a hero (bosses always show)
+const LAVA_DMG: f64 = 5.0;        // s18: a crack hurts 5 every 0.5 s
+const THORN_R: f64 = 18.0;        // s19: a bush blocks a hero or a monster (radius 18 round its centre)
+const THORN_HURT: f64 = 40.0;     // s19: within this many px of a bush a hero is slowed and hurt
+const THORN_DMG: f64 = 3.0;
+const THORN_SLOW: f64 = 0.4;
+const NIGHT_HP: f64 = 1.4;        // s20: every monster spawned at night (not a boss): 40 % more hp, 20 % more damage
+const NIGHT_DMG: f64 = 1.2;
+static THORNS_CELL: std::sync::OnceLock<Vec<(f64, f64)>> = std::sync::OnceLock::new();
+/// s19: two walls of bushes at y = +-200, x = +-60..300 every 40 px (the same order as THORNS in shared/sim.js)
+fn thorns() -> &'static [(f64, f64)] {
+    THORNS_CELL.get_or_init(|| {
+        let mut v = vec![];
+        for y in [-200.0, 200.0] { let mut x: f64 = -300.0; while x <= 300.0 { if x.abs() >= 60.0 { v.push((x, y)); } x += 40.0; } }
+        v
+    }).as_slice()
+}
+/// s17: the murk disc's centre at time t (no rnd)
+fn fog_at(t: f64) -> (f64, f64) { (260.0 * (t / 23.0).cos(), 260.0 * (t / 31.0).sin()) }
+/// s17: a monster in the murk is hidden from a hero beyond FOG_SEE px
+fn fog_hides(x: f64, y: f64, mx: f64, my: f64, t: f64) -> bool { let (fx, fy) = fog_at(t); dist2(x, y, fx, fy) < FOG_R * FOG_R && dist2(x, y, mx, my) > FOG_SEE * FOG_SEE }
+/// s19: a point of radius r is pushed out of every bush it lies in (a sliding wall)
+fn block_thorns(mut x: f64, mut y: f64, r: f64) -> (f64, f64) {
+    for &(tx, ty) in thorns() {
+        let (dx, dy) = (x - tx, y - ty); let d2 = dx * dx + dy * dy; let m = THORN_R + r;
+        if d2 < m * m && d2 > 0.0 { let d = d2.sqrt(); x = tx + dx / d * m; y = ty + dy / d * m; }
+    }
+    (x, y)
+}
 const MOVE_HOLD: f64 = 1.5;       // two moves of one boss never start in the same tick
 const FIRST_MOVE: f64 = 4.0;      // a move is first used this many seconds after the spawn
 const SHRINE_R: f64 = 26.0;       // a shrine is captured by standing in this circle
@@ -127,7 +158,7 @@ pub struct Player {
     pub power: i64,
     pub x: f64, pub y: f64, dx: f64, dy: f64, face: i32,
     pub hp: f64, pub max_hp: f64, pub spd: f64,
-    inv: f64, pub dead: bool, rev: f64,
+    inv: f64, th_acc: f64, pub dead: bool, rev: f64,
     pub level: u32, xp: f64, pub kills: u32, pub kinds: BTreeMap<String, u32>, pub coins: f64,
     pub weapons: Vec<PWeapon>,
     pub passives: Vec<(usize, u32)>,
@@ -164,10 +195,10 @@ struct MvState { id: String, m: MoveParams, left: f64, acc: f64, ang: f64, t: f6
 
 /// aoe: fuse counts down, then one hit and it is gone. zone: lives, hurts every tick. Neither hurts enemies.
 #[derive(Clone)]
-struct Hazard { id: i64, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, life: f64, tick: f64, tc: f64, ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, slow: f64, inner: f64, mud: bool }
+struct Hazard { id: i64, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, life: f64, tick: f64, tc: f64, ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, slow: f64, inner: f64, mud: bool, lava: bool }
 
 #[derive(Default, Clone, Copy)]
-struct HazardExtra { ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, life: f64, every: f64, slow: f64, inner: f64, mud: bool }
+struct HazardExtra { ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, life: f64, every: f64, slow: f64, inner: f64, mud: bool, lava: bool }
 
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
 enum OK { #[default] P, B, H, X, Z, T, O }
@@ -280,7 +311,7 @@ impl Sim {
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
         let rerolls = 2 + talent_fx(&c.talents).reroll as u32;
         let mut p = Player { id, cl, st: char_stats(&ch, &c.talents, &c.companion), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
-            inv: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0 };
+            inv: 0.0, th_acc: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         let held_id = arm_of(&ch).0.id.trim_end_matches(|c: char| c.is_ascii_digit()).to_string();   // the main-hand attack of the weapon in the hero's hand
         p.weapons.push(PWeapon { wix: weapon_idx(&format!("h_{}", held_id)), lvl: 1, cd: 0.7, ang: 0.0 });
@@ -639,6 +670,7 @@ impl Sim {
                 let (px0, py0) = (self.players[pi].x, self.players[pi].y);
                 for h in &self.hazards { if h.slow > 0.0 && dist2(px0, py0, h.x, h.y) < h.r * h.r { sp *= 1.0 - h.slow; } }   // inside a peat pool: slower, no damage
             }
+            if self.dun.mech == "thorns" && thorns().iter().any(|&(tx, ty)| dist2(self.players[pi].x, self.players[pi].y, tx, ty) < THORN_HURT * THORN_HURT) { sp *= 1.0 - THORN_SLOW; }   // s19: the thorns slow
             {
                 let p = &mut self.players[pi];
                 p.x += p.dx * sp * dt; p.y += p.dy * sp * dt;
@@ -651,6 +683,14 @@ impl Sim {
                 let p = &mut self.players[pi];
                 p.gate_cd = (p.gate_cd - dt).max(0.0);
                 if p.gate_cd <= 0.0 { for (i, g) in GATES.iter().enumerate() { if dist2(p.x, p.y, g.0, g.1) < 14.0 * 14.0 { let o = GATES[1 - i]; p.x = o.0; p.y = o.1; if let Some(b) = ba { (p.x, p.y) = in_arena(b, p.x, p.y, WALL_HOLD); } p.gate_cd = 2.5; break; } } }
+            }
+            if self.dun.mech == "thorns" {          // s19: the bushes block the way; within THORN_HURT px the thorns hurt every 0.5 s (no invulnerability between them)
+                let (x, y) = block_thorns(self.players[pi].x, self.players[pi].y, TOUCH_R);
+                self.players[pi].x = x; self.players[pi].y = y;
+                if thorns().iter().any(|&(tx, ty)| dist2(x, y, tx, ty) < THORN_HURT * THORN_HURT) {
+                    let fire = { let p = &mut self.players[pi]; p.th_acc += dt; if p.th_acc >= 0.5 { p.th_acc -= 0.5; p.inv = 0.0; true } else { false } };
+                    if fire { self.hurt_player(pi, THORN_DMG, x, y); }
+                } else { self.players[pi].th_acc = 0.0; }
             }
             let heal = self.players[pi].cl.heal_aura;
             if heal != 0.0 {
@@ -808,6 +848,13 @@ impl Sim {
         }
         // s15 Bell tower: every 8 s the bell rings a ring 178..200 round the tower (no rnd); it hurts only the players inside that band
         if self.dun.mech == "bell" && self.tick % 160 == 0 { self.hazard(0.0, 0.0, 200.0, 1.6, BELL_DMG, AOE, HazardExtra { inner: 178.0, ..Default::default() }); }
+        // s18 Lava cracks: every 4 s a crack opens near a random player (2 rnd); 1 s telegraph, then 3 s of lava (LAVA_DMG every 0.5 s), so one at a time
+        if self.dun.mech == "lava" && self.tick % 80 == 0 {
+            let tpi = alive[(self.rnd.next() * alive.len() as f64).floor() as usize % alive.len()];
+            let x = self.players[tpi].x + (self.rnd.next() * 2.0 - 1.0) * 200.0;
+            let y = self.players[tpi].y + (self.rnd.next() * 2.0 - 1.0) * 200.0;
+            self.hazard(x, y, 30.0, 1.0, LAVA_DMG, ZONE, HazardExtra { life: 3.0, every: 0.5, lava: true, ..Default::default() });
+        }
         // s16 Glass mountain: every 3 s one shard lands near a random player (2 rnd): a small telegraph that hurts when it fires
         if self.dun.mech == "shards" && self.tick % 60 == 0 {
             let tpi = alive[(self.rnd.next() * alive.len() as f64).floor() as usize % alive.len()];
@@ -850,7 +897,8 @@ impl Sim {
         let ts_hp = 1.0 + tpace / 60.0 * 0.6;
         let ts_dmg = 1.0 + tpace / 60.0 * 0.12;
         let em = if self.endless { endless_mul(t - self.endless_t) } else { 1.0 };   // endless: hp and damage grow each minute after the last boss (1 before, exact)
-        let hp = hp_base * if boss { 1.0 } else { ts_hp } * self.e_mul * d.diff * self.mods.hp * em;
+        let (nt, nd) = if self.dun.mech == "night" && !boss { (NIGHT_HP, NIGHT_DMG) } else { (1.0, 1.0) };   // s20: tougher monsters at night
+        let hp = hp_base * if boss { 1.0 } else { ts_hp } * self.e_mul * d.diff * self.mods.hp * em * nt;
         let (tx, ty) = (self.players[target].x, self.players[target].y);
         let (mut spx, mut spy) = (tx + a.cos() * dist, ty + a.sin() * dist);
         if self.dun.mech == "tide" { let rr = self.arena_r(t) - 20.0; let dd = (spx * spx + spy * spy).sqrt(); if dd > rr { spx *= rr / dd; spy *= rr / dd; } }   // m5: no spawns in the water
@@ -860,7 +908,7 @@ impl Sim {
         let id = self.nid; self.nid += 1;
         let spd = arch.spd * if boss { 0.8 } else { 1.0 } * (1.0 + self.rnd.next() * 0.12) * self.mods.spd;
         let mut e = Enemy { id, typ: idx, kid, beh: arch.beh.clone(), x: spx, y: spy, hp, max_hp: hp,
-            dmg: arch.dmg * if boss { 1.3 * bst.map_or(1.0, |b| b.dmg) } else if idx >= 10 { 1.4 } else { 1.0 } * ts_dmg * self.d_mul * (d.diff * self.mods.hp).sqrt() * d.hit * self.mods.dmg * em, spd, r: arch.r * scale, xp: arch.xp * if elite { 6.0 } else if idx >= 10 { 4.0 } else { 1.0 },
+            dmg: arch.dmg * if boss { 1.3 * bst.map_or(1.0, |b| b.dmg) } else if idx >= 10 { 1.4 } else { 1.0 } * ts_dmg * self.d_mul * (d.diff * self.mods.hp).sqrt() * d.hit * self.mods.dmg * em * nd, spd, r: arch.r * scale, xp: arch.xp * if elite { 6.0 } else if idx >= 10 { 4.0 } else { 1.0 },
             t: self.rnd.next() * 3.0, boss, elite, big: arch.r * scale >= 8.0, arch_spd: arch.spd,
             hunt: self.mark.is_some_and(|(_, until)| t < until) && idx < d.roster.len() && d.roster[idx].arch == "wolf", ..Default::default() };   // a hound that comes during the mark hunts the marked player
         if boss {
@@ -1014,6 +1062,7 @@ impl Sim {
                 }
                 let e = &mut self.enemies[i]; e.x += sx * 0.35; e.y += sy * 0.35;
             }
+            if self.dun.mech == "thorns" && !self.enemies[i].boss { let (x, y) = block_thorns(self.enemies[i].x, self.enemies[i].y, self.enemies[i].r); self.enemies[i].x = x; self.enemies[i].y = y; }   // s19: the bushes block the monsters too
             if let Some(ba) = self.boss_arena { let (x, y) = in_arena(ba, self.enemies[i].x, self.enemies[i].y, self.enemies[i].r); self.enemies[i].x = x; self.enemies[i].y = y; }   // the arena's wall holds every enemy
             // contact damage
             let (ex, ey, er, edmg) = { let e = &self.enemies[i]; (e.x, e.y, e.r, e.dmg) };
@@ -1091,7 +1140,7 @@ impl Sim {
     }
     fn hazard(&mut self, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, ex: HazardExtra) {
         let id = self.nid; self.nid += 1;
-        let mut h = Hazard { id, x, y, r, fuse, dmg, kind, life: 0.0, tick: 0.0, tc: 0.0, ring: 0, bx: 0.0, by: 0.0, bdmg: 0.0, bcol: 0, slow: ex.slow, inner: ex.inner, mud: ex.mud };
+        let mut h = Hazard { id, x, y, r, fuse, dmg, kind, life: 0.0, tick: 0.0, tc: 0.0, ring: 0, bx: 0.0, by: 0.0, bdmg: 0.0, bcol: 0, slow: ex.slow, inner: ex.inner, mud: ex.mud, lava: ex.lava };
         if kind == ZONE { h.life = ex.life; h.tick = ex.every; h.tc = ex.every; }
         if ex.ring > 0 { h.ring = ex.ring; h.bx = ex.bx; h.by = ex.by; h.bdmg = ex.bdmg; h.bcol = ex.bcol; }
         self.hazards.push(h);
@@ -1276,9 +1325,9 @@ impl Sim {
         let mut keep: Vec<Hazard> = Vec::with_capacity(self.hazards.len());
         for h in std::mem::take(&mut self.hazards) {
             let (hx, hy, hr, hdmg) = (h.x, h.y, h.r, h.dmg);
-            let hurt = |sim: &mut Sim, x: f64, y: f64, r: f64, dmg: f64| for &pi in alive {
+            let hurt = |sim: &mut Sim, x: f64, y: f64, r: f64, dmg: f64, lava: bool| for &pi in alive {
                 let (px, py) = { let p = &sim.players[pi]; (p.x, p.y) };
-                if dist2(px, py, x, y) < r * r { sim.hurt_player(pi, dmg, x, y); }
+                if dist2(px, py, x, y) < r * r { if lava { sim.players[pi].inv = 0.0; } sim.hurt_player(pi, dmg, x, y); }   // s18: the lava's ticks ignore the invulnerability
             };
             if h.kind == AOE {
                 if h.fuse - dt > 0.0 { keep.push(Hazard { fuse: h.fuse - dt, ..h }); continue; }
@@ -1295,6 +1344,7 @@ impl Sim {
                 }
                 continue;
             }
+            if h.lava && h.fuse > 0.0 { keep.push(Hazard { fuse: h.fuse - dt, ..h }); continue; }   // s18: a crack shows its telegraph before the lava
             if h.mud {                                                  // mud also slows the monsters inside (not the boss)
                 for i in 0..self.enemies.len() {
                     let (ex, ey, boss, dead) = { let e = &self.enemies[i]; (e.x, e.y, e.boss, e.dead) };
@@ -1303,7 +1353,7 @@ impl Sim {
             }
             let life = h.life - dt;
             let mut tc = h.tc - dt;
-            if tc <= 0.0 { tc += h.tick; if hdmg > 0.0 { hurt(self, hx, hy, hr, hdmg); } }
+            if tc <= 0.0 { tc += h.tick; if hdmg > 0.0 { hurt(self, hx, hy, hr, hdmg, h.lava); } }
             if life > 0.0 { keep.push(Hazard { life, tc, ..h }); }
         }
         self.hazards = keep;
@@ -1745,8 +1795,9 @@ impl Sim {
         }
         let players: Vec<Value> = self.players.iter().map(|p| json!([p.id, r1(p.x), r1(p.y), p.hp.ceil(), p.max_hp, if p.dead { 1 } else { 0 }, p.face, if p.inv > 0.0 { 1 } else { 0 }, r1(p.rev)])).collect();
         let mut es: Vec<Value> = vec![];
+        let fog = self.dun.mech == "fog";
         for e in &self.enemies {
-            if e.dead || !near(e.x, e.y) { continue; }
+            if e.dead || !near(e.x, e.y) || (fog && !e.boss && fog_hides(e.x, e.y, me.x, me.y, now)) { continue; }
             let hpq = if e.max_hp != 0.0 { js_round(e.hp / e.max_hp * 100.0).max(1.0) } else { 100.0 };
             let flags = (if e.flash != 0 { 1 } else { 0 }) | (if e.freeze_until > now { 2 } else { 0 }) | (if e.burn_until > now { 4 } else { 0 }) | (if e.slow_until > now { 8 } else { 0 }) | (if e.boss && self.shielded(e.stage) { 16 } else { 0 }) | (if e.under { 32 } else { 0 }) | (if e.child { 64 } else { 0 });
             es.push(json!([e.id, e.typ, r1(e.x), r1(e.y), hpq, flags]));
@@ -1754,7 +1805,7 @@ impl Sim {
         let os: Vec<Value> = self.objs.iter().filter(|o| near(o.x, o.y)).map(|o| json!([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang), r1(o.r), if o.kind == OK::Z { js_round(o.life * 10.0) / 10.0 } else { 0.0 }])).collect();
         let bs: Vec<Value> = self.ebul.iter().filter(|b| near(b.x, b.y)).map(|b| json!([b.id, r1(b.x), r1(b.y), b.col])).collect();
         let hs: Vec<Value> = self.hazards.iter().filter(|h| near(h.x, h.y)).map(|h| {
-            let k = if h.kind == AOE { 0 } else if h.mud { 3 } else if h.slow > 0.0 { 2 } else { 1 };
+            let k = if h.kind == AOE { 0 } else if h.mud { 3 } else if h.lava { 4 } else if h.slow > 0.0 { 2 } else { 1 };
             if h.inner > 0.0 { json!([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), k, r1(h.inner)]) } else { json!([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), k]) }
         }).collect();
         let gs: Vec<Value> = self.picks.iter().filter(|g| near(g.x, g.y)).map(|g| json!([g.id, g.tier, r1(g.x), r1(g.y)])).collect();
@@ -1781,6 +1832,7 @@ impl Sim {
             let rate = if ov > 0.0 { (a.base + a.slope * ov).min(a.cap) } else { 0.0 };
             s["ar"] = json!([r1(ba.x), r1(ba.y), r1(ba.r * (((self.tick - ba.t0) as f64 * data().consts.dt) / a.grow).min(1.0)), js_round(rate * 100.0)]);
         }
+        if fog { let (fx, fy) = fog_at(now); s["fg"] = json!([r1(fx), r1(fy), FOG_R]); }   // s17: the murk disc (x, y, radius)
         if self.dun.mech == "gates" { s["gt"] = json!([[GATES[0].0, GATES[0].1], [GATES[1].0, GATES[1].1]]); }
         if !self.shrines.is_empty() {
             s["sh"] = json!(self.shrines.iter().map(|h| json!([js_round(h.x) as i64, js_round(h.y) as i64, js_round(h.prog * 100.0) as i64, if h.held { 1 } else { 0 }])).collect::<Vec<_>>());
@@ -3071,7 +3123,7 @@ mod tests {
                 assert!(seen.insert(key), "duplicate move set in dungeon {}", d.id);
             }
         }
-        assert_eq!(count, 72, "should have 72 boss stages");
+        assert_eq!(count, 84, "should have 84 boss stages");
     }
 
     /// The same scripted run as test/sim.test.js `weapons send a cast event per shot...`: seed 7, s1, a bohatyr and five more
@@ -3467,5 +3519,116 @@ mod curse_parity_tests {
         };
         assert!(hearts(Mods::default()) > 0);
         assert_eq!(hearts(curse_mods(&ids(&["bez_leceni"]))), 0);
+    }
+}
+
+/// Same runs as test/dungeons-s17-20.test.js and the parity scenes of the s17-s20 mechanics (seed 7, no shots, the hero stands still
+/// unless a test moves him). The numbers are the JS sim's (node, shared/sim.js); a change on either side has to change the other.
+#[cfg(test)]
+mod s17_20 {
+    use super::*;
+    use crate::meta::Equip;
+
+    fn input(cls: &str, level: u32) -> SimPlayerIn {
+        let mut e = Equip::new();
+        let k = (1 + level / 6).min(20);
+        e.armor = k; e.ring = k; e.boots = k;
+        let held = if level > 1 { format!("sword{}", (1 + level / 20).min(4)) } else { "staff1".to_string() };
+        SimPlayerIn { name: "bot".into(), cls: cls.into(), level, equip: if level > 1 { e } else { Equip::new() }, arms: std::collections::BTreeMap::from([(held.clone(), (k - 1).min(9))]), held, talents: Default::default(), companion: String::new() }
+    }
+
+    #[test]
+    fn s17_fog_hides_a_monster_in_the_murk_but_not_a_boss() {
+        let mut sim = Sim::new(3, "s17", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].x = 0.0; sim.players[0].y = 0.0;
+        let far = sim.spawn(&[0], 0); let near = sim.spawn(&[0], 0); let out = sim.spawn(&[0], 0); let boss = sim.spawn(&[0], 0);
+        for e in sim.enemies.iter_mut() {
+            if e.id == far { e.x = 260.0; e.y = 0.0; }
+            if e.id == near { e.x = 100.0; e.y = 0.0; }
+            if e.id == out { e.x = -150.0; e.y = 0.0; }
+            if e.id == boss { e.x = 270.0; e.y = 10.0; e.boss = true; }
+        }
+        let v = sim.snapshot(1, None);
+        let ids: Vec<i64> = v["e"].as_array().unwrap().iter().map(|e| e[0].as_i64().unwrap()).collect();
+        assert!(!ids.contains(&far), "the far monster is hidden");
+        assert!(ids.contains(&near) && ids.contains(&out) && ids.contains(&boss));
+        assert_eq!(v["fg"][0].as_f64().map(|x| (x * 10.0).round() as i64), Some(2600), "the murk at tick 0 sits at x 260");
+        assert_eq!(v["fg"][2].as_f64(), Some(FOG_R));
+        assert!(Sim::new(3, "s16", vec![input("bohatyr", 1)], Mods::default()).snapshot(1, None).get("fg").is_none());
+    }
+
+    #[test]
+    fn s17_fog_scene_matches_js() {
+        let mut sim = Sim::new(7, "s17", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].weapons.clear();
+        for _ in 0..100 { sim.set_input(1, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp; sim.step(); }
+        let v = sim.snapshot(1, None);
+        assert_eq!(v["e"].as_array().unwrap().len(), 4);
+        assert_eq!(((v["fg"][0].as_f64().unwrap()) * 10.0).round() as i64, 2539);
+        assert_eq!(((v["fg"][1].as_f64().unwrap()) * 10.0).round() as i64, 418);
+    }
+
+    #[test]
+    fn s18_lava_cracks_match_js() {
+        let mut sim = Sim::new(7, "s18", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].weapons.clear();
+        let mut at: Vec<Vec<(i64, i64, i64)>> = vec![];
+        for i in 1..=160 {
+            sim.set_input(1, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp; sim.step();
+            if i == 80 || i == 160 { at.push(sim.hazards.iter().filter(|h| h.lava).map(|h| ((h.x * 100.0).round() as i64, (h.y * 100.0).round() as i64, (h.fuse * 100.0).round() as i64)).collect()); }
+        }
+        assert_eq!(at[0], vec![(19118, -10099, 95)]);   // 4 s (tick 80, one step into the 1 s telegraph)
+        assert_eq!(at[1], vec![(-1253, 17849, 95)]);    // 8 s: the next one
+    }
+
+    #[test]
+    fn s19_thorns_slow_and_hurt_a_hero_who_stands_in_them() {
+        let mut sim = Sim::new(7, "s19", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].weapons.clear();
+        sim.players[0].x = -60.0; sim.players[0].y = -165.0;
+        for _ in 0..30 { sim.set_input(1, 0.0, 0.0); sim.step(); }
+        let p = &sim.players[0];
+        assert_eq!(((p.x * 100.0).round() as i64, (p.y * 100.0).round() as i64), (-6000, -16500));
+        assert_eq!((p.dmg_taken * 100.0).round() as i64, 600, "two hits of 3 in 1.5 s");
+        assert_eq!((p.hp * 100.0).round() as i64, 10400);
+        assert_eq!((p.th_acc * 100.0).round() as i64, 50);
+    }
+
+    #[test]
+    fn s19_a_hero_walking_into_a_bush_stops_at_its_edge() {
+        let mut sim = Sim::new(7, "s19", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].weapons.clear();
+        sim.players[0].x = -60.0; sim.players[0].y = -180.0;
+        for _ in 0..5 { sim.set_input(1, 0.0, -1.0); sim.step(); }
+        let p = &sim.players[0];
+        assert_eq!(((p.x * 100.0).round() as i64, (p.y * 100.0).round() as i64), (-6000, -17200), "28 px from the bush at (-60, -200)");
+    }
+
+    #[test]
+    fn s19_block_pushes_a_monster_out_of_a_bush() {
+        let mut sim = Sim::new(3, "s19", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].x = 0.0; sim.players[0].y = 0.0;
+        let id = sim.spawn(&[0], 0);
+        for e in sim.enemies.iter_mut() { if e.id == id { e.x = -60.0; e.y = -196.0; e.spd = 0.0; } }
+        sim.step();
+        let e = sim.enemies.iter().find(|e| e.id == id).unwrap();
+        assert!(dist2(e.x, e.y, -60.0, -200.0).sqrt() >= THORN_R + e.r - 1e-9, "a monster stays out of the bush");
+    }
+
+    #[test]
+    fn s20_night_monsters_have_more_hp_and_damage_than_the_same_spawn_elsewhere() {
+        let mut night = Sim::new(7, "s20", vec![input("bohatyr", 1)], Mods::default());
+        let id = night.spawn(&[0], 0);
+        let e = night.enemies.iter().find(|e| e.id == id).unwrap();
+        assert_eq!(e.kid, "bat");
+        assert_eq!((e.max_hp * 100.0).round() as i64, 5180);
+        assert_eq!((e.dmg * 100.0).round() as i64, 4244);
+        assert_eq!(((e.x * 100.0).round() as i64, (e.y * 100.0).round() as i64), (23549, 9660));
+        let mut plain = Sim::new(7, "s16", vec![input("bohatyr", 1)], Mods::default());
+        let pid = plain.spawn(&[0], 0);
+        let f = plain.enemies.iter().find(|e| e.id == pid).unwrap();
+        assert_eq!(f.kid, "wolf");
+        assert_eq!((f.max_hp * 100.0).round() as i64, 7680);
+        assert_eq!((f.dmg * 100.0).round() as i64, 5351);
     }
 }

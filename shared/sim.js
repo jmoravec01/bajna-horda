@@ -14,6 +14,16 @@ const ARENA_R = 900;
 const BELL_DMG = 14, SHARD_DMG = 10;   // s15 bell ring and s16 shard: the damage one hit does to a player
 const WALL_HOLD = 0.5;   // a player the wind or a gate puts into a boss arena is held this far inside its wall (float rounding must not read as outside)
 const SYNERGY_R = 80, TANK_SYNERGY = 0.9;   // co-op synergy: a healer this close (px) to a tank takes it to 90 % of the damage, see tankSynergy
+// s17-s20 (Dec 2026 plan): fog, lava cracks, thorns, night. The same numbers in server-rs/src/sim.rs.
+export const FOG_R = 220, FOG_SEE = 130;   // s17: the murk disc's radius; a monster inside it is hidden beyond FOG_SEE px of a hero (bosses always show)
+export const LAVA_DMG = 5;                  // s18: a crack hurts 5 every 0.5 s (1 s telegraph, then 3 s)
+export const THORN_R = 18, THORN_HURT = 40, THORN_DMG = 3, THORN_SLOW = 0.4;   // s19: a bush blocks (radius 18); within 40 px of one a hero is slowed 40 % and hurt 3 every 0.5 s
+export const NIGHT_HP = 1.4, NIGHT_DMG = 1.2;   // s20: every monster spawned at night (not a boss) has 40 % more hp and 20 % more damage
+// s19: two walls of bushes at y = +-200, x = +-60..300 every 40 px; the gap in the middle (|x| < 60) is the way through
+export const THORNS = (() => { const out = []; for (const y of [-200, 200]) for (let x = -300; x <= 300; x += 40) if (Math.abs(x) >= 60) out.push([x, y]); return out; })();
+// s17: the murk drifts round the middle (no rnd: a pure function of the time)
+export const fogAt = (T) => [260 * Math.cos(T / 23), 260 * Math.sin(T / 31)];
+export const fogHides = (x, y, me, T) => { const [fx, fy] = fogAt(T); return (x - fx) ** 2 + (y - fy) ** 2 < FOG_R * FOG_R && (x - me.x) ** 2 + (y - me.y) ** 2 > FOG_SEE * FOG_SEE; };
 export const GATES = [[-180, 0], [180, 0]];   // s13 Houska: the two hell gates (radius 14; a player entering one comes out of the other)                // the play area is a ring this wide: the vortex pull and the leap / blink landings use it
 
 export function mulberry32(a) {
@@ -84,7 +94,7 @@ export class Sim {
   makePlayer(id, c) {
     const cl = CLASS[c.cls], st = charStats(c, c.talents, c.companion);
     const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0, gateCd: 0,
-      inv: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, mn: null };   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
+      inv: 0, thAcc: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, mn: null };   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
     p.weapons.push({ id: cl.weapon, lvl: 1, cd: 0.4, ang: 0 });
     p.weapons.push({ id: heldAttack(armOf(c)[0].id), lvl: 1, cd: 0.7, ang: 0 });   // the main-hand attack of the weapon in the hero's hand
     this.recalc(p); p.hp = p.maxHp;
@@ -314,6 +324,14 @@ export class Sim {
     return this.players.some((q) => q !== p && !q.dead && (q.cl.regen || q.cl.healAura) && (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < SYNERGY_R * SYNERGY_R) ? TANK_SYNERGY : 1;
   }
 
+  // s19: a point (radius r) is pushed out of every thorn bush it lies in (a sliding wall); bosses ignore the bushes
+  blockThorns(x, y, r) {
+    for (const [tx, ty] of THORNS) {
+      const dx = x - tx, dy = y - ty, d2 = dx * dx + dy * dy, m = THORN_R + r;
+      if (d2 < m * m && d2 > 0) { const d = Math.sqrt(d2); x = tx + dx / d * m; y = ty + dy / d * m; }
+    }
+    return [x, y];
+  }
   hurtPlayer(p, dmg, fromX, fromY) {
     if (p.dead || p.inv > 0) return;
     if (p.cl.dodge && this.rnd() < p.cl.dodge) { p.inv = 0.2; this.emit('m', p.id); return; }
@@ -355,10 +373,17 @@ export class Sim {
       const wet = !!(p.cl.swim || p.cl.bless) && this.objs.some((o) => o.kind === 'z' && o.owner === p && o.wid === 'louze' && (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < o.r * o.r);
       if (wet && p.cl.swim) sp *= p.cl.swim;
       for (const h of this.hazards) if (h.slow > 0 && (p.x - h.x) ** 2 + (p.y - h.y) ** 2 < h.r * h.r) sp *= 1 - h.slow;   // inside a peat pool: slower, no damage
+      if (this.dun.mech === 'thorns' && THORNS.some(([x, y]) => (p.x - x) ** 2 + (p.y - y) ** 2 < THORN_HURT * THORN_HURT)) sp *= 1 - THORN_SLOW;
       p.x += p.dx * sp * DT; p.y += p.dy * sp * DT;
       if (this.dun.mech === 'gates') {          // s13: a gate sends the player to the other one, then 2.5 s of rest
         p.gateCd = Math.max(0, p.gateCd - DT);
         if (p.gateCd <= 0) for (const [i, g] of GATES.entries()) if ((p.x - g[0]) ** 2 + (p.y - g[1]) ** 2 < 14 * 14) { const o = GATES[1 - i]; p.x = o[0]; p.y = o[1]; if (this.bossArena) [p.x, p.y] = this.inArena(p.x, p.y, WALL_HOLD); p.gateCd = 2.5; break; }   // inside a boss arena the exit is held by its wall
+      }
+      if (this.dun.mech === 'thorns') {          // s19: the bushes block the way, and the thorns round them slow and hurt
+        [p.x, p.y] = this.blockThorns(p.x, p.y, TOUCH_R);
+        if (THORNS.some(([x, y]) => (p.x - x) ** 2 + (p.y - y) ** 2 < THORN_HURT * THORN_HURT)) {
+          p.thAcc += DT; if (p.thAcc >= 0.5) { p.thAcc -= 0.5; p.inv = 0; this.hurtPlayer(p, THORN_DMG, p.x, p.y); }
+        } else p.thAcc = 0;
       }
       if (p.dx) p.face = p.dx > 0 ? 1 : -1;
       if (p.cl.regen) p.hp = Math.min(p.maxHp, p.hp + p.cl.regen * DT);
@@ -435,6 +460,11 @@ export class Sim {
     }
     // s15 Bell tower: every 8 s the bell rings a ring 178..200 round the tower (no rnd); it hurts only the players inside that band
     if (d.mech === 'bell' && this.tick % 160 === 0) this.hazard(0, 0, 200, 1.6, BELL_DMG, 'aoe', { inner: 178 });
+    // s18 Lava cracks: every 4 s a crack opens near a random player (2 rnd); 1 s telegraph, then 3 s of lava (LAVA_DMG every 0.5 s), so one at a time
+    if (d.mech === 'lava' && this.tick % 80 === 0) {
+      const tp = alive[Math.floor(this.rnd() * alive.length)];
+      this.hazard(tp.x + (this.rnd() * 2 - 1) * 200, tp.y + (this.rnd() * 2 - 1) * 200, 30, 1.0, LAVA_DMG, 'zone', { life: 3, every: 0.5, lava: true });
+    }
     // s16 Glass mountain: every 3 s one shard lands near a random player (2 rnd): a small telegraph that hurts when it fires
     if (d.mech === 'shards' && this.tick % 60 === 0) {
       const tp = alive[Math.floor(this.rnd() * alive.length)];
@@ -471,11 +501,12 @@ export class Sim {
     else if (idx === 5) { arch = ARCH[d.elite[0]]; pal = d.elite[1]; hpBase = arch.hp * 8; scale = 1.5; elite = true; }
     else { arch = ARCH[d.roster[idx][0]]; hpBase = arch.hp; }
     const Tp = T * PACE, tsHp = 1 + Tp / 60 * 0.6, tsDmg = 1 + Tp / 60 * 0.12;
+    const nt = d.mech === 'night' && !boss ? NIGHT_HP : 1, nd = d.mech === 'night' && !boss ? NIGHT_DMG : 1;   // s20: tougher monsters at night
     const em = this.endless ? endlessMul(T - this.endlessT) : 1;   // endless: hp and damage grow each minute after the last boss (1 before, exact)
-    const hp = hpBase * (boss ? 1 : tsHp) * this.eMul * d.diff * em;
+    const hp = hpBase * (boss ? 1 : tsHp) * this.eMul * d.diff * em * nt;
     const kid = boss ? 'b:' + d.id : idx >= 10 ? d.roster[Math.min(d.roster.length - 1, 2 + idx - 10)][0] : idx === 5 ? d.elite[0] : d.roster[idx][0];   // the bestiary key: the archetype, or the dungeon's boss
     const e = { id: this.nid++, type: idx, kid, arch, beh: arch.beh, x: spx, y: spy,
-      hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : idx >= 10 ? 1.4 : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit * em, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12) * this.spdMod, r: arch.r * scale, xp: arch.xp * (elite ? 6 : idx >= 10 ? 4 : 1),
+      hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : idx >= 10 ? 1.4 : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit * em * nd, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12) * this.spdMod, r: arch.r * scale, xp: arch.xp * (elite ? 6 : idx >= 10 ? 4 : 1),
       kx: 0, ky: 0, t: this.rnd() * 3, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss, elite, big: arch.r * scale >= 8, st: 0, dashX: 0, dashY: 0, under: false, child: false, risen: false, fx: 0, fy: 0,
       hunt: !!(this.mark && T < this.mark.until && idx < d.roster.length && d.roster[idx][0] === 'wolf') };   // a hound that comes during the mark hunts the marked player
     if (boss) {
@@ -550,6 +581,7 @@ export class Sim {
         this.near(e.x, e.y, 0, (o) => { if (o === e) return; const dx = e.x - o.x, dy = e.y - o.y, d2 = dx * dx + dy * dy, rr = (e.r + o.r) * 0.9; if (d2 < rr * rr && d2 > 0.01) { const d = Math.sqrt(d2); sx += dx / d * (rr - d); sy += dy / d * (rr - d); } });
         e.x += sx * 0.35; e.y += sy * 0.35;
       }
+      if (this.dun.mech === 'thorns' && !e.boss) [e.x, e.y] = this.blockThorns(e.x, e.y, e.r);   // s19: the bushes block the monsters too
       if (this.bossArena) [e.x, e.y] = this.inArena(e.x, e.y, e.r);   // the boss arena's wall holds every enemy, the boss and its helpers included
       // contact damage
       if (!e.under) for (const p of alive) {      // a mole under the ground does not bite
@@ -751,9 +783,10 @@ export class Sim {
         if (h.ring) { const off = this.rnd() * 6.283; for (let i = 0; i < h.ring; i++) this.eb(h.bx, h.by, off + i / h.ring * 6.283, 45, h.bdmg, h.bcol); }
         continue;
       }
+      if (h.lava && h.fuse > 0) { h.fuse -= DT; keep.push(h); continue; }   // s18: a crack shows its telegraph before the lava
       if (h.mud) for (const e of this.enemies) if (!e.dead && !e.boss && (e.x - h.x) ** 2 + (e.y - h.y) ** 2 < h.r * h.r) this.slow(e, 0.3, 0.2);   // mud also slows the monsters inside (not the boss)
       h.life -= DT; h.tc -= DT;
-      if (h.tc <= 0) { h.tc += h.tick; if (h.dmg) for (const p of alive) if ((p.x - h.x) ** 2 + (p.y - h.y) ** 2 < h.r * h.r) this.hurtPlayer(p, h.dmg, h.x, h.y); }
+      if (h.tc <= 0) { h.tc += h.tick; if (h.dmg) for (const p of alive) if ((p.x - h.x) ** 2 + (p.y - h.y) ** 2 < h.r * h.r) { if (h.lava) p.inv = 0; this.hurtPlayer(p, h.dmg, h.x, h.y); } }   // s18: the lava's ticks ignore the 0.5 s invulnerability, so each one lands on time (as the tide does)
       if (h.life > 0) keep.push(h);
     }
     this.hazards = keep;
@@ -1051,13 +1084,15 @@ export class Sim {
       p: this.players.map((p) => [p.id, r1(p.x), r1(p.y), Math.ceil(p.hp), p.maxHp, p.dead ? 1 : 0, p.face, p.inv > 0 ? 1 : 0, r1(p.rev)]),
       e: [], o: [], b: [], g: [], hz: [], pl: [], v: evs.filter((v) => PERSONAL.has(v[0]) ? v[1] === pid : v[0] === 'B' ? true : v[0] === 'c' ? near(v[1][0], v[1][1]) : near(v[1], v[2])),
     };
-    for (const e of this.enemies) if (!e.dead && near(e.x, e.y)) s.e.push([e.id, e.type, r1(e.x), r1(e.y), e.maxHp ? Math.max(1, Math.round(e.hp / e.maxHp * 100)) : 100, (e.flash ? 1 : 0) | (e.freezeUntil > this.tick * DT ? 2 : 0) | (e.burnUntil > this.tick * DT ? 4 : 0) | (e.slowUntil > this.tick * DT ? 8 : 0) | (e.under ? 32 : 0) | (e.child ? 64 : 0)]);
+    const fog = this.dun.mech === 'fog', T = this.tick * DT;
+    for (const e of this.enemies) if (!e.dead && near(e.x, e.y) && !(fog && !e.boss && fogHides(e.x, e.y, me, T))) s.e.push([e.id, e.type, r1(e.x), r1(e.y), e.maxHp ? Math.max(1, Math.round(e.hp / e.maxHp * 100)) : 100, (e.flash ? 1 : 0) | (e.freezeUntil > this.tick * DT ? 2 : 0) | (e.burnUntil > this.tick * DT ? 4 : 0) | (e.slowUntil > this.tick * DT ? 8 : 0) | (e.under ? 32 : 0) | (e.child ? 64 : 0)]);
     for (const o of this.objs) if (near(o.x, o.y)) s.o.push([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang || 0), r1(o.r), o.kind === 'z' ? Math.round(o.life * 10) / 10 : 0]);
     for (const b of this.ebul) if (near(b.x, b.y)) s.b.push([b.id, r1(b.x), r1(b.y), b.col || 0]);
-    for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.kind === 'aoe' ? 0 : h.mud ? 3 : h.slow > 0 ? 2 : 1, ...(h.inner ? [r1(h.inner)] : [])]);
+    for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.kind === 'aoe' ? 0 : h.mud ? 3 : h.lava ? 4 : h.slow > 0 ? 2 : 1, ...(h.inner ? [r1(h.inner)] : [])]);
     for (const g of this.picks) if (near(g.x, g.y)) s.g.push([g.id, g.tier, r1(g.x), r1(g.y)]);
     for (const pl of this.piles) if (near(pl.x, pl.y)) s.pl.push([r1(pl.x), r1(pl.y), Math.round(pl.t * 2) / 2]);
     if (this.dun.mech === 'gates') s.gt = GATES;
+    if (fog) { const [fx, fy] = fogAt(T); s.fg = [r1(fx), r1(fy), FOG_R]; }   // s17: the murk disc (x, y, radius), for the client to draw
     if (this.dun.mech === 'mark') s.mk = this.mark && this.tick * DT < this.mark.until ? this.mark.pid : 0;
     if (this.bossArena) {       // the boss arena: centre, the radius so far (it grows over `grow` s), and my ramp in % of max HP per second (0 inside or in the grace)
       const a = this.bossArena, A = this.dun.arena, ov = me.arOut - A.grace;

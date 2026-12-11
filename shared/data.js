@@ -225,6 +225,22 @@ export const DUNGEONS = {
     dun({ id: 's16', mode: 'single', cs: 'Skleněná hora', en: 'Glass Mountain', diff: 6.4, xp: 7.4, hit: 2.35, spawn: 1.25, mech: 'shards', bg: ['#4a5a68', '#3e4c58', '#5c6e7c', '#2a3640'], deco: 'peaks',
       roster: [['wolf', ['#c8e0f0', '#5a7a90', '#8ef'], 0, 5], ['bat', ['#9ab8d0', '#3a5068', '#8ef'], 30, 4], ['ghost', ['#e0f4ff', '#7aa0c0', '#fff'], 70, 3], ['spider', ['#6a8aa0', '#20303e', '#8ef'], 140, 2.5], ['ogre', ['#a8c8e0', '#40607a', '#8ef'], 240, 2]],
       elite: ['ogre', ['#6aa0d0', '#1a3a5a', '#fff']], boss: { arch: 'ogre', pal: ['#d8f0ff', '#5a7a9a', '#8ef'], names: ['Vítek', 'Miroslav', 'Hostimil'], designs: ['krystal', 'kozorozec', 'liska'], hp: 12000, scale: 3.5, moves: [[['mirror', {}], ['blink', { dist: 70, cd: 7, col: 2 }]], [['fan', { n: 9, cd: 5, col: 2 }], ['mirror', { cd: 6 }]], [['mirror', { n: 5, cd: 5 }], ['vortex', { pull: 34, col: 2 }], ['slam', { r: 45, fuse: 1.1, cd: 6, col: 2 }]]] } }),
+    // s17 (Dec 2026 plan): a murk disc drifts over the field; monsters inside it are hidden beyond 130 px of a hero (mech 'fog')
+    dun({ id: 's17', mode: 'single', cs: 'Mlžné údolí', en: 'Misty Valley', diff: 6.7, xp: 7.8, hit: 2.4, spawn: 1.25, mech: 'fog', bg: ['#4a5550', '#3e4844', '#56635e', '#2a3230'], deco: 'forest',
+      roster: [['wolf', ['#8a9a90', '#2a3530', '#fff'], 0, 5], ['spider', ['#5a6a60', '#1a2220', '#ee3'], 30, 4], ['ghost', ['#c0ccc4', '#5a6a62', '#fff'], 70, 3], ['bat', ['#7a8a80', '#243028', '#ff8'], 140, 2.5], ['ogre', ['#5a6a5a', '#1e2820', '#ee5'], 240, 2]],
+      elite: ['ogre', ['#6a7a6a', '#222e26', '#fff']], boss: { arch: 'ogre', pal: ['#c8d8d0', '#3a4a44', '#fff'], names: ['Mlhomír', 'Šeptal', 'Oldroš'], designs: ['netopyr', 'rys', 'medved'], hp: 12500, scale: 3.5, moves: [[['fan', { n: 8, cd: 5, col: 2 }], ['blink', { dist: 70, cd: 7, col: 2 }]], [['spiral', { arms: 2, dur: 3, col: 2 }], ['charge', { dist: 110, cd: 8, col: 1 }]], [['vortex', { pull: 30, col: 2 }], ['rain', { n: 6, cd: 8, col: 2 }], ['mines', { n: 6, cd: 9, col: 2 }]]] } }),
+    // s18 (Dec 2026 plan): a crack opens near a player every 4 s, 1 s telegraph, then 3 s of lava that hurts (mech 'lava')
+    dun({ id: 's18', mode: 'single', cs: 'Lávové praskliny', en: 'Lava Cracks', diff: 6.9, xp: 8.2, hit: 2.45, spawn: 1.25, mech: 'lava', bg: ['#3a1808', '#2c1206', '#4a200c', '#1a0a04'], deco: 'lava',
+      roster: [['imp', ['#e8502a', '#7a1a0a', '#ff0'], 0, 5], ['bomb', ['#4a3a3a', '#1a1010', '#f80'], 30, 3], ['skel', ['#7a4a3a', '#2a1410', '#f33'], 70, 4], ['boar', ['#6a3a2a', '#24120a', '#f80'], 140, 2.5], ['revenant', ['#6a5a4a', '#221a12', '#f80'], 240, 2]],
+      elite: ['ogre', ['#a03a1a', '#4a1408', '#ff0']], boss: { arch: 'ogre', pal: ['#ff7a20', '#5a1a05', '#fff'], names: ['Pálivec', 'Žhavka', 'Hořan'], designs: ['kocour', 'sova', 'drak'], hp: 13000, scale: 3.5, moves: [[['slam', { r: 44, fuse: 1.2, cd: 6, col: 1 }], ['leap', { r: 22, cd: 10, col: 1 }]], [['trail', { dur: 6, r: 10, cd: 9, col: 1 }], ['fan', { n: 8, cd: 5, col: 1 }]], [['rain', { n: 7, cd: 7, col: 1 }], ['mines', { n: 6, cd: 9, col: 1 }], ['slam', { r: 40, fuse: 1.1, cd: 7, col: 1 }]]] } }),
+    // s19 (Dec 2026 plan): thorn bushes block the way; within 40 px of one a hero is slowed 40 % and hurt (mech 'thorns')
+    dun({ id: 's19', mode: 'single', cs: 'Trnová stezka', en: 'Thorn Path', diff: 7.1, xp: 8.6, hit: 2.5, spawn: 1.25, mech: 'thorns', bg: ['#2a3a1e', '#22301a', '#34462a', '#16200e'], deco: 'grass',
+      roster: [['spider', ['#3a5a2a', '#14200a', '#ee3'], 0, 5], ['boar', ['#4a3a2a', '#1e140a', '#fff'], 30, 3], ['wolf', ['#5a4a3a', '#2a1e10', '#f80'], 70, 4], ['slime', ['#6a9a3a', '#2a3a10', '#ff0'], 140, 2.5], ['ogre', ['#4a6a2a', '#1a2a10', '#ee5'], 240, 2]],
+      elite: ['ogre', ['#5a7a3a', '#1e2a10', '#ff0']], boss: { arch: 'ogre', pal: ['#7a9a4a', '#2a3a14', '#f33'], names: ['Trnka', 'Ostropich', 'Bodlák'], designs: ['jezevec', 'krysa', 'krtek'], hp: 13500, scale: 3.5, moves: [[['sink', {}], ['charge', { dist: 120, cd: 8, col: 1 }]], [['gapring', { n: 24, gap: 0.55, speed: 42, cd: 6, col: 3 }], ['fan', { n: 7, cd: 5, col: 3 }]], [['trail', { dur: 6, r: 10, cd: 9, col: 3 }], ['mines', { n: 6, col: 3 }], ['slam', { r: 44, fuse: 1.1, cd: 7, col: 3 }]]] } }),
+    // s20 (Dec 2026 plan): night; only the lantern circle is lit (client), and every monster spawned is tougher (mech 'night')
+    dun({ id: 's20', mode: 'single', cs: 'Noční Blaník', en: 'Blaník at Night', diff: 7.4, xp: 9.0, hit: 2.6, spawn: 1.25, mech: 'night', bg: ['#141828', '#0e1220', '#1c2236', '#080a12'], deco: 'graves',
+      roster: [['bat', ['#3a3a5a', '#14142a', '#ff8'], 0, 4], ['ghost', ['#8a9ac0', '#2a3050', '#fff'], 30, 4], ['skel', ['#8a8a9a', '#2a2a36', '#f33'], 70, 4], ['werewolf', ['#4a4a5a', '#1a1a24', '#f80'], 140, 2.5], ['revenant', ['#5a5a7a', '#1e1e30', '#f33'], 240, 2]],
+      elite: ['knight', ['#5a5a6a', '#1e1e2a', '#fff']], boss: { arch: 'ogre', pal: ['#9aa8e0', '#2a2e50', '#fff'], names: ['Ctibořek', 'Záviš', 'Hodan'], designs: ['lebka', 'kostrec', 'kostnik'], hp: 14000, scale: 3.6, moves: [[['fan', { n: 8, cd: 5, col: 0 }], ['leap', { r: 22, cd: 10, col: 2 }]], [['spiral', { arms: 3, dur: 3, col: 2 }], ['blink', { dist: 70, cd: 7, col: 2 }]], [['gapring', { n: 26, gap: 0.5, speed: 44, cd: 6, col: 2 }], ['vortex', { pull: 30, col: 2 }], ['slam', { r: 44, fuse: 1.1, cd: 7, col: 2 }]]] } }),
   ],
   multi: [
     dun({ id: 'm1', mode: 'multi', cs: 'Jeskyně', en: 'Cave', diff: 1.25, xp: 1.2, hit: 1.6, bg: ['#453c34', '#3a322c', '#51473d', '#2c2722'], deco: 'rocks',
@@ -359,6 +375,10 @@ const LEGENDS = [
   ['s14', 'club', 3.10, 0.14, 16500, 'Kyj strážce bažiny', "Mire Warden's Club", 6],
   ['s15', 'hammer', 3.15, 0.14, 17000, 'Kladivo zvonaře', "Bell Ringer's Hammer", 6],
   ['s16', 'sword', 3.20, 0.15, 18000, 'Střep skleněné hory', 'Glass Mountain Shard', 6],
+  ['s17', 'bow', 3.45, 0.14, 19000, 'Luk Mlžného údolí', "Misty Valley's Bow", 6],
+  ['s18', 'axe', 3.50, 0.14, 19500, 'Sekera z lávových trhlin', 'Lava Rift Axe', 6],
+  ['s19', 'whip', 3.55, 0.15, 20000, 'Trnový bič', 'Thorn Whip', 6],
+  ['s20', 'dagger', 3.60, 0.15, 21000, 'Dýka z Blaníku', "Blaník Dagger", 6],
 ];
 // the id digit is the sprite slot: 5 for the first legend of a type, 6 when a type already has one (s14-16 reuse club, hammer, sword); tier stays 5 for cost and need
 for (const [dun, type, dmg, perkVal, price, cs, en, slot = 5] of LEGENDS) ARMS.push({ id: type + slot, type, tier: 5, legend: dun, cs, en, dmg, perk: ARM_TYPES[type].perk, perkVal, need: 1, price });
@@ -462,6 +482,10 @@ export const BOSS_LORE = {
   s14: { cs: 'Strážce bažiny, který tahá do kalu každého, kdo šlápne mimo stezku.', en: 'The keeper of the mire, dragging into the mud anyone who steps off the path.' },
   s15: { cs: 'Zvoník ze zvonice, jehož zvon otřásá zemí a bije do všeho kolem.', en: 'The bell-ringer of the tower, whose toll shakes the ground and strikes everything around.' },
   s16: { cs: 'Duch Skleněné hory, který láme světlo na střepy a odráží každou ránu zpět.', en: 'The spirit of the Glass Mountain, breaking light into shards and throwing every blow back.' },
+  s17: { cs: 'Duch mlhy, který skrývá nepřátele v šedé tmě a ukáže se jen zblízka.', en: 'A spirit of the mist that hides the foes in grey gloom and shows itself only up close.' },
+  s18: { cs: 'Žhavý strážce lávových trhlin, který do země posílá praskliny plné ohně.', en: 'The fiery keeper of the lava rifts, sending cracks full of fire into the ground.' },
+  s19: { cs: 'Hlídač trnové stezky, který zarůstá cesty; kdo se probije skrz, krvácí.', en: 'The guardian of the thorn path, overgrowing the way; whoever pushes through bleeds.' },
+  s20: { cs: 'Rytíř z Blaníku, který se v noci probouzí a vede kostlivé vojsko.', en: 'A knight of Blaník who wakes at night and leads the bony host.' },
   m1:  { cs: 'Pán jeskyní, který vidí ve tmě a slyší každý krok nad sebou.', en: 'The lord of the caves sees in the dark and hears every step above him.' },
   m2:  { cs: 'Bažinný král se svou družinou žab, vodních ptáků a pijavic.', en: 'The swamp king with his court of frogs, waterbirds and leeches.' },
   m3:  { cs: 'Mamutí kníže z ledovce. Kdo ho porazí společně, přežije zimu.', en: 'The mammoth prince of the glacier. Those who defeat him together survive the winter.' },

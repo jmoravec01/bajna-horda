@@ -11,7 +11,7 @@ const idle = (sim, n) => { for (let i = 0; i < n && !sim.over; i++) { sim.setInp
 
 test('s14-s16 follow s13 in the single list: each one opens after the one before it', () => {
   const ids = DUNGEONS.single.map((d) => d.id);
-  assert.deepEqual(ids.slice(12), ['s13', 's14', 's15', 's16']);
+  assert.deepEqual(ids.slice(12, 16), ['s13', 's14', 's15', 's16']);   // s17-s20 follow in test/dungeons-s17-20.test.js
   const p = newProfile();
   p.progress.single = 13; assert.ok(unlocked(p, DUNGEON.s13)); assert.ok(!unlocked(p, DUNGEON.s14));
   p.progress.single = 14; assert.ok(unlocked(p, DUNGEON.s14)); assert.ok(!unlocked(p, DUNGEON.s15));

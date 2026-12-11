@@ -15,7 +15,7 @@ import './snow.js';
 
 const $app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const REC = { s1: 100, s2: 190, s3: 300, s4: 450, s5: 700, s6: 780, s7: 880, s8: 960, s9: 1050, s10: 1150, s11: 1250, s12: 1350, s13: 1450, s14: 1550, s15: 1650, s16: 1750, m1: 130, m2: 230, m3: 340, m4: 520, r1: 600, m5: 650, r2: 750, r3: 900 };      // recommended power
+const REC = { s1: 100, s2: 190, s3: 300, s4: 450, s5: 700, s6: 780, s7: 880, s8: 960, s9: 1050, s10: 1150, s11: 1250, s12: 1350, s13: 1450, s14: 1550, s15: 1650, s16: 1750, s17: 1850, s18: 1950, s19: 2050, s20: 2150, m1: 130, m2: 230, m3: 340, m4: 520, r1: 600, m5: 650, r2: 750, r3: 900 };      // recommended power
 const S = { daily: false, screen: 'title', run: null, net: null, room: null, pick: 'bohatyr', msg: '', chest: null, wantDun: null, curses: [], mods: null, custDun: null };
 const MODS = [['hp', 'mod_hp'], ['dmg', 'mod_dmg'], ['spd', 'mod_spd'], ['spawn', 'mod_spawn']];   // custom-run sliders: key → label
 const perkText = (w, pl) => { const v = w.perkVal * (1 + pl / MAX_PLUS), k = { hp: 1, spd: 0.5, cd: 1, magnet: 3 }[w.perk]; return w.perk ? `+${(v * k * 100).toFixed(1).replace('.0', '')} % ${t('perk_' + w.perk)}` : t('perk_none'); };
