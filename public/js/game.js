@@ -12,6 +12,7 @@ import { fxPool, fxEvents, fxSnapshot, loadPixelFx } from './pixelfx.js';
 import { addKillDecal, addBossDecal, addStreak, addPop, addShock, addDmg, addCritBurst, setLowHp, bossIntro } from './juice.js';
 import { initHud, updateHud, cardRarity, cardBadge } from './ui-polish.js';
 import { t, nm, dd, EMO } from './i18n.js';
+import { helpDue } from './autohelp.js';
 import { Jitter } from './jitter.js';
 
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -331,6 +332,9 @@ export class Run {
 
   updateHud(snap) {
     const me = snap.p.find((p) => p[0] === this.meId) || snap.p[0], m = snap.me, L = this.lastHud;
+    if (this.mode === 'multi' && this.net && me && helpDue(me[3], me[4], me[5], this.lastHelp ?? null, performance.now())) {   // auto help: my HP under 25 %
+      this.lastHelp = performance.now(); this.net.send({ t: 'mark', k: 1 }); this.toast(t('auto_help'));
+    }
     const set = (k, el, v, fn) => { if (L[k] !== v) { L[k] = v; fn(this.q(el), v); } };
     set('xp', '.xpcoin', Math.round(m.xp / m.need * 100), (e, v) => { e.style.setProperty('--p', v + '%'); });
     set('lv', '.lv', m.level, (e, v) => { e.innerHTML = `<small>${t('lv')}</small>${v}`; e.parentNode.setAttribute('aria-label', `${t('level')} ${v}`); });

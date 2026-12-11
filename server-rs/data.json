@@ -3384,6 +3384,131 @@
      ]
     ]
    }
+  },
+  {
+   "id": "r3",
+   "mode": "multi",
+   "diff": 3.6,
+   "xp": 4.8,
+   "secs": 600,
+   "shrines": 4,
+   "pace": 1,
+   "spawn": 1.6,
+   "hit": 2.75,
+   "raid": true,
+   "mech": "quad",
+   "stages": "team",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
+   "roster": [
+    {
+     "arch": "ghost",
+     "at": 0,
+     "weight": 5
+    },
+    {
+     "arch": "imp",
+     "at": 0,
+     "weight": 4
+    },
+    {
+     "arch": "wolf",
+     "at": 40,
+     "weight": 3
+    },
+    {
+     "arch": "spider",
+     "at": 90,
+     "weight": 3
+    },
+    {
+     "arch": "boar",
+     "at": 150,
+     "weight": 2.5
+    },
+    {
+     "arch": "ogre",
+     "at": 220,
+     "weight": 1.5
+    }
+   ],
+   "elite": "ogre",
+   "boss": {
+    "arch": "ogre",
+    "hp": 34000,
+    "scale": 3.4,
+    "moves": [
+     [
+      [
+       "trail",
+       {
+        "dur": 5,
+        "r": 9,
+        "col": 3
+       }
+      ],
+      [
+       "fan",
+       {
+        "n": 8,
+        "arc": 0.8,
+        "cd": 5,
+        "f": 0.7,
+        "col": 0
+       }
+      ]
+     ],
+     [
+      [
+       "vortex",
+       {
+        "pull": 28,
+        "col": 2
+       }
+      ],
+      [
+       "spiral",
+       {
+        "arms": 2,
+        "dur": 3,
+        "col": 1
+       }
+      ]
+     ],
+     [
+      [
+       "leap",
+       {
+        "r": 30,
+        "cd": 7,
+        "col": 0
+       }
+      ],
+      [
+       "rain",
+       {
+        "n": 10,
+        "cd": 5,
+        "col": 1
+       }
+      ],
+      [
+       "gapring",
+       {
+        "n": 26,
+        "cd": 4,
+        "col": 4
+       }
+      ]
+     ]
+    ]
+   }
   }
  ],
  "boss_stages": {
@@ -3580,6 +3705,7 @@
   "s13": "sabre5",
   "m5": "trident5",
   "r2": "javelin5",
+  "r3": "spear6",
   "s14": "club6",
   "s15": "hammer6",
   "s16": "sword6"
@@ -4883,6 +5009,16 @@
    "need": 1,
    "price": 22000,
    "legend": "r2"
+  },
+  {
+   "id": "spear6",
+   "tier": 5,
+   "dmg": 3.4,
+   "perk": "magnet",
+   "perk_val": 0.14,
+   "need": 1,
+   "price": 24000,
+   "legend": "r3"
   },
   {
    "id": "club6",

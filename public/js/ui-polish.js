@@ -272,6 +272,7 @@ export const GRADE = Object.freeze({
   s15: { col: '#b08a40', mix: 'overlay',  str: 0.1 },    // Zvonice (bell)
   s16: { col: '#9ad0f0', mix: 'multiply', str: 0.12 },   // Skleněná hora (glass)
   r2:  { col: '#5a5a8a', mix: 'overlay',  str: 0.12 },   // Divoký lov (raid)
+  r3:  { col: '#6a4a3a', mix: 'overlay',  str: 0.12 },   // Čtyři kříže (raid)
 });
 
 export function gradeOf(dunId) { return GRADE[dunId] || null; }

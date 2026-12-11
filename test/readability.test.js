@@ -19,7 +19,7 @@ const { BULLET_COL, Scene, render } = await import('../public/js/render.js');
 const { DUNGEONS, DUNGEON, ARCH } = await import('../shared/data.js');
 
 const ALL = [...DUNGEONS.single, ...DUNGEONS.multi];
-assert.equal(ALL.length, 23, 'twenty-three dungeons');
+assert.equal(ALL.length, 24, 'twenty-four dungeons');
 const HAZARD_RED = '#ff3030';                            // render.js: the aoe hazard disc + ring
 const COLS = [...BULLET_COL, '#fff', ...PICK_COLS, HAZARD_RED];   // bullets + their hot core + gems + hazard
 

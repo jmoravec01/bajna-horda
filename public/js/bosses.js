@@ -292,6 +292,19 @@ const ART = {
     T(x, 8, 6, 12, 14, a); R(x, 12, 1, 9, 8, a); R(x, 19, 4, 6, 3, b); R(x, 21, 7, 4, 2, d); R(x, 9, 0, 3, 3, b); R(x, 17, 0, 3, 3, b);
     eye(x, 14, 3, c); R(x, 9, 20, 3, 6, b); R(x, 17, 20, 3, 6, b); R(x, 4, 12, 4, 2, e); R(x, 4, 12, 1, 4, a);
   }],
+  // r3 Four Crosses: a black grouse (tetrev), a ground squirrel (sysel) and a roe deer (srna), brown and warm
+  tetrev: [['#2a2a32', '#0e0e14', '#ff3030', '#8a8aa0', '#ff5a3a'], (x, a, b, c, d, e) => {
+    E(x, 15, 14, 9, 6, a); E(x, 24, 9, 4, 4, a); T(x, 1, 8, 8, 12, b); legs(x, [11, 17], 19, 5, 2, d);
+    R(x, 27, 9, 4, 2, e); R(x, 28, 10, 2, 1, K); eye(x, 23, 7, c); R(x, 10, 9, 6, 2, d);
+  }],
+  sysel: [['#b89a6a', '#5a4630', '#ff3030', '#e8d8b0', '#7a6040'], (x, a, b, c, d, e) => {
+    E(x, 14, 15, 8, 6, a); E(x, 24, 13, 5, 5, a); R(x, 27, 14, 3, 3, d); R(x, 31, 14, 1, 1, K); R(x, 22, 6, 2, 3, b); R(x, 9, 16, 4, 3, e);
+    legs(x, [9, 13, 18, 21], 20, 5, 2, b); eye(x, 23, 11, c); T(x, 0, 6, 4, 12, b);
+  }],
+  srna: [['#c08a5a', '#6a4426', '#ffd23f', '#f0e0c0', '#8a5a34'], (x, a, b, c, d, e) => {
+    E(x, 14, 12, 9, 5, a); legs(x, [6, 10, 18, 22], 17, 8, 2, b); E(x, 24, 9, 4, 4, a); R(x, 26, 4, 2, 6, a); R(x, 22, 0, 1, 4, c); R(x, 25, 0, 1, 4, c);
+    R(x, 28, 8, 4, 3, a); R(x, 31, 9, 1, 1, K); eye(x, 25, 7, c); R(x, 1, 9, 2, 2, d);
+  }],
   // s14 Lysá bažina: a mud lump, a water goblin and a duck (olive, moss and yellow)
   bahnik: [['#8a7a3a', '#3a3010', '#f33', '#6a5a2a', '#1a1408'], (x, a, b, c, d, e) => {
     E(x, 14, 15, 11, 8, a); E(x, 22, 10, 5, 4, a); eye(x, 11, 12, c); eye(x, 19, 12, c); R(x, 6, 20, 2, 4, e); R(x, 20, 21, 2, 3, e); R(x, 12, 22, 3, 2, d);

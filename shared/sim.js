@@ -11,6 +11,7 @@ const HARD_END = 480;               // seconds; the last boss has three minutes,
 const ARENA_R = 900;
 const BELL_DMG = 14, SHARD_DMG = 10;   // s15 bell ring and s16 shard: the damage one hit does to a player
 const WALL_HOLD = 0.5;   // a player the wind or a gate puts into a boss arena is held this far inside its wall (float rounding must not read as outside)
+const SYNERGY_R = 80, TANK_SYNERGY = 0.9;   // co-op synergy: a healer this close (px) to a tank takes it to 90 % of the damage, see tankSynergy
 export const GATES = [[-180, 0], [180, 0]];   // s13 Houska: the two hell gates (radius 14; a player entering one comes out of the other)                // the play area is a ring this wide: the vortex pull and the leap / blink landings use it
 
 export function mulberry32(a) {
@@ -289,6 +290,12 @@ export class Sim {
     }
   }
 
+  // co-op synergy: a tank (armor below 1) with a healer (regen or healAura) alive within SYNERGY_R takes TANK_SYNERGY of the damage on top of its armor
+  tankSynergy(p) {
+    if (!(p.cl.armor < 1)) return 1;
+    return this.players.some((q) => q !== p && !q.dead && (q.cl.regen || q.cl.healAura) && (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < SYNERGY_R * SYNERGY_R) ? TANK_SYNERGY : 1;
+  }
+
   hurtPlayer(p, dmg, fromX, fromY) {
     if (p.dead || p.inv > 0) return;
     if (p.cl.dodge && this.rnd() < p.cl.dodge) { p.inv = 0.2; this.emit('m', p.id); return; }
@@ -300,6 +307,7 @@ export class Sim {
     }
     if (this.mark && this.mark.pid === p.id && this.tick * DT < this.mark.until) dmg *= 1.3;   // r2: the marked player takes 30 % more
     dmg *= (p.cl.armor || 1);
+    dmg *= this.tankSynergy(p);
     p.dmgTaken += dmg; p.hp -= dmg; p.inv = 0.5; p.lastHurt = this.tick * DT;
     this.emit('u', p.id);
     if (p.hp <= 0) { p.hp = 0; p.dead = true; p.rev = 0; this.emit('x', p.id); }

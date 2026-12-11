@@ -27,7 +27,7 @@ export const MAX_KINDS = 6, MAX_ITEM_LVL = 8;   // MAX_KINDS: weapons + passives
 // stats: hp / speed / dmg multipliers; trait fields are read by the sim
 export const CLASSES = [
   { id: 'krakonos', cs: 'Krakonoš', en: 'Krakonoš', weapon: 'hul', arm: 'hammer', hp: 1.35, spd: 0.9, dmg: 1, armor: 0.85, col: '#5b8c3a',
-    cs_d: 'Pán hor. Tank: −15 % přijatého poškození.', en_d: 'Lord of the mountains. Tank: −15 % damage taken.' },
+    cs_d: 'Pán hor. Tank: −15 % přijatého poškození. Synergie: s léčitelem (Vědma, Perun) do 80 px dalších −10 %.', en_d: 'Lord of the mountains. Tank: −15 % damage taken. Synergy: with a healer (Herbwitch, Perun) within 80 px another −10 %.' },
   { id: 'zbojnik', cs: 'Zbojník', en: 'Outlaw', weapon: 'valaska', arm: 'dagger', hp: 0.85, spd: 1.2, dmg: 1, crit: 0.2, col: '#b5651d',
     cs_d: 'Rychlý a obratný. +20 % rychlost, vyšší šance na krit.', en_d: 'Fast and nimble. +20 % speed, higher crit chance.' },
   { id: 'perun', cs: 'Perun', en: 'Perun', weapon: 'blesk', arm: 'axe', hp: 1, spd: 1, dmg: 0.9, healAura: 1.5, magnet: 1.3, col: '#4a7fd4',
@@ -235,6 +235,10 @@ export const DUNGEONS = {
     dun({ id: 'r2', mode: 'multi', raid: true, cs: 'Divoký lov', en: 'Wild Hunt', diff: 3.36, xp: 4.6, spawn: 1.6, hit: 2.7, pace: 1.0, shrines: 4, mech: 'mark', bg: ['#2c2a3e', '#24223a', '#3a3650', '#1a1828'], deco: 'hunt',
       roster: [['wolf', ['#4a4a5a', '#20202a', '#ee5'], 0, 5], ['ghost', ['#b0b8d8', '#4a5278', '#fff'], 40, 3], ['boar', ['#5a4a3a', '#25190e', '#f80'], 90, 3], ['skel', ['#c0c0c8', '#5a5a66', '#f33'], 150, 3], ['ogre', ['#5a4a6a', '#1e1428', '#ff0'], 220, 2]],
       elite: ['ogre', ['#6a5a9a', '#241a40', '#ff3']], boss: { arch: 'ogre', pal: ['#c8c0e8', '#3a3260', '#f33'], names: ['Hubert', 'Eustach', 'Vlastimil'], designs: ['hon', 'kanec', 'vlkodlak'], hp: 32000, scale: 3.4, moves: [[['charge', { dist: 150, spd: 3.6, cd: 5, col: 0 }], ['mines', { n: 6, cd: 8, col: 3 }]], [['fan', { n: 12, arc: 1.1, speed: 65, cd: 4, col: 0 }], ['blink', { dist: 80, cd: 6, col: 2 }]], [['slam', { r: 52, fuse: 1.0, cd: 4, f: 1.7, col: 1 }], ['gapring', { n: 28, gap: 0.45, cd: 3, col: 4 }]]] } }),
+    // r3 Four Crosses (raid, Dec 2026 plan): four shrines that must all be held at the same moment, one player on each; the shield drops only while every free shrine is occupied (mech 'quad')
+    dun({ id: 'r3', mode: 'multi', raid: true, cs: 'Čtyři kříže', en: 'Four Crosses', diff: 3.6, xp: 4.8, spawn: 1.6, hit: 2.75, pace: 1.0, shrines: 4, mech: 'quad', bg: ['#3a2a22', '#33241c', '#4a3828', '#22180f'], deco: 'castle',
+      roster: [['ghost', ['#e8c8a8', '#7a5a3a', '#fff'], 0, 5], ['imp', ['#c05a2a', '#5a2a10', '#ff0'], 0, 4], ['wolf', ['#5a4030', '#20140a', '#f80'], 40, 3], ['spider', ['#6a3a2a', '#24140c', '#fa0'], 90, 3], ['boar', ['#5a4030', '#20140a', '#fff'], 150, 2.5], ['ogre', ['#7a5a3a', '#2a1a0a', '#fd0'], 220, 1.5]],
+      elite: ['ogre', ['#9a6a3a', '#3a2410', '#ff0']], boss: { arch: 'ogre', pal: ['#e0a060', '#5a3010', '#fff'], names: ['Lubor', 'Jarmil', 'Bořek'], designs: ['tetrev', 'sysel', 'srna'], hp: 34000, scale: 3.4, moves: [[['trail', { dur: 5, r: 9, col: 3 }], ['fan', { n: 8, arc: 0.8, cd: 5, f: 0.7, col: 0 }]], [['vortex', { pull: 28, col: 2 }], ['spiral', { arms: 2, dur: 3, col: 1 }]], [['leap', { r: 30, cd: 7, col: 0 }], ['rain', { n: 10, cd: 5, col: 1 }], ['gapring', { n: 26, cd: 4, col: 4 }]]] } }),
   ],
 };
 export const DUNGEON = Object.fromEntries([...DUNGEONS.single, ...DUNGEONS.multi].map((d) => [d.id, d]));
@@ -335,6 +339,7 @@ const LEGENDS = [
   ['s13', 'sabre', 3.00, 0.13, 16000, 'Šavle pekelné brány', 'Hellgate Sabre'],
   ['m5', 'trident', 3.05, 0.14, 17000, 'Rusalčin trojzubec', "Rusalka's Trident"],
   ['r2', 'javelin', 3.25, 0.15, 22000, 'Oštěp Divokého lovce', "Wild Hunter's Javelin"],
+  ['r3', 'spear', 3.40, 0.14, 24000, 'Kopí Čtyř křížů', "Spear of the Four Crosses", 6],
   ['s14', 'club', 3.10, 0.14, 16500, 'Kyj strážce bažiny', "Mire Warden's Club", 6],
   ['s15', 'hammer', 3.15, 0.14, 17000, 'Kladivo zvonaře', "Bell Ringer's Hammer", 6],
   ['s16', 'sword', 3.20, 0.15, 18000, 'Střep skleněné hory', 'Glass Mountain Shard', 6],
@@ -437,6 +442,7 @@ export const BOSS_LORE = {
   m5:  { cs: 'Vodní kníže z hlubin jezera. Dýchá s pobřežím a vlny jsou jeho.', en: 'The water prince from the depths of the lake. He breathes with the shore, and the waves are his.' },
   r1:  { cs: 'Pán Navie, který sedí na trůnu z kostí. Padne, až padnou všechny svatyně.', en: 'The lord of Navia, seated on a throne of bones. He falls only when all the shrines have fallen.' },
   r2:  { cs: 'Vůdce Divokého lovu na černém koni. Žene svou kořist až do konce.', en: 'The leader of the Wild Hunt on a black horse. He chases his prey to the very end.' },
+  r3:  { cs: 'Pán čtyř křížů. Štít padá jen tehdy, když všechny čtyři svatyně drží čtyři hráči najednou.', en: 'The lord of the four crosses. His shield falls only when four players hold all four shrines at the same moment.' },
 };
 // achievements: `need` is checked against the account's stats (shared/achievements.js achStats); each one grants `coins` once
 export const ACHIEVEMENTS = [

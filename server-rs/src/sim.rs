@@ -24,6 +24,8 @@ const MOVE_HOLD: f64 = 1.5;       // two moves of one boss never start in the sa
 const FIRST_MOVE: f64 = 4.0;      // a move is first used this many seconds after the spawn
 const SHRINE_R: f64 = 26.0;       // a shrine is captured by standing in this circle
 const SHRINE_DIST: f64 = 125.0;   // shrines sit on a ring this far from the start
+const SYNERGY_R: f64 = 80.0;      // co-op synergy: a healer this close to a tank (see tank_synergy)
+const TANK_SYNERGY: f64 = 0.9;    // the share of damage a tank takes while a healer is that close (0.9 = 10 % less)
 
 pub struct Rng(u32);
 impl Rng {
@@ -318,6 +320,13 @@ impl Sim {
     /// m5 Rusalka Lake: the shore radius at time t (600 + 280 cos, 90 s period); every other dungeon keeps ARENA_R
     fn arena_r(&self, t: f64) -> f64 { if self.dun.mech == "tide" { 600.0 + 280.0 * (2.0 * std::f64::consts::PI * t / 90.0).cos() } else { ARENA_R } }
     fn held(&self) -> usize { self.shrines.iter().filter(|s| s.held).count() }
+    /// Co-op synergy: a tank (armor below 1) with a healer alive within SYNERGY_R (regen or heal aura) takes TANK_SYNERGY of the damage on top of its armor.
+    fn tank_synergy(&self, pi: usize) -> f64 {
+        let p = &self.players[pi];
+        if !(p.cl.armor != 0.0 && p.cl.armor < 1.0) { return 1.0; }
+        let healer = self.players.iter().enumerate().any(|(qi, q)| qi != pi && !q.dead && (q.cl.regen != 0.0 || q.cl.heal_aura != 0.0) && dist2(q.x, q.y, p.x, p.y) < SYNERGY_R * SYNERGY_R);
+        if healer { TANK_SYNERGY } else { 1.0 }
+    }
     /// A boss cannot be hurt until enough shrines are held: all of them for the last one.
     fn shielded(&self, stage: usize) -> bool {
         let total = self.shrines.len();
@@ -559,8 +568,9 @@ impl Sim {
             return;
         }
         let dmg = match self.mark { Some((pid, until)) if pid == self.players[pi].id && self.now() < until => dmg * 1.3, _ => dmg };   // r2: the marked player takes 30 % more
+        let dmg = dmg * or1(self.players[pi].cl.armor) * self.tank_synergy(pi);   // armor first, then the co-op synergy (same order as shared/sim.js)
         let p = &mut self.players[pi];
-        p.dmg_taken += dmg * or1(p.cl.armor); p.hp -= dmg * or1(p.cl.armor); p.inv = 0.5;
+        p.dmg_taken += dmg; p.hp -= dmg; p.inv = 0.5;
         let id = p.id;
         let died = p.hp <= 0.0;
         if died { p.hp = 0.0; p.dead = true; p.rev = 0.0; }
@@ -686,18 +696,20 @@ impl Sim {
     fn update_shrines(&mut self, alive: &[usize]) {
         if self.shrines.is_empty() { return; }
         let dt = data().consts.dt;
-        let want = (if self.dun.raid { 3 } else { 2 }).min(alive.len());
+        let quad = self.dun.mech == "quad";   // r3 Four Crosses: one player on every free shrine at the same moment, else all of them only decay
+        let want = if quad { 1 } else { (if self.dun.raid { 3 } else { 2 }).min(alive.len()) };
+        let inside: Vec<usize> = (0..self.shrines.len()).map(|si| { let (sx, sy) = (self.shrines[si].x, self.shrines[si].y); alive.iter().filter(|&&i| dist2(self.players[i].x, self.players[i].y, sx, sy) < SHRINE_R * SHRINE_R).count() }).collect();
+        let sync = (0..self.shrines.len()).all(|si| self.shrines[si].held || inside[si] >= 1);
         for si in 0..self.shrines.len() {
             let (sx, sy) = (self.shrines[si].x, self.shrines[si].y);
-            let inside = alive.iter().filter(|&&i| dist2(self.players[i].x, self.players[i].y, sx, sy) < SHRINE_R * SHRINE_R).count();
             if self.shrines[si].held {
                 for &i in alive { if dist2(self.players[i].x, self.players[i].y, sx, sy) < SHRINE_R * SHRINE_R { let p = &mut self.players[i]; p.hp = (p.hp + p.max_hp * 0.04 * dt).min(p.max_hp); } }
                 continue;
             }
-            let foes = self.enemies.iter().filter(|e| !e.dead && dist2(e.x, e.y, sx, sy) < (SHRINE_R + e.r) * (SHRINE_R + e.r)).count();
+            let (inside, foes) = (inside[si], self.enemies.iter().filter(|e| !e.dead && dist2(e.x, e.y, sx, sy) < (SHRINE_R + e.r) * (SHRINE_R + e.r)).count());
             let h = &mut self.shrines[si];
-            if inside >= want && foes <= 3 { h.prog += dt / 8.0 * (1.0 + 0.4 * (inside - want) as f64); }
-            else if inside == 0 { h.prog = (h.prog - dt / 25.0).max(0.0); }
+            if inside >= want && foes <= 3 && (!quad || sync) { h.prog += dt / 8.0 * (1.0 + 0.4 * (inside - want) as f64); }
+            else if inside == 0 || (quad && !sync) { h.prog = (h.prog - dt / 25.0).max(0.0); }
             if h.prog >= 1.0 {
                 h.prog = 1.0; h.held = true;
                 self.emit(Ev::Shrine(si, true));
@@ -2164,6 +2176,37 @@ mod tests {
     }
 
     #[test]
+    fn four_crosses_opens_only_when_all_four_shrines_are_held_at_once() {
+        // r3: one player on each of the four shrines; the progress runs only while all four are occupied, and drains otherwise
+        let mut s = Sim::new(9, "r3", vec![input("golem", 30), input("golem", 30), input("golem", 30), input("golem", 30)], Mods::default());
+        assert_eq!(s.shrines.len(), 4);
+        let spots: Vec<(f64, f64)> = s.shrines.iter().map(|h| (h.x, h.y)).collect();
+        let alive = vec![0, 1, 2, 3];
+        let place = |s: &mut Sim, n: usize| for i in 0..4 { let (x, y) = if i < n { spots[i] } else { (0.0, 0.0) }; s.players[i].x = x; s.players[i].y = y; };
+        place(&mut s, 4);
+        for _ in 0..40 { s.update_shrines(&alive); }
+        assert!(s.shrines.iter().all(|h| h.prog > 0.2), "all four fill together: {:?}", s.shrines.iter().map(|h| h.prog).collect::<Vec<_>>());
+        let before: Vec<f64> = s.shrines.iter().map(|h| h.prog).collect();
+        place(&mut s, 3);                                  // one player steps off: the sync is broken, every free shrine drains
+        for _ in 0..40 { s.update_shrines(&alive); }
+        for i in 0..4 { assert!(s.shrines[i].prog < before[i], "shrine {i} drains while the four are not all there"); }
+        assert_eq!(s.held(), 0);
+    }
+
+    #[test]
+    fn a_tank_with_a_healer_near_takes_ten_percent_less() {
+        // co-op synergy (shared/sim.js tankSynergy, same numbers): krakonos armor 0.85; a healer within 80 px gives 0.9 more
+        let mut s = Sim::new(4, "s1", vec![input("krakonos", 30), input("vedma", 30)], Mods::default());
+        s.players[0].x = 0.0; s.players[0].y = 0.0; s.players[1].x = 50.0; s.players[1].y = 0.0;
+        let loss = |s: &mut Sim| { s.players[0].inv = 0.0; let hp = s.players[0].hp; s.hurt_player(0, 10.0, 0.0, 0.0); hp - s.players[0].hp };
+        assert!((loss(&mut s) - 7.65).abs() < 1e-9, "10 * 0.85 * 0.9 with the healer at 50 px");
+        s.players[1].x = 90.0;
+        assert!((loss(&mut s) - 8.5).abs() < 1e-9, "the healer at 90 px is out of range: 10 * 0.85");
+        s.players[1].x = 50.0; s.players[1].dead = true;
+        assert!((loss(&mut s) - 8.5).abs() < 1e-9, "a dead healer gives nothing");
+    }
+
+    #[test]
     fn bad_input_is_ignored_and_snapshots_stay_small() {
         let mut s = Sim::new(1, "s1", vec![input("bohatyr", 1)], Mods::default());
         s.set_input(1, f64::NAN, 1.0); s.set_input(7, 1.0, 1.0); s.set_input(1, 1e9, 1e9);
@@ -2897,7 +2940,7 @@ mod tests {
                 assert!(seen.insert(key), "duplicate move set in dungeon {}", d.id);
             }
         }
-        assert_eq!(count, 69, "should have 69 boss stages");
+        assert_eq!(count, 72, "should have 72 boss stages");
     }
 
     /// The same scripted run as test/sim.test.js `weapons send a cast event per shot...`: seed 7, s1, a bohatyr and five more
