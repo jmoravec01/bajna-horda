@@ -20,6 +20,11 @@ backup before each server deploy, CHANGELOG line per feature, honest "not seen o
 4. **Boss telegraph label** (sim exposes the move name in the snapshot, `bm` field) + ground marker colour per type.
 5. **Evolution label** on the card ("Evolution: Žatva") instead of "Lv 9".
 
+7. **Monster damage/defence recheck** (Jakub, 2026-12-11): the first dungeon can almost be cleared on the very first run,
+   so enemy damage, HP and armour are too soft early. Measure with bots (first run, no meta, 3+ runs, state the noise):
+   time-to-death and how far a fresh hero gets on map 1; raise enemy dmg/hp curve until a fresh hero reliably dies
+   before the boss and a levelled one clears it. JS/Rust parity, re-pin checksums, run `tools/weapon-dps.mjs` after.
+
 ## Wave 2: design and colour (Sat-Sun)  client only
 1. HD-AND-COLOUR plan phase 1: livelier floors per dungeon, brighter pickups/hazards, UI tokens, colour-blind
    bullet palette, reduce vivid saturation to ~1.15 if garish.
