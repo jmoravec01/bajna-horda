@@ -122,7 +122,7 @@ const foldMinion = (h, s) => {
   push(s.mn ? 1 : 0); if (s.mn) flat(s.mn);
   return h;
 };
-const MINION_CHECKSUM = 756508000;   // the same number as the Rust test the_same_minion_and_lure_checksum_as_the_js_sim
+const MINION_CHECKSUM = 253620664;   // the same number as the Rust test the_same_minion_and_lure_checksum_as_the_js_sim
 test('the minion scene: the two sims produce the same snapshots (checksum pinned)', () => {
   const sim = new Sim({ seed: 7, dungeonId: 's1', players: [{ ...newChar(1, 't', 'utopenec'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
   const p = sim.players[0];

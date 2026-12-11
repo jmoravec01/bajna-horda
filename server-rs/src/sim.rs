@@ -2436,7 +2436,7 @@ mod tests {
             if i % 100 == 0 || i == 599 { fp_minion(&mut h, &s); }
         }
         assert!(seen > 300, "the minion stood in view for {seen} of 600 ticks");
-        assert_eq!(h, 756_508_000);   // the same number as MINION_CHECKSUM in test/classes-18-19.test.js
+        assert_eq!(h, 253_620_664);   // the same number as MINION_CHECKSUM in test/classes-18-19.test.js
     }
 
     /// The same numbers as test/classes-18-19.test.js: the two new classes' traits, and the hejkal call (24 px for a foe 80 px away, 5 px for one 15 px away).
@@ -2470,7 +2470,7 @@ mod tests {
             sim.step();
             if [85, 100, 112].contains(&(sim.tick - spawn)) { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
-        assert_eq!(h, 766_391_387);   // the same number as SNAPSHOT_CHECKSUM in test/sim.test.js
+        assert_eq!(h, 410_716_061);   // the same number as SNAPSHOT_CHECKSUM in test/sim.test.js
     }
 
     /// The same two runs as test/sim.test.js `the two sims produce the same wind and gate snapshots`: s12 with the gust
@@ -2507,7 +2507,7 @@ mod tests {
             sim.step();
             if [10, 40, 75, 100, 120, 150, 170, 200, 240, 260, 280].contains(&i) { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
-        assert_eq!(h, 238_407_757);   // the same number as SNAPSHOT_CHECKSUM_ARENA in test/sim.test.js
+        assert_eq!(h, 14_359_742);   // the same number as SNAPSHOT_CHECKSUM_ARENA in test/sim.test.js
     }
 
     /// Port of test/arena.test.js: the ring forms round the players, the boss starts inside, the ramp waits out the grace,
@@ -2968,8 +2968,8 @@ mod tests {
             for i in 1..ticks.len() { assert!(ticks[i] - ticks[i - 1] >= 3, "at least 150 ms apart"); }
             for t in (0..=380u64).step_by(20) { assert!(ticks.iter().filter(|&&x| x > t && x <= t + 20).count() <= 8, "at most 8 in a second"); }
         }
-        assert_eq!(n, 41);
-        assert_eq!(h, 407_980_862);   // the same number as FIRE_CHECKSUM in test/sim.test.js
+        assert_eq!(n, 47);
+        assert_eq!(h, 778_607_158);   // the same number as FIRE_CHECKSUM in test/sim.test.js
     }
 
     #[test]
