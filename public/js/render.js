@@ -310,10 +310,10 @@ export function render(ctx, W, H, sc, now, lastDir) {
         const cs = companionSprite(sc.comp), bob = Math.round(Math.sin(now / 260));
         if (cs) ctx.drawImage(cs, Math.round(px - 15 - (cs.width >> 1)), Math.round(py - 4 + bob - (cs.height >> 1)));
       }
-      if (sc.players.length > 1) { const nm = pl.name.slice(0, 8), w = textWidth(nm); text(ctx, nm, px - (w >> 1), py - 16, e[0] === sc.meId ? '#fe7' : '#fff'); }
-      if (!e[5]) { ctx.save(); ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(bx - 8, by - 12, 16, 4); ctx.fillStyle = '#5a1010'; ctx.fillRect(bx - 7, by - 11, 14, 2); ctx.fillStyle = '#e22'; ctx.fillRect(bx - 7, by - 11, Math.max(0, Math.round(14 * e[3] / e[4])), 2); ctx.restore(); }   // everyone's HP bar, mine too, no numbers
+      if (sc.players.length > 1) { const nm = pl.name.slice(0, 8), w = textWidth(nm); text(ctx, nm, px - (w >> 1), py - 25, e[0] === sc.meId ? '#fe7' : '#fff'); }
+      if (!e[5]) { ctx.save(); ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(bx - 8, by - 19, 16, 4); ctx.fillStyle = '#5a1010'; ctx.fillRect(bx - 7, by - 18, 14, 2); ctx.fillStyle = '#e22'; ctx.fillRect(bx - 7, by - 18, Math.max(0, Math.round(14 * e[3] / e[4])), 2); ctx.restore(); }   // everyone's HP bar, mine too, no numbers
       const sy_ = sc.says?.[e[0]];
-      if (sy_ && now - sy_.at < 3000) { const w = 16; ctx.globalAlpha = Math.min(1, (3000 - (now - sy_.at)) / 500); emo(ctx, EMO.say[sy_.k], px, py - 30, 16); ctx.globalAlpha = 1; }
+      if (sy_ && now - sy_.at < 3000) { const w = 16; ctx.globalAlpha = Math.min(1, (3000 - (now - sy_.at)) / 500); emo(ctx, EMO.say[sy_.k], px, py - 38, 16); ctx.globalAlpha = 1; }
     }
   }
 

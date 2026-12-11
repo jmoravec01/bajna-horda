@@ -398,3 +398,8 @@ img, canvas { -webkit-user-drag: none; }
 .dailybd { font-size: 14px; color: var(--dim); line-height: 1.35; } .dailybd:empty { display: none; } .dailybd b { color: var(--gold); }
 
 .mem .chsel { font: inherit; font-weight: bold; color: var(--text, #fff); background: #0000004d; border: 1px solid #ffffff40; padding: 4px 6px; max-width: 100%; min-width: 0; }
+
+.cscroll { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 6px 0; -webkit-overflow-scrolling: touch; } .cscroll::-webkit-scrollbar { display: none; }
+.cs { flex: 0 0 38%; scroll-snap-align: center; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; background: var(--panel); opacity: .55; transform: scale(.88); transition: opacity .15s, transform .15s; cursor: pointer; } .cs small { color: var(--dim); }
+@media (min-width: 700px) { .cs { flex-basis: 30%; } }
+.cs.on { opacity: 1; transform: none; }
