@@ -162,13 +162,14 @@ const SCREENS = {
       };
       const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
       sc.onpointerdown = (e) => { drag = { y: e.clientY, p: pos, t: e.timeStamp, moved: 0, ly: e.clientY, lt: e.timeStamp }; vel = 0; goal = null; sc.setPointerCapture(e.pointerId); kick(); };
-      sc.onpointermove = (e) => { if (!drag) return; const dy = e.clientY - drag.y; drag.moved = Math.max(drag.moved, Math.abs(dy)); pos = drag.p - dy / RH; const dt = e.timeStamp - drag.lt; if (dt > 0) { vel = vel * 0.6 + (-(e.clientY - drag.ly) / RH / dt) * 0.4; } drag.ly = e.clientY; drag.lt = e.timeStamp; };
+      sc.onpointermove = (e) => { if (!drag) return; const dy = e.clientY - drag.y; drag.moved = Math.max(drag.moved, Math.abs(dy)); pos = drag.p - Math.max(-1, Math.min(1, dy / 140));      // one gesture = at most one row, however fast or far the finger goes
+       const dt = e.timeStamp - drag.lt; if (dt > 0) { vel = vel * 0.6 + (-(e.clientY - drag.ly) / RH / dt) * 0.4; } drag.ly = e.clientY; drag.lt = e.timeStamp; };
       sc.onpointerup = sc.onpointercancel = (e) => {
         if (!drag) return; const d = drag; drag = null;
         if (d.moved < 8) { const it = document.elementFromPoint(e.clientX, e.clientY)?.closest('.cs');      // the pointer is captured, so e.target is the list itself
            if (it) { goal = Math.round(pos) + wrap(items.indexOf(it) - pos); vel = 0; } }
         else if (e.timeStamp - d.lt > 120 || e.type === 'pointercancel') vel = 0;
-        if (goal === null) goal = Math.round(pos + Math.max(-1, Math.min(1, vel * 150))), vel = 0;      // a flick moves at most one extra row, then it snaps
+        if (goal === null) { const dlt = pos - d.p; goal = Math.round(d.p) + (Math.abs(dlt) > 0.2 ? Math.sign(dlt) : 0); vel = 0; }      // snaps to the neighbour row on a short swipe, no fling
         kick();
       };
       sc.onwheel = (e) => { e.preventDefault(); goal = Math.round(goal ?? pos) + Math.sign(e.deltaY); vel = 0; kick(); };
