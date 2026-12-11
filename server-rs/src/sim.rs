@@ -238,13 +238,13 @@ struct Shrine { x: f64, y: f64, prog: f64, held: bool }
 
 /// Custom-run multipliers on top of the dungeon numbers (1.0 = a normal run), kept in the 0.5..3.0 slider range.
 #[derive(Clone, Copy)]
-pub struct Mods { pub hp: f64, pub dmg: f64, pub spd: f64, pub spawn: f64, pub endless: bool }
+pub struct Mods { pub hp: f64, pub dmg: f64, pub spd: f64, pub spawn: f64, pub endless: bool, pub php: f64, pub no_heal: bool }
 impl Mods {
     #[cfg(test)]
-    pub fn new(hp: f64, dmg: f64, spd: f64, spawn: f64) -> Self { Mods { hp, dmg, spd, spawn, endless: false }.fixed() }
-    pub fn fixed(mut self) -> Self { let f = |v: f64| v.clamp(0.5, 3.0); self.hp = f(self.hp); self.dmg = f(self.dmg); self.spd = f(self.spd); self.spawn = f(self.spawn); self }
+    pub fn new(hp: f64, dmg: f64, spd: f64, spawn: f64) -> Self { Mods { hp, dmg, spd, spawn, endless: false, php: 1.0, no_heal: false }.fixed() }
+    pub fn fixed(mut self) -> Self { let f = |v: f64| v.clamp(0.5, 3.0); self.hp = f(self.hp); self.dmg = f(self.dmg); self.spd = f(self.spd); self.spawn = f(self.spawn); self.php = f(self.php); self }
 }
-impl Default for Mods { fn default() -> Self { Mods { hp: 1.0, dmg: 1.0, spd: 1.0, spawn: 1.0, endless: false } } }
+impl Default for Mods { fn default() -> Self { Mods { hp: 1.0, dmg: 1.0, spd: 1.0, spawn: 1.0, endless: false, php: 1.0, no_heal: false } } }
 
 impl Sim {
     pub fn new(seed: u32, dungeon_id: &str, players: Vec<SimPlayerIn>, mods: Mods) -> Sim {
@@ -279,7 +279,7 @@ impl Sim {
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         let held_id = arm_of(&ch).0.id.trim_end_matches(|c: char| c.is_ascii_digit()).to_string();   // the main-hand attack of the weapon in the hero's hand
         p.weapons.push(PWeapon { wix: weapon_idx(&format!("h_{}", held_id)), lvl: 1, cd: 0.7, ang: 0.0 });
-        Self::recalc(&mut p);
+        Self::recalc(&mut p, self.mods.php);
         p.hp = p.max_hp;
         p
     }
@@ -287,9 +287,9 @@ impl Sim {
     fn pl(p: &Player, name: &str) -> u32 {
         match data().passives.iter().position(|x| x == name) { Some(i) => p.passives.iter().find(|(k, _)| *k == i).map(|(_, l)| *l).unwrap_or(0), None => 0 }
     }
-    fn recalc(p: &mut Player) {
+    fn recalc(p: &mut Player, php: f64) {
         let frac = if p.max_hp > 0.0 { p.hp / p.max_hp } else { 1.0 };
-        p.max_hp = js_round(BASE_HP * p.cl.hp * p.st.hp * (1.0 + 0.12 * Self::pl(p, "srdce") as f64));
+        p.max_hp = js_round(BASE_HP * p.cl.hp * p.st.hp * (1.0 + 0.12 * Self::pl(p, "srdce") as f64) * php);
         p.spd = BASE_SPEED * p.cl.spd * p.st.spd * (1.0 + 0.06 * Self::pl(p, "boty") as f64);
         p.hp = js_round(p.max_hp * frac).max(1.0);
     }
@@ -484,7 +484,7 @@ impl Sim {
         let r = self.rnd.next();
         let luck = or1(self.players[oi].cl.heart_luck);
         if r < 0.10 { self.drop(x + 3.0, y + 3.0, 3, 1.0); }
-        else if r < 0.10 + 0.012 * luck { self.drop(x, y, 4, 0.0); }
+        else if r < 0.10 + 0.012 * luck { if !self.mods.no_heal { self.drop(x, y, 4, 0.0); } }
         else if r < 0.125 + 0.012 * luck { self.drop(x, y, 5, 0.0); }
     }
     /// The brood splits on death: two swarmlings, 30 % of its max HP, 80 % damage, 60 % size, 1.15x speed; they do not split again (no rnd, as in shared/sim.js).
@@ -1651,9 +1651,10 @@ impl Sim {
             }
             'p' => {
                 let k = data().passives.iter().position(|x| *x == c.1).unwrap_or(0);
+                let php = self.mods.php;
                 let p = &mut self.players[pi];
                 if let Some(e) = p.passives.iter_mut().find(|(x, _)| *x == k) { e.1 = c.2; } else { p.passives.push((k, c.2)); }
-                Self::recalc(p);
+                Self::recalc(p, php);
             }
             _ => { let p = &mut self.players[pi]; p.hp = (p.hp + p.max_hp * 0.5).min(p.max_hp); }
         }
@@ -3205,5 +3206,57 @@ mod bestiary_sim_tests {
         assert_eq!(op.kinds, want);
         assert_eq!(op.evo, 1);
         assert_eq!(op.kills, 3);
+    }
+}
+
+#[cfg(test)]
+mod curse_parity_tests {
+    use super::*;
+    use crate::meta::{curse_mods, Equip};
+    use std::collections::{BTreeMap, HashSet};
+
+    fn bohatyr() -> SimPlayerIn {
+        SimPlayerIn { name: "bot".into(), cls: "bohatyr".into(), level: 1, equip: Equip::new(), arms: BTreeMap::from([("staff1".to_string(), 0)]), held: "staff1".into(), talents: Default::default(), companion: String::new() }
+    }
+    fn ids(v: &[&str]) -> Vec<String> { v.iter().map(|s| s.to_string()).collect() }
+
+    #[test]
+    fn the_same_curse_run_as_the_js_sim() {
+        // test/curses.test.js: seed 11, s1, a standing bohatyr topped up before each step, 60 s with krehky + bez_leceni
+        let r = |v: f64| (v * 100.0 + 0.5).floor() as i64;
+        let mut sim = Sim::new(11, "s1", vec![bohatyr()], curse_mods(&ids(&["krehky", "bez_leceni"])));
+        let mut h = 0i64;
+        let push = |h: &mut i64, v: i64| *h = (*h * 31 + v) % 1_000_000_007;
+        for i in 1..=(20 * 60) {
+            sim.set_input(1, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp;
+            sim.step();
+            if i % 40 == 0 {
+                let p = &sim.players[0];
+                let sum: f64 = sim.enemies.iter().filter(|e| !e.dead).map(|e| e.hp).sum();
+                for v in [r(p.hp), r(p.max_hp), sim.picks.len() as i64, sim.picks.iter().filter(|g| g.tier == 4).count() as i64, sim.enemies.iter().filter(|e| !e.dead).count() as i64, r(sum)] { push(&mut h, v); }
+            }
+        }
+        assert_eq!(h, 110_261_118);   // the same number as CURSE_CHECKSUM in test/curses.test.js
+    }
+
+    #[test]
+    fn krehky_has_thirty_percent_less_max_hp() {
+        let plain = Sim::new(3, "s1", vec![bohatyr()], Mods::default());
+        let frail = Sim::new(3, "s1", vec![bohatyr()], curse_mods(&ids(&["krehky"])));
+        assert!((frail.players[0].max_hp - plain.players[0].max_hp * 0.7).abs() <= 1.0);
+        assert_eq!(frail.players[0].hp, frail.players[0].max_hp);
+    }
+
+    #[test]
+    fn bez_leceni_creates_no_heart_drops() {
+        // counts the distinct heart picks seen over the run (a pick can be taken in the same step it appears, so ids are used)
+        let hearts = |mods: Mods| {
+            let mut sim = Sim::new(11, "s1", vec![bohatyr()], mods);
+            let mut seen = HashSet::new();
+            for _ in 0..(20 * 120) { sim.set_input(1, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp; sim.step(); for g in sim.picks.iter().filter(|g| g.tier == 4) { seen.insert(g.id); } }
+            seen.len()
+        };
+        assert!(hearts(Mods::default()) > 0);
+        assert_eq!(hearts(curse_mods(&ids(&["bez_leceni"]))), 0);
     }
 }

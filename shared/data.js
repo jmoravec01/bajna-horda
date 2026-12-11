@@ -364,7 +364,10 @@ export const CURSES = [
   { id: 'spd',   mods: { spd: 1.3 },   bonus: 0.15 },
   { id: 'spawn', mods: { spawn: 1.5 }, bonus: 0.25 },
   { id: 'endless', mods: { endless: true }, bonus: 0.10 },
+  { id: 'bez_leceni', mods: { noHeal: true }, bonus: 0.15 },   // no heart drops
+  { id: 'krehky', mods: { php: 0.7 }, bonus: 0.15 },          // hero max HP -30 %
 ];
+export const MAX_CURSES = 3;   // picked curses per run; the bonuses add up
 
 // ---- weapon evolutions: a chest offers level MAX_ITEM_LVL + 1 for a maxed weapon whose partner passive is owned ----
 export const EVOLUTIONS = [

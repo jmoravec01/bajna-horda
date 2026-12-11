@@ -1,5 +1,5 @@
 // Meta progression: character stats, levels, equipment, run rewards. Pure functions shared by the server and the offline (guest) store.
-import { CURSES, CLASS, DUNGEON, DUNGEONS, MAX_CHARS, MAX_LEVEL, MAX_EQUIP, SLOTS, ARM, starterOf, MAX_PLUS, TALENTS, TALENT, TALENT_COST, COMPANION } from './data.js';
+import { CURSES, MAX_CURSES, CLASS, DUNGEON, DUNGEONS, MAX_CHARS, MAX_LEVEL, MAX_EQUIP, SLOTS, ARM, starterOf, MAX_PLUS, TALENTS, TALENT, TALENT_COST, COMPANION } from './data.js';
 
 export const newChar = (id, name, cls) => ({ id, name, cls, level: 1, xp: 0, equip: { armor: 1, ring: 1, boots: 1 }, arms: { [starterOf(cls)]: 0 }, held: starterOf(cls) });
 export const newProfile = () => ({ coins: 0, chars: [], progress: { single: 1, multi: 1 }, best: {}, talents: {}, companion: '', kills: {}, ach: [] });
@@ -108,8 +108,8 @@ export function charStats(c, tal, comp) {
 }
 
 // run curses: unknown / duplicate ids are dropped; the sim mods are the product of the picked curses, the coin bonus their sum
-export const cleanCurses = (ids) => (Array.isArray(ids) ? [...new Set(ids)].filter((i) => CURSES.some((c) => c.id === i)) : []);
-export const curseMods = (ids) => { const m = { hp: 1, dmg: 1, spd: 1, spawn: 1, endless: false }, on = cleanCurses(ids); for (const c of CURSES) if (on.includes(c.id)) for (const [k, v] of Object.entries(c.mods)) { if (k === 'endless') m.endless = v; else m[k] *= v; } return m; };
+export const cleanCurses = (ids) => (Array.isArray(ids) ? [...new Set(ids)].filter((i) => CURSES.some((c) => c.id === i)).slice(0, MAX_CURSES) : []);
+export const curseMods = (ids) => { const m = { hp: 1, dmg: 1, spd: 1, spawn: 1, php: 1, endless: false, noHeal: false }, on = cleanCurses(ids); for (const c of CURSES) if (on.includes(c.id)) for (const [k, v] of Object.entries(c.mods)) { if (typeof v === 'boolean') m[k] = v; else m[k] *= v; } return m; };
 export const curseBonus = (ids) => { const on = cleanCurses(ids); return CURSES.filter((c) => on.includes(c.id)).reduce((a, c) => a + c.bonus, 0); };
 
 // what a finished run pays (rewardMul > 1 for players carried by stronger friends)

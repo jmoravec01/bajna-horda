@@ -469,10 +469,11 @@ pub fn daily_seed(dun: &str, day: i64) -> u32 {
     ((day as u32).wrapping_mul(1000003).wrapping_add(h)) & 0x7fffffff
 }
 
+pub const MAX_CURSES: usize = 3;   // picked curses per run (shared/data.js MAX_CURSES)
 pub fn clean_curses(v: Option<&serde_json::Value>) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     for id in v.and_then(|v| v.as_array()).into_iter().flatten().filter_map(|x| x.as_str()) {
-        if data().curses.iter().any(|c| c.id == id) && !out.iter().any(|o| o == id) { out.push(id.to_string()); }
+        if out.len() < MAX_CURSES && data().curses.iter().any(|c| c.id == id) && !out.iter().any(|o| o == id) { out.push(id.to_string()); }
     }
     out
 }
@@ -480,6 +481,7 @@ pub fn curse_mods(ids: &[String]) -> crate::sim::Mods {
     let mut m = crate::sim::Mods::default();
     for c in data().curses.iter().filter(|c| ids.contains(&c.id)) {
         m.hp *= c.mods.hp.unwrap_or(1.0); m.dmg *= c.mods.dmg.unwrap_or(1.0); m.spd *= c.mods.spd.unwrap_or(1.0); m.spawn *= c.mods.spawn.unwrap_or(1.0); m.endless |= c.mods.endless.unwrap_or(false);
+        m.php *= c.mods.php.unwrap_or(1.0); m.no_heal |= c.mods.no_heal.unwrap_or(false);
     }
     m
 }
@@ -497,6 +499,15 @@ mod curse_tests {
         assert!((curse_bonus(&ids) - 0.45).abs() < 1e-9);
         let run = |c: &[String]| run_reward(&RunResult { dungeon_id: "s1", kills: 10.0, coins_picked: 100.0, time_sec: 60.0, cleared: true, reward_mul: 1.0, curses: c }).coins;
         assert!(run(&ids) > run(&[]));
+    }
+    #[test]
+    fn curses_cap_at_three_and_the_new_handicaps() {
+        let ids = clean_curses(Some(&serde_json::json!(["nope", "krehky", "hp", "dmg", "spawn"])));
+        assert_eq!(ids, vec!["krehky", "hp", "dmg"]);
+        assert!((curse_bonus(&ids) - 0.60).abs() < 1e-9);   // 0.15 + 0.20 + 0.25
+        let m = curse_mods(&["krehky".to_string(), "bez_leceni".to_string()]);
+        assert!((m.php - 0.7).abs() < 1e-9 && m.no_heal && !m.endless);
+        assert_eq!(m.hp, 1.0);
     }
 }
 

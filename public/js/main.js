@@ -1,5 +1,5 @@
 // Screens and navigation.
-import { CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf, WEAPONS, PASSIVE, TALENTS, COMPANIONS, BESTIARY, BOSS_LORE, ACHIEVEMENTS } from '../shared/data.js';
+import { CURSES, MAX_CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf, WEAPONS, PASSIVE, TALENTS, COMPANIONS, BESTIARY, BOSS_LORE, ACHIEVEMENTS } from '../shared/data.js';
 import { dailySeed, curseBonus, charStats, power, xpNeed, upgradeCost, unlocked, classUnlocked, validName, armOf, armDmg, armUpCost, armSell, talentCost } from '../shared/meta.js';
 import { t, nm, ds, setLang, getLang, detectLang, errText } from './i18n.js';
 import { store, profile, Net, OFFLINE } from './net.js';
@@ -283,10 +283,10 @@ const SCREENS = {
     view(`<div class="screen single fit">${topbar('home')}<h2>${t('single')}: ${t('dungeons')}</h2><div class="grow">${charCard(c, true)}<div class="duns">${cards}</div>
       <div class="curses"><span>📅 ${t('daily')}</span><button class="chip${S.daily ? ' on' : ''}" data-daily="1">${t('daily_seed')}</button></div>
       <div class="dailybd">${S.daily ? t('daily_d') : ''}</div>
-      <div class="curses"><span>☠ ${t('curses')}</span>${CURSES.map((c) => `<button class="chip${S.curses.includes(c.id) ? ' on' : ''}" data-curse="${c.id}">${t('curse_' + c.id)} +${Math.round(c.bonus * 100)}%</button>`).join('')}</div>
+      <div class="curses"><span>☠ ${t('curses')}</span>${CURSES.map((c) => `<button class="chip${S.curses.includes(c.id) ? ' on' : ''}" data-curse="${c.id}"${!S.curses.includes(c.id) && S.curses.length >= MAX_CURSES ? ' disabled' : ''}>${t('curse_' + c.id)} +${Math.round(c.bonus * 100)}%</button>`).join('')}</div>
       <div class="row"><button class="btn alt" data-go="custom">${t('custom')}</button></div></div><p class="msg">${esc(S.msg)}</p></div>`, (root) => wire(root, (e) => {
       const dl = e.target.closest('[data-daily]'); if (dl) { S.daily = !S.daily; sfx('click'); return SCREENS.single(); }
-      const k = e.target.closest('[data-curse]'); if (k) { const i = S.curses.indexOf(k.dataset.curse); if (i < 0) S.curses.push(k.dataset.curse); else S.curses.splice(i, 1); sfx('click'); return SCREENS.single(); }
+      const k = e.target.closest('[data-curse]'); if (k) { const i = S.curses.indexOf(k.dataset.curse); if (i >= 0) S.curses.splice(i, 1); else if (S.curses.length < MAX_CURSES) S.curses.push(k.dataset.curse); sfx('click'); return SCREENS.single(); }
       const d = e.target.closest('[data-d]'); if (d) { S.msg = ''; withHelp(() => startSingle(d.dataset.d)); }
     }));
     if (S.daily && !profile.isGuest && !OFFLINE) profile.daily(lastDun().id).then((j) => { const el = $app.querySelector('.dailybd'); if (el && S.screen === 'single') el.innerHTML = `${t('daily_d')}<br><b>${t('daily_board')} · ${esc(lastDun().id)}</b>` + (j.top.length ? j.top.map(([n, sec], i) => `<br>${i + 1}. ${esc(n)} · ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`).join('') : '<br>—'); }).catch(() => {});

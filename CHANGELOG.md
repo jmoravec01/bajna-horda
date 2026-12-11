@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-11
+- Run curses: up to three per run (the fourth chip is disabled). Two new ones: Bez léčení / No healing (no heart drops, +15 % coins) and Křehký / Fragile (hero max HP -30 %, +15 % coins). Same rule in the JS sim and the Rust server; the server ignores unknown ids and keeps the first three.
 - Three new monsters in the single dungeons, one swapped into each of s1 to s7 (weight kept): Krtek (mole, burrows under the ground, untargetable, then pops up beside you), Roj (swarm, splits into two smaller ones on death) and Bombík (bomber, explodes beside you). Each has a bestiary entry and a two-frame sprite. Same rule in the JS sim and the Rust server.
 - Raid r3 Four Crosses (Čtyři kříže, after Divoký lov, rec. power 900): four shrines that must all be held at the same moment, one player on each. The boss shield drops only while every free shrine is occupied; if one circle empties, the progress drains. Boss Lubor and his helpers (grouse, squirrel, roe deer), legendary Spear of the Four Crosses. Balance is not measured yet (no bot sweep); numbers are a first guess.
 - Co-op synergy: a krakonos (tank) with a healer (vědma or perun) within 80 px takes 10 % less damage on top of its −15 % armor. Same rule in the JS sim and the Rust server; documented on the class card.

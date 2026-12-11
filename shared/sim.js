@@ -48,13 +48,17 @@ export function applyEvolution(weaponId, level) {
 
 export class Sim {
   // mods: {hp, dmg, spd, spawn} for a custom run — enemy multipliers on top of the dungeon numbers; none = a normal run
+  // curses add php (hero max HP multiplier) and noHeal (no heart drops)
   constructor({ seed = 1, dungeonId, players, mods = null }) {
     this.rnd = mulberry32(seed);
     this.dun = DUNGEON[dungeonId];
     this.spdMod = 1; this.endless = !!mods?.endless; this.won = false;     // endless: the last boss does not end the run; the time survived is the score
+    this.php = 1; this.noHeal = false;
     if (mods) {
       const m = (v) => Math.min(3, Math.max(0.5, +v || 1));
       this.spdMod = m(mods.spd);
+      this.php = m(mods.php);
+      this.noHeal = !!mods.noHeal;
       this.dun = { ...this.dun, diff: this.dun.diff * m(mods.hp), hit: this.dun.hit * m(mods.dmg), spawn: this.dun.spawn * m(mods.spawn) };
     }
     this.tick = 0; this.nid = 1;
@@ -88,7 +92,7 @@ export class Sim {
   pl(p, name) { return p.passives[name] || 0; }
   recalc(p) {
     const hpFrac = p.maxHp ? p.hp / p.maxHp : 1;
-    p.maxHp = Math.round(BASE_HP * p.cl.hp * p.st.hp * (1 + 0.12 * this.pl(p, 'srdce')));
+    p.maxHp = Math.round(BASE_HP * p.cl.hp * p.st.hp * (1 + 0.12 * this.pl(p, 'srdce')) * this.php);
     p.spd = BASE_SPEED * p.cl.spd * p.st.spd * (1 + 0.06 * this.pl(p, 'boty'));
     p.hp = Math.max(1, Math.round(p.maxHp * hpFrac));
   }
@@ -231,7 +235,7 @@ export class Sim {
     if (e.elite) { this.drop(e.x + 4, e.y, 6, 0); return; }
     const r = this.rnd();
     if (r < 0.10) this.drop(e.x + 3, e.y + 3, 3, 1);
-    else if (r < 0.10 + 0.012 * (owner.cl.heartLuck || 1)) this.drop(e.x, e.y, 4, 0);
+    else if (r < 0.10 + 0.012 * (owner.cl.heartLuck || 1)) { if (!this.noHeal) this.drop(e.x, e.y, 4, 0); }
     else if (r < 0.125 + 0.012 * (owner.cl.heartLuck || 1)) this.drop(e.x, e.y, 5, 0);
   }
   // the brood splits on death: two swarmlings, 30 % of its max HP, 80 % damage, 60 % size, 1.15x speed; they do not split again
