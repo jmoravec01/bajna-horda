@@ -143,11 +143,11 @@ const SCREENS = {
     }));
     const sc = $app.querySelector('#cscroll'); if (sc && chs.length) {
       // endless vertical carousel without native scroll: items sit at (index - pos) rows from the centre, wrapped, so it loops both ways and behaves the same on every browser
-      const n = chs.length, items = [...sc.children], m = items.length, RH = 100, HH = sc.clientHeight;
+      const n = chs.length, items = [...sc.children], m = items.length, RH = 100;
       let pos = ci, vel = 0, drag = null, goal = null, raf = 0, last = 0;
       const wrap = (o) => ((o + m / 2) % m + m) % m - m / 2;
       const draw = () => {
-        const cur = Math.round(pos);
+        const cur = Math.round(pos), HH = sc.clientHeight || 300;      // measured on every frame: the screen may still be laying out (transition, rotation) when the carousel is built
         items.forEach((it, j) => { const o = wrap(j - pos); it.style.transform = `translateY(${HH / 2 - 46 + o * RH}px) scale(${Math.abs(o) < 0.5 ? 1 : 0.88})`; it.style.opacity = Math.abs(o) > 2.6 ? 0 : 1 - Math.min(Math.abs(o), 1) * 0.45; it.classList.toggle('on', ((j - cur) % m + m) % m === 0); });
       };
       const commit = () => { const id = chs[(((Math.round(pos) % m) + m) % m) % n].id; if (store.d.active !== id) { store.d.active = id; store.save(); sfx('click'); } };
@@ -172,7 +172,7 @@ const SCREENS = {
         kick();
       };
       sc.onwheel = (e) => { e.preventDefault(); goal = Math.round(goal ?? pos) + Math.sign(e.deltaY); vel = 0; kick(); };
-      draw(); commit();
+      draw(); commit(); addEventListener('resize', () => sc.isConnected && draw()); requestAnimationFrame(draw);
     }
   },
 
