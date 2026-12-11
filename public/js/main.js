@@ -1,6 +1,6 @@
 // Screens and navigation.
-import { CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf, WEAPONS, PASSIVE } from '../shared/data.js';
-import { dailySeed, curseBonus, charStats, power, xpNeed, upgradeCost, unlocked, classUnlocked, validName, armOf, armDmg, armUpCost, armSell } from '../shared/meta.js';
+import { CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf, WEAPONS, PASSIVE, TALENTS } from '../shared/data.js';
+import { dailySeed, curseBonus, charStats, power, xpNeed, upgradeCost, unlocked, classUnlocked, validName, armOf, armDmg, armUpCost, armSell, talentCost } from '../shared/meta.js';
 import { t, nm, ds, setLang, getLang, detectLang, errText } from './i18n.js';
 import { store, profile, Net, OFFLINE } from './net.js';
 import { Run, buildOf } from './game.js';
@@ -118,7 +118,7 @@ const SCREENS = {
     const card = c ? charCard(c, true).replace('class="card char"', 'class="card char tap" data-go="chars" role="button"') : `<div class="card empty">${t('no_char')}</div>`;   // tap the hero card: character details
     view(`<div class="screen home">${topbar()}<div class="homegrid"><div class="homecol">${card}</div><div class="homecol">
       <button class="btn big playbtn" data-act="play" ${c ? '' : 'disabled'}>▶ ${t('play')}<small>${esc(nm(ld))}</small></button>
-      <div class="row"><button class="btn ghost small" data-act="logout">${t('logout')}</button></div></div></div>
+      <div class="row"><button class="btn alt small" data-go="talents">◆ ${t('shrine')}</button><button class="btn ghost small" data-act="logout">${t('logout')}</button></div></div></div>
       <nav class="tabbar"><button data-go="single" ${c ? '' : 'disabled'}><i>⚔</i>${t('single')}</button><button data-go="multi" ${c && !OFFLINE ? '' : 'disabled'}><i>♜</i>${t('multi')}</button><button data-go="chars"><i>☺</i>${t('chars')}</button><button data-go="inv" ${c ? '' : 'disabled'}><i>◆</i>${t('inventory')}${(profile.p.bag || []).length ? ` · ${profile.p.bag.length}` : ''}</button><button data-go="settings"><i>⚙</i>${t('settings')}</button></nav>`, (root) => wire(root, async (e) => {
       if (e.target.closest('[data-act=play]')) return withHelp(() => startSingle(ld.id));
       if (e.target.closest('[data-act=logout]')) { await profile.logout(); go('title'); }
@@ -317,6 +317,20 @@ const SCREENS = {
     }));
   },
 
+  talents() {                                   // the shrine: account-wide perks bought with coins
+    S.args = []; const p = profile.p, tal = p.talents || {};
+    const cols = ['power', 'utility', 'survival'].map((br) => `<div class="card talcol"><h3>${t('tal_' + br)}</h3>${TALENTS.filter((n) => n.br === br).map((n) => {
+      const lvl = tal[n.id] || 0, pre = TALENTS.find((x) => x.br === br && x.tier === n.tier - 1), locked = pre && !(tal[pre.id] >= 1), cost = talentCost(n, lvl + 1);
+      const amt = n.fx === 'reroll' ? n.per : Math.round(n.per * 100);
+      const act = lvl >= n.max ? `<span class="maxed">${t('maxed')}</span>` : `<button class="btn small" data-tal="${n.id}" ${locked || p.coins < cost ? 'disabled' : ''}>${locked ? t('tal_locked') : `${t('buy')} · ${cost}`}${locked ? '' : '<i class="coinic"></i>'}</button>`;
+      return `<div class="talnode ${lvl ? 'on' : ''}"><b>${t('tal_' + n.id)} <small>${lvl}/${n.max}</small></b><small>${t('tal_fx_' + n.fx).replace('{n}', amt)}</small>${act}</div>`;
+    }).join('')}</div>`).join('');
+    view(`<div class="screen talents fit">${topbar('home')}<h2>${t('shrine')}</h2><p class="sub">${t('shrine_d')}</p><div class="grow"><div class="talgrid">${cols}</div></div><p class="msg"></p></div>`, (root) => wire(root, async (e) => {
+      const b = e.target.closest('[data-tal]'); if (!b) return;
+      try { await profile.talent(b.dataset.tal); sfx('level'); SCREENS.talents(); } catch (er) { note(er.message === 'locked' ? t('tal_locked_d') : errText(er)); }
+    }));
+  },
+
   connecting() { view(`<div class="screen center"><p class="sub">${t('connecting')}</p><button class="btn ghost" data-act="cancel">${t('back')}</button></div>`, (r) => wire(r, (e) => {
     if (!e.target.closest('[data-act=cancel]')) return;   // the root keeps this handler once the run replaces the screen: ignore every other click
     const solo = S.solo, n = S.net; S.net = null; S.solo = false; n?.close(); go(solo ? 'single' : 'multi');
@@ -455,7 +469,7 @@ async function startSingle(dunId) {
   const c = activeChar(); S.curDun = dunId; store.d.lastDun = dunId; store.save();
   if (!profile.isGuest && !OFFLINE) return startSolo(dunId);
   // guest / offline: the run is simulated here and the result stays in this browser
-  S.run = new Run({ root: $app, mode: 'single', dun: dunId, seed: S.daily ? dailySeed(dunId) : undefined, curses: [...S.curses], tips: !store.d.tipsDone, onTips: () => { store.d.tipsDone = 1; store.save(); }, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, char: { ...c }, onEnd: (over, st) => {
+  S.run = new Run({ root: $app, mode: 'single', dun: dunId, seed: S.daily ? dailySeed(dunId) : undefined, curses: [...S.curses], tips: !store.d.tipsDone, onTips: () => { store.d.tipsDone = 1; store.save(); }, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, char: { ...c, talents: profile.p.talents }, onEnd: (over, st) => {
     S.run = null;
     const j = profile.runFinishLocal(c.id, { dungeonId: dunId, kills: st.kills, coinsPicked: st.coinsPicked, timeSec: st.timeSec, cleared: st.cleared, curses: S.curses });
     go('result', { dun: dunId, cleared: st.cleared, time: st.timeSec, kills: st.kills, reward: j.reward, levelUp: j.levelUp, level: activeChar().level, party: [{ name: c.name, cls: c.cls, level: c.level }] });
@@ -467,7 +481,7 @@ async function startSingle(dunId) {
 // a custom run: the same local sim with enemy modifiers. Nothing is earned or saved: no XP, coins, chest, level-up, best time or profile progress.
 function startCustom(dunId, mods) {
   const c = activeChar(); S.curDun = dunId;
-  S.run = new Run({ root: $app, mode: 'single', dun: dunId, mods, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, char: { ...c }, onEnd: (over, st) => {
+  S.run = new Run({ root: $app, mode: 'single', dun: dunId, mods, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, char: { ...c, talents: profile.p.talents }, onEnd: (over, st) => {
     S.run = null;
     go('result', { dun: dunId, custom: true, mods, cleared: st.cleared, time: st.timeSec, kills: st.kills, reward: null, party: [{ name: c.name, cls: c.cls, level: c.level }] });
   } });

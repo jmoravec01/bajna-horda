@@ -115,6 +115,8 @@ impl Db {
             let have: bool = c.prepare("PRAGMA table_info(chars)")?.query_map([], |r| r.get::<_, String>(1))?.flatten().any(|n| n == col);
             if !have { c.execute_batch(&format!("ALTER TABLE chars ADD COLUMN {col} TEXT NOT NULL DEFAULT ''"))?; }
         }
+        let have_talents: bool = c.prepare("PRAGMA table_info(users)")?.query_map([], |r| r.get::<_, String>(1))?.flatten().any(|n| n == "talents");
+        if !have_talents { c.execute_batch("ALTER TABLE users ADD COLUMN talents TEXT NOT NULL DEFAULT '{}'")?; }   // shrine talents; old accounts start with none
         // weapon evolutions: per player, per in-run weapon, the level at which it evolved (0 = not evolved)
         c.execute_batch("
           CREATE TABLE IF NOT EXISTS player_weapons (
@@ -162,9 +164,10 @@ impl Db {
     }
     pub fn load_profile(&self, user_id: i64) -> Option<Profile> {
         let c = self.c();
-        let (coins, ps, pm, bag, best, auto_sell_common): (i64, i64, i64, String, String, bool) = c.query_row("SELECT coins, prog_single, prog_multi, bag, best, auto_sell_common FROM users WHERE id = ?", [user_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))).optional().ok().flatten()?;
+        let (coins, ps, pm, bag, best, auto_sell_common, talents): (i64, i64, i64, String, String, bool, String) = c.query_row("SELECT coins, prog_single, prog_multi, bag, best, auto_sell_common, talents FROM users WHERE id = ?", [user_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?))).optional().ok().flatten()?;
         let mut p = new_profile();
         p.coins = coins; p.single = ps as usize; p.multi = pm as usize; p.bag = serde_json::from_str(&bag).unwrap_or_default(); p.best = serde_json::from_str(&best).unwrap_or_default(); p.auto_sell_common = auto_sell_common;
+        p.talents = serde_json::from_str(&talents).unwrap_or_default();
         let mut st = c.prepare("SELECT id, name, cls, level, xp, e_weapon, e_armor, e_ring, e_boots, arms, held FROM chars WHERE user_id = ? ORDER BY id").ok()?;
         let rows = st.query_map([user_id], |r| Ok(row_char(r))).ok()?;
         for r in rows.flatten() { p.chars.push(r); }
@@ -173,11 +176,15 @@ impl Db {
     pub fn save_profile(&self, user_id: i64, p: &Profile) -> rusqlite::Result<()> {
         let mut c = self.c();
         let tx = c.transaction()?;
-        tx.execute("UPDATE users SET coins = ?, prog_single = ?, prog_multi = ?, bag = ?, best = ?, auto_sell_common = ? WHERE id = ?", params![p.coins, p.single as i64, p.multi as i64, serde_json::to_string(&p.bag).unwrap_or_default(), serde_json::to_string(&p.best).unwrap_or_default(), p.auto_sell_common, user_id])?;
+        tx.execute("UPDATE users SET coins = ?, prog_single = ?, prog_multi = ?, bag = ?, best = ?, auto_sell_common = ?, talents = ? WHERE id = ?", params![p.coins, p.single as i64, p.multi as i64, serde_json::to_string(&p.bag).unwrap_or_default(), serde_json::to_string(&p.best).unwrap_or_default(), p.auto_sell_common, serde_json::to_string(&p.talents).unwrap_or_default(), user_id])?;
         for ch in &p.chars {
             tx.execute("UPDATE chars SET level = ?, xp = ?, e_armor = ?, e_ring = ?, e_boots = ?, arms = ?, held = ? WHERE id = ?", params![ch.level, ch.xp, ch.equip.armor, ch.equip.ring, ch.equip.boots, serde_json::to_string(&ch.arms).unwrap_or_default(), ch.held, ch.id])?;
         }
         tx.commit()
+    }
+    pub fn load_talents(&self, user_id: i64) -> std::collections::BTreeMap<String, u32> {
+        let s: Option<String> = self.c().query_row("SELECT talents FROM users WHERE id = ?", [user_id], |r| r.get(0)).optional().ok().flatten();
+        s.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
     }
     pub fn get_char(&self, id: i64, user_id: i64) -> Option<Char> {
         self.c().query_row("SELECT id, name, cls, level, xp, e_weapon, e_armor, e_ring, e_boots, arms, held FROM chars WHERE id = ? AND user_id = ?", params![id, user_id], |r| Ok(row_char(r))).optional().ok().flatten()
@@ -212,5 +219,27 @@ mod daily_tests {
         db.daily_record(6, "s1", a, "Ana", 100); db.daily_record(5, "s2", a, "Ana", 100);        // other day / dungeon
         assert_eq!(db.daily_top(5, "s1", 10), vec![("Bob".to_string(), 250), ("Ana".to_string(), 280)]);
         assert_eq!(db.daily_top(5, "s1", 1).len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod talent_db_tests {
+    use super::*;
+    #[test]
+    fn an_account_saved_before_talents_loads_with_none_and_keeps_them_after_a_save() {
+        let path = std::env::temp_dir().join(format!("horde-talents-{}.db", random_token(6)));
+        let path = path.to_str().unwrap().to_string();
+        {   // the schema before the talents column: a row with no talents
+            let c = Connection::open(&path).unwrap();
+            c.execute_batch("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, pass TEXT NOT NULL, created INTEGER NOT NULL, room TEXT NOT NULL UNIQUE, coins INTEGER NOT NULL DEFAULT 0, prog_single INTEGER NOT NULL DEFAULT 1, prog_multi INTEGER NOT NULL DEFAULT 1, auto_sell_common INTEGER NOT NULL DEFAULT 0, bag TEXT NOT NULL DEFAULT '[]', best TEXT NOT NULL DEFAULT '{}'); INSERT INTO users (id, name, name_key, pass, created, room, coins) VALUES (1, 'Old', 'old', 'x', 0, 'AAAAA', 500);").unwrap();
+        }
+        let db = Db::open(&path).unwrap();
+        assert!(db.load_talents(1).is_empty());
+        let mut p = db.load_profile(1).unwrap();
+        assert!(p.talents.is_empty() && p.coins == 500);
+        assert_eq!(crate::meta::talent_error(&mut p, "p1"), None);
+        db.save_profile(1, &p).unwrap();
+        assert_eq!(db.load_talents(1).get("p1"), Some(&1));
+        let _ = std::fs::remove_file(&path);
     }
 }

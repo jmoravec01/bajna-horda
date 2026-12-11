@@ -3272,6 +3272,105 @@
    "name_suffix": ": Bouře"
   }
  },
+ "talents": [
+  {
+   "id": "p1",
+   "br": "power",
+   "tier": 1,
+   "fx": "dmg",
+   "per": 0.03,
+   "max": 3
+  },
+  {
+   "id": "p2",
+   "br": "power",
+   "tier": 2,
+   "fx": "cd",
+   "per": 0.02,
+   "max": 3
+  },
+  {
+   "id": "p3",
+   "br": "power",
+   "tier": 3,
+   "fx": "dmg",
+   "per": 0.03,
+   "max": 3
+  },
+  {
+   "id": "p4",
+   "br": "power",
+   "tier": 4,
+   "fx": "dmg",
+   "per": 0.04,
+   "max": 2
+  },
+  {
+   "id": "u1",
+   "br": "utility",
+   "tier": 1,
+   "fx": "magnet",
+   "per": 0.15,
+   "max": 3
+  },
+  {
+   "id": "u2",
+   "br": "utility",
+   "tier": 2,
+   "fx": "reroll",
+   "per": 1,
+   "max": 2
+  },
+  {
+   "id": "u3",
+   "br": "utility",
+   "tier": 3,
+   "fx": "magnet",
+   "per": 0.1,
+   "max": 3
+  },
+  {
+   "id": "u4",
+   "br": "utility",
+   "tier": 4,
+   "fx": "spd",
+   "per": 0.02,
+   "max": 3
+  },
+  {
+   "id": "s1",
+   "br": "survival",
+   "tier": 1,
+   "fx": "hp",
+   "per": 0.03,
+   "max": 3
+  },
+  {
+   "id": "s2",
+   "br": "survival",
+   "tier": 2,
+   "fx": "hp",
+   "per": 0.04,
+   "max": 3
+  },
+  {
+   "id": "s3",
+   "br": "survival",
+   "tier": 3,
+   "fx": "hp",
+   "per": 0.05,
+   "max": 3
+  },
+  {
+   "id": "s4",
+   "br": "survival",
+   "tier": 4,
+   "fx": "hp",
+   "per": 0.06,
+   "max": 2
+  }
+ ],
+ "talent_cost": 150,
  "arms": [
   {
    "id": "sword1",

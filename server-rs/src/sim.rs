@@ -1,6 +1,6 @@
 // Deterministic game simulation (port of shared/sim.js). One Sim = one run with 1..6 players, stepped at 20 Hz.
 use crate::data::{class, data, dungeon, move_params, or1, weapon_idx, Class, Dungeon, MoveParams};
-use crate::meta::{arm_of, char_stats, js_round, power, Char, Stats};
+use crate::meta::{arm_of, char_stats, js_round, power, talent_fx, Char, Stats};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
@@ -188,7 +188,7 @@ pub enum Ev {
 pub struct OverPlayer { pub kills: u32, pub coins: f64, pub reward: f64, pub dmg: f64, pub taken: f64, pub revs: u32 }
 pub struct Over { pub cleared: bool, pub time: f64, pub players: Vec<OverPlayer> }
 
-pub struct SimPlayerIn { pub name: String, pub cls: String, pub level: u32, pub equip: crate::meta::Equip, pub arms: std::collections::BTreeMap<String, u32>, pub held: String }
+pub struct SimPlayerIn { pub name: String, pub cls: String, pub level: u32, pub equip: crate::meta::Equip, pub arms: std::collections::BTreeMap<String, u32>, pub held: String, pub talents: std::collections::BTreeMap<String, u32> }
 
 pub struct Sim {
     rnd: Rng,
@@ -263,8 +263,9 @@ impl Sim {
     fn make_player(&mut self, id: u32, c: SimPlayerIn) -> Player {
         let cl = class(&c.cls).expect("class");
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
-        let mut p = Player { id, cl, st: char_stats(&ch), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
-            inv: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: 2, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0 };
+        let rerolls = 2 + talent_fx(&c.talents).reroll as u32;
+        let mut p = Player { id, cl, st: char_stats(&ch, &c.talents), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
+            inv: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         let held_id = arm_of(&ch).0.id.trim_end_matches(|c: char| c.is_ascii_digit()).to_string();   // the main-hand attack of the weapon in the hero's hand
         p.weapons.push(PWeapon { wix: weapon_idx(&format!("h_{}", held_id)), lvl: 1, cd: 0.7, ang: 0.0 });
@@ -1579,7 +1580,7 @@ mod tests {
         let k = (1 + level / 6).min(20);
         e.armor = k; e.ring = k; e.boots = k;
         let held = if level > 1 { format!("sword{}", (1 + level / 20).min(4)) } else { "staff1".to_string() };
-        SimPlayerIn { name: "bot".into(), cls: cls.into(), level, equip: if level > 1 { e } else { Equip::new() }, arms: std::collections::BTreeMap::from([(held.clone(), (k - 1).min(9))]), held }
+        SimPlayerIn { name: "bot".into(), cls: cls.into(), level, equip: if level > 1 { e } else { Equip::new() }, arms: std::collections::BTreeMap::from([(held.clone(), (k - 1).min(9))]), held, talents: Default::default() }
     }
 
     // the eight new in-run weapons (indices 12..19) and the two new kinds they bring
@@ -2646,7 +2647,7 @@ mod tests {
     /// Same run as test/sim.test.js `r2 Wild Hunt`: the horn at 20 s (one rnd, six hounds), the x1.3 hit, the mark's end.
     #[test]
     fn horn_matches_js() {
-        let hero = || SimPlayerIn { name: "t".into(), cls: "bohatyr".into(), level: 40, equip: crate::meta::Equip { armor: 7, ring: 7, boots: 7 }, arms: std::collections::BTreeMap::from([("sword4".to_string(), 8)]), held: "sword4".into() };
+        let hero = || SimPlayerIn { name: "t".into(), cls: "bohatyr".into(), level: 40, equip: crate::meta::Equip { armor: 7, ring: 7, boots: 7 }, arms: std::collections::BTreeMap::from([("sword4".to_string(), 8)]), held: "sword4".into(), talents: Default::default() };
         let mut sim = Sim::new(3, "r2", vec![hero()], Mods::default());
         sim.players[0].weapons.clear();
         sim.tick = 399; sim.set_input(1, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp; sim.step();   // the horn at 20 s, first thing in the run
@@ -2724,5 +2725,19 @@ mod tests {
         sim.players[0].passives = vec![]; sim.players[0].pending = vec![];
         sim.ev.clear(); sim.take(0, &g, &[0]);
         assert!(sim.events().iter().any(|e| matches!(e, Ev::Chest(id, false) if *id == pid)), "an ordinary chest is not");
+    }
+}
+
+#[cfg(test)]
+mod talent_sim_tests {
+    use super::*;
+    #[test]
+    fn a_reroll_talent_adds_to_the_run_rerolls_and_no_talents_keep_two() {
+        let hero = |t: &[(&str, u32)]| SimPlayerIn { name: "t".into(), cls: "bohatyr".into(), level: 5, equip: crate::meta::Equip::new(), arms: std::collections::BTreeMap::from([("sword1".to_string(), 0)]), held: "sword1".into(),
+            talents: t.iter().map(|(k, v)| (k.to_string(), *v)).collect() };
+        assert_eq!(Sim::new(3, "s1", vec![hero(&[])], Mods::default()).players[0].rr, 2);
+        assert_eq!(Sim::new(3, "s1", vec![hero(&[("u2", 2)])], Mods::default()).players[0].rr, 4);
+        let (a, b) = (Sim::new(3, "s1", vec![hero(&[])], Mods::default()), Sim::new(3, "s1", vec![hero(&[("p1", 3)])], Mods::default()));
+        assert!(b.players[0].st.dmg > a.players[0].st.dmg, "the damage talent raises the stat");
     }
 }

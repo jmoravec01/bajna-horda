@@ -173,6 +173,17 @@ pub struct Dungeon {
     pub boss: BossDef,
 }
 
+/// Shrine talent node (TALENTS in shared/data.js): each level adds `per` to effect `fx`.
+#[derive(Deserialize, Debug)]
+pub struct Talent {
+    pub id: String,
+    pub br: String,
+    pub tier: u32,
+    pub fx: String,
+    pub per: f64,
+    pub max: u32,
+}
+
 #[derive(Deserialize, Debug)]
 pub struct Data {
     pub consts: Consts,
@@ -190,6 +201,8 @@ pub struct Data {
     pub curses: Vec<Curse>,
     pub evolutions: Vec<Evolution>,
     pub evolution_configs: HashMap<String, EvolutionConfig>,
+    pub talents: Vec<Talent>,
+    pub talent_cost: i64,
 }
 
 pub fn data() -> &'static Data {
@@ -207,6 +220,9 @@ pub fn arm(id: &str) -> Option<&'static Arm> {
 }
 pub fn dungeon(id: &str) -> Option<&'static Dungeon> {
     data().dungeons.iter().find(|d| d.id == id)
+}
+pub fn talent(id: &str) -> Option<&'static Talent> {
+    data().talents.iter().find(|t| t.id == id)
 }
 pub fn weapon_idx(id: &str) -> usize {
     data().weapons.iter().position(|w| w.id == id).expect("weapon id")

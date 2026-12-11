@@ -345,3 +345,22 @@ export const EVOLUTION_CONFIG = {
   hul:      { level: MAX_ITEM_LVL + 1, tint: '#4b0082', nameSuffix: ': Duch' },        // indigo
   blesk:    { level: MAX_ITEM_LVL + 1, tint: '#ffff00', nameSuffix: ': Bouře' },      // yellow
 };
+
+// ---- shrine talents: account-wide perks bought with coins (the late-coin sink). Three branches of four nodes; a node
+// needs the node before it in its branch at level 1+. Each level adds `per` to the effect `fx`; cost of level L is TALENT_COST * tier * L^2 ----
+export const TALENT_COST = 150;
+export const TALENTS = [
+  { id: 'p1', br: 'power', tier: 1, fx: 'dmg', per: 0.03, max: 3 },
+  { id: 'p2', br: 'power', tier: 2, fx: 'cd', per: 0.02, max: 3 },        // cd: weapon cooldown
+  { id: 'p3', br: 'power', tier: 3, fx: 'dmg', per: 0.03, max: 3 },
+  { id: 'p4', br: 'power', tier: 4, fx: 'dmg', per: 0.04, max: 2 },
+  { id: 'u1', br: 'utility', tier: 1, fx: 'magnet', per: 0.15, max: 3 },
+  { id: 'u2', br: 'utility', tier: 2, fx: 'reroll', per: 1, max: 2 },     // extra rerolls per run
+  { id: 'u3', br: 'utility', tier: 3, fx: 'magnet', per: 0.10, max: 3 },
+  { id: 'u4', br: 'utility', tier: 4, fx: 'spd', per: 0.02, max: 3 },
+  { id: 's1', br: 'survival', tier: 1, fx: 'hp', per: 0.03, max: 3 },
+  { id: 's2', br: 'survival', tier: 2, fx: 'hp', per: 0.04, max: 3 },
+  { id: 's3', br: 'survival', tier: 3, fx: 'hp', per: 0.05, max: 3 },
+  { id: 's4', br: 'survival', tier: 4, fx: 'hp', per: 0.06, max: 2 },
+];
+export const TALENT = Object.fromEntries(TALENTS.map((n) => [n.id, n]));

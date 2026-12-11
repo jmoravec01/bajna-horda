@@ -1,6 +1,11 @@
 // UI strings (Czech default, English toggle). Names/descriptions of classes, weapons and dungeons live in shared/data.js.
 const D = {
   cs: {
+    shrine: 'Svatyně', shrine_d: 'Trvalá vylepšení za mince. Platí pro všechny tvoje postavy.', tal_power: 'Síla', tal_utility: 'Užitek', tal_survival: 'Přežití',
+    tal_locked: 'Zamčeno', tal_locked_d: 'Nejdřív kup předchozí uzel v této řadě.', tal_fx_dmg: '+{n} % poškození za úroveň', tal_fx_cd: '−{n} % čekání zbraní za úroveň', tal_fx_hp: '+{n} % HP za úroveň',
+    tal_fx_spd: '+{n} % rychlost za úroveň', tal_fx_magnet: '+{n} % dosah sběru za úroveň', tal_fx_reroll: '+{n} přehození na run', err_max: 'Už je na maximu.',
+    tal_p1: 'Ostrý hrot', tal_p2: 'Jistá ruka', tal_p3: 'Tvrdá rána', tal_p4: 'Mistrovský úder', tal_u1: 'Magnet', tal_u2: 'Druhý pohled', tal_u3: 'Sběrač', tal_u4: 'Lehké nohy',
+    tal_s1: 'Pevná kůže', tal_s2: 'Zdravé tělo', tal_s3: 'Železná vůle', tal_s4: 'Nezlomný duch',
     arena_back: 'Zpět do kruhu!', 
     sub: 'Pixelová horda do kapsy', login: 'Přihlásit', register: 'Registrovat', guest: 'Hrát jako host', nick: 'Přezdívka', pass: 'Heslo (min. 6 znaků)', logout: 'Odhlásit',
     guest_note: 'Host: postup se ukládá jen v tomhle prohlížeči.', offline_note: 'Offline verze: postup se ukládá jen v tomhle prohlížeči, bez multiplayeru.',
@@ -50,6 +55,11 @@ const D = {
     save: 'Uložit obrázek', saved: 'Obrázek stažen', close: 'Zavřít', share_err: 'Obrázek se nepovedlo udělat.',
   },
   en: {
+    shrine: 'Shrine', shrine_d: 'Permanent upgrades bought with coins. They apply to all your characters.', tal_power: 'Power', tal_utility: 'Utility', tal_survival: 'Survival',
+    tal_locked: 'Locked', tal_locked_d: 'Buy the node before it in this branch first.', tal_fx_dmg: '+{n} % damage per level', tal_fx_cd: '−{n} % weapon cooldown per level', tal_fx_hp: '+{n} % HP per level',
+    tal_fx_spd: '+{n} % speed per level', tal_fx_magnet: '+{n} % pickup range per level', tal_fx_reroll: '+{n} reroll per run', err_max: 'Already at max.',
+    tal_p1: 'Sharp point', tal_p2: 'Steady hand', tal_p3: 'Hard blow', tal_p4: 'Master strike', tal_u1: 'Magnet', tal_u2: 'Second look', tal_u3: 'Gatherer', tal_u4: 'Light feet',
+    tal_s1: 'Tough hide', tal_s2: 'Hale body', tal_s3: 'Iron will', tal_s4: 'Undying spirit',
     arena_back: 'Back into the ring!', 
     sub: 'A pixel horde in your pocket', login: 'Log in', register: 'Register', guest: 'Play as guest', nick: 'Nickname', pass: 'Password (6+ chars)', logout: 'Log out',
     guest_note: 'Guest: progress is saved in this browser only.', offline_note: 'Offline build: progress is saved in this browser only, no multiplayer.',

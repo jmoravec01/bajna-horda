@@ -1,5 +1,7 @@
 # Changelog
 
+## 2026-12-11
+- Shrine talents: a Shrine button on the home screen buys permanent perks with coins (3 branches of 4 nodes, up to 3 levels: damage, weapon cooldown, pickup range, speed, max HP, +1 reroll per run). Cost 150 × tier × level², a node needs the one before it in its branch. Same for guests and accounts; the server checks every purchase.
 ## 2026-12-10
 - Weapons: the weapon in your hand now decides your main attack. Bow and javelin shoot, sword, sabre, axe and scythe slash in an arc, hammer, mace and club smash around you, spear and trident thrust or throw, staff and wand cast, flail circles you, gusle chains sound. Each type has its own damage, speed and reach (an axe hits harder and slower than a sword; a halberd and a whip reach furthest). Tier and +upgrade scale it. It is in addition to the class weapon and takes no build slot.
 - Pause menu: quick graphics level and sound switch.

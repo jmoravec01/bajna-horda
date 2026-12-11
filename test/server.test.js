@@ -200,6 +200,18 @@ test('merchant and bag: the profile carries an empty bag, bad sales are refused,
   H.ws.close();
 });
 
+test('shrine talents: the server refuses unknown ids, locked nodes and purchases without coins; the profile carries the talents', async () => {
+  const a = await reg('Svatyne'); await api('POST', 'chars', { name: 'Mnich', cls: 'bohatyr' }, a.token);
+  const me = (await api('GET', 'me', null, a.token)).j.profile;
+  assert.deepEqual(me.talents, {}); assert.equal(me.coins, 0);
+  const buy = (id, token = a.token) => api('POST', 'talent', { id }, token);
+  assert.equal((await buy('nope')).j.error, 'bad');
+  assert.equal((await buy('p2')).j.error, 'locked');                    // needs p1 first
+  assert.equal((await buy('p1')).j.error, 'poor');                      // a fresh account has no coins
+  assert.equal((await buy('p1', 'x')).status, 401);
+  assert.deepEqual((await api('GET', 'me', null, a.token)).j.profile.talents, {});
+});
+
 test('settings: auto-sell common is off by default, toggles, survives a re-login, needs a session', async () => {
   const a = await reg('Nastavitel');
   assert.equal((await api('GET', 'me', null, a.token)).j.profile.auto_sell_common, false);   // off by default

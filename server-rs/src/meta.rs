@@ -1,5 +1,5 @@
 // Meta progression: character stats, levels, equipment, run rewards. Port of shared/meta.js.
-use crate::data::{self, arm, class, data, dungeon, dungeon_index, mode_len, starter_of, Arm};
+use crate::data::{self, arm, class, data, dungeon, dungeon_index, mode_len, starter_of, talent, Arm};
 use std::collections::BTreeMap;
 use regex::Regex;
 use std::sync::OnceLock;
@@ -43,6 +43,7 @@ pub struct Profile {
     pub bag: Vec<String>,          // spare weapons (boss drops, chest loot), sold or handed to a character
     pub best: BTreeMap<String, i64>,   // fastest clear per dungeon id, in seconds
     pub auto_sell_common: bool,    // auto-sell common (tier 1, non-legendary) weapons on pickup
+    pub talents: BTreeMap<String, u32>,   // shrine talents: node id -> bought level (account-wide)
 }
 impl Profile {
     pub fn progress(&self, mode: &str) -> usize { if mode == "single" { self.single } else { self.multi } }
@@ -54,7 +55,7 @@ pub fn new_char(id: i64, name: &str, cls: &str) -> Char {
         arms: BTreeMap::from([(starter_of(cls), 0)]), held: starter_of(cls) }
 }
 pub fn new_profile() -> Profile {
-    Profile { coins: 0, chars: vec![], single: 1, multi: 1, bag: vec![], best: BTreeMap::new(), auto_sell_common: false }
+    Profile { coins: 0, chars: vec![], single: 1, multi: 1, bag: vec![], best: BTreeMap::new(), auto_sell_common: false, talents: BTreeMap::new() }
 }
 
 pub fn valid_name(s: &str) -> bool {
@@ -183,8 +184,23 @@ pub fn power(c: &Char) -> i64 {
     100 + 10 * (c.level as i64 - 1) + 5 * ((e.armor + e.ring + e.boots) as i64 - 3) + js_round(5.0 * (arm_dmg(w, plus) - 1.0) / 0.04) as i64
 }
 
+/// Shrine talents summed per effect (port of talentFx in shared/meta.js).
+#[derive(Default)]
+pub struct TalentFx { pub hp: f64, pub dmg: f64, pub cd: f64, pub spd: f64, pub magnet: f64, pub reroll: f64 }
+pub fn talent_fx(tal: &BTreeMap<String, u32>) -> TalentFx {
+    let mut f = TalentFx::default();
+    for n in &data().talents {
+        let l = tal.get(&n.id).copied().unwrap_or(0).min(n.max) as f64;
+        if l <= 0.0 { continue; }
+        let v = n.per * l;
+        match n.fx.as_str() { "hp" => f.hp += v, "dmg" => f.dmg += v, "cd" => f.cd += v, "spd" => f.spd += v, "magnet" => f.magnet += v, "reroll" => f.reroll += v, _ => {} }
+    }
+    f
+}
+pub fn talent_cost(tier: u32, lvl: u32) -> i64 { data().talent_cost * tier as i64 * lvl as i64 * lvl as i64 }
+
 pub struct Stats { pub hp: f64, pub dmg: f64, pub spd: f64, pub cd: f64, pub magnet: f64 }
-pub fn char_stats(c: &Char) -> Stats {
+pub fn char_stats(c: &Char, tal: &BTreeMap<String, u32>) -> Stats {
     let e = &c.equip;
     let l = (c.level - 1) as f64;
     let (w, plus) = arm_of(c);
@@ -195,6 +211,8 @@ pub fn char_stats(c: &Char) -> Stats {
         cd: 1.0 - 0.01 * (e.boots as f64 - 1.0),
         magnet: 1.0 + 0.03 * (e.ring as f64 - 1.0),
     };
+    let f = talent_fx(tal);
+    st.hp *= 1.0 + f.hp; st.dmg *= 1.0 + f.dmg; st.spd *= 1.0 + f.spd; st.cd *= 1.0 - f.cd; st.magnet *= 1.0 + f.magnet;
     let v = w.perk_val * (1.0 + plus as f64 / data().consts.max_plus as f64);   // the perk grows with the upgrade
     match w.perk.as_deref() {
         Some("hp") => st.hp *= 1.0 + v,
@@ -255,6 +273,18 @@ pub fn apply_run(p: &mut Profile, char_id: i64, r: &RunResult) -> Option<Reward>
         if t > 0 { let b = p.best.entry(d.id.clone()).or_insert(i64::MAX); if t < *b { *b = t; } }
     }
     Some(rew)
+}
+
+/// Buys one level of a shrine talent; Some(error) or None after applying the change (port of talentError).
+pub fn talent_error(p: &mut Profile, id: &str) -> Option<&'static str> {
+    let Some(n) = talent(id) else { return Some("bad") };
+    let lvl = p.talents.get(id).copied().unwrap_or(0);
+    if lvl >= n.max { return Some("max"); }
+    let pre = data().talents.iter().find(|t| t.br == n.br && t.tier + 1 == n.tier);   // the node before it in its branch
+    if pre.is_some_and(|q| p.talents.get(&q.id).copied().unwrap_or(0) < 1) { return Some("locked"); }
+    let cost = talent_cost(n.tier, lvl + 1);
+    if p.coins < cost { return Some("poor"); }
+    p.coins -= cost; p.talents.insert(id.to_string(), lvl + 1); None
 }
 
 pub fn upgrade_equip(p: &mut Profile, char_id: i64, slot: &str) -> Option<&'static str> {
@@ -423,5 +453,41 @@ mod curse_tests {
         assert!((curse_bonus(&ids) - 0.45).abs() < 1e-9);
         let run = |c: &[String]| run_reward(&RunResult { dungeon_id: "s1", kills: 10.0, coins_picked: 100.0, time_sec: 60.0, cleared: true, reward_mul: 1.0, curses: c }).coins;
         assert!(run(&ids) > run(&[]));
+    }
+}
+
+#[cfg(test)]
+mod talent_tests {
+    use super::*;
+    fn profile() -> Profile { let mut p = new_profile(); p.chars.push(new_char(1, "Kuba", "perun")); p }
+
+    #[test]
+    fn talents_cost_requirement_max_and_poor() {
+        let mut p = profile();
+        assert_eq!(talent_cost(1, 1), 150); assert_eq!(talent_cost(2, 3), 2700);      // 150 * tier * level^2
+        assert_eq!(talent_error(&mut p, "p2"), Some("locked"));                       // needs p1 at level 1
+        assert_eq!(talent_error(&mut p, "zz"), Some("bad"));
+        p.coins = 1_000_000;
+        assert_eq!(talent_error(&mut p, "p1"), None); assert_eq!(p.coins, 1_000_000 - 150);
+        assert_eq!(talent_error(&mut p, "p1"), None); assert_eq!(p.coins, 1_000_000 - 150 - 600);
+        assert_eq!(talent_error(&mut p, "p1"), None); assert_eq!(talent_error(&mut p, "p1"), Some("max"));
+        assert_eq!(talent_error(&mut p, "p2"), None);                                  // now open
+        p.coins = 449;
+        assert_eq!(talent_error(&mut p, "p2"), Some("poor"));                          // level 2 costs 600
+        assert_eq!(talent_error(&mut p, "p3"), Some("poor"));                          // level 1 costs 450
+        assert_eq!(talent_error(&mut p, "u2"), Some("locked"));                        // utility: u1 first
+    }
+
+    #[test]
+    fn talent_effects_are_multipliers_with_the_same_numbers_as_js() {
+        let f = talent_fx(&BTreeMap::from([("p1".to_string(), 2u32), ("u1".to_string(), 1), ("s2".to_string(), 3), ("zz".to_string(), 9)]));
+        assert!((f.dmg - 0.06).abs() < 1e-12 && (f.magnet - 0.15).abs() < 1e-12 && (f.hp - 0.12).abs() < 1e-12);
+        assert_eq!((f.cd, f.spd, f.reroll), (0.0, 0.0, 0.0));
+        let p = profile();
+        let base = char_stats(&p.chars[0], &BTreeMap::new());
+        let tal = char_stats(&p.chars[0], &BTreeMap::from([("p1".to_string(), 2u32), ("u1".to_string(), 1), ("s2".to_string(), 3)]));
+        assert!((tal.dmg / base.dmg - 1.06).abs() < 1e-9 && (tal.magnet / base.magnet - 1.15).abs() < 1e-9 && (tal.hp / base.hp - 1.12).abs() < 1e-9);
+        assert!((char_stats(&p.chars[0], &BTreeMap::from([("p2".to_string(), 1u32)])).cd / base.cd - 0.98).abs() < 1e-9);
+        assert_eq!(talent_fx(&BTreeMap::from([("u2".to_string(), 2u32)])).reroll, 2.0);
     }
 }
