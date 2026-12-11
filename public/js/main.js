@@ -172,7 +172,9 @@ const SCREENS = {
         if (goal === null) { const dlt = pos - d.p; goal = Math.round(d.p) + (Math.abs(dlt) > 0.2 ? Math.sign(dlt) : 0); vel = 0; }      // snaps to the neighbour row on a short swipe, no fling
         kick();
       };
-      sc.onwheel = (e) => { e.preventDefault(); goal = Math.round(goal ?? pos) + Math.sign(e.deltaY); vel = 0; kick(); };
+      let wt = 0;
+      sc.onwheel = (e) => { e.preventDefault(); const n = e.timeStamp; if (n - wt < 450 || !e.deltaY) return; wt = n;      // a touchpad fires dozens of wheel events per swipe: one row per 450 ms
+        goal = Math.round(goal ?? pos) + Math.sign(e.deltaY); vel = 0; kick(); };
       draw(); commit(); addEventListener('resize', () => sc.isConnected && draw()); requestAnimationFrame(draw);
     }
   },
