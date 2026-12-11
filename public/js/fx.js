@@ -5,6 +5,18 @@ const RM = '(prefers-reduced-motion: reduce)';
 // client-only player prefs (set from main.js out of localStorage): shake scale 0..2, forced reduced motion,
 // colour-blind bullet palette, haptics, auto-pause when the tab loses focus
 export const prefs = { ui: 1, shake: 1, reduce: false, cb: false, gfx: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'std' : 'hd', haptic: true, autoPause: true, dmg: true };
+// stored prefs from localStorage → a clean prefs patch: shake clamped to 0..1 (0-100 %), booleans only,
+// ui and gfx limited to their known values; anything else is dropped so the defaults stay in force
+export function loadPrefs(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  const num = Number(raw.shake);
+  if (Number.isFinite(num)) out.shake = Math.min(1, Math.max(0, num));
+  for (const k of ['reduce', 'cb', 'haptic', 'autoPause', 'dmg']) if (typeof raw[k] === 'boolean') out[k] = raw[k];
+  if ([1, 1.25, 1.5].includes(Number(raw.ui))) out.ui = Number(raw.ui);
+  if (['low', 'std', 'hd'].includes(raw.gfx)) out.gfx = raw.gfx;
+  return out;
+}
 const reduced = () => prefs.reduce || globalThis.matchMedia?.(RM).matches === true;
 const clock = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
 const prng = (seed) => { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };

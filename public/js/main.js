@@ -8,7 +8,7 @@ import { initHud, updateHud, initMenus, screenTransition, setDungeonGrade, clear
 import { heroSprite, armSprite, armGlow, ground, enemySprite } from './sprites.js';
 import { bossSprite } from './bosses.js';
 import { drawHeld, generateResultImage } from './render.js';
-import { prefs } from './fx.js';
+import { prefs, loadPrefs } from './fx.js';
 import { resultFx } from './resultfx.js';
 import { sfx, music, setMuted, isMuted } from './audio.js';
 import './snow.js';
@@ -206,14 +206,14 @@ const SCREENS = {
         <label class="tog"><input type="checkbox" id="autoSellCommon" ${store.d.autoSellCommon ? 'checked' : ''}><span></span></label>
       </div>
       <div class="card"><h3>${t('gfx')}</h3><div class="row">${['low', 'std', 'hd'].map((v) => `<button class="btn small ${prefs.gfx === v ? '' : 'ghost'}" data-gfx="${v}">${t('gfx_' + v)}</button>`).join('')}</div><small>${t('gfx_d')}</small></div>
-      <div class="card"><h3>${t('shake')}</h3><input type="range" id="pf-shake" min="0" max="2" step="0.5" value="${prefs.shake}"></div>
+      <div class="card"><h3>${t('shake')} <span id="pf-shake-v">${Math.round(prefs.shake * 100)} %</span></h3><input type="range" id="pf-shake" min="0" max="1" step="0.05" value="${prefs.shake}"></div>
       ${[['reduce', 'reduce_motion'], ['cb', 'cb_bullets'], ['dmg', 'dmg_numbers'], ['haptic', 'haptics'], ['autoPause', 'auto_pause']].map(([k, l]) => `<div class="card"><h3>${t(l)}</h3><label class="tog"><input type="checkbox" data-pf="${k}" ${prefs[k] ? 'checked' : ''}><span></span></label></div>`).join('')}
       </div></div>`, (root) => wire(root, (e) => {
         const save = () => { store.d.prefs = { ...prefs }; store.save(); };
         const gf = e.target.closest('[data-gfx]'); if (gf) { prefs.gfx = gf.dataset.gfx; save(); sfx('click'); return SCREENS.settings(); }
         const ui = e.target.closest('[data-ui]'); if (ui) { prefs.ui = +ui.dataset.ui; save(); applyUi(); sfx('click'); return SCREENS.settings(); }
         for (const i of root.querySelectorAll('[data-pf]')) i.onchange = () => { prefs[i.dataset.pf] = i.checked; save(); sfx('click'); };
-        const sh = root.querySelector('#pf-shake'); if (sh) sh.oninput = () => { prefs.shake = +sh.value; save(); };
+        const sh = root.querySelector('#pf-shake'); if (sh) sh.oninput = () => { prefs.shake = +sh.value; save(); root.querySelector('#pf-shake-v').textContent = Math.round(prefs.shake * 100) + ' %'; };
         const cb = root.querySelector('#autoSellCommon');
         if (cb) {
           cb.onchange = async () => { await profile.setAutoSellCommon(cb.checked); sfx('click'); };
@@ -665,7 +665,7 @@ function onNet(m) {
 
 // ---------- boot ----------
 async function boot() {
-  store.load(); setLang(store.d.lang || detectLang()); setMuted(!!store.d.muted); Object.assign(prefs, store.d.prefs); applyUi();
+  store.load(); setLang(store.d.lang || detectLang()); setMuted(!!store.d.muted); Object.assign(prefs, loadPrefs(store.d.prefs)); applyUi();
   try { if (await profile.load()) { return afterLogin(); } } catch { /* server down: fall through to the title screen */ }
   go('title');
 }
