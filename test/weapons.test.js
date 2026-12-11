@@ -50,10 +50,12 @@ test('the new icons are 5..12 px art and are cached', () => {
 });
 
 test('every weapon kind has an attack animation that paints', () => {
-  const still = IDLE();
+  const idle = frame([]);
   for (const w of WEAPONS) {
     const wix = WEAPON_IDX[w.id];
-    assert.ok(painted(frame([['a', HX, HY, 1, wix]])) > still, `${w.id} (${w.kind}) paints nothing when it fires`);
+    const a = frame([['a', HX, HY, 1, wix]]).ctx.buf; let added = 0;     // pixels the attack adds (the hero's own HP bar and idle arm are in both frames)
+    for (let i = 3; i < a.length; i += 4) if (a[i] && !idle.ctx.buf[i]) added++;
+    assert.ok(added > 0, `${w.id} (${w.kind}) paints nothing when it fires`);
   }
 });
 

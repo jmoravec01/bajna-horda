@@ -278,6 +278,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
     } else {
       const pl = sc.players.find((q) => q.id === e[0]) || { cls: 'bohatyr', name: '?' };
       const arm = pl.arm && armSprite(pl.arm) ? { s: armSprite(pl.arm), plus: pl.plus || 0 } : null, moving = e[0] === sc.meId ? lastDir : 1, fr = (moving && !e[5]) ? (Math.floor(now / 140) & 1) : 0, spr = heroSprite(pl.cls, fr);
+      const bx = sx(x), by = sy(y);                                            // the HP bar stays put while the hero lunges
       let px = sx(x), py = sy(y), face = e[6] < 0 ? -1 : 1, atk = null;
       const at = sc.atk.get(e[0]), t = at ? (now - at.t) / ATK_MS : 1;
       if (at && t < 1 && !e[5]) {                                          // aim at the nearest enemy, lunge a little, then draw the arm/weapon on top
@@ -310,9 +311,9 @@ export function render(ctx, W, H, sc, now, lastDir) {
         if (cs) ctx.drawImage(cs, Math.round(px - 15 - (cs.width >> 1)), Math.round(py - 4 + bob - (cs.height >> 1)));
       }
       if (sc.players.length > 1) { const nm = pl.name.slice(0, 8), w = textWidth(nm); text(ctx, nm, px - (w >> 1), py - 16, e[0] === sc.meId ? '#fe7' : '#fff'); }
+      if (!e[5]) { ctx.save(); ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(bx - 8, by - 12, 16, 4); ctx.fillStyle = '#5a1010'; ctx.fillRect(bx - 7, by - 11, 14, 2); ctx.fillStyle = '#e22'; ctx.fillRect(bx - 7, by - 11, Math.max(0, Math.round(14 * e[3] / e[4])), 2); ctx.restore(); }   // everyone's HP bar, mine too, no numbers
       const sy_ = sc.says?.[e[0]];
       if (sy_ && now - sy_.at < 3000) { const w = 16; ctx.globalAlpha = Math.min(1, (3000 - (now - sy_.at)) / 500); emo(ctx, EMO.say[sy_.k], px, py - 30, 16); ctx.globalAlpha = 1; }
-      if (e[0] !== sc.meId && !e[5]) { ctx.fillStyle = '#000'; ctx.fillRect(px - 7, py - 11, 14, 2); ctx.fillStyle = '#e44'; ctx.fillRect(px - 7, py - 11, Math.round(14 * e[3] / e[4]), 2); }
     }
   }
 

@@ -396,3 +396,5 @@ img, canvas { -webkit-user-drag: none; }
   .screen.create .sub { display: block; }
 }
 .dailybd { font-size: 14px; color: var(--dim); line-height: 1.35; } .dailybd:empty { display: none; } .dailybd b { color: var(--gold); }
+
+.mem .chsel { font: inherit; font-weight: bold; color: var(--text, #fff); background: #0000004d; border: 1px solid #ffffff40; padding: 4px 6px; max-width: 100%; min-width: 0; }
