@@ -363,7 +363,6 @@ export const CURSES = [
   { id: 'dmg',   mods: { dmg: 1.5 },   bonus: 0.25 },
   { id: 'spd',   mods: { spd: 1.3 },   bonus: 0.15 },
   { id: 'spawn', mods: { spawn: 1.5 }, bonus: 0.25 },
-  { id: 'endless', mods: { endless: true }, bonus: 0.10 },
   { id: 'bez_leceni', mods: { noHeal: true }, bonus: 0.15 },   // no heart drops
   { id: 'krehky', mods: { php: 0.7 }, bonus: 0.15 },          // hero max HP -30 %
 ];

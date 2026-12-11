@@ -6,7 +6,7 @@ import { cleanCurses, curseMods, curseBonus, runReward, newChar } from '../share
 test('curses: unknown and duplicate ids are dropped, mods multiply, bonus adds', () => {
   assert.deepEqual(cleanCurses(['hp', 'hp', 'nope', 7, 'spawn']), ['hp', 'spawn']);
   assert.deepEqual(cleanCurses('hp'), []);
-  assert.deepEqual(curseMods(['hp', 'spawn']), { hp: 1.5, dmg: 1, spd: 1, spawn: 1.5, php: 1, endless: false, noHeal: false });
+  assert.deepEqual(curseMods(['hp', 'spawn']), { hp: 1.5, dmg: 1, spd: 1, spawn: 1.5, php: 1, noHeal: false });
   assert.ok(Math.abs(curseBonus(['hp', 'spawn']) - 0.45) < 1e-9);
 });
 
@@ -17,7 +17,7 @@ test('curses: at most three per run, the first three valid ids win', () => {
 });
 
 test('curses: the new handicaps set the hero hp and the heal switch', () => {
-  assert.deepEqual(curseMods(['krehky', 'bez_leceni']), { hp: 1, dmg: 1, spd: 1, spawn: 1, php: 0.7, endless: false, noHeal: true });
+  assert.deepEqual(curseMods(['krehky', 'bez_leceni']), { hp: 1, dmg: 1, spd: 1, spawn: 1, php: 0.7, noHeal: true });
   assert.ok(Math.abs(curseBonus(['krehky', 'bez_leceni']) - 0.30) < 1e-9);
 });
 

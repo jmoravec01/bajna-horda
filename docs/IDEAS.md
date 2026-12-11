@@ -8,7 +8,7 @@ Ordered by value for effort. Effort: S = a day, M = a few days, L = a week+.
 4. **Run curses (S) — DONE.** Optional start handicaps (+50 % enemies, no healing drops, fragile) for +% coins; risk/reward for strong characters.
 5. **Shrine talent tree (M).** Spend coins on small permanent perks (+1 reroll, +magnet, +start xp); the sink for late coins.
 6. **Companions (M).** Domovoj, black cat, will-o'-wisp following the hero with a small passive; unlocked by clearing a dungeon.
-7. **Endless mode (M).** After the last boss the run goes on with scaling waves; score = time, shown on the result screen.
+7. **Endless mode (M) — DONE.** After the last boss the run goes on with scaling waves; score = time, shown on the result screen.
 8. **Bestiary and achievements (M).** Per-enemy kill counters, boss lore in Czech/English, coin rewards; uses the 36 boss designs.
 9. **Co-op polish (M).** Revive by standing next to a downed friend, quick emotes/pings, shared chest roll.
 10. **Accessibility and feel (S).** Damage numbers toggle, screen-shake slider, colour-blind bullet palette, auto-pause when the tab is hidden, haptics on phones.

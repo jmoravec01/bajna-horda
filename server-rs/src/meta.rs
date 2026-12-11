@@ -480,7 +480,7 @@ pub fn clean_curses(v: Option<&serde_json::Value>) -> Vec<String> {
 pub fn curse_mods(ids: &[String]) -> crate::sim::Mods {
     let mut m = crate::sim::Mods::default();
     for c in data().curses.iter().filter(|c| ids.contains(&c.id)) {
-        m.hp *= c.mods.hp.unwrap_or(1.0); m.dmg *= c.mods.dmg.unwrap_or(1.0); m.spd *= c.mods.spd.unwrap_or(1.0); m.spawn *= c.mods.spawn.unwrap_or(1.0); m.endless |= c.mods.endless.unwrap_or(false);
+        m.hp *= c.mods.hp.unwrap_or(1.0); m.dmg *= c.mods.dmg.unwrap_or(1.0); m.spd *= c.mods.spd.unwrap_or(1.0); m.spawn *= c.mods.spawn.unwrap_or(1.0);
         m.php *= c.mods.php.unwrap_or(1.0); m.no_heal |= c.mods.no_heal.unwrap_or(false);
     }
     m
@@ -506,7 +506,7 @@ mod curse_tests {
         assert_eq!(ids, vec!["krehky", "hp", "dmg"]);
         assert!((curse_bonus(&ids) - 0.60).abs() < 1e-9);   // 0.15 + 0.20 + 0.25
         let m = curse_mods(&["krehky".to_string(), "bez_leceni".to_string()]);
-        assert!((m.php - 0.7).abs() < 1e-9 && m.no_heal && !m.endless);
+        assert!((m.php - 0.7).abs() < 1e-9 && m.no_heal);
         assert_eq!(m.hp, 1.0);
     }
 }

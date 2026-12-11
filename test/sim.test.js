@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Sim, weaponStats } from '../shared/sim.js';
+import { Sim, weaponStats, endlessMul } from '../shared/sim.js';
 import { LEGEND_OF, EVOLUTIONS, MAX_ITEM_LVL, CLASSES, DUNGEON, DUNGEONS, WEAPONS, ARCH, DT, BOSS_STAGES, ARMS, ARM, ARM_TIERS, ARM_TYPES, MAX_PLUS, starterOf, BOSS_MOVES } from '../shared/data.js';
 import { newChar, power, charStats, applyRun, upgradeEquip, armError, armSell, armOf, armDmg, armUpCost, fixArms, createChar, newProfile, xpNeed, runReward, validName, unlocked, classUnlocked } from '../shared/meta.js';
 import { runBot } from '../tools/bot.js';
@@ -171,11 +171,13 @@ function bossesInTurn(sim, last) {
   }
 }
 
-test('boss kill clears the run; all players dead fails it', () => {
+test('last boss kill starts endless; dying after it is a clear, all players dead before any boss is a fail', () => {
   const sim = new Sim({ seed: 2, dungeonId: 's1', players: [ch('golem', 30)] });
   bossesInTurn(sim, 2);
   const boss = sim.enemies.find((e) => e.boss && !e.dead && e.stage === 2); assert.ok(boss);
   sim.hurtEnemy(boss, 1e9, sim.players[0]);
+  assert.equal(sim.over, null, 'endless: the run goes on');
+  sim.players[0].dead = true; sim.step();
   assert.equal(sim.over.cleared, true);
   const s2 = new Sim({ seed: 2, dungeonId: 's1', players: [ch('bohatyr')] });
   s2.players[0].dead = true; s2.step();
@@ -710,14 +712,32 @@ test('the vodyanoy class is locked until the s5 dungeon opens or the coins are p
   assert.equal(classUnlocked(late, 'vodyanoy'), true);
 });
 
-test('endless: the last boss does not end the run, no hard end, dying afterwards still counts as cleared', () => {
-  const sim = new Sim({ seed: 2, dungeonId: 's1', players: [ch('golem', 30)], mods: { endless: true } });
+const PIN_ENDLESS_HP = 4111;   // hp x100 of that spawn, eMul 1 (the Rust twin asserts the same)
+test('endless: the last boss starts endless (no end, no hard end); dying afterwards is cleared, the time after the boss is the score', () => {
+  const sim = new Sim({ seed: 2, dungeonId: 's1', players: [ch('golem', 30)] });
   bossesInTurn(sim, 2);
   sim.hurtEnemy(sim.enemies.find((e) => e.boss && !e.dead && e.stage === 2), 1e9, sim.players[0]);
   assert.equal(sim.over, null);
+  assert.equal(sim.endless, true);
+  const cleared = sim.endlessT;
   sim.tick = 20 * 700; sim.players[0].inv = 1e9; sim.step(); assert.equal(sim.over, null);
   sim.players[0].dead = true; sim.step();
   assert.equal(sim.over.cleared, true);
+  assert.equal(sim.over.time, cleared, 'time is the clear');
+  assert.ok(Math.abs(sim.over.endless - (sim.tick * DT - cleared)) < 1e-9, 'endless is the time survived after it');
+});
+
+test('endless: hp and damage of new monsters grow 15 % per full minute after the last boss; exact 1 before', () => {
+  assert.equal(endlessMul(0), 1); assert.equal(endlessMul(59.9), 1); assert.equal(endlessMul(60), 1.15); assert.ok(Math.abs(endlessMul(125) - 1.3) < 1e-12);
+  const plain = new Sim({ seed: 3, dungeonId: 's1', players: [ch('golem', 30)] });
+  const endl = new Sim({ seed: 3, dungeonId: 's1', players: [ch('golem', 30)] });
+  plain.tick = endl.tick = 2410;                                 // the same moment: 120.5 s of run time
+  plain.eMul = endl.eMul = 1;                                    // no threat factor (the Rust twin sets e_mul 1 too)
+  endl.endless = true; endl.endlessT = 0;                        // endless since 0 s: 120.5 s after the last boss, x1.3
+  for (const s of [plain, endl]) s.spawn(s.players, 0, false);
+  const a = plain.enemies[0], b = endl.enemies[0];
+  assert.ok(Math.abs(b.hp / a.hp - 1.3) < 1e-9 && Math.abs(b.dmg / a.dmg - 1.3) < 1e-9, 'same spawn, x1.3 hp and dmg');
+  assert.equal(Math.round(b.hp * 100), PIN_ENDLESS_HP, 'the endless spawn hp is pinned (Rust endless_spawn_matches_js)');
 });
 
 // s10 Rasel: a peat pool every 6 s near a random player (3 rnd calls each), at most 3 alive; a pool slows, it never hurts.

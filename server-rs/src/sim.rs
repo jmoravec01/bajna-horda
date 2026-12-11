@@ -11,6 +11,8 @@ const PICKUP_R: f64 = 26.0;
 const TOUCH_R: f64 = 10.0;      // hearts, magnets and chests are not pulled in: walk over them
 const CELL: f64 = 24.0;
 const HARD_GRACE: f64 = 180.0;    // seconds the last boss has, then the run fails
+const ENDLESS_STEP: f64 = 0.15;    // endless: hp and damage +15 % for every full minute after the last boss (shared/sim.js)
+pub fn endless_mul(secs: f64) -> f64 { 1.0 + ENDLESS_STEP * (secs / 60.0).floor() }
 const AOE: u8 = 0;                // hazard kinds: telegraph then one hit / hurts every tick for its life
 const ZONE: u8 = 1;
 const MINE_RING: f64 = 30.0;      // mines sit on a ring this far from the boss
@@ -196,7 +198,7 @@ pub enum Ev {
 }
 
 pub struct OverPlayer { pub kills: u32, pub kinds: BTreeMap<String, u32>, pub evo: u32, pub coins: f64, pub reward: f64, pub dmg: f64, pub taken: f64, pub revs: u32 }
-pub struct Over { pub cleared: bool, pub time: f64, pub players: Vec<OverPlayer> }
+pub struct Over { pub cleared: bool, pub time: f64, pub endless: f64, pub players: Vec<OverPlayer> }
 
 pub struct SimPlayerIn { pub name: String, pub cls: String, pub level: u32, pub equip: crate::meta::Equip, pub arms: std::collections::BTreeMap<String, u32>, pub held: String, pub talents: std::collections::BTreeMap<String, u32>, pub companion: String }
 
@@ -223,6 +225,8 @@ pub struct Sim {
     d_mul: f64,
     c_mul: f64,
     won: bool,
+    endless: bool,   // set when the last boss dies; endless_t = that moment (the score counts from it)
+    endless_t: f64,
     louze: usize,
     shrines: Vec<Shrine>,
     siege_t: f64,
@@ -238,20 +242,20 @@ struct Shrine { x: f64, y: f64, prog: f64, held: bool }
 
 /// Custom-run multipliers on top of the dungeon numbers (1.0 = a normal run), kept in the 0.5..3.0 slider range.
 #[derive(Clone, Copy)]
-pub struct Mods { pub hp: f64, pub dmg: f64, pub spd: f64, pub spawn: f64, pub endless: bool, pub php: f64, pub no_heal: bool }
+pub struct Mods { pub hp: f64, pub dmg: f64, pub spd: f64, pub spawn: f64, pub php: f64, pub no_heal: bool }
 impl Mods {
     #[cfg(test)]
-    pub fn new(hp: f64, dmg: f64, spd: f64, spawn: f64) -> Self { Mods { hp, dmg, spd, spawn, endless: false, php: 1.0, no_heal: false }.fixed() }
+    pub fn new(hp: f64, dmg: f64, spd: f64, spawn: f64) -> Self { Mods { hp, dmg, spd, spawn, php: 1.0, no_heal: false }.fixed() }
     pub fn fixed(mut self) -> Self { let f = |v: f64| v.clamp(0.5, 3.0); self.hp = f(self.hp); self.dmg = f(self.dmg); self.spd = f(self.spd); self.spawn = f(self.spawn); self.php = f(self.php); self }
 }
-impl Default for Mods { fn default() -> Self { Mods { hp: 1.0, dmg: 1.0, spd: 1.0, spawn: 1.0, endless: false, php: 1.0, no_heal: false } } }
+impl Default for Mods { fn default() -> Self { Mods { hp: 1.0, dmg: 1.0, spd: 1.0, spawn: 1.0, php: 1.0, no_heal: false } } }
 
 impl Sim {
     pub fn new(seed: u32, dungeon_id: &str, players: Vec<SimPlayerIn>, mods: Mods) -> Sim {
         let dun = dungeon(dungeon_id).expect("dungeon");
         let mut sim = Sim {
             rnd: Rng::new(seed), dun, tick: 0, nid: 1, players: vec![], enemies: vec![], objs: vec![], ebul: vec![], hazards: vec![], picks: vec![], ev: vec![], over: None,
-            spawn_acc: 0.0, elite_done: 0, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, fx_at: HashMap::new(), mods: mods.fixed(), piles: vec![], gust: None, mark: None, boss_arena: None, cw: None,
+            spawn_acc: 0.0, elite_done: 0, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, endless: false, endless_t: 0.0, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, fx_at: HashMap::new(), mods: mods.fixed(), piles: vec![], gust: None, mark: None, boss_arena: None, cw: None,
         };
         for (i, c) in players.into_iter().enumerate() { let p = sim.make_player(i as u32 + 1, c); sim.players.push(p); }
         let k = dun.shrines;                                   // team dungeons: shrines on a ring; no RNG is used when there are none
@@ -468,8 +472,7 @@ impl Sim {
             if self.boss_arena.is_some_and(|b| b.owner == eid) { self.boss_arena = None; }   // the arena closes with its boss
             for h in self.enemies.iter_mut() { if h.typ >= 10 { h.dead = true; } }     // the helpers leave with their boss
             if stage + 1 == self.dun.stages().len() {                                       // the last boss clears the dungeon
-                if !self.mods.endless { self.finish(true); return; }
-                self.won = true;
+                self.won = true; self.endless = true; self.endless_t = self.now();   // the run goes on: endless (no end)
             }
             self.drop(x, y, 6, 0.0);                                                       // the others pay with a chest and coins
             for i in 0..4 { let a = i as f64 * 1.6; self.drop(x + a.cos() * 8.0, y + a.sin() * 8.0, 3, 5.0); }
@@ -695,12 +698,14 @@ impl Sim {
         self.cw = None;
         self.update_picks(&alive);
         self.enemies.retain(|e| !e.dead);
-        if self.over.is_none() && !self.mods.endless && t >= self.hard_end() { self.finish(false); }
+        if self.over.is_none() && !self.endless && t >= self.hard_end() { self.finish(false); }
     }
 
     pub fn finish_now(&mut self) { self.finish(false); }
     fn finish(&mut self, cleared: bool) {
-        self.over = Some(Over { cleared, time: self.now(), players: self.players.iter().map(|p| OverPlayer { kills: p.kills, kinds: p.kinds.clone(), evo: p.weapons.iter().filter(|w| w.lvl > data().consts.max_item_lvl).count() as u32, coins: p.coins, reward: p.reward, dmg: p.dmg_done.round(), taken: p.dmg_taken.round(), revs: p.revs }).collect() });
+        let cleared = cleared || self.won;   // a run quit after the last boss is still a clear
+        // time = when the dungeon was cleared (the boss death, for an endless run); endless = seconds survived after it (the score)
+        self.over = Some(Over { cleared, time: if self.endless { self.endless_t } else { self.now() }, endless: if self.endless { self.now() - self.endless_t } else { 0.0 }, players: self.players.iter().map(|p| OverPlayer { kills: p.kills, kinds: p.kinds.clone(), evo: p.weapons.iter().filter(|w| w.lvl > data().consts.max_item_lvl).count() as u32, coins: p.coins, reward: p.reward, dmg: p.dmg_done.round(), taken: p.dmg_taken.round(), revs: p.revs }).collect() });
     }
 
     // ---------- shrines ----------
@@ -799,7 +804,7 @@ impl Sim {
             let y = self.players[tpi].y + (self.rnd.next() * 2.0 - 1.0) * 160.0;
             self.hazard(x, y, 14.0, 1.0, SHARD_DMG, AOE, HazardExtra::default());
         }
-        let ramp = tp.min(if self.mods.endless { 1200.0 } else { 480.0 }) / 60.0;
+        let ramp = tp.min(if self.endless { 1200.0 } else { 480.0 }) / 60.0;
         let rate = (0.7 + 0.9 * ramp) * self.c_mul * self.dun.spawn * self.mods.spawn * if self.enemies.iter().any(|e| e.boss && !e.dead) { 0.0 } else { 1.0 };   // no ordinary monsters while a boss lives: it brings its own helpers
         let cap = js_round((60.0 + 22.0 * ramp) * (1.0 + 0.5 * (n as f64 - 1.0))) as usize;
         self.spawn_acc += rate * dt;
@@ -833,7 +838,8 @@ impl Sim {
         let tpace = t * d.pace;
         let ts_hp = 1.0 + tpace / 60.0 * 0.6;
         let ts_dmg = 1.0 + tpace / 60.0 * 0.12;
-        let hp = hp_base * if boss { 1.0 } else { ts_hp } * self.e_mul * d.diff * self.mods.hp;
+        let em = if self.endless { endless_mul(t - self.endless_t) } else { 1.0 };   // endless: hp and damage grow each minute after the last boss (1 before, exact)
+        let hp = hp_base * if boss { 1.0 } else { ts_hp } * self.e_mul * d.diff * self.mods.hp * em;
         let (tx, ty) = (self.players[target].x, self.players[target].y);
         let (mut spx, mut spy) = (tx + a.cos() * dist, ty + a.sin() * dist);
         if self.dun.mech == "tide" { let rr = self.arena_r(t) - 20.0; let dd = (spx * spx + spy * spy).sqrt(); if dd > rr { spx *= rr / dd; spy *= rr / dd; } }   // m5: no spawns in the water
@@ -843,7 +849,7 @@ impl Sim {
         let id = self.nid; self.nid += 1;
         let spd = arch.spd * if boss { 0.8 } else { 1.0 } * (1.0 + self.rnd.next() * 0.12) * self.mods.spd;
         let mut e = Enemy { id, typ: idx, kid, beh: arch.beh.clone(), x: spx, y: spy, hp, max_hp: hp,
-            dmg: arch.dmg * if boss { 1.3 * bst.map_or(1.0, |b| b.dmg) } else if idx >= 10 { 1.4 } else { 1.0 } * ts_dmg * self.d_mul * (d.diff * self.mods.hp).sqrt() * d.hit * self.mods.dmg, spd, r: arch.r * scale, xp: arch.xp * if elite { 6.0 } else if idx >= 10 { 4.0 } else { 1.0 },
+            dmg: arch.dmg * if boss { 1.3 * bst.map_or(1.0, |b| b.dmg) } else if idx >= 10 { 1.4 } else { 1.0 } * ts_dmg * self.d_mul * (d.diff * self.mods.hp).sqrt() * d.hit * self.mods.dmg * em, spd, r: arch.r * scale, xp: arch.xp * if elite { 6.0 } else if idx >= 10 { 4.0 } else { 1.0 },
             t: self.rnd.next() * 3.0, boss, elite, big: arch.r * scale >= 8.0, arch_spd: arch.spd,
             hunt: self.mark.is_some_and(|(_, until)| t < until) && idx < d.roster.len() && d.roster[idx].arch == "wolf", ..Default::default() };   // a hound that comes during the mark hunts the marked player
         if boss {
@@ -2123,6 +2129,8 @@ mod tests {
         bosses_in_turn(&mut b, 2);
         let bi = b.enemies.iter().position(|e| e.boss && !e.dead && e.stage == 2).expect("last boss spawned");
         b.hurt_enemy(bi, 1e9, Some(0), false);
+        assert!(b.over.is_none(), "the last boss starts endless");
+        b.players[0].dead = true; b.step();
         assert!(b.over.as_ref().unwrap().cleared);
         let mut f = Sim::new(2, "s1", vec![input("bohatyr", 1)], Mods::default());
         f.players[0].dead = true; f.step();
@@ -2131,15 +2139,33 @@ mod tests {
 
     #[test]
     fn endless_goes_on_after_last_boss() {
-        let mut m = Mods::default(); m.endless = true;
-        let mut s = Sim::new(2, "s1", vec![input("golem", 30)], m);
+        let mut s = Sim::new(2, "s1", vec![input("golem", 30)], Mods::default());
         bosses_in_turn(&mut s, 2);
         let bi = s.enemies.iter().position(|e| e.boss && !e.dead && e.stage == 2).expect("last boss spawned");
         s.hurt_enemy(bi, 1e9, Some(0), false);
         assert!(s.over.is_none());
+        let cleared = s.endless_t;
         s.tick = 20 * 700; s.step(); assert!(s.over.is_none());
         s.players[0].dead = true; s.step();
-        assert!(s.over.as_ref().unwrap().cleared);
+        let o = s.over.as_ref().unwrap();
+        assert!(o.cleared && o.time == cleared, "time is the clear");
+        assert!((o.endless - (s.tick as f64 * 0.05 - cleared)).abs() < 1e-9, "endless is the time survived after it");
+    }
+
+    const PIN_ENDLESS_HP: i64 = 4111;
+    #[test]
+    fn endless_spawn_matches_js() {   // the same numbers as test/sim.test.js: 120.5 s, x1.3 hp and dmg; hp x100 = 4111 (PIN_ENDLESS_HP)
+        let mut plain = Sim::new(3, "s1", vec![input("golem", 30)], Mods::default());
+        let mut endl = Sim::new(3, "s1", vec![input("golem", 30)], Mods::default());
+        plain.tick = 2410; endl.tick = 2410;
+        plain.e_mul = 1.0; endl.e_mul = 1.0;                         // the JS test has no gear (threat 1.0 factor); same base numbers
+        endl.endless = true; endl.endless_t = 0.0;
+        let (ap, ae) = (vec![0usize], vec![0usize]);
+        let ip = plain.spawn(&ap, 0); let ie = endl.spawn(&ae, 0);
+        let a = plain.enemies.iter().find(|e| e.id == ip).unwrap(); let b = endl.enemies.iter().find(|e| e.id == ie).unwrap();
+        assert!((b.hp / a.hp - 1.3).abs() < 1e-9 && (b.dmg / a.dmg - 1.3).abs() < 1e-9);
+        assert_eq!((b.hp * 100.0).round() as i64, PIN_ENDLESS_HP);
+        assert_eq!(endless_mul(59.9), 1.0); assert_eq!(endless_mul(60.0), 1.15); assert!((endless_mul(125.0) - 1.3).abs() < 1e-12);
     }
 
     #[test]
@@ -2155,7 +2181,7 @@ mod tests {
         }
         assert!(hp[0] < hp[1] && hp[1] < hp[2]);
         let t = s.enemies.iter().position(|e| e.boss && e.stage == 2).unwrap();
-        s.hurt_enemy(t, 1e9, Some(0), false); assert!(s.over.as_ref().unwrap().cleared);
+        s.hurt_enemy(t, 1e9, Some(0), false); assert!(s.over.is_none() && s.endless, "the last boss starts endless");
     }
 
     /// Comprehensive test: every dungeon × every class × 3 seeds × 60s, no panic, finite state.

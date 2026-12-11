@@ -389,7 +389,7 @@ impl Hub {
             }
             let m = s.members.get_mut(&mid).unwrap();
             m.chest = chest.as_ref().map(|c| c.0);
-            send(m, json!({"t": "end", "over": {"cleared": over.cleared, "time": over.time}, "team": team, "kills": r.map(|x| x.kills).unwrap_or(0), "reward": reward, "levelUp": level_up, "level": level, "carry": r.map(|x| x.reward).unwrap_or(1.0),
+            send(m, json!({"t": "end", "over": {"cleared": over.cleared, "time": over.time, "endless": over.endless}, "team": team, "kills": r.map(|x| x.kills).unwrap_or(0), "reward": reward, "levelUp": level_up, "level": level, "carry": r.map(|x| x.reward).unwrap_or(1.0),
                 "drops": drops, "chest": chest.as_ref().map(|c| json!({"items": c.1})), "ach": ach}));
             m.pid = 0;
         }
@@ -562,7 +562,7 @@ mod tests {
             let code = format!("~{id}");
             { let mut s = hub.lock();
               let room = s.rooms.get_mut(&code).unwrap();
-              room.sim.as_mut().unwrap().over = Some(crate::sim::Over { cleared: true, time: 61.0,     // the last boss is down: the run counts as cleared
+              room.sim.as_mut().unwrap().over = Some(crate::sim::Over { cleared: true, time: 61.0, endless: 0.0,     // the last boss is down: the run counts as cleared
                   players: vec![crate::sim::OverPlayer { kills: 7, kinds: Default::default(), evo: 0, coins: 12.0, reward: 1.0, dmg: 0.0, taken: 0.0, revs: 0 }] });
               hub.end_run(&mut s, &code);
             }

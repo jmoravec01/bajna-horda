@@ -202,7 +202,7 @@ test('never two stage bosses alive at once, even when the fight runs past the ne
 });
 
 test('endless: killing the last boss closes its arena and the run goes on', () => {
-  const sim = new Sim({ seed: 2, dungeonId: 's3', players: [ch('golem', 30)], mods: { endless: true } });
+  const sim = new Sim({ seed: 2, dungeonId: 's3', players: [ch('golem', 30)] });
   for (const st of BOSS_STAGES) {                        // the three bosses in turn; the first two die on the way
     sim.tick = Math.round(st.at * 20); sim.step();
     const b = sim.enemies.find((e) => e.boss && !e.dead && e.stage === BOSS_STAGES.indexOf(st)); assert.ok(b);

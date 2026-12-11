@@ -456,10 +456,13 @@ const SCREENS = {
     // personal best on every result (win or lose): the fastest clear of this dungeon, or 'no record yet'; a custom run saves nothing, so it has none
     const bestOf = profile.p.best?.[res.dun];
     const bestRow = res.custom ? '' : `<div><span>${t('best')}</span><b>${bestOf == null ? t('best_none') : `${res.cleared && res.time <= bestOf ? '🏆 ' : ''}${mmss(bestOf)}`}</b></div>`;
+    // endless: the score is the time survived after the last boss; the best one is kept in this browser (localStorage)
+    if (res.endless > 0) { store.d.endlessBest = Math.max(store.d.endlessBest || 0, Math.floor(res.endless)); store.save(); }
+    const endRow = res.endless > 0 ? `<div><span>${t('endless_time')}</span><b>${mmss(res.endless)}</b></div><div><span>${t('endless_best')}</span><b>${mmss(store.d.endlessBest || 0)}</b></div>` : '';
     // the build the run ended with: weapons and passives with their levels
     const bd = res.build, buildBox = bd && (bd.w.length || bd.ps.length) ? `<div class="build"><span>${t('build')}</span><div class="chips">${bd.w.map(([wix, lvl]) => `<i>${esc(nm(WEAPONS[wix]))} ${lvl}</i>`).join('')}${bd.ps.map(([id, lvl]) => `<i>${esc(nm(PASSIVE[id]))} ${lvl}</i>`).join('')}</div></div>` : '';
     view(`<div class="screen result fit"><h1 class="${res.cleared ? 'win' : 'lose'}">${res.cleared ? t('win') : t('lose')}</h1>${res.custom ? `<h2 class="crun">${t('custom_run')}</h2>` : ''}
-      <div class="grow"><div class="card stats"><div><span>${t('time')}</span><b>${mmss(res.time)}</b></div>${bestRow}<div><span>${t('kills')}</span><b>${res.kills ?? 0}</b></div>${buildBox}
+      <div class="grow"><div class="card stats"><div><span>${t('time')}</span><b>${mmss(res.time)}</b></div>${bestRow}${endRow}<div><span>${t('kills')}</span><b>${res.kills ?? 0}</b></div>${buildBox}
       ${res.custom ? `<div><span>${t('mods')}</span><b>${esc(modList)}</b></div><p class="note">${t('custom_note')}</p>` : `<div><span>${t('coins')}</span><b>+${rw.coins ?? 0}<i class="coinic"></i></b></div><div><span>${t('xp')}</span><b>+${rw.xp ?? 0}</b></div>`}
       ${res.drops?.length ? `<div class="loot"><span>${t('boss_drops')}</span>${res.drops.map((id) => wTile(id)).join('')}</div>` : ''}${res.carry > 1.05 ? `<div><span>${t('carry')}</span><b>×${res.carry.toFixed(1)}</b></div>` : ''}${res.levelUp > 0 ? `<div class="up"><span>${t('lvlup')}</span><b>${res.level}</b></div>` : ''}</div>
       ${teamBox(res.team)}${res.chest ? chestBox() : ''}</div><div class="acts">${res.multi ? `<button class="btn big" data-act="back">${t('back')}</button>` : `<button class="btn big" data-act="again">${t('again')}</button>${nxt ? `<button class="btn alt" data-act="next">${t('next_dun')}: ${esc(nm(nxt))}</button>` : ''}<button class="btn ghost" data-act="back">${t('menu')}</button>`}
@@ -560,7 +563,7 @@ async function startSingle(dunId) {
     S.run = null;
     const j = profile.runFinishLocal(c.id, { dungeonId: dunId, kills: st.kills, coinsPicked: st.coinsPicked, timeSec: st.timeSec, cleared: st.cleared, curses: S.curses, kinds: st.kinds, evo: st.evo });
     toastAch(j.ach);
-    go('result', { dun: dunId, cleared: st.cleared, time: st.timeSec, kills: st.kills, reward: j.reward, levelUp: j.levelUp, level: activeChar().level, party: [{ name: c.name, cls: c.cls, level: c.level }] });
+    go('result', { dun: dunId, cleared: st.cleared, time: st.timeSec, endless: st.endless, kills: st.kills, reward: j.reward, levelUp: j.levelUp, level: activeChar().level, party: [{ name: c.name, cls: c.cls, level: c.level }] });
   } });
   setDungeonGrade(dunId);      // per-dungeon colour tint over the game
   S.run.start();
@@ -653,7 +656,7 @@ function onNet(m) {
       const team = (m.team || []).map((q) => ({ ...q, name: run?.players?.find((p) => p.id === q.id)?.name || '#' + q.id }));
       const solo = S.solo; S.chest = m.chest ? { items: m.chest.items, taken: null } : null;
       if (solo) { S.solo = false; if (!S.chest) { const n = S.net; S.net = null; n?.close(); } }      // a chest keeps the connection until it is opened
-      profile.load().catch(() => {}).finally(() => go('result', { multi: !solo, dun: solo ? S.curDun : S.room?.dun, cleared: m.over.cleared, time: m.over.time, kills: m.kills, team, reward: m.reward, levelUp: m.levelUp || 0, level: m.level, carry: m.carry, drops: m.drops, chest: !!m.chest, party: (S.room?.members || []).map((q) => ({ name: q.name, cls: q.cls, level: q.level })) }));
+      profile.load().catch(() => {}).finally(() => go('result', { multi: !solo, dun: solo ? S.curDun : S.room?.dun, cleared: m.over.cleared, time: m.over.time, endless: m.over.endless, kills: m.kills, team, reward: m.reward, levelUp: m.levelUp || 0, level: m.level, carry: m.carry, drops: m.drops, chest: !!m.chest, party: (S.room?.members || []).map((q) => ({ name: q.name, cls: q.cls, level: q.level })) }));
       break;
     }
   }

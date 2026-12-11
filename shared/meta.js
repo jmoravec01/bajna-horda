@@ -109,7 +109,7 @@ export function charStats(c, tal, comp) {
 
 // run curses: unknown / duplicate ids are dropped; the sim mods are the product of the picked curses, the coin bonus their sum
 export const cleanCurses = (ids) => (Array.isArray(ids) ? [...new Set(ids)].filter((i) => CURSES.some((c) => c.id === i)).slice(0, MAX_CURSES) : []);
-export const curseMods = (ids) => { const m = { hp: 1, dmg: 1, spd: 1, spawn: 1, php: 1, endless: false, noHeal: false }, on = cleanCurses(ids); for (const c of CURSES) if (on.includes(c.id)) for (const [k, v] of Object.entries(c.mods)) { if (typeof v === 'boolean') m[k] = v; else m[k] *= v; } return m; };
+export const curseMods = (ids) => { const m = { hp: 1, dmg: 1, spd: 1, spawn: 1, php: 1, noHeal: false }, on = cleanCurses(ids); for (const c of CURSES) if (on.includes(c.id)) for (const [k, v] of Object.entries(c.mods)) { if (typeof v === 'boolean') m[k] = v; else m[k] *= v; } return m; };
 export const curseBonus = (ids) => { const on = cleanCurses(ids); return CURSES.filter((c) => on.includes(c.id)).reduce((a, c) => a + c.bonus, 0); };
 
 // what a finished run pays (rewardMul > 1 for players carried by stronger friends)

@@ -8,6 +8,8 @@ const PERSONAL = new Set(['L', 'u', 'x', 'g', '$', '+', 'M', 'C', 'm', 'v']);   
 const FX_FIRE = new Set(['proj', 'boomerang', 'homing', 'turret', 'sweep']);   // weapon kinds that send an 'f' cast event (pulse, chain, zone and bomb have their own events or none)
 const FX_GAP = 3;                   // ticks (150 ms at 20 Hz) between two 'f' events of one weapon: at most ~6.7 per second
 const HARD_END = 480;               // seconds; the last boss has three minutes, then the run fails
+export const ENDLESS_STEP = 0.15;   // endless: enemy hp and damage +15 % for every full minute after the last boss (Rust sim.rs ENDLESS_STEP)
+export const endlessMul = (secs) => 1 + ENDLESS_STEP * Math.floor(secs / 60);
 const ARENA_R = 900;
 const BELL_DMG = 14, SHARD_DMG = 10;   // s15 bell ring and s16 shard: the damage one hit does to a player
 const WALL_HOLD = 0.5;   // a player the wind or a gate puts into a boss arena is held this far inside its wall (float rounding must not read as outside)
@@ -52,7 +54,7 @@ export class Sim {
   constructor({ seed = 1, dungeonId, players, mods = null }) {
     this.rnd = mulberry32(seed);
     this.dun = DUNGEON[dungeonId];
-    this.spdMod = 1; this.endless = !!mods?.endless; this.won = false;     // endless: the last boss does not end the run; the time survived is the score
+    this.spdMod = 1; this.endless = false; this.endlessT = 0; this.won = false;     // endless starts when the last boss dies (no end); the time after that is the score
     this.php = 1; this.noHeal = false;
     if (mods) {
       const m = (v) => Math.min(3, Math.max(0.5, +v || 1));
@@ -220,9 +222,8 @@ export class Sim {
     if (e.boss) {
       if (this.bossArena && this.bossArena.owner === e.id) this.bossArena = null;   // the arena closes with its boss
       for (const h of this.enemies) if (h.type >= 10) h.dead = true;                  // the helpers leave with their boss
-      if (e.stage === BOSS_STAGES.length - 1) {                                       // the last boss clears the dungeon
-        if (!this.endless) { this.finish(true); return; }
-        this.won = true;
+      if (e.stage === BOSS_STAGES.length - 1) {                                       // the last boss clears the dungeon and starts endless (no end)
+        this.won = true; this.endless = true; this.endlessT = this.tick * DT;
       }
       this.drop(e.x, e.y, 6, 0); for (let i = 0; i < 4; i++) this.drop(e.x + Math.cos(i * 1.6) * 8, e.y + Math.sin(i * 1.6) * 8, 3, 5);     // the others pay with a chest and coins
       return;
@@ -394,7 +395,9 @@ export class Sim {
   }
 
   finish(cleared) {
-    this.over = { cleared, time: this.tick * DT, players: this.players.map((p) => ({ id: p.id, kills: p.kills, kinds: p.kinds, evo: p.weapons.filter((w) => w.lvl > MAX_ITEM_LVL).length, coins: p.coins, reward: p.reward, dead: p.dead, dmg: Math.round(p.dmgDone), taken: Math.round(p.dmgTaken), revs: p.revs })) };
+    // time = when the dungeon was cleared (the boss death, for an endless run); endless = seconds survived after it (the score)
+    cleared = cleared || this.won;   // a run quit after the last boss is still a clear
+    this.over = { cleared, time: this.endless ? this.endlessT : this.tick * DT, endless: this.endless ? this.tick * DT - this.endlessT : 0, players: this.players.map((p) => ({ id: p.id, kills: p.kills, kinds: p.kinds, evo: p.weapons.filter((w) => w.lvl > MAX_ITEM_LVL).length, coins: p.coins, reward: p.reward, dead: p.dead, dmg: Math.round(p.dmgDone), taken: Math.round(p.dmgTaken), revs: p.revs })) };
   }
 
   // ---------- enemy spawning ----------
@@ -466,10 +469,11 @@ export class Sim {
     else if (idx === 5) { arch = ARCH[d.elite[0]]; pal = d.elite[1]; hpBase = arch.hp * 8; scale = 1.5; elite = true; }
     else { arch = ARCH[d.roster[idx][0]]; hpBase = arch.hp; }
     const Tp = T * PACE, tsHp = 1 + Tp / 60 * 0.6, tsDmg = 1 + Tp / 60 * 0.12;
-    const hp = hpBase * (boss ? 1 : tsHp) * this.eMul * d.diff;
+    const em = this.endless ? endlessMul(T - this.endlessT) : 1;   // endless: hp and damage grow each minute after the last boss (1 before, exact)
+    const hp = hpBase * (boss ? 1 : tsHp) * this.eMul * d.diff * em;
     const kid = boss ? 'b:' + d.id : idx >= 10 ? d.roster[Math.min(d.roster.length - 1, 2 + idx - 10)][0] : idx === 5 ? d.elite[0] : d.roster[idx][0];   // the bestiary key: the archetype, or the dungeon's boss
     const e = { id: this.nid++, type: idx, kid, arch, beh: arch.beh, x: spx, y: spy,
-      hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : idx >= 10 ? 1.4 : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12) * this.spdMod, r: arch.r * scale, xp: arch.xp * (elite ? 6 : idx >= 10 ? 4 : 1),
+      hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : idx >= 10 ? 1.4 : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit * em, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12) * this.spdMod, r: arch.r * scale, xp: arch.xp * (elite ? 6 : idx >= 10 ? 4 : 1),
       kx: 0, ky: 0, t: this.rnd() * 3, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss, elite, big: arch.r * scale >= 8, st: 0, dashX: 0, dashY: 0, under: false, child: false,
       hunt: !!(this.mark && T < this.mark.until && idx < d.roster.length && d.roster[idx][0] === 'wolf') };   // a hound that comes during the mark hunts the marked player
     if (boss) {
