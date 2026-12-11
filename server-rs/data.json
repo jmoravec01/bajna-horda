@@ -900,6 +900,30 @@
    "r": 5,
    "xp": 2,
    "beh": "shoot"
+  },
+  "mole": {
+   "hp": 12,
+   "dmg": 9,
+   "spd": 30,
+   "r": 5,
+   "xp": 2,
+   "beh": "burrow"
+  },
+  "brood": {
+   "hp": 10,
+   "dmg": 6,
+   "spd": 26,
+   "r": 6,
+   "xp": 1,
+   "beh": "split"
+  },
+  "bomb": {
+   "hp": 7,
+   "dmg": 8,
+   "spd": 34,
+   "r": 5,
+   "xp": 2,
+   "beh": "bomb"
   }
  },
  "dungeons": [
@@ -936,7 +960,7 @@
      "weight": 3
     },
     {
-     "arch": "wolf",
+     "arch": "mole",
      "at": 100,
      "weight": 3
     },
@@ -1028,7 +1052,7 @@
      "weight": 3
     },
     {
-     "arch": "spider",
+     "arch": "brood",
      "at": 170,
      "weight": 2
     },
@@ -1114,7 +1138,7 @@
      "weight": 3
     },
     {
-     "arch": "wolf",
+     "arch": "bomb",
      "at": 90,
      "weight": 3
     },
@@ -1206,7 +1230,7 @@
      "weight": 5
     },
     {
-     "arch": "spider",
+     "arch": "brood",
      "at": 40,
      "weight": 3
     },
@@ -1304,7 +1328,7 @@
      "weight": 3
     },
     {
-     "arch": "ghost",
+     "arch": "bomb",
      "at": 80,
      "weight": 3
     },
@@ -1414,7 +1438,7 @@
      "weight": 3
     },
     {
-     "arch": "boar",
+     "arch": "mole",
      "at": 160,
      "weight": 2.5
     },
@@ -1531,7 +1555,7 @@
      "weight": 3
     },
     {
-     "arch": "spider",
+     "arch": "brood",
      "at": 150,
      "weight": 2.5
     },

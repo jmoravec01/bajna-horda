@@ -555,7 +555,7 @@ function foldSnapshot(h, s) {
   for (const k of OPTIONAL_FIELDS) { if (s[k] === undefined) push(0); else { push(1); flat([s[k]]); } }
   return h;
 }
-const SNAPSHOT_CHECKSUM = 410716061;   // the same number as the Rust test the_same_snapshot_checksum_as_the_js_sim
+const SNAPSHOT_CHECKSUM = 894764514;   // the same number as the Rust test the_same_snapshot_checksum_as_the_js_sim
 test('the two sims produce the same snapshot for the same seed, moves and ticks', () => {
   const sim = new Sim({ seed: 7, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
   sim.tick = 20 * 61; sim.step();
@@ -591,7 +591,7 @@ const SNAPSHOT_CHECKSUM_WIND_GATE = 927469713;   // the same number as the Rust 
 
 // the boss arena: seed 7, s1, the first boss (rain), one bohatyr standing in the middle; he walks 4 s east (out of the ring), 4 s back
 // in, then stands. Snapshots at 0.5, 2, 3.75, 5, 6, 7.5, 8.5, 10, 13 s after the spawn carry ar (in and out of the ring).
-const SNAPSHOT_CHECKSUM_ARENA = 14359742;   // the same number as the Rust test the_same_arena_snapshot_checksum_as_the_js_sim
+const SNAPSHOT_CHECKSUM_ARENA = 721293880;   // the same number as the Rust test the_same_arena_snapshot_checksum_as_the_js_sim
 test('the two sims produce the same boss-arena snapshots (ar): a player walks out of the ring and back in', () => {
   const sim = new Sim({ seed: 7, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
   sim.tick = 20 * 61; sim.step();

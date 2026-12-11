@@ -257,7 +257,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
   for (const [, kind, e, x, y, dxm] of list) {
     if (kind === 0) {
       const boss = e[1] >= 6 && e[1] < 10, [arch, pal] = enemyFor(d, e[1]), fr = boss ? bossSprite(d.boss.designs[e[1] - 6]) : enemySprite(arch, pal), spr = fr[(Math.floor(now / 220) + e[0]) & 1], r = enemyRadius(d, e[1]);
-      const k = boss ? r * 2.1 / spr.width : r / ARCH[arch].r, w = Math.round(spr.width * k), h = Math.round(spr.height * k);
+      const k = (boss ? r * 2.1 / spr.width : r / ARCH[arch].r) * (e[5] & 64 ? 0.6 : 1), w = Math.round(spr.width * k), h = Math.round(spr.height * k);   // a swarmling is 60 % of its brood's size
       if (boss && e[1] === 5 + d.stages.length) { const cy = sy(y), rr = Math.round(r * 1.15); disc(ctx, sx(x), cy, rr, '#ff3030', 0.14 + 0.06 * Math.sin(now / 250)); ring(ctx, sx(x), cy, rr, '#ff6a4a', 0.8); }       // the last boss of a dungeon wears an aura
       const px = sx(x), py = sy(y);
       ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(px - (w >> 1) + 1, py + (h >> 1) - 1, w - 2, 2);
@@ -266,10 +266,11 @@ export function render(ctx, W, H, sc, now, lastDir) {
       let img = boss ? spr : contrasted(spr, groundAvg(d, gp)); const fl = e[5];
       const hf = hitFlashState(e[0], fl & 1, boss ? 3 : e[1] === 5 ? 2 : 1, now, prefs.reduce);   // white hit-flash for 80 ms, stronger sparks on elite and boss
       if (hf) img = getWhiteSilhouette(spr); else if (fl & 2) img = tinted(spr, '#9fe8ff'); else if ((fl & 4) && (now / 120 | 0) % 2) img = tinted(spr, '#ff8a30');
+      if (fl & 32) disc(ctx, px, py + (h >> 1) - 1, Math.max(3, (w >> 1) + 2), '#5a3a1e', 0.85);   // a mole under the ground: a heap of earth, the sprite dimmed below it
       ctx.save();
       ctx.translate(px, py - (boss ? 0 : h >> 1));          // a boss is drawn around its hit circle, the small ones stand on it
       if (dxm < -0.05) ctx.scale(-1, 1);
-      if (hf) ctx.globalAlpha = hf.a; else if (arch === 'ghost') ctx.globalAlpha = 0.75;
+      if (hf) ctx.globalAlpha = hf.a; else if (arch === 'ghost') ctx.globalAlpha = 0.75; else if (fl & 32) ctx.globalAlpha = 0.35;
       ctx.drawImage(img, -(w >> 1), -(h >> 1), w, h);
       ctx.restore();
       if (hf && hf.kind > 1) drawHitSparks(ctx, px, py - (boss ? 0 : h >> 1), w, h, hf.kind, hf.age, hf.a);

@@ -190,7 +190,7 @@ export class Sim {
     return dmg;
   }
   hurtEnemy(e, dmg, p, quiet) {
-    if (e.dead) return;
+    if (e.dead || e.under) return;     // a mole under the ground cannot be hit
     this.bf = 0;            // what this hit was: 1 type bonus, 2 critical, 4 bleed, 8 stun, 16 heal
     if (p && this.cw >= 0) dmg = this.heldBonus(e, dmg, p);
     if (p && !quiet) {
@@ -227,11 +227,22 @@ export class Sim {
     const xp = e.xp * (1 + 0.15 * Math.min(4, this.tick * DT * PACE / 120));
     this.drop(e.x, e.y, xp < 3 ? 0 : xp < 8 ? 1 : 2, xp);
     if (this.dun.mech === 'piles') { const rp = this.rnd(); if (rp < 0.15 && this.piles.length < 6) this.piles.push({ x: e.x, y: e.y, t: 5 }); }   // s11 Sedlec: a bone pile may rise where it fell
+    if (e.beh === 'split' && !e.child) this.brood(e);      // a swarm breaks into two swarmlings (no rnd)
     if (e.elite) { this.drop(e.x + 4, e.y, 6, 0); return; }
     const r = this.rnd();
     if (r < 0.10) this.drop(e.x + 3, e.y + 3, 3, 1);
     else if (r < 0.10 + 0.012 * (owner.cl.heartLuck || 1)) this.drop(e.x, e.y, 4, 0);
     else if (r < 0.125 + 0.012 * (owner.cl.heartLuck || 1)) this.drop(e.x, e.y, 5, 0);
+  }
+  // the brood splits on death: two swarmlings, 30 % of its max HP, 80 % damage, 60 % size, 1.15x speed; they do not split again
+  brood(e) {
+    for (let i = 0; i < 2; i++) {
+      const r = e.r * 0.6;
+      const [x, y] = this.bossArena ? this.inArena(e.x + (i ? 6 : -6), e.y, r) : [e.x + (i ? 6 : -6), e.y];   // the arena wall holds them too (no rnd)
+      this.enemies.push({ id: this.nid++, type: e.type, kid: e.kid, arch: e.arch, beh: 'split', x, y, kx: 0, ky: 0, t: 0,
+        hp: e.maxHp * 0.3, maxHp: e.maxHp * 0.3, dmg: e.dmg * 0.8, spd: e.spd * 1.15, r, xp: e.xp * 0.5, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null,
+        boss: false, elite: false, big: false, st: 0, dashX: 0, dashY: 0, hunt: false, under: false, child: true });
+    }
   }
   drop(x, y, tier, v) {
     // xp gems and coins that land next to one of the last few drops fuse into it (same xp in total, fewer sprites and events)
@@ -455,7 +466,7 @@ export class Sim {
     const kid = boss ? 'b:' + d.id : idx >= 10 ? d.roster[Math.min(d.roster.length - 1, 2 + idx - 10)][0] : idx === 5 ? d.elite[0] : d.roster[idx][0];   // the bestiary key: the archetype, or the dungeon's boss
     const e = { id: this.nid++, type: idx, kid, arch, beh: arch.beh, x: spx, y: spy,
       hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : idx >= 10 ? 1.4 : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12) * this.spdMod, r: arch.r * scale, xp: arch.xp * (elite ? 6 : idx >= 10 ? 4 : 1),
-      kx: 0, ky: 0, t: this.rnd() * 3, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss, elite, big: arch.r * scale >= 8, st: 0, dashX: 0, dashY: 0,
+      kx: 0, ky: 0, t: this.rnd() * 3, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss, elite, big: arch.r * scale >= 8, st: 0, dashX: 0, dashY: 0, under: false, child: false,
       hunt: !!(this.mark && T < this.mark.until && idx < d.roster.length && d.roster[idx][0] === 'wolf') };   // a hound that comes during the mark hunts the marked player
     if (boss) {
       e.beh = 'boss'; e.bt = 3; e.bs = 2; e.xp = 0; e.stage = idx - 6;
@@ -498,6 +509,13 @@ export class Sim {
           if (e.st > 0) { e.st -= DT; if (e.st > 0.6) sp = 0; else { mx = e.dashX; my = e.dashY; sp *= 3.2; } }
           else if (dist < 90 && e.t % 4 < DT) { e.st = 1.1; e.dashX = ux; e.dashY = uy; }
           break;
+        case 'burrow':        // a mole: under the ground it runs at the hero (untargetable, no bite); then it pops up on the hero's side and bites
+          if (e.under) { sp *= 1.6; if ((e.st -= DT) <= 0) { e.under = false; e.st = 1.4; e.x = tp.x - ux * 14; e.y = tp.y - uy * 14; sp = 0; } }
+          else { sp = 0; if ((e.st -= DT) <= 0) { e.under = true; e.st = 2.2; } }
+          break;
+        case 'bomb':          // a bomber walks at the hero; within 26 px it explodes (an aoe hazard, 1.5x dmg) and leaves no drop
+          if (dist < 26) { this.hazard(e.x, e.y, 38, 0.5, e.dmg * 1.5, 'aoe'); e.dead = true; this.emit('d', r1(e.x), r1(e.y), 0); continue; }
+          break;
         case 'boss': this.bossAI(e, T, tp, ux, uy, dist); sp = e.spd * (e.slowUntil > T ? 1 - e.slowF * 0.4 : 1); break;
       }
       if (e.mv && e.mv.drive) { mx = e.mv.dx; my = e.mv.dy; }   // charge / leap / vortex / blink steer the boss themselves
@@ -510,7 +528,7 @@ export class Sim {
       }
       if (this.bossArena) [e.x, e.y] = this.inArena(e.x, e.y, e.r);   // the boss arena's wall holds every enemy, the boss and its helpers included
       // contact damage
-      for (const p of alive) {
+      if (!e.under) for (const p of alive) {      // a mole under the ground does not bite
         const rr = e.r + 4;
         if ((p.x - e.x) ** 2 + (p.y - e.y) ** 2 < rr * rr) this.hurtPlayer(p, e.dmg, e.x, e.y);
       }
@@ -538,7 +556,7 @@ export class Sim {
     if ((e.bs -= DT) <= 0) {            // minions
       e.bs = st.every / enrage;
       const hid = 10 + e.stage;
-      for (let i = this.enemies.filter((h) => !h.dead && h.type === hid).length; i < st.minions; i++) { const m = this.spawn([tp], hid, false); m.x = e.x + Math.cos(i) * 20; m.y = e.y + Math.sin(i) * 20; }
+      for (let i = this.enemies.filter((h) => !h.dead && h.type === hid).length; i < st.minions; i++) { const m = this.spawn([tp], hid, false); m.x = e.x + Math.cos(i) * 20; m.y = e.y + Math.sin(i) * 20; if (this.bossArena) [m.x, m.y] = this.inArena(m.x, m.y, m.r); }   // the arena holds a helper placed beside its boss
     }
     if (e.mv && e.mv.drive) return;                          // a movement move keeps the speed and direction it set
     if (dist < 12) e.spd = 0; else e.spd = ARCH[this.dun.boss.arch].spd * 0.8 * this.spdMod;
@@ -1009,7 +1027,7 @@ export class Sim {
       p: this.players.map((p) => [p.id, r1(p.x), r1(p.y), Math.ceil(p.hp), p.maxHp, p.dead ? 1 : 0, p.face, p.inv > 0 ? 1 : 0, r1(p.rev)]),
       e: [], o: [], b: [], g: [], hz: [], pl: [], v: evs.filter((v) => PERSONAL.has(v[0]) ? v[1] === pid : v[0] === 'B' ? true : v[0] === 'c' ? near(v[1][0], v[1][1]) : near(v[1], v[2])),
     };
-    for (const e of this.enemies) if (!e.dead && near(e.x, e.y)) s.e.push([e.id, e.type, r1(e.x), r1(e.y), e.maxHp ? Math.max(1, Math.round(e.hp / e.maxHp * 100)) : 100, (e.flash ? 1 : 0) | (e.freezeUntil > this.tick * DT ? 2 : 0) | (e.burnUntil > this.tick * DT ? 4 : 0) | (e.slowUntil > this.tick * DT ? 8 : 0)]);
+    for (const e of this.enemies) if (!e.dead && near(e.x, e.y)) s.e.push([e.id, e.type, r1(e.x), r1(e.y), e.maxHp ? Math.max(1, Math.round(e.hp / e.maxHp * 100)) : 100, (e.flash ? 1 : 0) | (e.freezeUntil > this.tick * DT ? 2 : 0) | (e.burnUntil > this.tick * DT ? 4 : 0) | (e.slowUntil > this.tick * DT ? 8 : 0) | (e.under ? 32 : 0) | (e.child ? 64 : 0)]);
     for (const o of this.objs) if (near(o.x, o.y)) s.o.push([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang || 0), r1(o.r), o.kind === 'z' ? Math.round(o.life * 10) / 10 : 0]);
     for (const b of this.ebul) if (near(b.x, b.y)) s.b.push([b.id, r1(b.x), r1(b.y), b.col || 0]);
     for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.kind === 'aoe' ? 0 : h.mud ? 3 : h.slow > 0 ? 2 : 1, ...(h.inner ? [r1(h.inner)] : [])]);

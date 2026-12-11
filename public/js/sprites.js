@@ -67,6 +67,15 @@ const ART = {
          ['..bb.........bb', '.bhhbbbbbbbbaab', 'bhhhhaaaaaaaaaa', 'baaaaaaaaaaackw', 'baaaaaaaaaaaaaw', '.baaaaaaaaaaab.', '..bbbaabbbbaab.', '..b.bb...b.bb..']],
   imp: [['b........b', 'bb.hhhh.bb', '.bhaaaahb.', '..aacaac..', '..aaaaaa..', '..aawwaa..', '...aaaa...', '..bbaabb..', '.bbaaaabb.', '..aa..aa..', '..bb..bb..'],
         ['..........', 'b..hhhh..b', 'bbhaaaahbb', '..aacaac..', '..aaaaaa..', '..aawwaa..', '...aaaa...', '..bbaabb..', '.bbaaaabb.', '.aa....aa.', '.bb....bb.']],
+  // the mole (burrow): a dome with a pink snout; the paws alternate
+  mole: [['....hhhh....', '...haaaaa...', '..aakaaaaa..', '.aaaaaaaaca.', '.aaaaaaaaaa.', 'bbaaaaaaaabb', 'bbb.bbbb.bbb'],
+         ['....hhhh....', '...haaaaa...', '..aakaaaaa..', '.aaaaaaaaca.', '.aaaaaaaaaa.', 'bbaaaaaaaabb', 'bb.bbbb.bbb.']],
+  // the brood (split): a blob with three eyes and legs; the legs alternate
+  brood: [['...hhhh...', '..haaaaa..', '.haaaaaaa.', '.aakaaakaa.', '.aaaaaaaaa.', '..aaaaaa..', '.b.b..b.b.', 'b.b....b.b'],
+          ['...hhhh...', '..haaaaa..', '.haaaaaaa.', '.aakaaakaa.', '.aaaaaaaaa.', '..aaaaaa..', 'b..b..b..b', '.b.b..b.b.']],
+  // the bomber (bomb): a round bomb with a fuse spark (c); the spark flickers
+  bomb: [['.......cc.', '......bb..', '.....bb...', '...hhhhh..', '..haaaaad.', '.haawaaaad', '.aawaaaaad', '.aaaaaaadd', '..dddddd..'],
+         ['........c.', '......cc..', '.....bb...', '...hhhhh..', '..haaaaad.', '.haawaaaad', '.aawaaaaad', '.aaaaaaadd', '..dddddd..']],
 };
 const enemyCache = new Map();
 export function enemySprite(arch, pal) {

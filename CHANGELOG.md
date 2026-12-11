@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-11
+- Three new monsters in the single dungeons, one swapped into each of s1 to s7 (weight kept): Krtek (mole, burrows under the ground, untargetable, then pops up beside you), Roj (swarm, splits into two smaller ones on death) and Bombík (bomber, explodes beside you). Each has a bestiary entry and a two-frame sprite. Same rule in the JS sim and the Rust server.
 - Raid r3 Four Crosses (Čtyři kříže, after Divoký lov, rec. power 900): four shrines that must all be held at the same moment, one player on each. The boss shield drops only while every free shrine is occupied; if one circle empties, the progress drains. Boss Lubor and his helpers (grouse, squirrel, roe deer), legendary Spear of the Four Crosses. Balance is not measured yet (no bot sweep); numbers are a first guess.
 - Co-op synergy: a krakonos (tank) with a healer (vědma or perun) within 80 px takes 10 % less damage on top of its −15 % armor. Same rule in the JS sim and the Rust server; documented on the class card.
 - Auto help: a player under 25 % HP sends the "Help!" ping by itself, at most once per 10 s (the server still allows one mark per 2 s).

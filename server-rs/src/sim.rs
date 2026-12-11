@@ -149,6 +149,7 @@ pub struct Enemy {
     burn_until: f64, burn_dps: f64, burn_owner: Option<usize>, hm: HashMap<i64, f64>,
     boss: bool, stage: usize, elite: bool, big: bool, st: f64, dash_x: f64, dash_y: f64, bt: f64, bs: f64, arch_spd: f64, hunt: bool,
     mlist: Vec<(String, MoveParams)>, mt: Vec<f64>, mhold: f64, mv: Option<MvState>, last_move: String,
+    under: bool, child: bool,   // a mole under the ground (untargetable, no bite); a swarmling from a brood (60 % size, no split)
 }
 
 /// The state of a move that keeps running after it started (spiral arms turning, charge run, ...).
@@ -416,7 +417,7 @@ impl Sim {
         (dmg, bf)
     }
     fn hurt_enemy(&mut self, ei: usize, dmg: f64, owner: Option<usize>, quiet: bool) {
-        if self.enemies[ei].dead || (self.enemies[ei].boss && self.shielded(self.enemies[ei].stage)) { return; }
+        if self.enemies[ei].dead || self.enemies[ei].under || (self.enemies[ei].boss && self.shielded(self.enemies[ei].stage)) { return; }   // a mole under the ground cannot be hit
         let mut dmg = dmg;
         let mut bf = 0u8;          // what this hit was: 1 = the weapon's type bonus, 2 = a critical hit
         if let (Some(pi), Some(cw)) = (owner, self.cw) { let (d, f) = self.held_bonus(ei, dmg, pi, cw); dmg = d; bf = f; }
@@ -478,12 +479,24 @@ impl Sim {
         let xp = exp * (1.0 + 0.15 * (self.now() * self.dun.pace / 120.0).min(4.0));
         self.drop(x, y, if xp < 3.0 { 0 } else if xp < 8.0 { 1 } else { 2 }, xp);
         if self.dun.mech == "piles" { let rp = self.rnd.next(); if rp < 0.15 && self.piles.len() < 6 { self.piles.push(Pile { x, y, t: 5.0 }); } }   // s11 Sedlec: a bone pile may rise where it fell
+        if self.enemies[ei].beh == "split" && !self.enemies[ei].child { self.brood(ei); }      // a swarm breaks into two swarmlings (no rnd)
         if elite { self.drop(x + 4.0, y, 6, 0.0); return; }
         let r = self.rnd.next();
         let luck = or1(self.players[oi].cl.heart_luck);
         if r < 0.10 { self.drop(x + 3.0, y + 3.0, 3, 1.0); }
         else if r < 0.10 + 0.012 * luck { self.drop(x, y, 4, 0.0); }
         else if r < 0.125 + 0.012 * luck { self.drop(x, y, 5, 0.0); }
+    }
+    /// The brood splits on death: two swarmlings, 30 % of its max HP, 80 % damage, 60 % size, 1.15x speed; they do not split again (no rnd, as in shared/sim.js).
+    fn brood(&mut self, ei: usize) {
+        let (x, y, typ, kid, max_hp, dmg, spd, r, xp, arch_spd) = { let e = &self.enemies[ei]; (e.x, e.y, e.typ, e.kid.clone(), e.max_hp, e.dmg, e.spd, e.r, e.xp, e.arch_spd) };
+        for i in 0..2 {
+            let id = self.nid; self.nid += 1;
+            let (x, y) = (x + if i == 0 { -6.0 } else { 6.0 }, y);
+            let (x, y) = match self.boss_arena { Some(ba) => in_arena(ba, x, y, r * 0.6), None => (x, y) };   // the arena wall holds them too (no rnd)
+            self.enemies.push(Enemy { id, typ, kid: kid.clone(), beh: "split".to_string(), x, y, hp: max_hp * 0.3, max_hp: max_hp * 0.3, dmg: dmg * 0.8,
+                spd: spd * 1.15, r: r * 0.6, xp: xp * 0.5, arch_spd, child: true, ..Default::default() });
+        }
     }
     fn drop(&mut self, x: f64, y: f64, tier: u8, v: f64) {
         // xp gems and coins that land next to one of the last few drops fuse into it (same xp in total, fewer sprites, events and bytes per snapshot)
@@ -903,6 +916,26 @@ impl Sim {
                         if e.st > 0.6 { sp = 0.0; } else { mx = e.dash_x; my = e.dash_y; sp *= 3.2; }
                     } else if dist < 90.0 && e.t % 4.0 < dt { e.st = 1.1; e.dash_x = ux; e.dash_y = uy; }
                 }
+                "burrow" => {        // a mole: under the ground it runs at the hero (untargetable, no bite); then it pops up on the hero's side and bites
+                    if self.enemies[i].under {
+                        sp *= 1.6;
+                        self.enemies[i].st -= dt;
+                        if self.enemies[i].st <= 0.0 { let e = &mut self.enemies[i]; e.under = false; e.st = 1.4; e.x = tpx - ux * 14.0; e.y = tpy - uy * 14.0; sp = 0.0; }
+                    } else {
+                        sp = 0.0;
+                        self.enemies[i].st -= dt;
+                        if self.enemies[i].st <= 0.0 { let e = &mut self.enemies[i]; e.under = true; e.st = 2.2; }
+                    }
+                }
+                "bomb" => {         // a bomber walks at the hero; within 26 px it explodes (an aoe hazard, 1.5x dmg) and leaves no drop
+                    if dist < 26.0 {
+                        let (x, y, dmg) = { let e = &self.enemies[i]; (e.x, e.y, e.dmg) };
+                        self.hazard(x, y, 38.0, 0.5, dmg * 1.5, AOE, HazardExtra::default());
+                        self.enemies[i].dead = true;
+                        self.emit(Ev::Die(r1(x), r1(y), 0));
+                        continue;
+                    }
+                }
                 "boss" => {
                     self.boss_ai(i, t, tp, dist);
                     let e = &self.enemies[i];
@@ -928,9 +961,11 @@ impl Sim {
             if let Some(ba) = self.boss_arena { let (x, y) = in_arena(ba, self.enemies[i].x, self.enemies[i].y, self.enemies[i].r); self.enemies[i].x = x; self.enemies[i].y = y; }   // the arena's wall holds every enemy
             // contact damage
             let (ex, ey, er, edmg) = { let e = &self.enemies[i]; (e.x, e.y, e.r, e.dmg) };
-            for &p in alive {
-                let rr = er + 4.0;
-                if dist2(self.players[p].x, self.players[p].y, ex, ey) < rr * rr { self.hurt_player(p, edmg, ex, ey); }
+            if !self.enemies[i].under {            // a mole under the ground does not bite
+                for &p in alive {
+                    let rr = er + 4.0;
+                    if dist2(self.players[p].x, self.players[p].y, ex, ey) < rr * rr { self.hurt_player(p, edmg, ex, ey); }
+                }
             }
         }
         // enemy bullets
@@ -986,6 +1021,7 @@ impl Sim {
                 let _ = self.spawn(&[tp], idx);
                 let m = self.enemies.len() - 1;
                 self.enemies[m].x = bx + (k as f64).cos() * 20.0; self.enemies[m].y = by + (k as f64).sin() * 20.0;
+                if let Some(ba) = self.boss_arena { let (x, y) = in_arena(ba, self.enemies[m].x, self.enemies[m].y, self.enemies[m].r); self.enemies[m].x = x; self.enemies[m].y = y; }   // the arena holds a helper placed beside its boss
             }
         }
         if self.enemies[i].mv.as_ref().is_some_and(|m| m.drive) { return; }          // a movement move keeps the speed and direction it set
@@ -1655,7 +1691,7 @@ impl Sim {
         for e in &self.enemies {
             if e.dead || !near(e.x, e.y) { continue; }
             let hpq = if e.max_hp != 0.0 { js_round(e.hp / e.max_hp * 100.0).max(1.0) } else { 100.0 };
-            let flags = (if e.flash != 0 { 1 } else { 0 }) | (if e.freeze_until > now { 2 } else { 0 }) | (if e.burn_until > now { 4 } else { 0 }) | (if e.slow_until > now { 8 } else { 0 }) | (if e.boss && self.shielded(e.stage) { 16 } else { 0 });
+            let flags = (if e.flash != 0 { 1 } else { 0 }) | (if e.freeze_until > now { 2 } else { 0 }) | (if e.burn_until > now { 4 } else { 0 }) | (if e.slow_until > now { 8 } else { 0 }) | (if e.boss && self.shielded(e.stage) { 16 } else { 0 }) | (if e.under { 32 } else { 0 }) | (if e.child { 64 } else { 0 });
             es.push(json!([e.id, e.typ, r1(e.x), r1(e.y), hpq, flags]));
         }
         let os: Vec<Value> = self.objs.iter().filter(|o| near(o.x, o.y)).map(|o| json!([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang), r1(o.r), if o.kind == OK::Z { js_round(o.life * 10.0) / 10.0 } else { 0.0 }])).collect();
@@ -2470,7 +2506,7 @@ mod tests {
             sim.step();
             if [85, 100, 112].contains(&(sim.tick - spawn)) { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
-        assert_eq!(h, 410_716_061);   // the same number as SNAPSHOT_CHECKSUM in test/sim.test.js
+        assert_eq!(h, 894_764_514);   // the same number as SNAPSHOT_CHECKSUM in test/sim.test.js
     }
 
     /// The same two runs as test/sim.test.js `the two sims produce the same wind and gate snapshots`: s12 with the gust
@@ -2507,7 +2543,7 @@ mod tests {
             sim.step();
             if [10, 40, 75, 100, 120, 150, 170, 200, 240, 260, 280].contains(&i) { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
-        assert_eq!(h, 14_359_742);   // the same number as SNAPSHOT_CHECKSUM_ARENA in test/sim.test.js
+        assert_eq!(h, 721_293_880);   // the same number as SNAPSHOT_CHECKSUM_ARENA in test/sim.test.js
     }
 
     /// Port of test/arena.test.js: the ring forms round the players, the boss starts inside, the ramp waits out the grace,
@@ -2989,6 +3025,128 @@ mod tests {
         sim.ev.clear(); sim.take(0, &g, &[0]);
         assert!(sim.events().iter().any(|e| matches!(e, Ev::Chest(id, false) if *id == pid)), "an ordinary chest is not");
     }
+
+    // ---- the three new monsters (test/monsters-per-map.test.js holds the same scene and the same checksum) ----
+
+    fn roster_idx(dun: &str, arch: &str) -> usize { dungeon(dun).unwrap().roster.iter().position(|r| r.arch == arch).unwrap() }
+
+    #[test]
+    fn a_mole_cannot_be_hit_under_the_ground_and_bites_only_above_it() {
+        let mut sim = Sim::new(5, "s1", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let mi = sim.spawn(&[0], roster_idx("s1", "mole")) as usize;
+        let mid = sim.enemies.last().unwrap().id;
+        let mut went_under = false;
+        let mut surfaced = None;
+        for _ in 0..(20 * 8) {
+            sim.players[0].hp = sim.players[0].max_hp;
+            sim.step();
+            let Some(i) = sim.enemies.iter().position(|e| e.id == mid) else { break };
+            if sim.enemies[i].under {
+                went_under = true;
+                let hp = sim.enemies[i].hp;
+                sim.hurt_enemy(i, 1e6, Some(0), true);
+                assert_eq!(sim.enemies[i].hp, hp, "no damage underground");
+            } else if went_under && surfaced.is_none() { surfaced = Some(i); break; }
+        }
+        let _ = mi;
+        assert!(went_under, "the mole went under the ground");
+        let i = surfaced.expect("and popped up again");
+        let (dx, dy) = (sim.enemies[i].x - sim.players[0].x, sim.enemies[i].y - sim.players[0].y);
+        assert!((dx * dx + dy * dy).sqrt() < 20.0, "beside the hero");
+        let hp = sim.enemies[i].hp;
+        sim.hurt_enemy(i, 1.0, Some(0), true);
+        assert!((sim.enemies[i].hp - (hp - 1.0)).abs() < 1e-9, "hittable above the ground");
+    }
+
+    #[test]
+    fn a_mole_under_the_ground_is_dimmed_with_flag_32() {
+        let mut sim = Sim::new(5, "s1", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        sim.spawn(&[0], roster_idx("s1", "mole"));
+        let id = sim.enemies.last().unwrap().id;
+        sim.enemies.last_mut().unwrap().under = true;
+        let flags = |sim: &Sim| -> u64 { sim.snapshot(1, None)["e"].as_array().unwrap().iter().find(|r| r[0].as_i64() == Some(id)).unwrap()[5].as_u64().unwrap() };
+        assert_eq!(flags(&sim) & 32, 32);
+        sim.enemies.last_mut().unwrap().under = false;
+        assert_eq!(flags(&sim) & 32, 0);
+    }
+
+    #[test]
+    fn a_brood_splits_into_two_swarmlings_with_30_percent_hp_and_they_do_not_split_again() {
+        let mut sim = Sim::new(9, "s2", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        sim.spawn(&[0], roster_idx("s2", "brood"));
+        let bi = sim.enemies.len() - 1;
+        let (max_hp, r) = (sim.enemies[bi].max_hp, sim.enemies[bi].r);
+        sim.hurt_enemy(bi, 1e6, Some(0), true);
+        assert!(sim.enemies[bi].dead);
+        let kids: Vec<usize> = (0..sim.enemies.len()).filter(|&i| sim.enemies[i].child && !sim.enemies[i].dead).collect();
+        assert_eq!(kids.len(), 2, "two swarmlings");
+        for &k in &kids {
+            assert!((sim.enemies[k].max_hp - max_hp * 0.3).abs() < 1e-9, "30 % of the max hp");
+            assert!(sim.enemies[k].r < r, "smaller");
+            assert_eq!(sim.enemies[k].beh, "split");
+        }
+        let flags = sim.snapshot(1, None)["e"].as_array().unwrap().iter().filter(|row| row[5].as_u64().unwrap() & 64 != 0).count();
+        assert_eq!(flags, 2, "flag 64 on both swarmlings");
+        sim.hurt_enemy(kids[0], 1e6, Some(0), true);
+        let alive_kids = (0..sim.enemies.len()).filter(|&i| sim.enemies[i].child && !sim.enemies[i].dead).count();
+        assert_eq!(alive_kids, 1, "a swarmling dies without a split");
+    }
+
+    #[test]
+    fn a_bomber_explodes_beside_the_hero_as_an_aoe_of_1_5x_damage_with_no_kill_and_no_drop() {
+        let mut sim = Sim::new(3, "s3", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        sim.spawn(&[0], roster_idx("s3", "bomb"));
+        let bi = sim.enemies.len() - 1;
+        sim.enemies[bi].x = sim.players[0].x + 10.0; sim.enemies[bi].y = sim.players[0].y;
+        let (kills, picks) = (sim.players[0].kills, sim.picks.len());
+        let (bid, bx, by, dmg) = (sim.enemies[bi].id, sim.enemies[bi].x, sim.enemies[bi].y, sim.enemies[bi].dmg);
+        sim.step();
+        assert!(!sim.enemies.iter().any(|e| e.id == bid), "the bomber is gone");
+        assert_eq!(sim.players[0].kills, kills, "no kill");
+        assert_eq!(sim.picks.len(), picks, "no drop");
+        let h = sim.hazards.iter().find(|h| h.x == bx && h.y == by).expect("an aoe hazard where it stood");
+        assert_eq!(h.kind, AOE);
+        assert_eq!(h.r, 38.0);
+        assert!((h.dmg - dmg * 1.5).abs() < 1e-9, "1.5x its damage");
+    }
+
+    /// The scripted scene of test/monsters-per-map.test.js (`newMonstersChecksum`): a mole in s1 (60 s, snapshots every 2 s),
+    /// a brood killed in s4 at 0.5 s (snapshots every 2 s over 20 s), a bomber in s3 (3 s, snapshots every 0.5 s).
+    #[test]
+    fn the_same_new_monsters_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        let mut mole = Sim::new(7, "s1", vec![input("bohatyr", 1)], Mods::default());
+        mole.enemies.clear();
+        mole.spawn(&[0], roster_idx("s1", "mole"));
+        for i in 1..=(20 * 60) {
+            mole.players[0].hp = mole.players[0].max_hp; mole.set_input(1, 0.0, 0.0); mole.step();
+            if i % 40 == 0 { fp_snapshot(&mut h, &mole.snapshot(1, None)); }
+        }
+        let mut brood = Sim::new(7, "s4", vec![input("bohatyr", 1)], Mods::default());
+        brood.enemies.clear();
+        brood.spawn(&[0], roster_idx("s4", "brood"));
+        let bid = brood.enemies.last().unwrap().id;
+        for i in 1..=(20 * 20) {
+            brood.players[0].hp = brood.players[0].max_hp; brood.set_input(1, 0.0, 0.0); brood.step();
+            if i == 10 { if let Some(bi) = brood.enemies.iter().position(|e| e.id == bid) { brood.hurt_enemy(bi, 1e6, Some(0), false); } }
+            if i % 40 == 0 { fp_snapshot(&mut h, &brood.snapshot(1, None)); }
+        }
+        let mut bomb = Sim::new(7, "s3", vec![input("bohatyr", 1)], Mods::default());
+        bomb.enemies.clear();
+        bomb.spawn(&[0], roster_idx("s3", "bomb"));
+        let bi = bomb.enemies.len() - 1;
+        bomb.enemies[bi].x = bomb.players[0].x + 10.0;
+        for i in 1..=(20 * 3) {
+            bomb.players[0].hp = bomb.players[0].max_hp; bomb.set_input(1, 0.0, 0.0); bomb.step();
+            if i % 10 == 0 { fp_snapshot(&mut h, &bomb.snapshot(1, None)); }
+        }
+        assert_eq!(h, 753_433_701);   // the same number as NEW_MONSTERS_CHECKSUM in test/monsters-per-map.test.js
+    }
+
 }
 
 #[cfg(test)]
