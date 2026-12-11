@@ -350,10 +350,19 @@ export function render(ctx, W, H, sc, now, lastDir) {
       sc.hzFuse.set(h[0], seen);
       const pulse = Math.sin(now / 200 * (1 + Math.max(0, 2 - fuse) * 3)) * 0.5 + 0.5;
       const alpha = Math.min(1, 0.3 + (1.6 - Math.min(1.6, fuse)) * 0.5) * (0.7 + pulse * 0.3);
-      disc(ctx, px, py, r, '#ff3030', alpha);
-      ring(ctx, px, py, r + 1, '#ffffff', alpha);               // 2px outline: white outside, red inside
-      ring(ctx, px, py, r, '#ff3030', alpha);
-      if (seen > fuse) disc(ctx, px, py, Math.round(r * (1 - fuse / seen)), '#ff3030', 0.45);   // the telegraph
+      if (h[6]) {                                               // a bell ring (s15): only the band between inner (h[6]) and r hurts
+        const inner = Math.round(h[6]);
+        ring(ctx, px, py, inner, '#ff3030', alpha); ring(ctx, px, py, inner + 1, '#ffffff', alpha);
+        ring(ctx, px, py, r + 1, '#ffffff', alpha); ring(ctx, px, py, r, '#ff3030', alpha);
+      } else {
+        disc(ctx, px, py, r, '#ff3030', alpha);
+        ring(ctx, px, py, r + 1, '#ffffff', alpha);             // 2px outline: white outside, red inside
+        ring(ctx, px, py, r, '#ff3030', alpha);
+        if (seen > fuse) disc(ctx, px, py, Math.round(r * (1 - fuse / seen)), '#ff3030', 0.45);   // the telegraph
+      }
+    } else if (h[5] === 3) { // mud patch (s14): brown, slows the players and the monsters inside
+      disc(ctx, px, py, r, '#5a3a1a', 0.6);
+      ring(ctx, px, py, r, '#9a6a3a', 0.8);
     } else if (h[5] === 2) { // peat pool (s10): dark green, slows the players inside
       disc(ctx, px, py, r, '#2a3a14', 0.55);
       ring(ctx, px, py, r, '#6a8a3a', 0.8);
