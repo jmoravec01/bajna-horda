@@ -167,6 +167,44 @@
    "crit": 0.25,
    "dodge": 0.1,
    "heartLuck": 0.3
+  },
+  {
+   "id": "utopenec",
+   "weapon": "duch",
+   "arm": "whip",
+   "hp": 0.9,
+   "spd": 0.95,
+   "dmg": 0.9,
+   "minion": {
+    "hp": 60,
+    "dmg": 8,
+    "cd": 0.9,
+    "range": 110,
+    "speed": 150,
+    "bite": 3,
+    "respawn": 10
+   },
+   "need": {
+    "dun": "s9",
+    "coins": 4000
+   }
+  },
+  {
+   "id": "hejkal",
+   "weapon": "zvon",
+   "arm": "gusle",
+   "hp": 1,
+   "spd": 1.05,
+   "dmg": 0.9,
+   "lure": {
+    "every": 6,
+    "r": 120,
+    "pull": 24
+   },
+   "need": {
+    "dun": "s12",
+    "coins": 7000
+   }
   }
  ],
  "weapons": [

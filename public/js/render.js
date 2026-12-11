@@ -317,6 +317,12 @@ export function render(ctx, W, H, sc, now, lastDir) {
     }
   }
 
+  // minions: a summoned drowned kid per Utopenec (companion-sized sprite, bobbing), drawn after the heroes
+  for (const mn of c.mn || []) {
+    const ms = companionSprite('topik');
+    if (ms && vis(mn[1], mn[2])) ctx.drawImage(ms, sx(mn[1]) - (ms.width >> 1), sy(mn[2]) - (ms.height >> 1) + Math.round(Math.sin(now / 200)));
+  }
+
   // weapon objects
   for (const o of c.o) {
     if (o[1] === 5 || o[1] === 6) continue;

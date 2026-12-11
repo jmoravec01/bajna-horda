@@ -112,6 +112,10 @@ pub struct Choice(pub char, pub String, pub u32);
 
 pub struct PWeapon { pub wix: usize, pub lvl: u32, pub cd: f64, pub ang: f64 }
 
+/// Utopenec's summoned minion: where it stands, its HP, its strike cooldown, and (when fallen) the seconds until it returns.
+#[derive(Clone, Copy, Debug)]
+pub struct Minion { pub x: f64, pub y: f64, pub hp: f64, pub cd: f64, pub rt: f64 }
+
 pub struct Player {
     pub id: u32,
     pub cl: &'static Class,
@@ -126,6 +130,7 @@ pub struct Player {
     pub pending: Vec<Vec<Choice>>,
     rr: u32, bn: u32, banned: Vec<String>,
     blink_cd: f64, freeze_cd: f64, aura_acc: f64, gate_cd: f64,
+    lure_cd: f64, mn: Option<Minion>,   // Hejkal's call timer; Utopenec's minion (None until it is first summoned)
     pub gone: bool,
     pub reward: f64,
     pub dmg_done: f64,
@@ -267,7 +272,7 @@ impl Sim {
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
         let rerolls = 2 + talent_fx(&c.talents).reroll as u32;
         let mut p = Player { id, cl, st: char_stats(&ch, &c.talents, &c.companion), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
-            inv: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0 };
+            inv: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         let held_id = arm_of(&ch).0.id.trim_end_matches(|c: char| c.is_ascii_digit()).to_string();   // the main-hand attack of the weapon in the hero's hand
         p.weapons.push(PWeapon { wix: weapon_idx(&format!("h_{}", held_id)), lvl: 1, cd: 0.7, ang: 0.0 });
@@ -483,6 +488,63 @@ impl Sim {
         self.picks.push(Pick { id, tier, x, y, v, mag: false });
     }
 
+    /// Utopenec's minion and Hejkal's lure, once per step for each living hero (the same order and arithmetic as updateMinions in shared/sim.js).
+    fn update_minions(&mut self, alive: &[usize]) {
+        let dt = data().consts.dt;
+        for &pi in alive {
+            if let Some(l) = self.players[pi].cl.lure {
+                self.players[pi].lure_cd -= dt;
+                if self.players[pi].lure_cd <= 0.0 {
+                    self.players[pi].lure_cd = l.every;
+                    let (px, py) = (self.players[pi].x, self.players[pi].y);
+                    self.emit(Ev::Ring(r1(px), r1(py), l.r, 6));
+                    for e in self.enemies.iter_mut() {
+                        if e.dead || e.boss { continue; }
+                        let dx = px - e.x; let dy = py - e.y; let d = (dx * dx + dy * dy).sqrt();
+                        if d > 0.0 && d < l.r { let k = (d - 10.0).min(l.pull); if k > 0.0 { e.x += dx / d * k; e.y += dy / d * k; } }
+                    }
+                }
+            }
+            let Some(c) = self.players[pi].cl.minion else { continue };
+            let (px, py, face) = (self.players[pi].x, self.players[pi].y, self.players[pi].face as f64);
+            let mut m = self.players[pi].mn.unwrap_or(Minion { x: px, y: py, hp: c.hp, cd: 0.0, rt: 0.0 });
+            if m.hp <= 0.0 {
+                m.rt -= dt;
+                if m.rt <= 0.0 { m.hp = c.hp; m.x = px; m.y = py; }
+                self.players[pi].mn = Some(m);
+                continue;
+            }
+            // follow: glide to a point just behind the hero
+            let tx = px - face * 18.0; let ty = py + 10.0;
+            let dx = tx - m.x; let dy = ty - m.y; let d = (dx * dx + dy * dy).sqrt(); let st = c.speed * dt;
+            if d > st { m.x += dx / d * st; m.y += dy / d * st; } else { m.x = tx; m.y = ty; }
+            // contact wears it down: every enemy that touches it costs bite HP per second
+            for e in self.enemies.iter() {
+                if e.dead { continue; }
+                let ex = e.x - m.x; let ey = e.y - m.y; let rr = 8.0 + e.r;
+                if ex * ex + ey * ey < rr * rr { m.hp -= c.bite * dt; }
+            }
+            if m.hp <= 0.0 { m.hp = 0.0; m.rt = c.respawn; self.players[pi].mn = Some(m); continue; }
+            m.cd -= dt;
+            if m.cd <= 0.0 {                 // strike the nearest enemy in range (the first one on a tie)
+                let mut best: Option<usize> = None; let mut bd = c.range * c.range;
+                for (i, e) in self.enemies.iter().enumerate() {
+                    if e.dead { continue; }
+                    let ex = e.x - m.x; let ey = e.y - m.y; let d2 = ex * ex + ey * ey;
+                    if d2 < bd { bd = d2; best = Some(i); }
+                }
+                if let Some(bi) = best {
+                    m.cd = c.cd;
+                    self.players[pi].mn = Some(m);
+                    let dmg = self.dmg_mul(pi) * c.dmg;
+                    self.hurt_enemy(bi, dmg, Some(pi), false);
+                    continue;
+                }
+            }
+            self.players[pi].mn = Some(m);
+        }
+    }
+
     fn hurt_player(&mut self, pi: usize, dmg: f64, fx: f64, fy: f64) {
         if self.players[pi].dead || self.players[pi].inv > 0.0 { return; }
         let (dodge, blink, blink_cd) = { let p = &self.players[pi]; (p.cl.dodge, p.cl.blink, p.blink_cd) };
@@ -596,6 +658,7 @@ impl Sim {
         }
         if self.dun.mech == "tide" && self.tick % 10 == 0 { let rr = self.arena_r(t); for &pi in &alive { let (x, y) = (self.players[pi].x, self.players[pi].y); if (x * x + y * y).sqrt() > rr { self.players[pi].inv = 0.0; self.hurt_player(pi, data().consts.water_dmg, x, y); } } }   // m5: the water hurts every 0.5 s (its own hits ignore the 0.5 s invulnerability)
         if self.boss_arena.is_some() { self.arena_hurt(&alive); }
+        self.update_minions(&alive);
         self.objs.retain(|o| !o.dummy);
         self.director(t, &alive);
         self.update_shrines(&alive);
@@ -1602,6 +1665,9 @@ impl Sim {
                     "ch": ch, "w": me.weapons.iter().map(|w| json!([w.wix, w.lvl])).collect::<Vec<_>>(), "ps": ps, "dead": me.dead, "boss": boss_pct, "bm": boss_move, "shield": self.enemies.iter().any(|e| e.boss && !e.dead && self.shielded(e.stage)) },
         });
         if let Some(g) = self.gust { s["wd"] = json!([r1(g.dx), r1(g.dy), r1(g.left)]); }   // the wind, only while it blows
+        // the minions of the heroes near me (only when one stands): [owner, x, y, hp %]
+        let mns: Vec<Value> = self.players.iter().filter(|p| !p.dead).filter_map(|p| match p.mn { Some(m) if m.hp > 0.0 && near(m.x, m.y) => Some(json!([p.id, r1(m.x), r1(m.y), (m.hp / p.cl.minion.map(|c| c.hp).unwrap_or(1.0) * 100.0).ceil()])), _ => None }).collect();
+        if !mns.is_empty() { s["mn"] = Value::Array(mns); }
         if self.dun.mech == "tide" { s["tr"] = json!(js_round(self.arena_r(now))); }
         if self.dun.mech == "mark" { s["mk"] = json!(match self.mark { Some((pid, until)) if now < until => pid, _ => 0 }); }
         if let Some(ba) = self.boss_arena {   // the boss arena: centre, the radius so far (it grows over `grow` s), my ramp in % of max HP per second (0 inside or in the grace)
@@ -2307,6 +2373,46 @@ mod tests {
         // the optional fields (pl piles, gt gates, mk hunt mark, tr tide radius, wd wind): a present flag, then the value (test/sim.test.js foldSnapshot)
         for k in ["pl", "gt", "mk", "tr", "wd", "ar"] { match s.get(k) { Some(v) => { fp_push(h, 1); fp_flat(h, std::slice::from_ref(v)); } None => fp_push(h, 0) } }
     }
+    /// The twin of foldMinion in test/classes-18-19.test.js: the tick, the hero positions, the enemies in view, then the minion (a flag, then its entries).
+    fn fp_minion(h: &mut i64, s: &Value) {
+        fp_num(h, s["k"].as_f64().unwrap());
+        fp_flat(h, s["p"].as_array().unwrap());
+        fp_flat(h, s["e"].as_array().unwrap());
+        match s.get("mn") { Some(v) => { fp_push(h, 1); fp_flat(h, std::slice::from_ref(v)); } None => fp_push(h, 0) }
+    }
+    /// The same scene as test/classes-18-19.test.js `the minion scene`: seed 7, s1, a level-1 utopenec holding staff1, standing still for 600 ticks.
+    #[test]
+    fn the_same_minion_and_lure_checksum_as_the_js_sim() {
+        let mut sim = Sim::new(7, "s1", vec![input("utopenec", 1)], Mods::default());
+        let mut h = 0i64;
+        let mut seen = 0;
+        for i in 1..=600 {
+            sim.set_input(1, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp; sim.step();
+            let s = sim.snapshot(1, None);
+            if s.get("mn").is_some() { seen += 1; }
+            if i % 100 == 0 || i == 599 { fp_minion(&mut h, &s); }
+        }
+        assert!(seen > 300, "the minion stood in view for {seen} of 600 ticks");
+        assert_eq!(h, 756_508_000);   // the same number as MINION_CHECKSUM in test/classes-18-19.test.js
+    }
+
+    /// The same numbers as test/classes-18-19.test.js: the two new classes' traits, and the hejkal call (24 px for a foe 80 px away, 5 px for one 15 px away).
+    #[test]
+    fn hejkal_calls_the_near_foes_every_six_seconds() {
+        let mut sim = Sim::new(6, "s1", vec![input("hejkal", 5)], Mods::default());
+        assert_eq!(data().classes.iter().filter(|c| c.id == "utopenec" || c.id == "hejkal").count(), 2);
+        assert_eq!(class("hejkal").unwrap().lure.map(|l| (l.every, l.r, l.pull)), Some((6.0, 120.0, 24.0)));
+        assert_eq!(class("utopenec").unwrap().minion.map(|m| (m.hp, m.dmg, m.cd, m.respawn)), Some((60.0, 8.0, 0.9, 10.0)));
+        sim.players[0].weapons = vec![];
+        sim.players[0].x = 100.0; sim.players[0].y = 100.0;
+        let mut foe = |x: f64, y: f64| { let mut e = Enemy { id: -20, x, y, hp: 1e6, max_hp: 1e6, r: 5.0, beh: "chase".into(), ..Default::default() }; e.spd = 0.0; sim.enemies.push(e); sim.enemies.len() - 1 };
+        let (a, b) = (foe(180.0, 100.0), foe(115.0, 100.0));
+        for _ in 0..125 { sim.set_input(1, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp; sim.step(); }
+        assert!((sim.enemies[a].x - 156.0).abs() < 0.5, "pulled 24 px: {}", sim.enemies[a].x);
+        assert!((sim.enemies[b].x - 110.0).abs() < 0.5, "pulled 5 px: {}", sim.enemies[b].x);
+    }
+
+
     /// The same run as the JS side: seed 7, s1, one bohatyr holding staff1, a boss with `rain`, a standing player.
     #[test]
     fn the_same_snapshot_checksum_as_the_js_sim() {

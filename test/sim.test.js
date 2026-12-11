@@ -271,7 +271,7 @@ test('the armory appends five new types (20 items) and keeps the old 48 untouche
   assert.deepEqual(types.slice(12, 17), NEW_ARM_TYPES);                                   // appended, nothing reordered
   assert.deepEqual(ARMS.filter((w) => !w.legend).map((w) => w.id).slice(0, 48), types.slice(0, 12).flatMap((t) => [1, 2, 3, 4].map((i) => t + i)));
   assert.deepEqual(ARMS.filter((w) => !w.legend).map((w) => w.id).slice(48, 68), NEW_ARM_IDS);
-  assert.deepEqual(CLASSES.map((c) => starterOf(c.id)), ['hammer1', 'dagger1', 'axe1', 'spear1', 'sword1', 'wand1', 'flail1', 'scythe1', 'mace1', 'bow1', 'staff1', 'club1', 'trident1', 'dagger1', 'dagger1']);
+  assert.deepEqual(CLASSES.map((c) => starterOf(c.id)), ['hammer1', 'dagger1', 'axe1', 'spear1', 'sword1', 'wand1', 'flail1', 'scythe1', 'mace1', 'bow1', 'staff1', 'club1', 'trident1', 'dagger1', 'dagger1', 'whip1', 'gusle1']);   // the two new classes take the whip and the gusle, so every new starter is a type of its own
   assert.equal(types.length, 20); assert.equal(types[19], 'javelin');                    // r2's javelin: the 20th type, appended last
   assert.deepEqual(ARMS.filter((w) => !w.legend).map((w) => w.id).slice(76, 80), ['javelin1', 'javelin2', 'javelin3', 'javelin4']);
   for (const T of NEW_ARM_TYPES) {                                                    // the planned damage factor, perk and material

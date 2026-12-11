@@ -154,6 +154,8 @@ const HERO = {
   vodyanoy: { skin: '#8fd8c8', hat: [[3, 1, 6, 2, '#155e70'], [4, 0, 4, 1, '#2e8b9a']], extra: [[3, 11, 6, 1, '#4fc3d8'], [10, 10, 2, 1, '#9ff'], [11, 9, 1, 1, '#9ff']] },
   licho: { skin: '#b9c79a', hat: [[3, 1, 6, 1, '#3b4a1e'], [4, 0, 4, 1, '#3b4a1e']], extra: [[4, 5, 1, 1, '#000'], [3, 11, 6, 1, '#556b2f']] },
   strzyga: { skin: '#e0e0e0', hat: [], extra: [[3, 11, 6, 1, '#a0a0a0']] },
+  utopenec: { skin: '#9fb7bd', hat: [[3, 1, 6, 2, '#2c3e4a'], [2, 3, 1, 3, '#2c3e4a'], [9, 3, 1, 3, '#2c3e4a']], extra: [[3, 11, 6, 1, '#5a6f86'], [4, 6, 1, 2, '#7fd0e0'], [8, 9, 1, 2, '#7fd0e0']] },
+  hejkal: { skin: '#c8b48a', hat: [[3, 1, 6, 2, '#2f6b4f'], [4, 0, 4, 1, '#8a5a2a'], [2, 2, 1, 2, '#3c6e47'], [9, 2, 1, 2, '#3c6e47']], extra: [[4, 5, 1, 1, '#ffd23f'], [7, 5, 1, 1, '#ffd23f'], [3, 11, 6, 1, '#3c6e47']] },
 };
 const shade = (hex, k) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k))).toString(16).padStart(2, '0')).join('');
 export const heroSkin = (cls) => HERO[cls].skin || SKIN;
@@ -276,6 +278,7 @@ const COMP_ART = {
   domovoj: { pal: { h: '#7a4a22', f: '#f0c8a0', w: '#e9e4d8', k: '#1a1a1a' }, art: ['.hhhhh.', 'hhhhhhh', '.fkfkf.', '.wwwww.', 'wwwwwww', 'wwwwwww', '.wwwww.'] },
   cerna_kocka: { pal: { k: '#202028', e: '#ffd23f' }, art: ['k.....k', 'kk...kk', 'kkkkkkk', 'kekkkek', 'kkkkkkk', '.kkkkk.', '.k...k.'] },
   bludicka: { pal: { c: '#6fd8ff', w: '#ffffff' }, art: ['..ccc..', '.cwwwc.', 'cwwwwwc', 'cwwwwwc', 'cwwwwwc', '.cwwwc.', '..ccc..'] },
+  topik: { pal: { h: '#3d5a6a', f: '#b8d8d0', w: '#6fb6c8', k: '#102a34' }, art: ['.hhhhh.', 'hhhhhhh', '.fkfkf.', '.fffff.', 'wwwwwww', '.wwwww.', '..w.w..'] },   // Utopenec's minion: a drowned boy in weed-green water
 };
 const compCache = new Map();
 export function companionSprite(id) {

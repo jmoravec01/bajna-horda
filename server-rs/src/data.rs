@@ -76,6 +76,8 @@ pub struct Class {
     pub aura: f64,
     pub bless: f64,
     pub need: Option<Need>,
+    pub minion: Option<MinionCfg>,   // Utopenec: a summoned drowned kid (see Sim::update_minions)
+    pub lure: Option<LureCfg>,       // Hejkal: calls the foes near him toward him every `every` s
 }
 
 #[derive(Deserialize, Debug, Default)]
@@ -83,6 +85,14 @@ pub struct Need {
     pub dun: String,
     pub coins: f64,
 }
+
+#[derive(Deserialize, Debug, Clone, Copy, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct MinionCfg { pub hp: f64, pub dmg: f64, pub cd: f64, pub range: f64, pub speed: f64, pub bite: f64, pub respawn: f64 }
+
+#[derive(Deserialize, Debug, Clone, Copy, Default)]
+#[serde(default)]
+pub struct LureCfg { pub every: f64, pub r: f64, pub pull: f64 }
 
 #[derive(Deserialize, Debug, Default)]
 #[serde(default)]

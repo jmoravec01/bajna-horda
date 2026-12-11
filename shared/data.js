@@ -56,6 +56,12 @@ export const CLASSES = [
   { id: 'strzyga', cs: 'Strzyga', en: 'Strzyga', weapon: 'krvavylist', arm: 'dagger', hp: 0.8, spd: 1.25, dmg: 1.1, crit: 0.15, lifesteal: 0.15, flight: 1.2, col: '#a0a0a0', cs_d: 'Vampirská netopýří hybrid. Lifestal, vidí ve tmě, dash, max HP klesá.', en_d: 'Vampire bat hybrid. Lifesteal, night vision, dash, max HP decays.' },
   { id: 'licho', cs: 'Licho', en: 'Licho', weapon: 'prak', arm: 'dagger', hp: 0.9, spd: 1.05, dmg: 1, crit: 0.25, dodge: 0.1, heartLuck: 0.3, col: '#556b2f',
     cs_d: 'Jednooké neštěstí. +25 % šance na krit a 10 % úhyb, ale srdíčka padají málokdy.', en_d: 'One-eyed misfortune. +25 % crit chance and 10 % dodge, but hearts rarely drop.' },
+  // minion: a summoned drowned kid (Topík) follows him, bites the enemies that touch it and fights the nearest one every cd s; it wears down under contact and returns respawn s after it falls
+  { id: 'utopenec', cs: 'Utopenec', en: 'Drowned Man', weapon: 'duch', arm: 'whip', hp: 0.9, spd: 0.95, dmg: 0.9, minion: { hp: 60, dmg: 8, cd: 0.9, range: 110, speed: 150, bite: 3, respawn: 10 }, need: { dun: 's9', coins: 4000 }, col: '#5a6f86',
+    cs_d: 'Utopenec z hlubin. Přivolá Topíka, malého utopence, který bojuje po tvém boku; padne-li, vrátí se za 10 s.', en_d: 'A drowned man from the depths. Summons Topík, a little drowned one who fights at your side; when he falls he returns after 10 s.' },
+  // lure: every 6 s he calls the enemies near him, and each one takes a step toward him (not bosses)
+  { id: 'hejkal', cs: 'Hejkal', en: 'Hejkal', weapon: 'zvon', arm: 'gusle', hp: 1, spd: 1.05, dmg: 0.9, lure: { every: 6, r: 120, pull: 24 }, need: { dun: 's12', coins: 7000 }, col: '#2f6b4f',
+    cs_d: 'Lesní strašidlo. Každých 6 s přitáhne okolní nepřátele k sobě; bossy nepřitáhne.', en_d: 'A forest spirit. Every 6 s he pulls the enemies near him toward himself; bosses are not pulled.' },
 ];
 export const CLASS = Object.fromEntries(CLASSES.map((c) => [c.id, c]));
 

@@ -77,7 +77,7 @@ export class Sim {
   makePlayer(id, c) {
     const cl = CLASS[c.cls], st = charStats(c, c.talents, c.companion);
     const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0, gateCd: 0,
-      inv: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0 };
+      inv: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, mn: null };   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
     p.weapons.push({ id: cl.weapon, lvl: 1, cd: 0.4, ang: 0 });
     p.weapons.push({ id: heldAttack(armOf(c)[0].id), lvl: 1, cd: 0.7, ang: 0 });   // the main-hand attack of the weapon in the hero's hand
     this.recalc(p); p.hp = p.maxHp;
@@ -245,6 +245,50 @@ export class Sim {
     this.picks.push({ id: this.nid++, tier, x, y, v, mag: false });
   }
 
+  // Utopenec's minion and Hejkal's lure, once per step for each living hero (both read the enemies as they stood before this step's spawns)
+  updateMinions(T, alive) {
+    for (const p of alive) {
+      if (p.cl.lure) {
+        const L = p.cl.lure;
+        p.lureCd -= DT;
+        if (p.lureCd <= 0) {
+          p.lureCd = L.every;
+          this.emit('r', r1(p.x), r1(p.y), L.r, 6);
+          for (const e of this.enemies) {
+            if (e.dead || e.boss) continue;
+            const dx = p.x - e.x, dy = p.y - e.y, d = Math.sqrt(dx * dx + dy * dy);
+            if (d > 0 && d < L.r) { const k = Math.min(d - 10, L.pull); if (k > 0) { e.x += dx / d * k; e.y += dy / d * k; } }
+          }
+        }
+      }
+      const C = p.cl.minion;
+      if (!C) continue;
+      let m = p.mn;
+      if (!m) m = p.mn = { x: p.x, y: p.y, hp: C.hp, cd: 0, rt: 0 };
+      if (m.hp <= 0) { m.rt -= DT; if (m.rt <= 0) { m.hp = C.hp; m.x = p.x; m.y = p.y; } continue; }
+      // follow: glide to a point just behind the hero
+      const tx = p.x - p.face * 18, ty = p.y + 10, dx = tx - m.x, dy = ty - m.y, d = Math.sqrt(dx * dx + dy * dy), st = C.speed * DT;
+      if (d > st) { m.x += dx / d * st; m.y += dy / d * st; } else { m.x = tx; m.y = ty; }
+      // contact wears it down: every enemy that touches it costs bite HP per second
+      for (const e of this.enemies) {
+        if (e.dead) continue;
+        const ex = e.x - m.x, ey = e.y - m.y, rr = 8 + e.r;
+        if (ex * ex + ey * ey < rr * rr) m.hp -= C.bite * DT;
+      }
+      if (m.hp <= 0) { m.hp = 0; m.rt = C.respawn; continue; }
+      m.cd -= DT;
+      if (m.cd <= 0) {                       // strike the nearest enemy in range (the first one on a tie)
+        let best = null, bd = C.range * C.range;
+        for (const e of this.enemies) {
+          if (e.dead) continue;
+          const ex = e.x - m.x, ey = e.y - m.y, d2 = ex * ex + ey * ey;
+          if (d2 < bd) { bd = d2; best = e; }
+        }
+        if (best) { m.cd = C.cd; this.hurtEnemy(best, this.dmgMul(p) * C.dmg, p); }
+      }
+    }
+  }
+
   hurtPlayer(p, dmg, fromX, fromY) {
     if (p.dead || p.inv > 0) return;
     if (p.cl.dodge && this.rnd() < p.cl.dodge) { p.inv = 0.2; this.emit('m', p.id); return; }
@@ -310,6 +354,7 @@ export class Sim {
     }
     if (this.dun.mech === 'tide' && this.tick % 10 === 0) { const R = this.arenaR(T); for (const p of alive) if (Math.sqrt(p.x * p.x + p.y * p.y) > R) { p.inv = 0; this.hurtPlayer(p, WATER_DMG, p.x, p.y); } }   // m5: the water hurts every 0.5 s (its own hits ignore the 0.5 s invulnerability, so they land on time)
     if (this.bossArena) this.arenaHurt(alive);
+    this.updateMinions(T, alive);
     this.objs = this.objs.filter((o) => !o.dummy);   // orbit blades are rebuilt every step
     this.director(T, alive);
     this.gridBuild();
@@ -970,6 +1015,9 @@ export class Sim {
     }
     if (this.dun.mech === 'tide') s.tr = Math.round(this.arenaR(this.tick * DT));
     if (this.gust) s.wd = [r1(this.gust.dx), r1(this.gust.dy), r1(this.gust.left)];   // the wind, only while it blows
+    const mns = [];                                                                   // the minions of the heroes near me (only when one stands): [owner, x, y, hp %]
+    for (const p of this.players) if (p.mn && p.mn.hp > 0 && !p.dead && near(p.mn.x, p.mn.y)) mns.push([p.id, r1(p.mn.x), r1(p.mn.y), Math.ceil(p.mn.hp / p.cl.minion.hp * 100)]);
+    if (mns.length) s.mn = mns;
     s.me = { xp: Math.floor(me.xp), need: lvlNeed(me.level), level: me.level, coins: Math.floor(me.coins), kills: me.kills, spd: r1(me.spd), pend: me.pending.length, rr: me.rr, bn: me.bn, ch: me.pending[0] || null,
       w: me.weapons.map((w) => [WEAPON_IDX[w.id], w.lvl]), ps: me.passives, dead: me.dead, boss: ((b) => (b ? Math.max(1, Math.round(b.hp / b.maxHp * 100)) : 0))(this.enemies.find((e) => e.boss && !e.dead)),
       bm: ((b) => (b && b.lastMove && (b.mv || b.mhold > 0.4) ? b.lastMove : ''))(this.enemies.find((e) => e.boss && !e.dead)) };       // bm: the move the boss is doing now (the client labels it)
