@@ -168,7 +168,7 @@ const SCREENS = {
         if (d.moved < 8) { const it = document.elementFromPoint(e.clientX, e.clientY)?.closest('.cs');      // the pointer is captured, so e.target is the list itself
            if (it) { goal = Math.round(pos) + wrap(items.indexOf(it) - pos); vel = 0; } }
         else if (e.timeStamp - d.lt > 120 || e.type === 'pointercancel') vel = 0;
-        if (goal === null && Math.abs(vel) <= 0.0004) goal = Math.round(pos);
+        if (goal === null) goal = Math.round(pos + Math.max(-1, Math.min(1, vel * 150))), vel = 0;      // a flick moves at most one extra row, then it snaps
         kick();
       };
       sc.onwheel = (e) => { e.preventDefault(); goal = Math.round(goal ?? pos) + Math.sign(e.deltaY); vel = 0; kick(); };

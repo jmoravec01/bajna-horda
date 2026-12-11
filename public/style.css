@@ -411,3 +411,4 @@ img, canvas { -webkit-user-drag: none; }
 
 .cscroll { position: relative; display: block; overflow: hidden; height: 300px; touch-action: none; user-select: none; -webkit-user-select: none; scroll-snap-type: none; padding: 0; }
 .cscroll .cs { position: absolute; left: 0; right: 0; top: 0; height: 92px; min-height: 0; transition: none; will-change: transform; }
+.cscroll { height: clamp(200px, 42vh, 300px); }
