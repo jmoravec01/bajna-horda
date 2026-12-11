@@ -172,9 +172,14 @@ const SCREENS = {
         if (goal === null) { const dlt = pos - d.p; goal = Math.round(d.p) + (Math.abs(dlt) > 0.2 ? Math.sign(dlt) : 0); vel = 0; }      // snaps to the neighbour row on a short swipe, no fling
         kick();
       };
-      let wt = 0;
-      sc.onwheel = (e) => { e.preventDefault(); const n = e.timeStamp; if (n - wt < 450 || !e.deltaY) return; wt = n;      // a touchpad fires dozens of wheel events per swipe: one row per 450 ms
-        goal = Math.round(goal ?? pos) + Math.sign(e.deltaY); vel = 0; kick(); };
+      let wacc = 0, wprev = 0, wdec = 0, wlast = 0, wstep = 0;
+      sc.onwheel = (e) => { e.preventDefault(); const t = e.timeStamp, dy = e.deltaY, a = Math.abs(dy);
+        if (t - wlast > 150) { wacc = 0; wdec = 0; wprev = 0; }      // new gesture
+        wlast = t; wdec = a < wprev ? wdec + 1 : (a > wprev ? 0 : wdec); wprev = a;
+        if (wdec >= 3) { wacc = 0; return; }      // shrinking deltas = the OS momentum tail after the fingers stopped: ignore it
+        if (Math.sign(dy) !== Math.sign(wacc)) wacc = 0;
+        wacc += dy;
+        if (Math.abs(wacc) >= 60 && t - wstep > 200) { wstep = t; goal = Math.round(goal ?? pos) + Math.sign(wacc); wacc = 0; vel = 0; kick(); } };
       draw(); commit(); addEventListener('resize', () => sc.isConnected && draw()); requestAnimationFrame(draw);
     }
   },
