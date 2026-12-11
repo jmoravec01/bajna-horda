@@ -1,5 +1,5 @@
 // Screens and navigation.
-import { CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf, WEAPONS, PASSIVE, TALENTS } from '../shared/data.js';
+import { CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf, WEAPONS, PASSIVE, TALENTS, COMPANIONS } from '../shared/data.js';
 import { dailySeed, curseBonus, charStats, power, xpNeed, upgradeCost, unlocked, classUnlocked, validName, armOf, armDmg, armUpCost, armSell, talentCost } from '../shared/meta.js';
 import { t, nm, ds, setLang, getLang, detectLang, errText } from './i18n.js';
 import { store, profile, Net, OFFLINE } from './net.js';
@@ -325,8 +325,15 @@ const SCREENS = {
       const act = lvl >= n.max ? `<span class="maxed">${t('maxed')}</span>` : `<button class="btn small" data-tal="${n.id}" ${locked || p.coins < cost ? 'disabled' : ''}>${locked ? t('tal_locked') : `${t('buy')} · ${cost}`}${locked ? '' : '<i class="coinic"></i>'}</button>`;
       return `<div class="talnode ${lvl ? 'on' : ''}"><b>${t('tal_' + n.id)} <small>${lvl}/${n.max}</small></b><small>${t('tal_fx_' + n.fx).replace('{n}', amt)}</small>${act}</div>`;
     }).join('')}</div>`).join('');
-    view(`<div class="screen talents fit">${topbar('home')}<h2>${t('shrine')}</h2><p class="sub">${t('shrine_d')}</p><div class="grow"><div class="talgrid">${cols}</div></div><p class="msg"></p></div>`, (root) => wire(root, async (e) => {
-      const b = e.target.closest('[data-tal]'); if (!b) return;
+    const comps = COMPANIONS.map((n) => {                 // companions: one active; locked until its dungeon is cleared once
+      const open = p.best?.[n.dun] != null, on = p.companion === n.id;
+      const act = on ? `<span class="maxed">${t('comp_on')}</span>` : `<button class="btn small" data-comp="${n.id}" ${open ? '' : 'disabled'}>${open ? t('comp_pick') : t('comp_locked')}</button>`;
+      return `<div class="talnode ${on ? 'on' : ''}"><b>${nm(n)}</b><small>${nm({ cs: n.cs_d, en: n.en_d })}${open ? '' : ` · ${t('comp_clear')}: ${nm(DUNGEON[n.dun])}`}</small>${act}</div>`;
+    }).join('');
+    view(`<div class="screen talents fit">${topbar('home')}<h2>${t('shrine')}</h2><p class="sub">${t('shrine_d')}</p><div class="grow"><div class="talgrid">${cols}</div><h3>${t('comp_title')}</h3><p class="sub">${t('comp_d')}</p><div class="talgrid">${comps}</div></div><p class="msg"></p></div>`, (root) => wire(root, async (e) => {
+      const b = e.target.closest('[data-tal]'), c = e.target.closest('[data-comp]');
+      if (c) { try { await profile.pickCompanion(c.dataset.comp); sfx('click'); SCREENS.talents(); } catch (er) { note(errText(er)); } return; }
+      if (!b) return;
       try { await profile.talent(b.dataset.tal); sfx('level'); SCREENS.talents(); } catch (er) { note(er.message === 'locked' ? t('tal_locked_d') : errText(er)); }
     }));
   },
@@ -469,7 +476,7 @@ async function startSingle(dunId) {
   const c = activeChar(); S.curDun = dunId; store.d.lastDun = dunId; store.save();
   if (!profile.isGuest && !OFFLINE) return startSolo(dunId);
   // guest / offline: the run is simulated here and the result stays in this browser
-  S.run = new Run({ root: $app, mode: 'single', dun: dunId, seed: S.daily ? dailySeed(dunId) : undefined, curses: [...S.curses], tips: !store.d.tipsDone, onTips: () => { store.d.tipsDone = 1; store.save(); }, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, char: { ...c, talents: profile.p.talents }, onEnd: (over, st) => {
+  S.run = new Run({ root: $app, mode: 'single', dun: dunId, seed: S.daily ? dailySeed(dunId) : undefined, curses: [...S.curses], tips: !store.d.tipsDone, onTips: () => { store.d.tipsDone = 1; store.save(); }, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, comp: profile.p.companion, char: { ...c, talents: profile.p.talents, companion: profile.p.companion }, onEnd: (over, st) => {
     S.run = null;
     const j = profile.runFinishLocal(c.id, { dungeonId: dunId, kills: st.kills, coinsPicked: st.coinsPicked, timeSec: st.timeSec, cleared: st.cleared, curses: S.curses });
     go('result', { dun: dunId, cleared: st.cleared, time: st.timeSec, kills: st.kills, reward: j.reward, levelUp: j.levelUp, level: activeChar().level, party: [{ name: c.name, cls: c.cls, level: c.level }] });
@@ -481,7 +488,7 @@ async function startSingle(dunId) {
 // a custom run: the same local sim with enemy modifiers. Nothing is earned or saved: no XP, coins, chest, level-up, best time or profile progress.
 function startCustom(dunId, mods) {
   const c = activeChar(); S.curDun = dunId;
-  S.run = new Run({ root: $app, mode: 'single', dun: dunId, mods, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, char: { ...c, talents: profile.p.talents }, onEnd: (over, st) => {
+  S.run = new Run({ root: $app, mode: 'single', dun: dunId, mods, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, comp: profile.p.companion, char: { ...c, talents: profile.p.talents, companion: profile.p.companion }, onEnd: (over, st) => {
     S.run = null;
     go('result', { dun: dunId, custom: true, mods, cleared: st.cleared, time: st.timeSec, kills: st.kills, reward: null, party: [{ name: c.name, cls: c.cls, level: c.level }] });
   } });
@@ -548,7 +555,7 @@ function onNet(m) {
     case 'start': {
       const c = activeChar();
       if (S.net) S.net.dropAt = 0; reconnectBox(null); S.run?.destroy();   // a resumed run replaces the frozen one
-      S.run = new Run({ root: $app, mode: 'multi', dun: m.dun, players: m.players, meId: m.you, net: S.net, onEnd: () => (S.solo ? S.net?.send({ t: 'leave' }) : leaveRoom()) });   // solo: the server answers a leave with the result
+      S.run = new Run({ root: $app, mode: 'multi', dun: m.dun, players: m.players, meId: m.you, comp: profile.p.companion, net: S.net, onEnd: () => (S.solo ? S.net?.send({ t: 'leave' }) : leaveRoom()) });   // solo: the server answers a leave with the result
       setDungeonGrade(m.dun);   // per-dungeon colour tint over the game
       S.run.start(); break;
     }

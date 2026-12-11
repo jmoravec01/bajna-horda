@@ -1,8 +1,8 @@
 // Meta progression: character stats, levels, equipment, run rewards. Pure functions shared by the server and the offline (guest) store.
-import { CURSES, CLASS, DUNGEON, DUNGEONS, MAX_CHARS, MAX_LEVEL, MAX_EQUIP, SLOTS, ARM, starterOf, MAX_PLUS, TALENTS, TALENT, TALENT_COST } from './data.js';
+import { CURSES, CLASS, DUNGEON, DUNGEONS, MAX_CHARS, MAX_LEVEL, MAX_EQUIP, SLOTS, ARM, starterOf, MAX_PLUS, TALENTS, TALENT, TALENT_COST, COMPANION } from './data.js';
 
 export const newChar = (id, name, cls) => ({ id, name, cls, level: 1, xp: 0, equip: { armor: 1, ring: 1, boots: 1 }, arms: { [starterOf(cls)]: 0 }, held: starterOf(cls) });
-export const newProfile = () => ({ coins: 0, chars: [], progress: { single: 1, multi: 1 }, best: {}, talents: {} });
+export const newProfile = () => ({ coins: 0, chars: [], progress: { single: 1, multi: 1 }, best: {}, talents: {}, companion: '' });
 
 export const validName = (s) => typeof s === 'string' && /^[\p{L}\p{N} _.-]{2,16}$/u.test(s.trim());
 export const xpNeed = (level) => Math.round(60 + 30 * Math.pow(level - 1, 1.25));
@@ -64,7 +64,7 @@ export const talentCost = (n, lvl) => TALENT_COST * n.tier * lvl * lvl;
 const talentPrev = (n) => TALENTS.find((x) => x.br === n.br && x.tier === n.tier - 1);
 // the bought levels summed per effect (unknown ids and levels above max are ignored); the sims multiply the stats by these
 export function talentFx(tal = {}) {
-  const f = { hp: 0, dmg: 0, cd: 0, spd: 0, magnet: 0, reroll: 0 };
+  const f = { hp: 0, dmg: 0, cd: 0, spd: 0, magnet: 0, reroll: 0, coin: 0 };
   for (const n of TALENTS) { const l = Math.min(n.max, tal[n.id] || 0); if (l > 0) f[n.fx] += n.per * l; }
   return f;
 }
@@ -80,9 +80,20 @@ export function talentError(profile, id) {      // buy one level; returns an err
   profile.coins -= cost; tal[id] = lvl + 1; return null;
 }
 
-// multipliers from character level + equipment + the account's talents (the class traits are applied in the sim)
-export function charStats(c, tal) {
+// the active companion picked on the shrine screen: locked until its dungeon is cleared (profile.best has it)
+export function companionError(profile, id) {
+  if (id === '') { profile.companion = ''; return null; }   // no companion
+  const n = Object.hasOwn(COMPANION, id) ? COMPANION[id] : null;
+  if (!n) return 'bad';
+  if (profile.best?.[n.dun] == null) return 'locked';
+  profile.companion = id; return null;
+}
+
+// multipliers from character level + equipment + the account's talents + the companion (the class traits are applied in the sim)
+export function charStats(c, tal, comp) {
   const e = c.equip, L = c.level - 1, [w, plus] = armOf(c), f = talentFx(tal);
+  const k = Object.hasOwn(COMPANION, comp) ? COMPANION[comp] : null;
+  if (k) f[k.fx] += k.per;
   const st = {
     hp: (1 + 0.03 * L) * (1 + 0.05 * (e.armor - 1)),
     dmg: (1 + 0.04 * L) * armDmg(w, plus) * (1 + 0.02 * (e.ring - 1)),
@@ -90,7 +101,7 @@ export function charStats(c, tal) {
     cd: 1 - 0.01 * (e.boots - 1),
     magnet: 1 + 0.03 * (e.ring - 1),
   };
-  st.hp *= 1 + f.hp; st.dmg *= 1 + f.dmg; st.spd *= 1 + f.spd; st.cd *= 1 - f.cd; st.magnet *= 1 + f.magnet;
+  st.hp *= 1 + f.hp; st.dmg *= 1 + f.dmg; st.spd *= 1 + f.spd; st.cd *= 1 - f.cd; st.magnet *= 1 + f.magnet; st.coin = 1 + f.coin;
   const v = w.perkVal * (1 + plus / MAX_PLUS);          // the weapon's perk grows with the upgrade
   if (w.perk === 'hp') st.hp *= 1 + v; else if (w.perk === 'spd') st.spd *= 1 + v / 2; else if (w.perk === 'cd') st.cd *= 1 - v; else if (w.perk === 'magnet') st.magnet *= 1 + 3 * v;
   return st;

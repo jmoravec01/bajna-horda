@@ -184,6 +184,15 @@ pub struct Talent {
     pub max: u32,
 }
 
+/// Companion (COMPANIONS in shared/data.js): picked on the shrine screen, unlocked by clearing `dun`; `fx` adds `per`.
+#[derive(Deserialize, Debug)]
+pub struct Companion {
+    pub id: String,
+    pub dun: String,
+    pub fx: String,
+    pub per: f64,
+}
+
 #[derive(Deserialize, Debug)]
 pub struct Data {
     pub consts: Consts,
@@ -203,6 +212,7 @@ pub struct Data {
     pub evolution_configs: HashMap<String, EvolutionConfig>,
     pub talents: Vec<Talent>,
     pub talent_cost: i64,
+    pub companions: Vec<Companion>,
 }
 
 pub fn data() -> &'static Data {
@@ -223,6 +233,9 @@ pub fn dungeon(id: &str) -> Option<&'static Dungeon> {
 }
 pub fn talent(id: &str) -> Option<&'static Talent> {
     data().talents.iter().find(|t| t.id == id)
+}
+pub fn companion(id: &str) -> Option<&'static Companion> {
+    data().companions.iter().find(|c| c.id == id)
 }
 pub fn weapon_idx(id: &str) -> usize {
     data().weapons.iter().position(|w| w.id == id).expect("weapon id")

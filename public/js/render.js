@@ -2,7 +2,7 @@
 import { DUNGEON, ARCH, CLASS, ARM, WEAPONS } from '../shared/data.js';
 import { SWEEP_ARC, applyEvolution } from '../shared/sim.js';
 import { bossSprite } from './bosses.js';
-import { armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth, contrasted } from './sprites.js';
+import { companionSprite, armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth, contrasted } from './sprites.js';
 import { shakeOffset, drawParticle, drawCrack, prefs } from './fx.js';
 import { fxPool } from './pixelfx.js';
 import { drawDecals, drawJuice, pruneJuice, getWhiteSilhouette, hitFlashState, drawHitSparks, drawHitFeedback, drawBossIntro } from './juice.js';
@@ -305,6 +305,10 @@ export function render(ctx, W, H, sc, now, lastDir) {
       }
       if (c.mk === e[0]) ring(ctx, px, py, 12, '#ff3030', 0.5 + 0.5 * Math.sin(now / 150));   // r2: the horn's mark
       if (e[5] && e[8] > 0) { ctx.fillStyle = '#000'; ctx.fillRect(px - 8, py - 12, 16, 3); ctx.fillStyle = '#7f7'; ctx.fillRect(px - 7, py - 11, Math.round(14 * Math.min(1, e[8] / 3)), 1); }
+      if (e[0] === sc.meId && sc.comp && !e[5]) {        // my companion floats behind me (the others' pick is not sent)
+        const cs = companionSprite(sc.comp), bob = Math.round(Math.sin(now / 260));
+        if (cs) ctx.drawImage(cs, Math.round(px - 15 - (cs.width >> 1)), Math.round(py - 4 + bob - (cs.height >> 1)));
+      }
       if (sc.players.length > 1) { const nm = pl.name.slice(0, 8), w = textWidth(nm); text(ctx, nm, px - (w >> 1), py - 16, e[0] === sc.meId ? '#fe7' : '#fff'); }
       const sy_ = sc.says?.[e[0]];
       if (sy_ && now - sy_.at < 3000) { const w = 16; ctx.globalAlpha = Math.min(1, (3000 - (now - sy_.at)) / 500); emo(ctx, EMO.say[sy_.k], px, py - 30, 16); ctx.globalAlpha = 1; }

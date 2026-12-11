@@ -117,6 +117,8 @@ impl Db {
         }
         let have_talents: bool = c.prepare("PRAGMA table_info(users)")?.query_map([], |r| r.get::<_, String>(1))?.flatten().any(|n| n == "talents");
         if !have_talents { c.execute_batch("ALTER TABLE users ADD COLUMN talents TEXT NOT NULL DEFAULT '{}'")?; }   // shrine talents; old accounts start with none
+        let have_companion: bool = c.prepare("PRAGMA table_info(users)")?.query_map([], |r| r.get::<_, String>(1))?.flatten().any(|n| n == "companion");
+        if !have_companion { c.execute_batch("ALTER TABLE users ADD COLUMN companion TEXT NOT NULL DEFAULT ''")?; }   // active companion; old accounts have none
         // weapon evolutions: per player, per in-run weapon, the level at which it evolved (0 = not evolved)
         c.execute_batch("
           CREATE TABLE IF NOT EXISTS player_weapons (
@@ -168,6 +170,7 @@ impl Db {
         let mut p = new_profile();
         p.coins = coins; p.single = ps as usize; p.multi = pm as usize; p.bag = serde_json::from_str(&bag).unwrap_or_default(); p.best = serde_json::from_str(&best).unwrap_or_default(); p.auto_sell_common = auto_sell_common;
         p.talents = serde_json::from_str(&talents).unwrap_or_default();
+        p.companion = c.query_row("SELECT companion FROM users WHERE id = ?", [user_id], |r| r.get(0)).optional().ok().flatten().unwrap_or_default();   // c is locked here: no load_companion
         let mut st = c.prepare("SELECT id, name, cls, level, xp, e_weapon, e_armor, e_ring, e_boots, arms, held FROM chars WHERE user_id = ? ORDER BY id").ok()?;
         let rows = st.query_map([user_id], |r| Ok(row_char(r))).ok()?;
         for r in rows.flatten() { p.chars.push(r); }
@@ -176,7 +179,7 @@ impl Db {
     pub fn save_profile(&self, user_id: i64, p: &Profile) -> rusqlite::Result<()> {
         let mut c = self.c();
         let tx = c.transaction()?;
-        tx.execute("UPDATE users SET coins = ?, prog_single = ?, prog_multi = ?, bag = ?, best = ?, auto_sell_common = ?, talents = ? WHERE id = ?", params![p.coins, p.single as i64, p.multi as i64, serde_json::to_string(&p.bag).unwrap_or_default(), serde_json::to_string(&p.best).unwrap_or_default(), p.auto_sell_common, serde_json::to_string(&p.talents).unwrap_or_default(), user_id])?;
+        tx.execute("UPDATE users SET coins = ?, prog_single = ?, prog_multi = ?, bag = ?, best = ?, auto_sell_common = ?, talents = ?, companion = ? WHERE id = ?", params![p.coins, p.single as i64, p.multi as i64, serde_json::to_string(&p.bag).unwrap_or_default(), serde_json::to_string(&p.best).unwrap_or_default(), p.auto_sell_common, serde_json::to_string(&p.talents).unwrap_or_default(), p.companion, user_id])?;
         for ch in &p.chars {
             tx.execute("UPDATE chars SET level = ?, xp = ?, e_armor = ?, e_ring = ?, e_boots = ?, arms = ?, held = ? WHERE id = ?", params![ch.level, ch.xp, ch.equip.armor, ch.equip.ring, ch.equip.boots, serde_json::to_string(&ch.arms).unwrap_or_default(), ch.held, ch.id])?;
         }
@@ -185,6 +188,9 @@ impl Db {
     pub fn load_talents(&self, user_id: i64) -> std::collections::BTreeMap<String, u32> {
         let s: Option<String> = self.c().query_row("SELECT talents FROM users WHERE id = ?", [user_id], |r| r.get(0)).optional().ok().flatten();
         s.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    }
+    pub fn load_companion(&self, user_id: i64) -> String {
+        self.c().query_row("SELECT companion FROM users WHERE id = ?", [user_id], |r| r.get(0)).optional().ok().flatten().unwrap_or_default()
     }
     pub fn get_char(&self, id: i64, user_id: i64) -> Option<Char> {
         self.c().query_row("SELECT id, name, cls, level, xp, e_weapon, e_armor, e_ring, e_boots, arms, held FROM chars WHERE id = ? AND user_id = ?", params![id, user_id], |r| Ok(row_char(r))).optional().ok().flatten()
@@ -240,6 +246,30 @@ mod talent_db_tests {
         assert_eq!(crate::meta::talent_error(&mut p, "p1"), None);
         db.save_profile(1, &p).unwrap();
         assert_eq!(db.load_talents(1).get("p1"), Some(&1));
+        let _ = std::fs::remove_file(&path);
+    }
+}
+
+#[cfg(test)]
+mod companion_db_tests {
+    use super::*;
+    #[test]
+    fn an_account_saved_before_companions_loads_with_none_and_keeps_the_pick() {
+        let path = std::env::temp_dir().join(format!("horde-companion-{}.db", random_token(6)));
+        let path = path.to_str().unwrap().to_string();
+        {   // the schema before the companion column: a row with no companion
+            let c = Connection::open(&path).unwrap();
+            c.execute_batch("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, pass TEXT NOT NULL, created INTEGER NOT NULL, room TEXT NOT NULL UNIQUE, coins INTEGER NOT NULL DEFAULT 0, prog_single INTEGER NOT NULL DEFAULT 1, prog_multi INTEGER NOT NULL DEFAULT 1, auto_sell_common INTEGER NOT NULL DEFAULT 0, bag TEXT NOT NULL DEFAULT '[]', best TEXT NOT NULL DEFAULT '{}', talents TEXT NOT NULL DEFAULT '{}'); INSERT INTO users (id, name, name_key, pass, created, room, coins) VALUES (1, 'Old', 'old', 'x', 0, 'AAAAA', 500);").unwrap();
+        }
+        let db = Db::open(&path).unwrap();
+        assert_eq!(db.load_companion(1), "");
+        let mut p = db.load_profile(1).unwrap();
+        assert!(p.companion.is_empty());
+        p.best.insert("s1".to_string(), 200);
+        assert_eq!(crate::meta::companion_error(&mut p, "domovoj"), None);
+        db.save_profile(1, &p).unwrap();
+        assert_eq!(db.load_companion(1), "domovoj");
+        assert_eq!(db.load_profile(1).unwrap().companion, "domovoj");
         let _ = std::fs::remove_file(&path);
     }
 }

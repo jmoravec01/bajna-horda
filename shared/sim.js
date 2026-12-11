@@ -74,7 +74,7 @@ export class Sim {
   }
 
   makePlayer(id, c) {
-    const cl = CLASS[c.cls], st = charStats(c, c.talents);
+    const cl = CLASS[c.cls], st = charStats(c, c.talents, c.companion);
     const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0, gateCd: 0,
       inv: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0 };
     p.weapons.push({ id: cl.weapon, lvl: 1, cd: 0.4, ang: 0 });
@@ -868,7 +868,7 @@ export class Sim {
         for (const q of alive) if (q !== p && (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 150 * 150) this.addXp(q, g.v * 0.5);
         this.emit('g', p.id); break;
       }
-      case 3: p.coins += g.v * (p.cl.coins || 1); this.emit('$', p.id); break;
+      case 3: p.coins += g.v * ((p.cl.coins || 1) * p.st.coin); this.emit('$', p.id); break;
       case 4: p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.25); this.emit('+', p.id); break;
       case 5: for (const o of this.picks) if (o.tier <= 3) o.mag = true; this.emit('M', p.id); break;
       case 6: { p.coins += 15; const offer = this.choices(p, true); p.pending.push(offer); const evo = offer.some((c) => c[2] > MAX_ITEM_LVL); this.emit('C', p.id, ...(evo ? [1] : [])); break; }   // 1: the chest holds an evolution (the rare one)

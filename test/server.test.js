@@ -212,6 +212,16 @@ test('shrine talents: the server refuses unknown ids, locked nodes and purchases
   assert.deepEqual((await api('GET', 'me', null, a.token)).j.profile.talents, {});
 });
 
+test('companions: the server refuses unknown and locked companions, the profile carries the pick', async () => {
+  const a = await reg('Druzina');
+  assert.equal((await api('GET', 'me', null, a.token)).j.profile.companion, '');
+  const pick = (id, token = a.token) => api('POST', 'companion', { id }, token);
+  assert.equal((await pick('nope')).j.error, 'bad');
+  assert.equal((await pick('domovoj')).j.error, 'locked');             // s1 not cleared yet
+  assert.equal((await pick('domovoj', 'x')).status, 401);
+  assert.equal((await api('GET', 'me', null, a.token)).j.profile.companion, '');
+});
+
 test('settings: auto-sell common is off by default, toggles, survives a re-login, needs a session', async () => {
   const a = await reg('Nastavitel');
   assert.equal((await api('GET', 'me', null, a.token)).j.profile.auto_sell_common, false);   // off by default

@@ -364,3 +364,12 @@ export const TALENTS = [
   { id: 's4', br: 'survival', tier: 4, fx: 'hp', per: 0.06, max: 2 },
 ];
 export const TALENT = Object.fromEntries(TALENTS.map((n) => [n.id, n]));
+
+// ---- companions: a small pet that follows the hero; the account picks one active companion. Unlocked by clearing
+// the dungeon `dun`. `fx` is added to the hero's stat like a talent (the same effects) ----
+export const COMPANIONS = [
+  { id: 'domovoj', dun: 's1', cs: 'Domovoj', en: 'Domovoj', fx: 'hp', per: 0.06, cs_d: '+6 % max HP. Hlídá dům.', en_d: '+6 % max HP. Keeps the house.' },
+  { id: 'cerna_kocka', dun: 's3', cs: 'Černá kočka', en: 'Black cat', fx: 'coin', per: 0.10, cs_d: '+10 % mincí z pickupů.', en_d: '+10 % coins from pickups.' },
+  { id: 'bludicka', dun: 's5', cs: 'Bludička', en: "Will-o'-wisp", fx: 'magnet', per: 0.15, cs_d: '+15 % dosah sběru.', en_d: '+15 % pickup range.' },
+];
+export const COMPANION = Object.fromEntries(COMPANIONS.map((c) => [c.id, c]));

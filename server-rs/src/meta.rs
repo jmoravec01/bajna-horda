@@ -1,5 +1,5 @@
 // Meta progression: character stats, levels, equipment, run rewards. Port of shared/meta.js.
-use crate::data::{self, arm, class, data, dungeon, dungeon_index, mode_len, starter_of, talent, Arm};
+use crate::data::{self, arm, class, companion, data, dungeon, dungeon_index, mode_len, starter_of, talent, Arm};
 use std::collections::BTreeMap;
 use regex::Regex;
 use std::sync::OnceLock;
@@ -44,6 +44,7 @@ pub struct Profile {
     pub best: BTreeMap<String, i64>,   // fastest clear per dungeon id, in seconds
     pub auto_sell_common: bool,    // auto-sell common (tier 1, non-legendary) weapons on pickup
     pub talents: BTreeMap<String, u32>,   // shrine talents: node id -> bought level (account-wide)
+    pub companion: String,         // active companion id, '' for none
 }
 impl Profile {
     pub fn progress(&self, mode: &str) -> usize { if mode == "single" { self.single } else { self.multi } }
@@ -55,7 +56,7 @@ pub fn new_char(id: i64, name: &str, cls: &str) -> Char {
         arms: BTreeMap::from([(starter_of(cls), 0)]), held: starter_of(cls) }
 }
 pub fn new_profile() -> Profile {
-    Profile { coins: 0, chars: vec![], single: 1, multi: 1, bag: vec![], best: BTreeMap::new(), auto_sell_common: false, talents: BTreeMap::new() }
+    Profile { coins: 0, chars: vec![], single: 1, multi: 1, bag: vec![], best: BTreeMap::new(), auto_sell_common: false, talents: BTreeMap::new(), companion: String::new() }
 }
 
 pub fn valid_name(s: &str) -> bool {
@@ -186,21 +187,25 @@ pub fn power(c: &Char) -> i64 {
 
 /// Shrine talents summed per effect (port of talentFx in shared/meta.js).
 #[derive(Default)]
-pub struct TalentFx { pub hp: f64, pub dmg: f64, pub cd: f64, pub spd: f64, pub magnet: f64, pub reroll: f64 }
+pub struct TalentFx { pub hp: f64, pub dmg: f64, pub cd: f64, pub spd: f64, pub magnet: f64, pub reroll: f64, pub coin: f64 }
+impl TalentFx {
+    fn add(&mut self, fx: &str, v: f64) {
+        match fx { "hp" => self.hp += v, "dmg" => self.dmg += v, "cd" => self.cd += v, "spd" => self.spd += v, "magnet" => self.magnet += v, "reroll" => self.reroll += v, "coin" => self.coin += v, _ => {} }
+    }
+}
 pub fn talent_fx(tal: &BTreeMap<String, u32>) -> TalentFx {
     let mut f = TalentFx::default();
     for n in &data().talents {
         let l = tal.get(&n.id).copied().unwrap_or(0).min(n.max) as f64;
         if l <= 0.0 { continue; }
-        let v = n.per * l;
-        match n.fx.as_str() { "hp" => f.hp += v, "dmg" => f.dmg += v, "cd" => f.cd += v, "spd" => f.spd += v, "magnet" => f.magnet += v, "reroll" => f.reroll += v, _ => {} }
+        f.add(&n.fx, n.per * l);
     }
     f
 }
 pub fn talent_cost(tier: u32, lvl: u32) -> i64 { data().talent_cost * tier as i64 * lvl as i64 * lvl as i64 }
 
-pub struct Stats { pub hp: f64, pub dmg: f64, pub spd: f64, pub cd: f64, pub magnet: f64 }
-pub fn char_stats(c: &Char, tal: &BTreeMap<String, u32>) -> Stats {
+pub struct Stats { pub hp: f64, pub dmg: f64, pub spd: f64, pub cd: f64, pub magnet: f64, pub coin: f64 }
+pub fn char_stats(c: &Char, tal: &BTreeMap<String, u32>, comp: &str) -> Stats {
     let e = &c.equip;
     let l = (c.level - 1) as f64;
     let (w, plus) = arm_of(c);
@@ -210,9 +215,11 @@ pub fn char_stats(c: &Char, tal: &BTreeMap<String, u32>) -> Stats {
         spd: 1.0 + 0.015 * (e.boots as f64 - 1.0),
         cd: 1.0 - 0.01 * (e.boots as f64 - 1.0),
         magnet: 1.0 + 0.03 * (e.ring as f64 - 1.0),
+        coin: 1.0,
     };
-    let f = talent_fx(tal);
-    st.hp *= 1.0 + f.hp; st.dmg *= 1.0 + f.dmg; st.spd *= 1.0 + f.spd; st.cd *= 1.0 - f.cd; st.magnet *= 1.0 + f.magnet;
+    let mut f = talent_fx(tal);
+    if let Some(k) = companion(comp) { f.add(&k.fx, k.per); }
+    st.hp *= 1.0 + f.hp; st.dmg *= 1.0 + f.dmg; st.spd *= 1.0 + f.spd; st.cd *= 1.0 - f.cd; st.magnet *= 1.0 + f.magnet; st.coin = 1.0 + f.coin;
     let v = w.perk_val * (1.0 + plus as f64 / data().consts.max_plus as f64);   // the perk grows with the upgrade
     match w.perk.as_deref() {
         Some("hp") => st.hp *= 1.0 + v,
@@ -273,6 +280,14 @@ pub fn apply_run(p: &mut Profile, char_id: i64, r: &RunResult) -> Option<Reward>
         if t > 0 { let b = p.best.entry(d.id.clone()).or_insert(i64::MAX); if t < *b { *b = t; } }
     }
     Some(rew)
+}
+
+/// Picks the active companion ('' clears it); Some(error) or None after applying it (port of companionError).
+pub fn companion_error(p: &mut Profile, id: &str) -> Option<&'static str> {
+    if id.is_empty() { p.companion.clear(); return None; }
+    let Some(n) = companion(id) else { return Some("bad") };
+    if !p.best.contains_key(&n.dun) { return Some("locked"); }   // the dungeon must be cleared once
+    p.companion = id.to_string(); None
 }
 
 /// Buys one level of a shrine talent; Some(error) or None after applying the change (port of talentError).
@@ -484,10 +499,31 @@ mod talent_tests {
         assert!((f.dmg - 0.06).abs() < 1e-12 && (f.magnet - 0.15).abs() < 1e-12 && (f.hp - 0.12).abs() < 1e-12);
         assert_eq!((f.cd, f.spd, f.reroll), (0.0, 0.0, 0.0));
         let p = profile();
-        let base = char_stats(&p.chars[0], &BTreeMap::new());
-        let tal = char_stats(&p.chars[0], &BTreeMap::from([("p1".to_string(), 2u32), ("u1".to_string(), 1), ("s2".to_string(), 3)]));
+        let base = char_stats(&p.chars[0], &BTreeMap::new(), "");
+        let tal = char_stats(&p.chars[0], &BTreeMap::from([("p1".to_string(), 2u32), ("u1".to_string(), 1), ("s2".to_string(), 3)]), "");
         assert!((tal.dmg / base.dmg - 1.06).abs() < 1e-9 && (tal.magnet / base.magnet - 1.15).abs() < 1e-9 && (tal.hp / base.hp - 1.12).abs() < 1e-9);
-        assert!((char_stats(&p.chars[0], &BTreeMap::from([("p2".to_string(), 1u32)])).cd / base.cd - 0.98).abs() < 1e-9);
+        assert!((char_stats(&p.chars[0], &BTreeMap::from([("p2".to_string(), 1u32)]), "").cd / base.cd - 0.98).abs() < 1e-9);
         assert_eq!(talent_fx(&BTreeMap::from([("u2".to_string(), 2u32)])).reroll, 2.0);
+    }
+}
+
+#[cfg(test)]
+mod companion_tests {
+    use super::*;
+    #[test]
+    fn companion_unlocks_by_clearing_its_dungeon_and_passives_match_js() {
+        let mut p = new_profile(); p.chars.push(new_char(1, "Kuba", "perun"));
+        assert_eq!(companion_error(&mut p, "domovoj"), Some("locked"));       // s1 not cleared yet
+        assert_eq!(companion_error(&mut p, "nope"), Some("bad"));
+        p.best.insert("s1".to_string(), 300);
+        assert_eq!(companion_error(&mut p, "domovoj"), None); assert_eq!(p.companion, "domovoj");
+        assert_eq!(companion_error(&mut p, "cerna_kocka"), Some("locked"));  // s3 not cleared
+        assert_eq!(companion_error(&mut p, ""), None); assert_eq!(p.companion, "");
+        // the same numbers as test/companions.test.js (parity)
+        let base = char_stats(&p.chars[0], &BTreeMap::new(), "");
+        assert!((char_stats(&p.chars[0], &BTreeMap::new(), "domovoj").hp / base.hp - 1.06).abs() < 1e-9);
+        assert!((char_stats(&p.chars[0], &BTreeMap::new(), "cerna_kocka").coin - 1.10).abs() < 1e-9);
+        assert!((char_stats(&p.chars[0], &BTreeMap::new(), "bludicka").magnet / base.magnet - 1.15).abs() < 1e-9);
+        assert_eq!(base.coin, 1.0);
     }
 }

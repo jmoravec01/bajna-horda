@@ -1,5 +1,5 @@
 // Server API + WebSocket client + local (guest) profile. Everything the UI needs to talk to a profile lives here.
-import { newProfile, createChar, upgradeEquip, applyRun, armError, fixArms, talentError } from '../shared/meta.js';
+import { newProfile, createChar, upgradeEquip, applyRun, armError, fixArms, talentError, companionError } from '../shared/meta.js';
 
 const META = document.querySelector('meta[name="horde-api"]')?.content || '';
 export const OFFLINE = META === 'none';
@@ -63,6 +63,10 @@ export const profile = {
   async talent(id) {                            // buy one level of a shrine talent
     if (this.isGuest) { const err = talentError(this.p, id); if (err) throw new Error(err); store.save(); return; }
     this.p = (await call('POST', 'talent', { id })).profile;
+  },
+  async pickCompanion(id) {                     // the active companion for the next run ('' for none)
+    if (this.isGuest) { const err = companionError(this.p, id); if (err) throw new Error(err); store.save(); return; }
+    this.p = (await call('POST', 'companion', { id })).profile;
   },
   async setAutoSellCommon(v) {                   // persist auto-sell setting (server for accounts)
     if (this.isGuest) { store.d.autoSellCommon = v; store.save(); return; }

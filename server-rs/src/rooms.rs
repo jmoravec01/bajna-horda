@@ -290,7 +290,7 @@ impl Hub {
 
     fn start_run(&self, s: &mut State, code: &str) {
         let members: Vec<u64> = s.rooms[code].members.clone();
-        let players: Vec<SimPlayerIn> = members.iter().map(|m| { let c = s.members[m].ch.as_ref().unwrap(); let talents = s.members[m].user_id.map(|u| self.db.load_talents(u)).unwrap_or_default(); SimPlayerIn { name: c.name.clone(), cls: c.cls.clone(), level: c.level, equip: c.equip.clone(), arms: c.arms.clone(), held: c.held.clone(), talents } }).collect();
+        let players: Vec<SimPlayerIn> = members.iter().map(|m| { let c = s.members[m].ch.as_ref().unwrap(); let talents = s.members[m].user_id.map(|u| self.db.load_talents(u)).unwrap_or_default(); let companion = s.members[m].user_id.map(|u| self.db.load_companion(u)).unwrap_or_default(); SimPlayerIn { name: c.name.clone(), cls: c.cls.clone(), level: c.level, equip: c.equip.clone(), arms: c.arms.clone(), held: c.held.clone(), talents, companion } }).collect();
         let dun = s.rooms[code].dun.clone();
         let seed: u32 = if s.rooms[code].daily { crate::meta::daily_seed(&dun, crate::meta::day_number()) } else { rand::random::<u32>() >> 1 };
         let sim = Sim::new(seed, &dun, players, crate::meta::curse_mods(&s.rooms[code].curses));

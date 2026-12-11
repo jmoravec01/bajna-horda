@@ -3371,6 +3371,38 @@
   }
  ],
  "talent_cost": 150,
+ "companions": [
+  {
+   "id": "domovoj",
+   "dun": "s1",
+   "cs": "Domovoj",
+   "en": "Domovoj",
+   "fx": "hp",
+   "per": 0.06,
+   "cs_d": "+6 % max HP. Hlídá dům.",
+   "en_d": "+6 % max HP. Keeps the house."
+  },
+  {
+   "id": "cerna_kocka",
+   "dun": "s3",
+   "cs": "Černá kočka",
+   "en": "Black cat",
+   "fx": "coin",
+   "per": 0.1,
+   "cs_d": "+10 % mincí z pickupů.",
+   "en_d": "+10 % coins from pickups."
+  },
+  {
+   "id": "bludicka",
+   "dun": "s5",
+   "cs": "Bludička",
+   "en": "Will-o'-wisp",
+   "fx": "magnet",
+   "per": 0.15,
+   "cs_d": "+15 % dosah sběru.",
+   "en_d": "+15 % pickup range."
+  }
+ ],
  "arms": [
   {
    "id": "sword1",

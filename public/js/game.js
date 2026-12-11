@@ -94,11 +94,11 @@ function perfRender(ms, cam, fa) {
 }
 
 export class Run {
-  // opts: root, mode, dun, players [{id,name,cls}], meId, char (single), net (multi), mods (custom run), curses (ids of the picked run curses), onEnd(over, stats)
+  // opts: root, mode, dun, players [{id,name,cls}], meId, char (single), net (multi), comp (my companion id), mods (custom run), curses (ids of the picked run curses), onEnd(over, stats)
   constructor(o) {
     Object.assign(this, o);
     this.dunData = DUNGEON[this.dun];
-    this.scene = new Scene(this.dunData, this.meId, this.players); this.jit = new Jitter();
+    this.scene = new Scene(this.dunData, this.meId, this.players); this.scene.comp = this.comp || ''; this.jit = new Jitter();
     this.dir = [0, 0]; this.keys = new Set(); this.touch = null; this.paused = false; this.ended = false;
     this.lastHud = {}; this.callAt = {}; this.picked = null; this.lastSend = 0; this.sentDir = [9, 9]; this.pp = null; this.acc = 0; this.prevT = 0; this.shown = null; this.bossKills = 0;
   }

@@ -271,6 +271,19 @@ export function passiveSprite(id) {
   return s;
 }
 
+// companions: small pets drawn beside the hero (7 px tall, same outline and bevel as the rest)
+const COMP_ART = {
+  domovoj: { pal: { h: '#7a4a22', f: '#f0c8a0', w: '#e9e4d8', k: '#1a1a1a' }, art: ['.hhhhh.', 'hhhhhhh', '.fkfkf.', '.wwwww.', 'wwwwwww', 'wwwwwww', '.wwwww.'] },
+  cerna_kocka: { pal: { k: '#202028', e: '#ffd23f' }, art: ['k.....k', 'kk...kk', 'kkkkkkk', 'kekkkek', 'kkkkkkk', '.kkkkk.', '.k...k.'] },
+  bludicka: { pal: { c: '#6fd8ff', w: '#ffffff' }, art: ['..ccc..', '.cwwwc.', 'cwwwwwc', 'cwwwwwc', 'cwwwwwc', '.cwwwc.', '..ccc..'] },
+};
+const compCache = new Map();
+export function companionSprite(id) {
+  let s = compCache.get(id);
+  if (!s && COMP_ART[id]) { s = fromArt(COMP_ART[id].art, COMP_ART[id].pal); compCache.set(id, s); }
+  return s;
+}
+
 // ---------- weapons, items ----------
 const objCache = new Map();
 const O = {
