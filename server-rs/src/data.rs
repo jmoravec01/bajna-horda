@@ -147,6 +147,14 @@ pub struct BossDef {
     pub moves: Vec<Vec<(String, Value)>>,   // [stage][ [move id, param overrides] ]
 }
 
+/// Boss phase 2 (BOSS_PHASE in shared/data.js): below `at` of max hp the moves fire `cd` times as often and `burst` joins them.
+#[derive(Deserialize, Debug)]
+pub struct BossPhase {
+    pub at: f64,
+    pub cd: f64,
+    pub burst: (String, Value),
+}
+
 /// Boss move params (BOSS_MOVES in shared/data.js). Every field is optional: a missing one is 0.
 #[derive(Deserialize, Debug, Default, Clone, Copy)]
 #[serde(default)]
@@ -226,6 +234,7 @@ pub struct Data {
     pub arch: HashMap<String, Arch>,
     pub dungeons: Vec<Dungeon>,
     pub boss_moves: HashMap<String, Value>,   // move id -> default params
+    pub boss_phase: BossPhase,
     #[allow(dead_code)]   // serde-only: loaded from data.json
     pub slots: Vec<String>,
     pub boss_stages: HashMap<String, Vec<BossStage>>,

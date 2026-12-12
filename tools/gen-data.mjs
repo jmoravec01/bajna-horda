@@ -11,6 +11,7 @@ const out = {
     roster: d.roster.map(([arch, , at, weight]) => ({ arch, at, weight })), elite: d.elite[0], boss: { arch: d.boss.arch, hp: d.boss.hp, scale: d.boss.scale ?? 2.6, moves: d.boss.moves ?? [] } })),
   boss_stages: { single: D.BOSS_STAGES, team: D.TEAM_STAGES },
   boss_moves: D.BOSS_MOVES,
+  boss_phase: D.BOSS_PHASE,
   legend_of: D.LEGEND_OF,
   slots: D.SLOTS,
   curses: D.CURSES,

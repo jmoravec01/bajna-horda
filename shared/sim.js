@@ -1,6 +1,6 @@
 // Deterministic game simulation. One Sim = one run (1..6 players). The same file runs in the browser (single player)
 // and on the server (co-op). Everything random goes through this.rnd(), never Math.random().
-import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_KINDS, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES, EVOLUTIONS, EVOLUTION_CONFIG, WATER_DMG, heldAttack } from './data.js';
+import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_KINDS, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES, BOSS_PHASE, EVOLUTIONS, EVOLUTION_CONFIG, WATER_DMG, heldAttack } from './data.js';
 import { charStats, power, armOf, talentFx } from './meta.js';
 export const CULL = 290;            // entities farther than this from a player are not sent to him (the Rust server uses the same 290)
 const BASE_SPEED = 52, BASE_HP = 100, PICKUP_R = 26, TOUCH_R = 10, CELL = 24;
@@ -517,7 +517,7 @@ export class Sim {
       em: elite ? d.em : '', shield: elite && d.em === 'shield' ? hp * 0.25 : 0, enraged: false, summoned: false, st: 0, dashX: 0, dashY: 0, under: false, child: false, risen: false, fx: 0, fy: 0,
       hunt: !!(this.mark && T < this.mark.until && idx < d.roster.length && d.roster[idx][0] === 'wolf') };   // a hound that comes during the mark hunts the marked player
     if (boss) {
-      e.beh = 'boss'; e.bt = 3; e.bs = 2; e.xp = 0; e.stage = idx - 6;
+      e.beh = 'boss'; e.bt = 3; e.bs = 2; e.xp = 0; e.stage = idx - 6; e.ph2 = false;
       e.mlist = (d.boss.moves?.[e.stage] || []).map(([id, ov]) => [id, { ...BOSS_MOVES[id], ...ov }]);   // the moves of this stage, defaults filled in
       e.mt = e.mlist.map(() => 4); e.mhold = 0; e.mv = null;                                            // first use 4 s after the spawn
     }
@@ -619,6 +619,7 @@ export class Sim {
 
   bossAI(e, T, tp, ux, uy, dist) {
     const st = BOSS_STAGES[e.stage], enrage = e.stage === BOSS_STAGES.length - 1 && T > st.at + 60 ? 1.5 : 1;   // the last boss gets angry after a minute
+    if (!e.ph2 && e.hp <= e.maxHp * BOSS_PHASE.at) this.bossPhase(e);   // half hp: phase 2 (once)
     this.bossMoves(e, T, tp, enrage);
     if ((e.bt -= DT) <= 0) {            // ring of bullets
       e.bt = 3 / enrage; const n = st.ring, off = this.rnd() * 6.283;
@@ -631,6 +632,16 @@ export class Sim {
     }
     if (e.mv && e.mv.drive) return;                          // a movement move keeps the speed and direction it set
     if (dist < 12) e.spd = 0; else e.spd = ARCH[this.dun.boss.arch].spd * 0.8 * this.spdMod;
+  }
+
+  // phase 2: the moves keep their order and fire faster, and the burst ring joins them; every timer is cut to at most 1 s so it shows soon (no rnd)
+  bossPhase(e) {
+    e.ph2 = true;
+    e.mlist = e.mlist.map(([id, m]) => [id, { ...m, cd: m.cd * BOSS_PHASE.cd }]);
+    const [bid, bov] = BOSS_PHASE.burst;
+    e.mlist.push([bid, { ...BOSS_MOVES[bid], ...bov }]);
+    e.mt = e.mt.map((t) => Math.min(t, 1)).concat([1]);
+    this.emit('P', r1(e.x), r1(e.y));   // the client shows the phase change (toast, shock ring)
   }
 
   // s11 piles: a player within 20 clears a pile (+2 xp); after 5 s it raises a skel with half hp (no rnd of its own)

@@ -88,7 +88,7 @@ function miniChecksum() {
   }
   return h;
 }
-const MINI_CHECKSUM = 669658714;   // pinned below; the same number as the Rust test the_same_mini_boss_checksum_as_the_js_sim
+const MINI_CHECKSUM = 10052342;   // pinned below; the same number as the Rust test the_same_mini_boss_checksum_as_the_js_sim
 
 test('the scripted mini-boss scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(miniChecksum(), MINI_CHECKSUM);

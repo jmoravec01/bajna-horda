@@ -181,7 +181,7 @@ pub struct Enemy {
     kx: f64, ky: f64, t: f64, dead: bool, flash: i32, slow_until: f64, slow_f: f64, freeze_until: f64,
     burn_until: f64, burn_dps: f64, burn_owner: Option<usize>, hm: HashMap<i64, f64>,
     boss: bool, stage: usize, elite: bool, big: bool, st: f64, dash_x: f64, dash_y: f64, bt: f64, bs: f64, arch_spd: f64, hunt: bool,
-    mlist: Vec<(String, MoveParams)>, mt: Vec<f64>, mhold: f64, mv: Option<MvState>, last_move: String,
+    mlist: Vec<(String, MoveParams)>, mt: Vec<f64>, mhold: f64, mv: Option<MvState>, last_move: String, ph2: bool,   // ph2: the boss is in phase 2 (below half hp)
     under: bool, child: bool,   // a mole under the ground (untargetable, no bite); a swarmling from a brood (60 % size, no split)
     risen: bool, fx: f64, fy: f64,   // a revenant has risen once (wave A); a knight's facing (unit vector)
     em: String, shield: f64, enraged: bool, summoned: bool, mini: bool,   // an elite's modifier (shield, summon, enrage), its shield left, whether it has enraged, a summoner's add
@@ -224,7 +224,7 @@ const FX_FIRE: [&str; 5] = ["proj", "boomerang", "homing", "turret", "sweep"];
 const FX_GAP: u64 = 3;
 #[derive(Clone)]
 pub enum Ev {
-    Hit(f64, f64, u32, u8), Crit(f64, f64), Die(f64, f64, u8), Ring(f64, f64, f64, usize), Sweep(f64, f64, f64, usize, f64), Boom(f64, f64, f64), Chain(Vec<f64>), BossWarn(usize), Atk(f64, f64, u32, usize), Shrine(usize, bool),
+    Hit(f64, f64, u32, u8), Crit(f64, f64), Die(f64, f64, u8), Ring(f64, f64, f64, usize), Sweep(f64, f64, f64, usize, f64), Boom(f64, f64, f64), Chain(Vec<f64>), BossWarn(usize), Phase(f64, f64), Atk(f64, f64, u32, usize), Shrine(usize, bool),
     Fire(f64, f64, usize, Option<f64>),   // the cast: x, y, weapon index, direction when the weapon has one
     Personal(char, u32),   // L u x g $ + M m v: only the owner needs these
     Chest(u32, bool),      // C: the owner's chest pickup; true when the chest holds an evolution
@@ -1114,11 +1114,24 @@ impl Sim {
         let _ = odd;
     }
 
+    /// Phase 2 (once, at half hp): every move fires `cd` times as often, the burst ring joins them, and every timer is cut to at most 1 s (no rnd).
+    fn boss_phase(&mut self, i: usize) {
+        let ph = &data().boss_phase;
+        let (x, y) = { let e = &mut self.enemies[i]; e.ph2 = true; for (_, m) in e.mlist.iter_mut() { m.cd *= ph.cd; } (e.x, e.y) };
+        let (bid, bov) = (&ph.burst.0, &ph.burst.1);
+        let e = &mut self.enemies[i];
+        e.mlist.push((bid.clone(), move_params(bid, bov)));
+        for t in e.mt.iter_mut() { *t = t.min(1.0); }
+        e.mt.push(1.0);
+        self.emit(Ev::Phase(r1(x), r1(y)));
+    }
+
     fn boss_ai(&mut self, i: usize, t: f64, tp: usize, dist: f64) {
         let dt = data().consts.dt;
         let stages = self.dun.stages();
         let st = &stages[self.enemies[i].stage];
         let enrage = if self.enemies[i].stage + 1 == stages.len() && t > st.at + 60.0 { 1.5 } else { 1.0 };   // the last boss gets angry after a minute
+        if !self.enemies[i].ph2 && self.enemies[i].hp <= self.enemies[i].max_hp * data().boss_phase.at { self.boss_phase(i); }   // half hp: phase 2 (once)
         self.boss_moves(i, t, tp, enrage);
         self.enemies[i].bt -= dt;
         if self.enemies[i].bt <= 0.0 {
@@ -1803,6 +1816,7 @@ impl Sim {
                 Ev::Crit(x, y) => { if near(*x, *y) { v.push(json!(["k", x, y])); } }
                 Ev::Die(x, y, b) => { if near(*x, *y) { v.push(json!(["d", x, y, b])); } }
                 Ev::Ring(x, y, r, w) => { if near(*x, *y) { v.push(json!(["r", x, y, r, w])); } }
+                Ev::Phase(x, y) => { if near(*x, *y) { v.push(json!(["P", x, y])); } }
                 Ev::Sweep(x, y, r, w, a) => { if near(*x, *y) { v.push(json!(["r", x, y, r, w, a])); } }   // the kosa arc, same event as the ring plus its direction
                 Ev::Atk(x, y, id, w) => { if near(*x, *y) { v.push(json!(["a", x, y, id, w])); } }
                 Ev::Boom(x, y, r) => { if near(*x, *y) { v.push(json!(["b", x, y, r])); } }
@@ -2705,7 +2719,7 @@ mod tests {
             sim.step();
             if [10, 40, 75, 100, 120, 150, 170, 200, 240, 260, 280].contains(&i) { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
-        assert_eq!(h, 721_293_880);   // the same number as SNAPSHOT_CHECKSUM_ARENA in test/sim.test.js
+        assert_eq!(h, 327_786_367);   // the same number as SNAPSHOT_CHECKSUM_ARENA in test/sim.test.js
     }
 
     /// Port of test/arena.test.js: the ring forms round the players, the boss starts inside, the ramp waits out the grace,
@@ -2836,6 +2850,7 @@ mod tests {
         let mut clusters: Vec<(u64, usize)> = vec![];
         let mut seen: HashSet<i64> = HashSet::new();
         for _ in 0..20 * 20 {
+            for e in sim.enemies.iter_mut().filter(|e| e.boss) { e.hp = e.max_hp; }   // the timer is the test: the hero's weapons must not bring the boss to phase 2
             sim.players[0].hp = sim.players[0].max_hp;
             sim.step();
             let fresh: Vec<i64> = sim.hazards.iter().map(|h| h.id).filter(|id| seen.insert(*id)).collect();
@@ -3240,7 +3255,45 @@ mod tests {
         }
         assert_eq!(h, MINI_CHECKSUM);
     }
-    const MINI_CHECKSUM: i64 = 669_658_714;   // the same number as MINI_CHECKSUM in test/mini-bosses.test.js
+    const MINI_CHECKSUM: i64 = 10_052_342;   // the same number as MINI_CHECKSUM in test/mini-bosses.test.js
+
+    /// The boss phase scene of test/boss-phases.test.js (`phaseChecksum`): s1, the hero standing still; the first boss is set to
+    /// 40 % hp at 65 s. Pinned by the same number as PHASE_CHECKSUM there.
+    #[test]
+    fn the_same_boss_phase_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        let mut sim = Sim::new(7, "s1", vec![input("bohatyr", 1)], Mods::default());
+        for i in 1..=(20 * 75) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            if i == 1300 { if let Some(ei) = sim.enemies.iter().position(|e| e.boss && !e.dead) { sim.enemies[ei].hp = sim.enemies[ei].max_hp * 0.4; } }
+            if i >= 1280 && i % 40 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
+        }
+        assert_eq!(h, BOSS_PHASE_CHECKSUM);
+    }
+    const BOSS_PHASE_CHECKSUM: i64 = 872_052_010;   // the same number as PHASE_CHECKSUM in test/boss-phases.test.js
+
+    /// A boss below half hp: phase 2 once, the burst ring joins its moves, cd x0.75 (no rnd).
+    #[test]
+    fn boss_switches_to_phase_two_once_at_half_hp() {
+        let mut sim = Sim::new(7, "s1", vec![input("bohatyr", 1)], Mods::default());
+        sim.tick = 20 * 61; sim.step();
+        let bi = sim.enemies.iter().position(|e| e.boss).expect("boss");
+        let before: Vec<(String, f64)> = sim.enemies[bi].mlist.iter().map(|(id, m)| (id.clone(), m.cd)).collect();
+        sim.enemies[bi].hp = sim.enemies[bi].max_hp * 0.51; sim.step();
+        assert!(!sim.enemies[bi].ph2, "above half hp: still phase 1");
+        sim.enemies[bi].hp = sim.enemies[bi].max_hp * 0.49;
+        let mut p = 0;
+        for _ in 0..(20 * 3) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.step();
+            if sim.snapshot(1, None)["v"].as_array().unwrap().iter().any(|v| v[0] == "P") { p += 1; }
+        }
+        let e = &sim.enemies[bi];
+        assert!(e.ph2, "phase 2 after the switch");
+        assert_eq!(p, 1, "one P event for the switch");
+        assert_eq!(e.mlist.len(), before.len() + 1, "the burst ring joins the moves");
+        assert_eq!(e.mlist.last().unwrap().0, data().boss_phase.burst.0);
+        for (k, (_, cd)) in before.iter().enumerate() { assert_eq!(e.mlist[k].1.cd, cd * data().boss_phase.cd); }
+    }
 
     /// Mini-bosses come at 1:30 and 3:30 (s1), are flagged in the snapshot and drop a chest where they die.
     #[test]
