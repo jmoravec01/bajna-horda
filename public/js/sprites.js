@@ -147,6 +147,13 @@ const ART = {
     ['..c.c.c.c..', '.c.cccccc..', '.bhhhhhhhb.', '.bhwkahwkb.', '.baaaaaaab.', 'baaaaaaaaab', 'bbaaaaaaabb', '..bbaaabb..', '..bb...bb..']],
   hastrman_elder: [['..bhhhhhb..', '.bahhhhhab.', '.bawkaawkb.', '.bbaaaaabb.', '.baaaaaaab.', '.baaaaaaab.', '.bbbbbbbbb.', '..bcccccb..', '..ddddddd..', '..b.....b..'],
     ['..bhhhhhb..', '.bahhhhhab.', '.bawkaawkb.', '.bbaaaaabb.', '.baaaaaaab.', '.baaaaaaab.', '.bbbbbbbbb.', '..bcbcbcb..', '..ddddddd..', '.bb.....bb.']],
+  // wave D, batch 1: a kostlivec lučištník (a skeleton with a bow, the stave on the right, the legs step); an umrlec (grey shroud, arms forward, the stride); an upír (a pale noble in a cape, bat wings spread on frame 2)
+  kostlivec_lucistnik: [['..hhhh.....', '.haaaaa....', '.kcaack.d..', '.aaaaaa..d.', '..akka...d.', '...bb....d.', '.aaddaa..d.', 'a.abba.a.d.', '..abba...d.', '..dddd.....', '..a..a.....', '.aa..aa....'],
+    ['..hhhh.....', '.haaaaa....', '.kcaack.d..', '.aaaaaa..d.', '..akka...d.', '...bb....d.', '.aaddaa..d.', 'a.abba.a.d.', '..abba...d.', '..dddd.....', '.a....a....', '.aa...aa...']],
+  umrlec: [['...bbbbb...', '..baaaaab..', '..kcaaakc..', '..baaaaab..', 'aaaaaaaaaaa', '...baaab...', '...baaab...', '..bbaaabb..', '..bb...bb..', '.bb.....bb.'],
+    ['...bbbbb...', '..baaaaab..', '..kcaaakc..', '..baaaaab..', 'aaaaaaaaaaa', '...baaab...', '...baaab...', '..bbaaabb..', '..bb.bb....', '.bb...bb...']],
+  vampyr_maly: [['...kkkkk...', '..kaaaaak..', '..acaaaca..', '...aawaa...', '..bbbbbbb..', '.bbbbbbbbb.', '.bbbbbbbbb.', 'bbbbbbbbbbb', '.bb.....bb.', '.b.......b.'],
+    ['...kkkkk...', '..kaaaaak..', '..acaaaca..', 'bb.aawaa.bb', 'bbbbbbbbbbb', 'bbhbbbbbhbb', '.bbbbbbbbb.', '..bbbbbbb..', '.bb.bbb.bb.', '.b.......b.']],
 };
 const enemyCache = new Map();
 export function enemySprite(arch, pal) {

@@ -675,6 +675,16 @@ export class Sim {
           if (dist < 60) sp = 0;
           if (e.t % 8 < DT) this.summon(e, alive);
           break;
+        case 'bow':            // a kostlivec lučištník backs off at half its speed inside 100 px, stands and shoots from 100 to 200 px (every 3 s, one arrow 60 units/s, 0.35x its damage); beyond 200 px he walks in
+          if (dist < 100) { sp *= 0.5; mx = -ux; my = -uy; }
+          else if (dist < 200) { sp = 0; if ((e.st -= DT) <= 0) { e.st = 3.0; this.eb(e.x, e.y, datan2(uy, ux), 60, e.dmg * 0.35, 0); } }
+          break;
+        case 'regen':          // an umrlec walks slowly at the hero and heals 1 % of its max hp every second
+          e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.01 * DT);
+          break;
+        case 'drain':          // a vampyr walks at the hero; after a bite it dives back for 0.6 s at 2.5x speed (see the contact damage below)
+          if (e.st > 0) { e.st -= DT; mx = e.dashX; my = e.dashY; sp *= 2.5; }
+          break;
         case 'boss': this.bossAI(e, T, tp, ux, uy, dist); sp = e.spd * (e.slowUntil > T ? 1 - e.slowF * 0.4 : 1); break;
       }
       if (e.mv && e.mv.drive) { mx = e.mv.dx; my = e.mv.dy; }   // charge / leap / vortex / blink steer the boss themselves
@@ -690,7 +700,15 @@ export class Sim {
       // contact damage
       if (!e.under) for (const p of alive) {      // a mole under the ground does not bite
         const rr = e.r + 4;
-        if ((p.x - e.x) ** 2 + (p.y - e.y) ** 2 < rr * rr) { this.hurtPlayer(p, e.dmg, e.x, e.y); if (e.beh === 'flit') e.hp = Math.min(e.maxHp, e.hp + e.dmg * 0.25 * DT); }   // a strzyga heals a quarter of its bite
+        if ((p.x - e.x) ** 2 + (p.y - e.y) ** 2 < rr * rr) {
+          const hp0 = p.hp;
+          this.hurtPlayer(p, e.dmg, e.x, e.y);
+          if (e.beh === 'flit') e.hp = Math.min(e.maxHp, e.hp + e.dmg * 0.25 * DT);   // a strzyga heals a quarter of its bite
+          if (e.beh === 'drain' && p.hp < hp0) {   // a vampyr drains half of what the bite took, then dives back for 0.6 s
+            e.hp = Math.min(e.maxHp, e.hp + (hp0 - p.hp) * 0.5);
+            if (e.st <= 0) { const dd = Math.sqrt((e.x - p.x) * (e.x - p.x) + (e.y - p.y) * (e.y - p.y)) || 1; e.st = 0.6; e.dashX = (e.x - p.x) / dd; e.dashY = (e.y - p.y) / dd; }
+          }
+        }
       }
     }
     // enemy bullets

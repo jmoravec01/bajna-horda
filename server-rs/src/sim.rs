@@ -1204,6 +1204,24 @@ impl Sim {
                     if dist < 60.0 { sp = 0.0; }
                     if self.enemies[i].t % 8.0 < dt { self.summon(i, alive); }
                 }
+                "bow" => {           // a kostlivec lučištník backs off at half its speed inside 100 px, stands and shoots from 100 to 200 px (every 3 s, one arrow 60 units/s, 0.35x its damage); beyond 200 px he walks in
+                    if dist < 100.0 { sp *= 0.5; mx = -ux; my = -uy; }
+                    else if dist < 200.0 {
+                        sp = 0.0;
+                        self.enemies[i].st -= dt;
+                        if self.enemies[i].st <= 0.0 {
+                            self.enemies[i].st = 3.0;
+                            let (ex, ey, dmg) = { let e = &self.enemies[i]; (e.x, e.y, e.dmg * 0.35) };
+                            self.eb(ex, ey, uy.datan2(ux), 60.0, dmg, 0);
+                        }
+                    }
+                }
+                "regen" => {         // an umrlec walks slowly at the hero and heals 1 % of its max hp every second
+                    let e = &mut self.enemies[i]; e.hp = (e.hp + e.max_hp * 0.01 * dt).min(e.max_hp);
+                }
+                "drain" => {         // a vampyr walks at the hero; after a bite it dives back for 0.6 s at 2.5x speed (see the contact damage below)
+                    if self.enemies[i].st > 0.0 { self.enemies[i].st -= dt; mx = self.enemies[i].dash_x; my = self.enemies[i].dash_y; sp *= 2.5; }
+                }
                 "boss" => {
                     self.boss_ai(i, t, tp, dist);
                     let e = &self.enemies[i];
@@ -1234,8 +1252,18 @@ impl Sim {
                 for &p in alive {
                     let rr = er + 4.0;
                     if dist2(self.players[p].x, self.players[p].y, ex, ey) < rr * rr {
+                        let hp0 = self.players[p].hp;
                         self.hurt_player(p, edmg, ex, ey);
                         if self.enemies[i].beh == "flit" { let e = &mut self.enemies[i]; e.hp = (e.hp + edmg * 0.25 * dt).min(e.max_hp); }   // a strzyga heals a quarter of its bite
+                        if self.enemies[i].beh == "drain" && self.players[p].hp < hp0 {   // a vampyr drains half of what the bite took, then dives back for 0.6 s
+                            let got = hp0 - self.players[p].hp;
+                            let (px, py) = (self.players[p].x, self.players[p].y);
+                            let s = ((ex - px) * (ex - px) + (ey - py) * (ey - py)).sqrt();
+                            let dd = if s == 0.0 { 1.0 } else { s };
+                            let e = &mut self.enemies[i];
+                            e.hp = (e.hp + got * 0.5).min(e.max_hp);
+                            if e.st <= 0.0 { e.st = 0.6; e.dash_x = (ex - px) / dd; e.dash_y = (ey - py) / dd; }
+                        }
                     }
                 }
             }
@@ -4025,6 +4053,42 @@ mod tests {
         }
         assert!((2..=6).contains(&peak), "two slimes per summon, at most six alive, peak {peak}");
         let _ = hi;   // the 60 px stop is pinned by the JS test (isolated); here the heroes fight and knockback moves it, the checksum scene covers the rest
+    }
+
+    #[test]
+    fn the_same_wave_d_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        wave_c_run(&mut h, "s11", "kostlivec_lucistnik", 12, 20, 200.0);   // shoots, backs off
+        wave_c_run(&mut h, "s8", "umrlec", 12, 20, 60.0);                   // slow, heals
+        wave_c_run(&mut h, "s5", "vampyr_maly", 12, 20, 60.0);              // bites, drains, dives
+        assert_eq!(h, 787_110_416);   // the same number as WAVE_D_CHECKSUM in test/monsters-per-map.test.js
+    }
+
+    #[test]
+    fn wave_d_umrlec_heals_one_percent_a_second_and_the_upir_drains_half_a_bite() {
+        let mut sim = Sim::new(5, "s8", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let id = sim.spawn(&[0], roster_idx("s8", "umrlec"));
+        let ui = sim.enemies.iter().position(|e| e.id == id).unwrap();
+        sim.enemies[ui].x = sim.players[0].x + 100.0; sim.enemies[ui].y = sim.players[0].y;
+        sim.enemies[ui].hp = sim.enemies[ui].max_hp * 0.5;
+        let max = sim.enemies[ui].max_hp;
+        for _ in 0..20 { sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step(); }
+        let gain = sim.enemies[ui].hp - max * 0.5;
+        assert!((gain - max * 0.01).abs() < 1e-6 * max, "1 % of max hp in 1 s, got {gain}");
+        // the upír: a bite heals it half of what the bite took, then it dives for 0.6 s
+        let mut s = Sim::new(5, "s5", vec![input("bohatyr", 1)], Mods::default());
+        s.enemies.clear();
+        let id = s.spawn(&[0], roster_idx("s5", "vampyr_maly"));
+        let vi = s.enemies.iter().position(|e| e.id == id).unwrap();
+        s.enemies[vi].x = s.players[0].x + 4.0; s.enemies[vi].y = s.players[0].y; s.enemies[vi].hp = 10.0;
+        s.players[0].hp = s.players[0].max_hp; s.players[0].inv = 0.0;
+        let hp0 = s.players[0].hp;
+        s.set_input(1, 0.0, 0.0); s.step();
+        let got = hp0 - s.players[0].hp;
+        assert!(got > 0.0, "the bite lands");
+        assert!((s.enemies[vi].hp - (10.0 + got * 0.5)).abs() < 1e-9, "drains half of the bite");
+        assert!((s.enemies[vi].st - 0.6).abs() < 1e-9, "dives for 0.6 s");
     }
 
 }

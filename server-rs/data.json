@@ -1100,6 +1100,30 @@
    "r": 7,
    "xp": 4,
    "beh": "pot"
+  },
+  "kostlivec_lucistnik": {
+   "hp": 12,
+   "dmg": 6,
+   "spd": 22,
+   "r": 6,
+   "xp": 3,
+   "beh": "bow"
+  },
+  "umrlec": {
+   "hp": 40,
+   "dmg": 7,
+   "spd": 9,
+   "r": 7,
+   "xp": 4,
+   "beh": "regen"
+  },
+  "vampyr_maly": {
+   "hp": 18,
+   "dmg": 8,
+   "spd": 30,
+   "r": 6,
+   "xp": 4,
+   "beh": "drain"
   }
  },
  "dungeons": [
@@ -1524,7 +1548,7 @@
      "weight": 5
     },
     {
-     "arch": "imp",
+     "arch": "vampyr_maly",
      "at": 30,
      "weight": 3
     },
@@ -1879,7 +1903,7 @@
      "weight": 5
     },
     {
-     "arch": "ghost",
+     "arch": "umrlec",
      "at": 30,
      "weight": 4
     },
@@ -2253,7 +2277,7 @@
      "weight": 5
     },
     {
-     "arch": "ghost",
+     "arch": "kostlivec_lucistnik",
      "at": 30,
      "weight": 3
     },

@@ -893,3 +893,104 @@ const WAVE_C4_CHECKSUM = 158770943;   // measured on the JS sim, then matched by
 test('the wave-C4 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveC4Checksum(), WAVE_C4_CHECKSUM);
 });
+
+// ---- wave D, batch 1: a kostlivec lučištník (shoots, keeps 100-200 px), an umrlec (slow, heals 1 % a second), an upír (bites, drains, dives back) ----
+const WAVE_D = ['kostlivec_lucistnik', 'umrlec', 'vampyr_maly'];
+
+test('wave D: three archetypes with their own behaviours, a bestiary entry (cs + en), two sprite frames each', () => {
+  assert.deepEqual(WAVE_D.map((a) => ARCH[a].beh), ['bow', 'regen', 'drain']);
+  for (const a of WAVE_D) {
+    assert.ok(BESTIARY[a].cs && BESTIARY[a].en && BESTIARY[a].lore.cs && BESTIARY[a].lore.en, a);
+    const frames = enemySprite(a, ['#888888', '#444444', '#ff3333']);
+    assert.equal(frames.length, 2, `${a} has two frames`);
+    assert.ok(frames[0].width > 0 && frames[0].height > 0 && frames[1].width > 0, `${a} frames are drawn`);
+  }
+  assert.equal(BESTIARY.vampyr_maly.cs, 'Upír');
+  assert.equal(BESTIARY.kostlivec_lucistnik.cs, 'Kostěný lučištník');
+  assert.equal(BESTIARY.umrlec.cs, 'Umrlec');
+});
+
+test('wave D: s5 has an upír (the imp slot), s8 an umrlec (the ghost slot), s11 a kostlivec lučištník (the ghost slot); weight kept, five slots', () => {
+  const swapped = { s5: ['vampyr_maly', 3, 30], s8: ['umrlec', 4, 30], s11: ['kostlivec_lucistnik', 3, 30] };
+  for (const [id, [arch, w, at]] of Object.entries(swapped)) {
+    const d = DUNGEONS.single.find((x) => x.id === id);
+    const news = d.roster.filter((r) => WAVE_D.includes(r[0]));
+    assert.deepEqual(news.map((r) => r[0]), [arch], `${id} has ${arch}`);
+    assert.equal(news[0][3], w, `${id} keeps the slot weight`);
+    assert.equal(news[0][2], at, `${id} keeps the slot time`);
+    assert.equal(d.roster.length, 5, `${id} keeps five roster slots`);
+  }
+});
+
+test('a kostlivec lučištník shoots from 100 to 200 px (every 3 s, one arrow) and backs off inside 100 px', () => {
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's11', players: [ch('bohatyr')] }));
+  const p = hero(sim);
+  sim.enemies = [];
+  const shots = [];
+  const eb = sim.eb.bind(sim);
+  sim.eb = (x, y, a, spd, dmg, col) => { shots.push([spd, col]); eb(x, y, a, spd, dmg, col); };
+  const k = sim.spawn([p], rosterIdx('s11', 'kostlivec_lucistnik'), false);
+  k.x = p.x + 150; k.y = p.y;
+  for (let i = 1; i <= 20 * 5; i++) { p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); }
+  assert.ok(shots.length >= 2 && shots.length <= 3, `about one arrow per 3 s in 5 s, got ${shots.length}`);
+  assert.ok(shots.every(([spd]) => spd === 60), 'an arrow flies at 60 units/s');
+  const d0 = Math.hypot(k.x - p.x, k.y - p.y);
+  assert.ok(d0 > 140 && d0 < 160, `it keeps its distance at 150 px, got ${d0}`);
+  k.x = p.x + 60; k.y = p.y;
+  for (let i = 1; i <= 20; i++) { p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); }
+  const dAway = Math.hypot(k.x - p.x, k.y - p.y);
+  assert.ok(dAway > 68 && dAway < 80, `inside 100 px it backs off at half its speed (about 11 px a second), got ${dAway}`);
+});
+
+test('an umrlec heals 1 % of its max hp a second, is slow, and never passes its max', () => {
+  assert.ok(ARCH.umrlec.spd <= 10 && ARCH.umrlec.hp >= 40, 'slow, high hp');
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's8', players: [ch('bohatyr')] }));
+  const p = hero(sim);
+  sim.enemies = [];
+  const u = sim.spawn([p], rosterIdx('s8', 'umrlec'), false);
+  u.x = p.x + 100; u.y = p.y;
+  u.hp = u.maxHp * 0.5;
+  const x0 = u.x;
+  for (let i = 1; i <= 20; i++) { p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); }
+  assert.ok(Math.abs(u.hp - (u.maxHp * 0.5 + u.maxHp * 0.01)) < 1e-6 * u.maxHp, `1 % of max hp in 1 s, got ${u.hp - u.maxHp * 0.5}`);
+  const walked = Math.hypot(u.x - x0, u.y - p.y) - 0;
+  assert.ok(walked > 5 && walked < 12, `a slow walk: about 9 px in 1 s, got ${walked}`);
+  u.hp = u.maxHp - 0.001;
+  p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step();
+  assert.equal(u.hp, u.maxHp, 'never over its max');
+});
+
+test('a vampyr bites, heals half of what the bite took, then dives back for 0.6 s', () => {
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's5', players: [ch('bohatyr')] }));
+  const p = hero(sim);
+  sim.enemies = [];
+  const v = sim.spawn([p], rosterIdx('s5', 'vampyr_maly'), false);
+  v.x = p.x + 4; v.y = p.y;
+  v.hp = 10; p.hp = p.maxHp; p.inv = 0;
+  const hp0 = p.hp;
+  sim.setInput(1, 0, 0); sim.step();
+  const got = hp0 - p.hp;
+  assert.ok(got > 0, 'the bite lands');
+  assert.ok(Math.abs(v.hp - (10 + got * 0.5)) < 1e-9, `drains half of the bite: ${v.hp}`);
+  assert.ok(Math.abs(v.st - 0.6) < 1e-9, 'it dives for 0.6 s');
+  const d0 = Math.hypot(v.x - p.x, v.y - p.y);
+  for (let i = 1; i <= 11; i++) { p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); }   // 0.55 s: still diving, the hero's 0.5 s invulnerability holds the bites off
+  assert.ok(Math.hypot(v.x - p.x, v.y - p.y) > d0 + 20, 'the dive takes it away from the hero');
+  assert.ok(v.st > 0 && v.st < 0.06, `the dive lasts 0.6 s, left ${v.st}`);
+  for (let i = 1; i <= 2; i++) { p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); }
+  assert.ok(v.st < 1e-9, 'the dive is over');
+});
+
+// the wave-D scene: a kostlivec lučištník in s11 (200 px), an umrlec in s8 (60 px), an upír in s5 (60 px); seed 7
+function waveDChecksum() {
+  let h = 0;
+  h = waveCRun(h, 's11', 'kostlivec_lucistnik', 12, 20, 200);   // shoots, backs off
+  h = waveCRun(h, 's8', 'umrlec', 12, 20, 60);                   // slow, heals
+  h = waveCRun(h, 's5', 'vampyr_maly', 12, 20, 60);              // bites, drains, dives
+  return h;
+}
+const WAVE_D_CHECKSUM = 787110416;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_d_checksum_as_the_js_sim
+
+test('the wave-D scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(waveDChecksum(), WAVE_D_CHECKSUM);
+});
