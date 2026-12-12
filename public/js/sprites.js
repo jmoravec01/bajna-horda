@@ -104,18 +104,18 @@ const ART = {
   // the frost wolf (volley): a pale ice wolf with frost-tipped ears, two cyan eyes with black pupils and a blue-dark underside; the legs alternate
   frostwolf: [['.......h.h...', '......haaah..', '.aaaaaaaaccah', '.aaaaaaaakkaa', 'aaaaaaaaaaaaa', '.aaaaaaaaaaa.', '..aaaaaaaaa..', '..aa.....aa..', '..bb.....bb..'],
               ['.......h.h...', '......haaah..', '.aaaaaaaaccah', '.aaaaaaaakkaa', 'aaaaaaaaaaaaa', '.aaaaaaaaaaa.', '..aaaaaaaaa..', '.aa.....aa...', '.bb.....bb...']],
-  // wave B: the vodyanoy (drown): a bearded water goblin, the legs alternate
-  vodyanoy: [['...hhhh....', '..haaaaah..', '..akaaaka..', '.baaaaaab.', 'aaaaaaaaaaa', '.baaaaaab.', '...bbaabb..', '..bb..bb...'],
-             ['...hhhh....', '..haaaaah..', '..akaaaka..', '.baaaaaab.', 'aaaaaaaaaaa', '.baaaaaab.', '...bbaabb..', '...bb.bb...']],
-  // the strzyga (flit): a thin pale hag with a visor, the legs alternate
-  strzyga: [['...hhhh....', '..haaaaah..', '..akaakaa..', '..aaaaaaa..', '.baaaaaab..', '..baaaab...', '..bb.bb....', '.bb...bb...'],
-            ['...hhhh....', '..haaaaah..', '..akaakaa..', '..aaaaaaa..', '.baaaaaab..', '..baaaab...', '...bb.bb...', '..bb...bb..']],
-  // the leshy spawn (leshy): a sapling with roots that flare; the roots flicker
-  leshyspawn: [['...hhh.....', '..haaaah...', '.haakaakah.', 'aaaaaaaaaaa', '.aaaaaaaaa.', 'ddaaaaaaadd', 'd.bbbbbbb.d', 'd.b.b.b.b.d'],
-               ['...hhh.....', '..haaaah...', '.haakaakah.', 'aaaaaaaaaaa', '.aaaaaaaaa.', '.daaaaaaad.', 'dd.bbbbb.dd', '.d.b.b.b.d.']],
-  // the rusalka (lure): a pale maiden with long hair and her arms out; the tail sways
-  rusalka: [['...hhhh....', '..haaaah...', '..aakaak...', '.baaaaaab.', 'bbaaaaaaabb', '..aaaaaaa..', '..baaaaab..', '..bb.bb....'],
-            ['...hhhh....', '..haaaah...', '..aakaak...', '.baaaaaab.', 'bbaaaaaaabb', '..aaaaaaa..', '..baaaaab..', '...bb.bb...']],
+  // wave B: the vodyanoy (drown): a dark-capped water goblin, two 2-pixel yellow eyes over black pupils and a dark beard; the arms and legs change on the second frame
+  vodyanoy: [['...hhhh....', '..bbbbbbb..', '.bccaaaccb.', '.bkkaaakkb.', 'aaaaaaaaaaa', '.dbbbbbbbd.', '...bbaabb..', '..bb..bb...'],
+             ['...hhhh....', '..bbbbbbb..', '.bccaaaccb.', '.bkkaaakkb.', '.aaaaaaaaa.', '.dbbbbbbbd.', '...bbaabb..', '.bb.....bb.']],
+  // the strzyga (flit): a thin pale hag with long dark hair, glowing eyes with black pupils and two fangs; the legs tuck up on the hop frame
+  strzyga: [['..bbbbbbb..', '.bhaaaaahb.', '.bckaaakcb.', '..baawaab..', '.baaaaaaab.', '..baaaaab..', '..bb.bb....', '.bb...bb...'],
+            ['..bbbbbbb..', '.bhaaaaahb.', '.bckaaakcb.', '..baawaab..', '.baaaaaaab.', '..baaaaab..', '...bbbbb...', '..b.....b..']],
+  // the leshy spawn (leshy): a sapling with two 2-pixel eyes and roots that flare; the roots flicker
+  leshyspawn: [['...hhh.....', '..haaaaah..', '.haccaccah.', '.aakkakkaa.', 'aaaaaaaaaaa', 'ddaaaaaaadd', 'd.bbbbbbb.d', 'd.b.b.b.b.d'],
+               ['...hhh.....', '..haaaaah..', '.haccaccah.', '.aakkakkaa.', 'aaaaaaaaaaa', 'ddaaaaaaadd', 'dd.bbbbb.dd', '.d.b.b.b.d.']],
+  // the rusalka (lure): a pale maiden with long hair, glowing eyes and her arms out; the tail sways
+  rusalka: [['...hhhh....', '..bhaaahb..', '.bbacaacab.', '.bbakaakab.', 'bbaaaaaaabb', '..aaaaaaa..', '..baaaaab..', '..bb.bb....'],
+            ['...hhhh....', '..bhaaahb..', '.bbacaacab.', '.bbakaakab.', '.baaaaaaab.', '..aaaaaaa..', '..baaaaab..', '..b.b.b....']],
 };
 const enemyCache = new Map();
 export function enemySprite(arch, pal) {
