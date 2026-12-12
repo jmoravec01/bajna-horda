@@ -18,6 +18,8 @@ const SYNERGY_R = 80, TANK_SYNERGY = 0.9;   // co-op synergy: a healer this clos
 // s17-s20 (Dec 2026 plan): fog, lava cracks, thorns, night. The same numbers in server-rs/src/sim.rs.
 export const FOG_R = 220, FOG_SEE = 130;   // s17: the murk disc's radius; a monster inside it is hidden beyond FOG_SEE px of a hero (bosses always show)
 export const LAVA_DMG = 5;                  // s18: a crack hurts 5 every 0.5 s (1 s telegraph, then 3 s)
+// s8 leshy roots: a root zone lasts ROOT_LIFE s, one hero is rooted at most once per ROOT_CD s, and at most ROOT_MAX root zones are alive at once
+export const ROOT_LIFE = 1.0, ROOT_CD = 4, ROOT_MAX = 2;
 export const THORN_R = 18, THORN_HURT = 40, THORN_DMG = 3, THORN_SLOW = 0.4;   // s19: a bush blocks (radius 18); within 40 px of one a hero is slowed 40 % and hurt 3 every 0.5 s
 export const NIGHT_HP = 1.4, NIGHT_DMG = 1.2;   // s20: every monster spawned at night (not a boss) has 40 % more hp and 20 % more damage
 // s19: two walls of bushes at y = +-200, x = +-60..300 every 40 px; the gap in the middle (|x| < 60) is the way through
@@ -96,7 +98,7 @@ export class Sim {
   makePlayer(id, c) {
     const cl = CLASS[c.cls], st = charStats(c, c.talents, c.companion);
     const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0, gateCd: 0,
-      inv: 0, thAcc: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, mn: null, relics: [], relShield: 0, relCd: 0 };   // relics: the held ids (MAX_RELICS); relShield: a bulwark charge (1 = up), relCd: ticks toward the next one   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
+      rootAt: -1e9, inv: 0, thAcc: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, mn: null, relics: [], relShield: 0, relCd: 0 };   // relics: the held ids (MAX_RELICS); relShield: a bulwark charge (1 = up), relCd: ticks toward the next one   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
     p.weapons.push({ id: cl.weapon, lvl: 1, cd: 0.4, ang: 0 });
     p.weapons.push({ id: heldAttack(armOf(c)[0].id), lvl: 1, cd: 0.7, ang: 0 });   // the main-hand attack of the weapon in the hero's hand
     this.recalc(p); p.hp = p.maxHp;
@@ -613,8 +615,8 @@ export class Sim {
         case 'flit':           // a strzyga hops 26 px sideways every 1.6 s (the side alternates with its id, no rnd)
           if (e.t % 1.6 < DT) { const s = (e.id & 1) ? 1 : -1; e.x += -uy * s * 26; e.y += ux * s * 26; }
           break;
-        case 'roots':          // a leshy spawn creeps slowly and every 2.5 s roots the nearest hero: a slowing zone under him for 1.6 s
-          if (e.t % 2.5 < DT) this.hazard(tp.x, tp.y, 22, 0, 0, 'zone', { life: 1.6, every: 0.5, slow: 0.5 });
+        case 'roots':          // a leshy spawn creeps slowly and every 2.5 s roots the nearest hero: a slowing zone under him for 1 s (cooldown and cap: see ROOT_CD / ROOT_MAX)
+          if (e.t % 2.5 < DT && T >= tp.rootAt + ROOT_CD && this.hazards.filter((h) => h.root).length < ROOT_MAX) { tp.rootAt = T; this.hazard(tp.x, tp.y, 22, 0, 0, 'zone', { life: ROOT_LIFE, every: 0.5, slow: 0.5, root: true }); }
           break;
         case 'lure':           // a rusalka keeps 130 px; every 3 s it pulls each hero within 150 px 20 px toward her
           if (dist < 130) sp = 0;

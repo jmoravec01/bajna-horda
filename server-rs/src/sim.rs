@@ -16,6 +16,10 @@ const ENDLESS_STEP: f64 = 0.15;    // endless: hp and damage +15 % for every ful
 pub fn endless_mul(secs: f64) -> f64 { 1.0 + ENDLESS_STEP * (secs / 60.0).floor() }
 const AOE: u8 = 0;                // hazard kinds: telegraph then one hit / hurts every tick for its life
 const ZONE: u8 = 1;
+// s8 leshy roots (shared/sim.js ROOT_*): a root zone lasts ROOT_LIFE s, one hero is rooted at most once per ROOT_CD s, at most ROOT_MAX root zones alive at once
+const ROOT_LIFE: f64 = 1.0;
+const ROOT_CD: f64 = 4.0;
+const ROOT_MAX: usize = 2;
 const MINE_RING: f64 = 30.0;      // mines sit on a ring this far from the boss
 const ARENA_R: f64 = 900.0;
 const WALL_HOLD: f64 = 0.5;   // a player the wind or a gate puts into a boss arena is held this far inside its wall (float rounding must not read as outside)
@@ -155,6 +159,7 @@ pub struct Minion { pub x: f64, pub y: f64, pub hp: f64, pub cd: f64, pub rt: f6
 pub struct Player {
     pub id: u32,
     pub cl: &'static Class,
+    root_at: f64,   // the time of the last root on this hero (ROOT_CD)
     st: Stats,
     pub power: i64,
     pub x: f64, pub y: f64, dx: f64, dy: f64, face: i32,
@@ -198,10 +203,10 @@ struct MvState { id: String, m: MoveParams, left: f64, acc: f64, ang: f64, t: f6
 
 /// aoe: fuse counts down, then one hit and it is gone. zone: lives, hurts every tick. Neither hurts enemies.
 #[derive(Clone)]
-struct Hazard { id: i64, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, life: f64, tick: f64, tc: f64, ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, slow: f64, inner: f64, mud: bool, lava: bool }
+struct Hazard { id: i64, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, life: f64, tick: f64, tc: f64, ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, slow: f64, inner: f64, mud: bool, lava: bool, root: bool }
 
 #[derive(Default, Clone, Copy)]
-struct HazardExtra { ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, life: f64, every: f64, slow: f64, inner: f64, mud: bool, lava: bool }
+struct HazardExtra { ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, life: f64, every: f64, slow: f64, inner: f64, mud: bool, lava: bool, root: bool }
 
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
 enum OK { #[default] P, B, H, X, Z, T, O }
@@ -316,7 +321,7 @@ impl Sim {
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
         let rerolls = 2 + talent_fx(&c.talents).reroll as u32;
         let mut p = Player { id, cl, st: char_stats(&ch, &c.talents, &c.companion), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
-            inv: 0.0, th_acc: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0 };
+            root_at: -1e9, inv: 0.0, th_acc: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         let held_id = arm_of(&ch).0.id.trim_end_matches(|c: char| c.is_ascii_digit()).to_string();   // the main-hand attack of the weapon in the hero's hand
         p.weapons.push(PWeapon { wix: weapon_idx(&format!("h_{}", held_id)), lvl: 1, cd: 0.7, ang: 0.0 });
@@ -1083,9 +1088,10 @@ impl Sim {
                         e.x += -uy * s * 26.0; e.y += ux * s * 26.0;
                     }
                 }
-                "roots" => {        // a leshy spawn creeps slowly and every 2.5 s roots the nearest hero: a slowing zone under him for 1.6 s
-                    if self.enemies[i].t % 2.5 < dt {
-                        self.hazard(tpx, tpy, 22.0, 0.0, 0.0, ZONE, HazardExtra { life: 1.6, every: 0.5, slow: 0.5, ..Default::default() });
+                "roots" => {        // a leshy spawn creeps slowly and every 2.5 s roots the nearest hero: a slowing zone under him for 1 s (cooldown and cap: ROOT_CD / ROOT_MAX)
+                    if self.enemies[i].t % 2.5 < dt && t >= self.players[tp].root_at + ROOT_CD && self.hazards.iter().filter(|h| h.root).count() < ROOT_MAX {
+                        self.players[tp].root_at = t;
+                        self.hazard(tpx, tpy, 22.0, 0.0, 0.0, ZONE, HazardExtra { life: ROOT_LIFE, every: 0.5, slow: 0.5, root: true, ..Default::default() });
                     }
                 }
                 "lure" => {         // a rusalka keeps 130 px; every 3 s it pulls each hero within 150 px 20 px toward her
@@ -1215,7 +1221,7 @@ impl Sim {
     }
     fn hazard(&mut self, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, ex: HazardExtra) {
         let id = self.nid; self.nid += 1;
-        let mut h = Hazard { id, x, y, r, fuse, dmg, kind, life: 0.0, tick: 0.0, tc: 0.0, ring: 0, bx: 0.0, by: 0.0, bdmg: 0.0, bcol: 0, slow: ex.slow, inner: ex.inner, mud: ex.mud, lava: ex.lava };
+        let mut h = Hazard { id, x, y, r, fuse, dmg, kind, life: 0.0, tick: 0.0, tc: 0.0, ring: 0, bx: 0.0, by: 0.0, bdmg: 0.0, bcol: 0, slow: ex.slow, inner: ex.inner, mud: ex.mud, lava: ex.lava, root: ex.root };
         if kind == ZONE { h.life = ex.life; h.tick = ex.every; h.tc = ex.every; }
         if ex.ring > 0 { h.ring = ex.ring; h.bx = ex.bx; h.by = ex.by; h.bdmg = ex.bdmg; h.bcol = ex.bcol; }
         self.hazards.push(h);
@@ -2967,20 +2973,22 @@ mod tests {
         let idle = env("HORDE_BOT", "normal") == "idle";
         assert!(!lvls.is_empty() && (fixed.is_empty() || fixed.len() == lvls.len()), "HORDE_CLASSES needs one class per level");
         let parties: Vec<Vec<String>> = if fixed.is_empty() { (0..data().classes.len()).map(|ci| (0..lvls.len()).map(|i| data().classes[(ci + i * 3) % data().classes.len()].id.clone()).collect()).collect() } else { vec![fixed.clone()] };
-        let (mut n, mut win, mut tt) = (0u32, 0u32, 0.0f64); let mut times: Vec<f64> = vec![]; let mut by_class = serde_json::Map::new(); let mut end_min = std::collections::BTreeMap::<u32, u32>::new();
+        let (mut n, mut win, mut tt, mut unfinished) = (0u32, 0u32, 0.0f64, 0u32); let mut times: Vec<f64> = vec![]; let mut by_class = serde_json::Map::new(); let mut end_min = std::collections::BTreeMap::<u32, u32>::new();
         for party in &parties {
             let mut cw = 0u32;
             for seed in seed0 + 1..=seed0 + seeds {
                 let players = party.iter().zip(&lvls).map(|(c, &l)| input(c, l)).collect();
                 let mut sim = Sim::new(seed, &dun, players, Mods::default());
                 while sim.over.is_none() && (sim.tick as f64) * data().consts.dt < 900.0 { for pi in 0..sim.players.len() { if idle { let id = sim.players[pi].id; sim.set_input(id, 0.0, 0.0); } else { bot_step(&mut sim, pi); } } sim.step(); }
-                let o = sim.over.unwrap(); n += 1; tt += o.time; times.push(o.time);
+                let capped = sim.over.is_none(); if capped { sim.finish_now(); }   // alive at the 15 min cap: an endless run after the last boss is a clear (finish counts won)
+                let o = sim.over.take().unwrap(); if capped { unfinished += 1; }
+                n += 1; tt += o.time; times.push(o.time);
                 if o.cleared { win += 1; cw += 1; } else { *end_min.entry((o.time / 60.0) as u32).or_insert(0) += 1; }
             }
             by_class.insert(party[0].clone(), serde_json::json!(cw * 100 / seeds));
         }
         times.sort_by(|a, b| a.partial_cmp(b).unwrap());
-        println!("{}", serde_json::json!({"dun": dun, "lvls": lvls, "classes": fixed, "bot": if idle { "idle" } else { "normal" }, "runs": n, "clear_pct": (win as f64 * 1000.0 / n as f64).round() / 10.0,
+        println!("{}", serde_json::json!({"dun": dun, "lvls": lvls, "classes": fixed, "bot": if idle { "idle" } else { "normal" }, "runs": n, "unfinished": unfinished, "clear_pct": (win as f64 * 1000.0 / n as f64).round() / 10.0,
             "avg_time_s": (tt / n as f64).round(), "median_time_s": times[times.len() / 2].round(), "deaths_by_minute": end_min, "clear_by_lead_class_pct": if fixed.is_empty() { serde_json::Value::Object(by_class) } else { serde_json::Value::Null }}));
     }
 
@@ -3798,6 +3806,43 @@ mod tests {
     }
 
     #[test]
+    fn leshy_roots_cooldown_and_cap() {
+        // the twin of the leshy roots test in test/monsters-per-map.test.js: three heroes, four spawns in line
+        let mut sim = Sim::new(5, "s8", vec![input("bohatyr", 1), input("bohatyr", 1), input("bohatyr", 1)], Mods::default());
+        for (k, x) in [0.0, 400.0, 800.0].iter().enumerate() { sim.players[k].x = *x; sim.players[k].y = 0.0; }
+        sim.enemies.clear();
+        for x in [-150.0, 250.0, 650.0, 950.0] {
+            let id = sim.spawn(&[0, 1, 2], roster_idx("s8", "leshyspawn"));
+            if let Some(e) = sim.enemies.iter_mut().find(|e| e.id == id) { e.x = x; e.y = 0.0; e.t = 0.0; }
+        }
+        let dt = data().consts.dt;
+        let (mut first, mut last, mut starts, mut peak) = (BTreeMap::<i64, usize>::new(), BTreeMap::<i64, usize>::new(), vec![], 0usize);
+        for i in 0..(20 * 12) {
+            sim.step();
+            let live: Vec<(i64, f64, f64)> = sim.hazards.iter().filter(|h| h.root).map(|h| (h.id, h.x, h.y)).collect();
+            peak = peak.max(live.len());
+            for (hid, hx, hy) in live {
+                if !first.contains_key(&hid) {
+                    first.insert(hid, i);
+                    let k = (0..3).find(|&k| sim.players[k].x == hx && sim.players[k].y == hy).expect("the zone is under a hero");
+                    starts.push((k, sim.now()));
+                }
+                last.insert(hid, i);
+            }
+        }
+        assert_eq!(peak, ROOT_MAX, "the cap binds: three heroes want a root at once");
+        for (hid, f) in &first {
+            let life = (last[hid] - f + 1) as f64 * dt;
+            assert!((life - ROOT_LIFE).abs() < 0.1, "a zone lasts {} s, got {}", ROOT_LIFE, life);
+        }
+        for k in 0..3 {
+            let ts: Vec<f64> = starts.iter().filter(|s| s.0 == k).map(|s| s.1).collect();
+            assert!(ts.len() >= 2 && ts.len() <= 3, "hero rooted 2..3 times in 12 s, got {}", ts.len());
+            for w in ts.windows(2) { assert!(w[1] - w[0] >= ROOT_CD - 1e-9, "cooldown gap {}", w[1] - w[0]); }
+        }
+    }
+
+    #[test]
     fn the_same_wave_b_checksum_as_the_js_sim() {
         let mut h = 0i64;
         wave_a_run(&mut h, "s7", "strzyga", 8, 20, &[]);
@@ -3806,7 +3851,7 @@ mod tests {
         wave_a_run(&mut h, "s10", "vodyanoy", 10, 20, &[]);
         wave_a_run(&mut h, "s11", "strzyga", 8, 20, &[30]);
         wave_a_run(&mut h, "s12", "leshyspawn", 10, 20, &[]);
-        assert_eq!(h, 612_607_217);   // the same number as WAVE_B_CHECKSUM in test/monsters-per-map.test.js
+        assert_eq!(h, 354_985_089);   // the same number as WAVE_B_CHECKSUM in test/monsters-per-map.test.js
     }
 
 }

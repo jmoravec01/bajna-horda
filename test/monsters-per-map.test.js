@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installCanvasStub } from '../tools/canvas-stub.mjs';
-import { Sim } from '../shared/sim.js';
+import { Sim, ROOT_LIFE, ROOT_CD, ROOT_MAX } from '../shared/sim.js';
 import { newChar } from '../shared/meta.js';
 import { DUNGEONS, ARCH, BESTIARY, DT } from '../shared/data.js';
 
@@ -381,6 +381,44 @@ test('a leshy spawn roots the nearest hero: a slowing zone under him every 2.5 s
   assert.ok(Math.abs(roots[0].x - p.x) < 1e-9 && Math.abs(roots[0].y - p.y) < 1e-9, 'under the hero');
 });
 
+test('leshy roots: a zone lasts 1 s, a hero is rooted at most once per 4 s, and at most 2 root zones are alive at once', () => {
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's8', players: [ch('bohatyr'), ch('bohatyr'), ch('bohatyr')] }));
+  const [a, b, c] = sim.players;
+  a.x = 0; a.y = 0; b.x = 400; b.y = 0; c.x = 800; c.y = 0;      // three heroes far apart: each has its own nearest spawn
+  sim.enemies = [];
+  for (const [x, y] of [[-150, 0], [250, 0], [650, 0], [950, 0]]) {   // four spawns in line: all of them root at once
+    const l = sim.spawn(sim.players, rosterIdx('s8', 'leshyspawn'), false);
+    l.x = x; l.y = y; l.t = 0;
+  }
+  const first = new Map(), last = new Map(), starts = new Map();   // hazard -> first / last step it was alive; hero -> root times
+  let peak = 0;
+  for (let i = 0; i < 20 * 12; i++) {
+    sim.step();
+    const live = sim.hazards.filter((h) => h.root);
+    peak = Math.max(peak, live.length);
+    for (const h of live) {
+      if (!first.has(h)) {
+        first.set(h, i);
+        const hero = sim.players.find((p) => Math.abs(p.x - h.x) < 1e-9 && Math.abs(p.y - h.y) < 1e-9);
+        assert.ok(hero, 'the zone is under a hero');
+        starts.set(hero, [...(starts.get(hero) || []), sim.tick * DT]);
+      }
+      last.set(h, i);
+    }
+  }
+  assert.ok(peak <= ROOT_MAX, `at most ${ROOT_MAX} zones alive, peak ${peak}`);
+  assert.equal(peak, ROOT_MAX, 'the cap binds: three heroes want a root at once');
+  for (const h of first.keys()) {
+    const alive = (last.get(h) - first.get(h) + 1) * DT;
+    assert.ok(Math.abs(alive - ROOT_LIFE) < 0.1, `a zone lasts ${ROOT_LIFE} s, got ${alive.toFixed(2)}`);
+  }
+  for (const hero of [a, b, c]) {
+    const ts = starts.get(hero) || [];
+    assert.ok(ts.length >= 2 && ts.length <= 3, `hero rooted 2..3 times in 12 s, got ${ts.length}`);
+    for (let i = 1; i < ts.length; i++) assert.ok(ts[i] - ts[i - 1] >= ROOT_CD - 1e-9, `cooldown gap ${(ts[i] - ts[i - 1]).toFixed(2)}`);
+  }
+});
+
 test('a rusalka keeps 130 px and every 3 s pulls the heroes within 150 px 20 px toward her', () => {
   const sim = isolate(new Sim({ seed: 5, dungeonId: 's9', players: [ch('bohatyr')] }));
   const p = hero(sim);
@@ -404,7 +442,7 @@ function waveBChecksum() {
   h = waveARun(h, 's12', 'leshyspawn', 10, 20, []);      // roots in the blizzard
   return h;
 }
-const WAVE_B_CHECKSUM = 612607217;   // the same number as the Rust test the_same_wave_b_checksum_as_the_js_sim
+const WAVE_B_CHECKSUM = 354985089;   // the same number as the Rust test the_same_wave_b_checksum_as_the_js_sim
 
 test('the wave-B scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveBChecksum(), WAVE_B_CHECKSUM);
