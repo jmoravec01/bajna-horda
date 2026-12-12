@@ -184,6 +184,7 @@ pub struct Enemy {
     mlist: Vec<(String, MoveParams)>, mt: Vec<f64>, mhold: f64, mv: Option<MvState>, last_move: String,
     under: bool, child: bool,   // a mole under the ground (untargetable, no bite); a swarmling from a brood (60 % size, no split)
     risen: bool, fx: f64, fy: f64,   // a revenant has risen once (wave A); a knight's facing (unit vector)
+    em: String, shield: f64, enraged: bool, summoned: bool,   // an elite's modifier (shield, summon, enrage), its shield left, whether it has enraged, a summoner's add
 }
 
 /// The state of a move that keeps running after it started (spiral arms turning, charge run, ...).
@@ -473,7 +474,8 @@ impl Sim {
             }
         }
         let e = &mut self.enemies[ei];
-        e.hp -= dmg; e.flash = 2;
+        let sh = e.shield.min(dmg); e.shield -= sh;   // an elite's shield takes the first hits (as in shared/sim.js)
+        e.hp -= dmg - sh; e.flash = 2;
         let (x, y) = (r1(e.x), r1(e.y));
         if let Some(pi) = owner { self.players[pi].dmg_done += dmg; }
         if !quiet { self.emit(Ev::Hit(x, y, dmg.ceil() as u32, bf)); }
@@ -910,7 +912,7 @@ impl Sim {
         let mut e = Enemy { id, typ: idx, kid, beh: arch.beh.clone(), x: spx, y: spy, hp, max_hp: hp,
             dmg: arch.dmg * if boss { 1.3 * bst.map_or(1.0, |b| b.dmg) } else if idx >= 10 { 1.4 } else { 1.0 } * ts_dmg * self.d_mul * (d.diff * self.mods.hp).sqrt() * d.hit * self.mods.dmg * em * nd, spd, r: arch.r * scale, xp: arch.xp * if elite { 6.0 } else if idx >= 10 { 4.0 } else { 1.0 },
             t: self.rnd.next() * 3.0, boss, elite, big: arch.r * scale >= 8.0, arch_spd: arch.spd,
-            hunt: self.mark.is_some_and(|(_, until)| t < until) && idx < d.roster.len() && d.roster[idx].arch == "wolf", ..Default::default() };   // a hound that comes during the mark hunts the marked player
+            hunt: self.mark.is_some_and(|(_, until)| t < until) && idx < d.roster.len() && d.roster[idx].arch == "wolf", em: if elite { d.em.clone() } else { String::new() }, shield: if elite && d.em == "shield" { hp * 0.25 } else { 0.0 }, ..Default::default() };   // a hound that comes during the mark hunts the marked player
         if boss {
             e.beh = "boss".to_string(); e.bt = 3.0; e.bs = 2.0; e.xp = 0.0; e.stage = idx - 6;
             e.mlist = d.boss.moves.get(e.stage).map(|l| l.iter().map(|(id, ov)| (id.clone(), move_params(id, ov))).collect()).unwrap_or_default();
@@ -927,6 +929,11 @@ impl Sim {
         id
     }
 
+    fn summon(&mut self, ei: usize, alive: &[usize]) {   // summoner adds: two small monsters either side of the elite; at most six summoned alive at once
+        if self.enemies.iter().filter(|x| x.summoned && !x.dead).count() >= 6 { return; }
+        let (ex, ey) = (self.enemies[ei].x, self.enemies[ei].y);
+        for dx in [30.0, -30.0] { let _ = self.spawn(alive, 0); let m = self.enemies.last_mut().unwrap(); m.x = ex + dx; m.y = ey; m.child = true; m.summoned = true; }
+    }
     fn update_enemies(&mut self, t: f64, alive: &[usize]) {
         let dt = data().consts.dt;
         let odd = (self.tick & 1) as i64;
@@ -940,6 +947,7 @@ impl Sim {
             {
                 let e = &mut self.enemies[i];
                 e.flash = (e.flash - 1).max(0);
+                if e.em == "enrage" && !e.enraged && e.hp < e.max_hp * 0.3 { e.enraged = true; e.spd *= 1.35; e.dmg *= 1.3; }   // enraged elite: once below 30 % hp, 35 % faster and 30 % harder-hitting
                 if e.kx != 0.0 || e.ky != 0.0 {
                     e.x += e.kx * dt; e.y += e.ky * dt; e.kx *= 0.8; e.ky *= 0.8;
                     if e.kx.abs() + e.ky.abs() < 1.0 { e.kx = 0.0; e.ky = 0.0; }
@@ -959,6 +967,7 @@ impl Sim {
             let mut sp = { let e = &self.enemies[i]; e.spd * if e.slow_until > t { 1.0 - e.slow_f } else { 1.0 } };
             let (mut mx, mut my) = (ux, uy);
             self.enemies[i].t += dt;
+            if self.enemies[i].em == "summon" && self.enemies[i].t % 7.0 < dt { self.summon(i, alive); }   // summoner elite: two small adds every 7 s
             let beh = self.enemies[i].beh.clone();
             match beh.as_str() {
                 "zig" => { let w = (self.enemies[i].t * 5.0).sin() * 0.8; mx = ux - uy * w; my = uy + ux * w; }
@@ -1799,7 +1808,7 @@ impl Sim {
         for e in &self.enemies {
             if e.dead || !near(e.x, e.y) || (fog && !e.boss && fog_hides(e.x, e.y, me.x, me.y, now)) { continue; }
             let hpq = if e.max_hp != 0.0 { js_round(e.hp / e.max_hp * 100.0).max(1.0) } else { 100.0 };
-            let flags = (if e.flash != 0 { 1 } else { 0 }) | (if e.freeze_until > now { 2 } else { 0 }) | (if e.burn_until > now { 4 } else { 0 }) | (if e.slow_until > now { 8 } else { 0 }) | (if e.boss && self.shielded(e.stage) { 16 } else { 0 }) | (if e.under { 32 } else { 0 }) | (if e.child { 64 } else { 0 });
+            let flags = (if e.flash != 0 { 1 } else { 0 }) | (if e.freeze_until > now { 2 } else { 0 }) | (if e.burn_until > now { 4 } else { 0 }) | (if e.slow_until > now { 8 } else { 0 }) | (if e.boss && self.shielded(e.stage) { 16 } else { 0 }) | (if e.under { 32 } else { 0 }) | (if e.child { 64 } else { 0 }) | (if e.shield > 0.0 { 128 } else { 0 });
             es.push(json!([e.id, e.typ, r1(e.x), r1(e.y), hpq, flags]));
         }
         let os: Vec<Value> = self.objs.iter().filter(|o| near(o.x, o.y)).map(|o| json!([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang), r1(o.r), if o.kind == OK::Z { js_round(o.life * 10.0) / 10.0 } else { 0.0 }])).collect();
@@ -3171,6 +3180,71 @@ mod tests {
         sim.players[0].passives = vec![]; sim.players[0].pending = vec![];
         sim.ev.clear(); sim.take(0, &g, &[0]);
         assert!(sim.events().iter().any(|e| matches!(e, Ev::Chest(id, false) if *id == pid)), "an ordinary chest is not");
+    }
+
+    /// The scripted scene of test/elite-variants.test.js (`eliteChecksum`): a shield elite in s1 hit for 30 at 3 s, a summoner
+    /// in s2 (20 s, hp 1e9), an enraged elite in s3 dropped to 25 % at 5 s. Enemies are found by id: the sim drops the dead.
+    #[test]
+    fn the_same_elite_variants_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        let place = |sim: &mut Sim, dx: f64| -> i64 {
+            sim.enemies.clear();
+            sim.spawn(&[0], 5);
+            let id = sim.enemies.last().unwrap().id;
+            let (px, py) = (sim.players[0].x, sim.players[0].y);
+            let e = sim.enemies.last_mut().unwrap(); e.x = px + dx; e.y = py;
+            id
+        };
+        let at = |sim: &Sim, id: i64| sim.enemies.iter().position(|e| e.id == id);
+        let mut shield = Sim::new(7, "s1", vec![input("bohatyr", 1)], Mods::default());
+        let sid = place(&mut shield, 40.0);
+        for i in 1..=(20 * 12) {
+            shield.players[0].hp = shield.players[0].max_hp; shield.set_input(1, 0.0, 0.0); shield.step();
+            if i == 60 { if let Some(ei) = at(&shield, sid) { shield.hurt_enemy(ei, 30.0, None, false); } }
+            if i % 40 == 0 { fp_snapshot(&mut h, &shield.snapshot(1, None)); }
+        }
+        let mut summon = Sim::new(7, "s2", vec![input("bohatyr", 1)], Mods::default());
+        let sid = place(&mut summon, 60.0);
+        if let Some(ei) = at(&summon, sid) { summon.enemies[ei].hp = 1e9; summon.enemies[ei].max_hp = 1e9; }
+        for i in 1..=(20 * 20) {
+            summon.players[0].hp = summon.players[0].max_hp; summon.set_input(1, 0.0, 0.0); summon.step();
+            if i % 40 == 0 { fp_snapshot(&mut h, &summon.snapshot(1, None)); }
+        }
+        let mut enrage = Sim::new(7, "s3", vec![input("bohatyr", 1)], Mods::default());
+        let eid = place(&mut enrage, 40.0);
+        for i in 1..=(20 * 12) {
+            enrage.players[0].hp = enrage.players[0].max_hp; enrage.set_input(1, 0.0, 0.0);
+            if i == 100 { if let Some(ei) = at(&enrage, eid) { enrage.enemies[ei].hp = enrage.enemies[ei].max_hp * 0.25; } }
+            enrage.step();
+            if i % 40 == 0 { fp_snapshot(&mut h, &enrage.snapshot(1, None)); }
+        }
+        assert_eq!(h, ELITE_VARIANTS_CHECKSUM);   // the same number as ELITE_CHECKSUM in test/elite-variants.test.js
+    }
+    const ELITE_VARIANTS_CHECKSUM: i64 = 495_986_399;
+    /// The same behaviour as the shield and enrage tests in test/elite-variants.test.js.
+    #[test]
+    fn elite_shield_takes_the_first_hits_and_enrage_comes_once_below_30_percent() {
+        let mut sim = Sim::new(7, "s1", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear(); sim.spawn(&[0], 5);
+        let ei = sim.enemies.len() - 1;
+        let (sh0, hp0) = (sim.enemies[ei].shield, sim.enemies[ei].hp);
+        assert!(sh0 > 0.0 && (sh0 - sim.enemies[ei].max_hp * 0.25).abs() < 1e-9, "a shield of a quarter of its hp");
+        sim.hurt_enemy(ei, 10.0, None, true);
+        assert!((sim.enemies[ei].shield - (sh0 - 10.0)).abs() < 1e-9);
+        assert_eq!(sim.enemies[ei].hp, hp0);
+        let mut en = Sim::new(7, "s3", vec![input("bohatyr", 1)], Mods::default());
+        en.enemies.clear(); en.spawn(&[0], 5);
+        let k = en.enemies.len() - 1;
+        en.enemies[k].hp = en.enemies[k].max_hp * 0.31;
+        en.step();
+        assert!(!en.enemies[k].enraged, "not yet at 31 %");
+        let spd0 = en.enemies[k].spd;
+        en.enemies[k].hp = en.enemies[k].max_hp * 0.29;
+        en.step();
+        assert!(en.enemies[k].enraged);
+        assert_eq!(en.enemies[k].spd, spd0 * 1.35);
+        en.step();
+        assert_eq!(en.enemies[k].spd, spd0 * 1.35, "applied once");
     }
 
     // ---- the three new monsters (test/monsters-per-map.test.js holds the same scene and the same checksum) ----

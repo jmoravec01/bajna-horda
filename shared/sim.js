@@ -214,7 +214,8 @@ export class Sim {
       if (p.cl.burn) this.burn(e, dmg * p.cl.burn, 2, p);
     }
     if (p && e.beh === 'shield' && (p.x - e.x) * e.fx + (p.y - e.y) * e.fy > 0) dmg *= 0.3;   // a knight's shield takes 70 % off a hit from the side it faces
-    e.hp -= dmg; e.flash = 2;
+    const sh = Math.min(e.shield || 0, dmg); e.shield = (e.shield || 0) - sh;   // an elite's shield takes the first hits (its ring stays up while it holds)
+    e.hp -= dmg - sh; e.flash = 2;
     if (p) p.dmgDone += dmg;
     if (!quiet) this.emit('h', r1(e.x), r1(e.y), Math.ceil(dmg), this.bf);
     if (e.hp <= 0) this.kill(e, p);
@@ -507,7 +508,8 @@ export class Sim {
     const kid = boss ? 'b:' + d.id : idx >= 10 ? d.roster[Math.min(d.roster.length - 1, 2 + idx - 10)][0] : idx === 5 ? d.elite[0] : d.roster[idx][0];   // the bestiary key: the archetype, or the dungeon's boss
     const e = { id: this.nid++, type: idx, kid, arch, beh: arch.beh, x: spx, y: spy,
       hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : idx >= 10 ? 1.4 : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit * em * nd, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12) * this.spdMod, r: arch.r * scale, xp: arch.xp * (elite ? 6 : idx >= 10 ? 4 : 1),
-      kx: 0, ky: 0, t: this.rnd() * 3, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss, elite, big: arch.r * scale >= 8, st: 0, dashX: 0, dashY: 0, under: false, child: false, risen: false, fx: 0, fy: 0,
+      kx: 0, ky: 0, t: this.rnd() * 3, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss, elite, big: arch.r * scale >= 8,
+      em: elite ? d.em : '', shield: elite && d.em === 'shield' ? hp * 0.25 : 0, enraged: false, summoned: false, st: 0, dashX: 0, dashY: 0, under: false, child: false, risen: false, fx: 0, fy: 0,
       hunt: !!(this.mark && T < this.mark.until && idx < d.roster.length && d.roster[idx][0] === 'wolf') };   // a hound that comes during the mark hunts the marked player
     if (boss) {
       e.beh = 'boss'; e.bt = 3; e.bs = 2; e.xp = 0; e.stage = idx - 6;
@@ -523,6 +525,12 @@ export class Sim {
     return e;
   }
 
+  // summoner adds: two small monsters either side of the elite (no rnd beyond the spawn's own); at most six summoned alive at once
+  summon(e, alive) {
+    if (this.enemies.filter((x) => x.summoned && !x.dead).length >= 6) return;
+    for (const dx of [30, -30]) { const m = this.spawn(alive, 0, false); m.x = e.x + dx; m.y = e.y; m.child = true; m.summoned = true; }
+  }
+
   updateEnemies(T, alive) {
     const odd = this.tick & 1;
     for (let k = 0, n = this.enemies.length; k < n; k++) {      // like the Rust sim: what spawns during the loop (boss helpers) first acts next tick
@@ -531,6 +539,7 @@ export class Sim {
       // status effects
       if (e.burnUntil > T) { e.hp -= e.burnDps * DT; if (e.hp <= 0) { this.kill(e, e.burnOwner); continue; } }
       e.flash = Math.max(0, e.flash - 1);
+      if (e.em === 'enrage' && !e.enraged && e.hp < e.maxHp * 0.3) { e.enraged = true; e.spd *= 1.35; e.dmg *= 1.3; }   // enraged elite: once below 30 % hp, 35 % faster and 30 % harder-hitting
       // knockback
       if (e.kx || e.ky) { e.x += e.kx * DT; e.y += e.ky * DT; e.kx *= 0.8; e.ky *= 0.8; if (Math.abs(e.kx) + Math.abs(e.ky) < 1) { e.kx = 0; e.ky = 0; } }
       if (e.freezeUntil > T) continue;
@@ -542,6 +551,7 @@ export class Sim {
       if (dist > 340 && !e.boss) { const a = this.rnd() * 6.283; e.x = tp.x + Math.cos(a) * 245; e.y = tp.y + Math.sin(a) * 245; if (this.bossArena) [e.x, e.y] = this.inArena(e.x, e.y, e.r); continue; }
       let sp = e.spd * (e.slowUntil > T ? 1 - e.slowF : 1), mx = ux, my = uy;
       e.t += DT;
+      if (e.em === 'summon' && e.t % 7 < DT) this.summon(e, alive);   // summoner elite: two small adds every 7 s
       switch (e.beh) {
         case 'zig': { const w = Math.sin(e.t * 5) * 0.8; mx = ux - uy * w; my = uy + ux * w; break; }
         case 'shoot':
@@ -1085,7 +1095,7 @@ export class Sim {
       e: [], o: [], b: [], g: [], hz: [], pl: [], v: evs.filter((v) => PERSONAL.has(v[0]) ? v[1] === pid : v[0] === 'B' ? true : v[0] === 'c' ? near(v[1][0], v[1][1]) : near(v[1], v[2])),
     };
     const fog = this.dun.mech === 'fog', T = this.tick * DT;
-    for (const e of this.enemies) if (!e.dead && near(e.x, e.y) && !(fog && !e.boss && fogHides(e.x, e.y, me, T))) s.e.push([e.id, e.type, r1(e.x), r1(e.y), e.maxHp ? Math.max(1, Math.round(e.hp / e.maxHp * 100)) : 100, (e.flash ? 1 : 0) | (e.freezeUntil > this.tick * DT ? 2 : 0) | (e.burnUntil > this.tick * DT ? 4 : 0) | (e.slowUntil > this.tick * DT ? 8 : 0) | (e.under ? 32 : 0) | (e.child ? 64 : 0)]);
+    for (const e of this.enemies) if (!e.dead && near(e.x, e.y) && !(fog && !e.boss && fogHides(e.x, e.y, me, T))) s.e.push([e.id, e.type, r1(e.x), r1(e.y), e.maxHp ? Math.max(1, Math.round(e.hp / e.maxHp * 100)) : 100, (e.flash ? 1 : 0) | (e.freezeUntil > this.tick * DT ? 2 : 0) | (e.burnUntil > this.tick * DT ? 4 : 0) | (e.slowUntil > this.tick * DT ? 8 : 0) | (e.under ? 32 : 0) | (e.child ? 64 : 0) | (e.shield > 0 ? 128 : 0)]);
     for (const o of this.objs) if (near(o.x, o.y)) s.o.push([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang || 0), r1(o.r), o.kind === 'z' ? Math.round(o.life * 10) / 10 : 0]);
     for (const b of this.ebul) if (near(b.x, b.y)) s.b.push([b.id, r1(b.x), r1(b.y), b.col || 0]);
     for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.kind === 'aoe' ? 0 : h.mud ? 3 : h.lava ? 4 : h.slow > 0 ? 2 : 1, ...(h.inner ? [r1(h.inner)] : [])]);

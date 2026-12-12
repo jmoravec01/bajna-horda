@@ -164,6 +164,9 @@ pub struct ArenaCfg { pub r: f64, pub grow: f64, pub grace: f64, pub base: f64, 
 #[derive(Deserialize, Debug)]
 pub struct Dungeon {
     pub id: String,
+    /// the elite's modifier (shield, summon, enrage); set by shared/data.js, read from data.json
+    #[serde(default)]
+    pub em: String,
     pub mode: String,
     pub diff: f64,
     pub xp: f64,

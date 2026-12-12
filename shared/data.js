@@ -274,6 +274,9 @@ export const DUNGEONS = {
   ],
 };
 export const DUNGEON = Object.fromEntries([...DUNGEONS.single, ...DUNGEONS.multi].map((d) => [d.id, d]));
+// each dungeon's elite has one modifier, by its place in the list (single, then team): shield, summoner, enrage in turn
+export const ELITE_MODS = ['shield', 'summon', 'enrage'];
+[...DUNGEONS.single, ...DUNGEONS.multi].forEach((d, i) => { d.em = ELITE_MODS[i % 3]; });
 
 // ---- boss moves ----
 // catalog id -> default params; a dungeon's boss.moves holds [id, {param overrides}] per stage.
