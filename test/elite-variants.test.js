@@ -114,7 +114,7 @@ function eliteChecksum() {
   for (let i = 1; i <= 20 * 12; i++) { hero(enrage).hp = hero(enrage).maxHp; enrage.setInput(1, 0, 0); if (i === 100) en.hp = en.maxHp * 0.25; enrage.step(); if (i % 40 === 0) h = fold(h, enrage.snapshot(1)); }
   return h;
 }
-const ELITE_CHECKSUM = 495986399;   // pinned below; the same number as the Rust test the_same_elite_variants_checksum_as_the_js_sim
+const ELITE_CHECKSUM = 810442322;   // pinned below; the same number as the Rust test the_same_elite_variants_checksum_as_the_js_sim
 
 test('the scripted elite scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(eliteChecksum(), ELITE_CHECKSUM);

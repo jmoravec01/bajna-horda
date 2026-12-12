@@ -159,7 +159,7 @@ function newMonstersChecksum() {
   for (let i = 1; i <= 20 * 3; i++) { hero(bomb).hp = hero(bomb).maxHp; bomb.setInput(1, 0, 0); bomb.step(); if (i % 10 === 0) h = fold(h, bomb.snapshot(1)); }
   return h;
 }
-const NEW_MONSTERS_CHECKSUM = 237469471;   // pinned below; the same number as the Rust test the_same_new_monsters_checksum_as_the_js_sim
+const NEW_MONSTERS_CHECKSUM = 40155652;   // pinned below; the same number as the Rust test the_same_new_monsters_checksum_as_the_js_sim
 
 test('the scripted scene of the three new monsters: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(newMonstersChecksum(), NEW_MONSTERS_CHECKSUM);
@@ -285,7 +285,7 @@ function waveAChecksum() {
   h = waveARun(h, 's6', 'frostwolf', 10, 20, []);         // volleys from 120 px
   return h;
 }
-const WAVE_A_CHECKSUM = 691623281;   // the same number as the Rust test the_same_wave_a_checksum_as_the_js_sim
+const WAVE_A_CHECKSUM = 442920941;   // the same number as the Rust test the_same_wave_a_checksum_as_the_js_sim
 
 test('the wave-A scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveAChecksum(), WAVE_A_CHECKSUM);

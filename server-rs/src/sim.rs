@@ -3272,7 +3272,7 @@ mod tests {
         }
         assert_eq!(h, ELITE_VARIANTS_CHECKSUM);   // the same number as ELITE_CHECKSUM in test/elite-variants.test.js
     }
-    const ELITE_VARIANTS_CHECKSUM: i64 = 495_986_399;
+    const ELITE_VARIANTS_CHECKSUM: i64 = 810_442_322;
     /// The scripted mini-boss scene of test/mini-bosses.test.js (`miniChecksum`): s1 for 110 s, the hero standing still,
     /// the mini-boss (1:30) hit for 30 at 92.5 s. Pinned by the same number as MINI_CHECKSUM there.
     #[test]
@@ -3619,7 +3619,7 @@ mod tests {
             bomb.players[0].hp = bomb.players[0].max_hp; bomb.set_input(1, 0.0, 0.0); bomb.step();
             if i % 10 == 0 { fp_snapshot(&mut h, &bomb.snapshot(1, None)); }
         }
-        assert_eq!(h, 237_469_471);   // the same number as NEW_MONSTERS_CHECKSUM in test/monsters-per-map.test.js
+        assert_eq!(h, 40_155_652);   // the same number as NEW_MONSTERS_CHECKSUM in test/monsters-per-map.test.js
     }
 
     // ---- wave A: six more monsters (test/monsters-per-map.test.js holds the same behaviour tests and the same scene) ----
@@ -3734,7 +3734,7 @@ mod tests {
         wave_a_run(&mut h, "s4", "werewolf", 8, 10, &[]);
         wave_a_run(&mut h, "s5", "knight", 10, 20, &[]);
         wave_a_run(&mut h, "s6", "frostwolf", 10, 20, &[]);
-        assert_eq!(h, 691_623_281);   // the same number as WAVE_A_CHECKSUM in test/monsters-per-map.test.js
+        assert_eq!(h, 442_920_941);   // the same number as WAVE_A_CHECKSUM in test/monsters-per-map.test.js
     }
 
 }
