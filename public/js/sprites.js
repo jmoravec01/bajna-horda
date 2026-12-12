@@ -1,5 +1,6 @@
 // Procedural pixel art: heroes, enemies, items, ground and a tiny 3x5 text font. All sprites are drawn once into small canvases.
 import { CLASS, DUNGEON, ARCH, ARM_TYPES, WEAPONS } from '../shared/data.js';
+import { specksOf } from './biome.js';
 
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const OUT = [17, 17, 17];
@@ -383,6 +384,8 @@ export function ground(ctx, d) {
   const [base, dark, light, deep] = d.bg;
   x.fillStyle = base; x.fillRect(0, 0, S, S);
   for (let i = 0; i < 700; i++) { x.fillStyle = [dark, light, deep][Math.floor(rnd() * 3)]; x.fillRect(Math.floor(rnd() * S), Math.floor(rnd() * S), 1 + (rnd() < 0.3 ? 1 : 0), 1); }
+  const sp = specksOf(d.id);                           // the biome's own speck pattern (biome.js), on a separate seed so the decorations stay where they were
+  if (sp) { let s2 = 777; const r2 = () => ((s2 = (s2 * 1664525 + 1013904223) >>> 0) / 4294967296); x.fillStyle = sp; for (let i = 0; i < 90; i++) x.fillRect(Math.floor(r2() * S), Math.floor(r2() * S), 1, 1); }
   const deco = {
     grass: (px, py) => { x.fillStyle = '#5fae52'; x.fillRect(px, py, 1, 3); x.fillRect(px + 2, py + 1, 1, 2); x.fillStyle = '#2d5e2b'; x.fillRect(px + 1, py + 2, 1, 1); },
     bones: (px, py) => { x.fillStyle = '#cfcab8'; x.fillRect(px, py, 5, 1); x.fillRect(px - 1, py - 1, 1, 3); x.fillRect(px + 5, py - 1, 1, 3); },

@@ -7,6 +7,7 @@ import { shakeOffset, drawParticle, drawCrack, prefs } from './fx.js';
 import { fxPool } from './pixelfx.js';
 import { drawDecals, drawJuice, pruneJuice, getWhiteSilhouette, hitFlashState, drawHitSparks, drawHitFeedback, drawBossIntro } from './juice.js';
 import { weatherFor, drawWeather } from './weather.js';
+import { particleKindOf } from './biome.js';
 export const view = { res: 1, low: false };     // res 2 = HD: a 2x canvas, camera and sprites move in half-pixel steps; low = no weather layer (set from the graphics setting)
 import { drawArena, arenaTrack, arenaHint, drawArenaHint, bossWarn } from './arena.js';
 import { t, nm, t as tr, EMO } from './i18n.js';
@@ -428,7 +429,8 @@ export function render(ctx, W, H, sc, now, lastDir) {
   drawJuice(ctx, camX, camY, W, H, now, prefs);
   pruneJuice(now);
   // ambient weather of the dungeon (weather.js): a few cheap layers, at most 25 % opacity, under the HUD
-  if (!view.low) drawWeather(ctx, weatherFor(d?.id), now, W, H);
+  // a dungeon without weather gets its biome's particles (biome.js: ash, spores, fireflies); none in headless runs (no document)
+  if (!view.low) drawWeather(ctx, weatherFor(d?.id) || (typeof document !== 'undefined' ? particleKindOf(d?.id) : null), now, W, H);
   // the boss arena (arena.js): the ring of the closed fight and the veil outside it, from the snapshot's ar (none: nothing, or a fade)
   const av0 = arenaTrack.view(c.ar, now), av = av0 && { ...av0, warn: bossWarn(c.me?.boss || 0) };   // warn: the stage boss is below 10 % (the ring blinks before it opens)
   drawArena(ctx, now, av, sx, sy, W, H, d?.deco, d?.arena?.r || 0);

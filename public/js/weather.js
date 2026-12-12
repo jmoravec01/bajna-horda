@@ -16,7 +16,7 @@ export const WEATHER = {
 };
 export const weatherFor = (dunId) => WEATHER[dunId] || null;
 // how many particles each layer draws
-const N = { snow: 46, blizzard: 80, rain: 56, fireflies: 12, godrays: 5, fog: 4 };
+const N = { snow: 46, blizzard: 80, rain: 56, fireflies: 12, godrays: 5, fog: 4, ash: 24, spores: 20 };   // biome particles (ash, spores) stay under the 60-particle cap per frame
 
 const mod = (a, m) => ((a % m) + m) % m;
 
@@ -50,6 +50,21 @@ export function drawWeather(ctx, kind, now, W, H, gate = fxAllowed) {
       ctx.globalAlpha = Math.min(MAX_ALPHA, 0.04 + 0.2 * pulse) * 0.5;
       ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3);       // the glow
       ctx.globalAlpha = Math.min(MAX_ALPHA, 0.1 + 0.15 * pulse);
+      ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+    }
+  } else if (kind === 'ash') {                          // grey flakes sinking slowly over the lava
+    ctx.fillStyle = '#b8b2aa';
+    for (let i = 0; i < N.ash; i++) {
+      const x = mod(i * 71.9 + Math.sin(t * 0.7 + i) * 4, W), y = mod(i * 47.3 + t * 9, H + 8) - 4;
+      ctx.globalAlpha = Math.min(MAX_ALPHA, 0.1 + ((i * 5) % 4) * 0.04);
+      ctx.fillRect(Math.round(x), Math.round(y), i % 4 === 0 ? 2 : 1, 1);
+    }
+  } else if (kind === 'spores') {                       // pale green specks drifting up through the swamp and the cave
+    ctx.fillStyle = '#d4f5b0';
+    for (let i = 0; i < N.spores; i++) {
+      const x = mod(i * 89.1 + Math.sin(t * 0.3 + i * 2) * 6, W), y = mod(H - i * 61.7 - t * 6, H + 8) - 4;
+      const pulse = 0.5 + 0.5 * Math.sin(t * 1.4 + i * 0.9);
+      ctx.globalAlpha = Math.min(MAX_ALPHA, 0.06 + 0.14 * pulse);
       ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
     }
   } else if (kind === 'godrays') {
