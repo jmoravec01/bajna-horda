@@ -166,6 +166,7 @@ pub struct Player {
     rr: u32, bn: u32, banned: Vec<String>,
     blink_cd: f64, freeze_cd: f64, aura_acc: f64, gate_cd: f64,
     lure_cd: f64, mn: Option<Minion>,   // Hejkal's call timer; Utopenec's minion (None until it is first summoned)
+    pub relics: Vec<String>, relic_shield: u32, relic_cd: u32,   // relics held (MAX_RELICS); bulwark: a charge (1 = up) and the ticks toward the next one
     pub gone: bool,
     pub reward: f64,
     pub dmg_done: f64,
@@ -252,6 +253,7 @@ pub struct Sim {
     spawn_acc: f64,
     elite_done: u32,
     mini_done: u32,
+    mini_killed: bool,   // the first mini-boss of the run drops a relic for sure
     boss_n: usize,
     grid: HashMap<i64, Vec<usize>>,
     pub threat: f64,
@@ -289,7 +291,7 @@ impl Sim {
         let dun = dungeon(dungeon_id).expect("dungeon");
         let mut sim = Sim {
             rnd: Rng::new(seed), dun, tick: 0, nid: 1, players: vec![], enemies: vec![], objs: vec![], ebul: vec![], hazards: vec![], picks: vec![], ev: vec![], over: None,
-            spawn_acc: 0.0, elite_done: 0, mini_done: 0, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, endless: false, endless_t: 0.0, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, fx_at: HashMap::new(), mods: mods.fixed(), piles: vec![], gust: None, mark: None, boss_arena: None, cw: None,
+            spawn_acc: 0.0, elite_done: 0, mini_done: 0, mini_killed: false, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, endless: false, endless_t: 0.0, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, fx_at: HashMap::new(), mods: mods.fixed(), piles: vec![], gust: None, mark: None, boss_arena: None, cw: None,
         };
         for (i, c) in players.into_iter().enumerate() { let p = sim.make_player(i as u32 + 1, c); sim.players.push(p); }
         let k = dun.shrines;                                   // team dungeons: shrines on a ring; no RNG is used when there are none
@@ -313,7 +315,7 @@ impl Sim {
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
         let rerolls = 2 + talent_fx(&c.talents).reroll as u32;
         let mut p = Player { id, cl, st: char_stats(&ch, &c.talents, &c.companion), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
-            inv: 0.0, th_acc: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0 };
+            inv: 0.0, th_acc: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         let held_id = arm_of(&ch).0.id.trim_end_matches(|c: char| c.is_ascii_digit()).to_string();   // the main-hand attack of the weapon in the hero's hand
         p.weapons.push(PWeapon { wix: weapon_idx(&format!("h_{}", held_id)), lvl: 1, cd: 0.7, ang: 0.0 });
@@ -322,13 +324,16 @@ impl Sim {
         p
     }
 
+    fn rel(p: &Player, id: &str) -> bool { p.relics.iter().any(|r| r == id) }
+    /// the factor of a held relic (1 when it is not held, so an inert run multiplies by 1)
+    fn relic_mul(p: &Player, id: &str, f: f64) -> f64 { if Self::rel(p, id) { f } else { 1.0 } }
     fn pl(p: &Player, name: &str) -> u32 {
         match data().passives.iter().position(|x| x == name) { Some(i) => p.passives.iter().find(|(k, _)| *k == i).map(|(_, l)| *l).unwrap_or(0), None => 0 }
     }
     fn recalc(p: &mut Player, php: f64) {
         let frac = if p.max_hp > 0.0 { p.hp / p.max_hp } else { 1.0 };
         p.max_hp = js_round(BASE_HP * p.cl.hp * p.st.hp * (1.0 + 0.12 * Self::pl(p, "srdce") as f64) * php);
-        p.spd = BASE_SPEED * p.cl.spd * p.st.spd * (1.0 + 0.06 * Self::pl(p, "boty") as f64);
+        p.spd = BASE_SPEED * p.cl.spd * p.st.spd * (1.0 + 0.06 * Self::pl(p, "boty") as f64) * Self::relic_mul(p, "swift", 1.1);
         p.hp = js_round(p.max_hp * frac).max(1.0);
     }
 
@@ -344,7 +349,7 @@ impl Sim {
     // ---------- helpers ----------
     fn dmg_mul(&self, pi: usize) -> f64 {
         let p = &self.players[pi];
-        let mut m = p.st.dmg * p.cl.dmg * (1.0 + 0.1 * Self::pl(p, "sila") as f64) * (1.0 + 0.08 * self.held() as f64) * self.mods.pdmg;   // every held shrine: +8 % damage for the team; pdmg: the weekly mutator's glass cannon
+        let mut m = p.st.dmg * p.cl.dmg * (1.0 + 0.1 * Self::pl(p, "sila") as f64) * (1.0 + 0.08 * self.held() as f64) * self.mods.pdmg * Self::relic_mul(p, "ember", 1.08);   // every held shrine: +8 % damage for the team; pdmg: the weekly mutator's glass cannon
         if p.cl.ramp != 0.0 {
             let s = self.tick as f64 * data().consts.dt;
             m *= if s < 120.0 { 0.7 } else { 0.7 + 0.9 * ((s - 120.0) / 360.0).min(1.0) };
@@ -353,7 +358,7 @@ impl Sim {
     }
     fn cd_mul(&self, pi: usize) -> f64 {
         let p = &self.players[pi];
-        (p.st.cd * (1.0 - 0.06 * Self::pl(p, "spech") as f64)).max(0.4)
+        (p.st.cd * (1.0 - 0.06 * Self::pl(p, "spech") as f64) * Self::relic_mul(p, "quick", 0.92)).max(0.4)
     }
     fn now(&self) -> f64 { self.tick as f64 * data().consts.dt }
     /// m5 Rusalka Lake: the shore radius at time t (600 + 280 cos, 90 s period); every other dungeon keeps ARENA_R
@@ -461,7 +466,7 @@ impl Sim {
         if let (Some(pi), Some(cw)) = (owner, self.cw) { let (d, f) = self.held_bonus(ei, dmg, pi, cw); dmg = d; bf = f; }
         if let Some(pi) = owner {
             if !quiet {
-                let crit = 0.05 + self.players[pi].cl.crit;
+                let crit = self.crit_chance(pi);
                 if self.rnd.next() < crit { dmg *= 2.0; bf |= 2; let (x, y) = (r1(self.enemies[ei].x), r1(self.enemies[ei].y)); self.emit(Ev::Crit(x, y)); }
                 let burn = self.players[pi].cl.burn;
                 if burn != 0.0 { self.burn(ei, dmg * burn, 2.0, Some(pi)); }
@@ -478,7 +483,10 @@ impl Sim {
         let sh = e.shield.min(dmg); e.shield -= sh;   // an elite's shield takes the first hits (as in shared/sim.js)
         e.hp -= dmg - sh; e.flash = 2;
         let (x, y) = (r1(e.x), r1(e.y));
-        if let Some(pi) = owner { self.players[pi].dmg_done += dmg; }
+        if let Some(pi) = owner {
+            self.players[pi].dmg_done += dmg;
+            if Self::rel(&self.players[pi], "leech") { let p = &mut self.players[pi]; p.hp = (p.hp + dmg * 0.02).min(p.max_hp); }   // leech: 2 % of the damage dealt comes back as hp
+        }
         if !quiet { self.emit(Ev::Hit(x, y, dmg.ceil() as u32, bf)); }
         if self.enemies[ei].hp <= 0.0 { self.kill(ei, owner); }
     }
@@ -528,7 +536,7 @@ impl Sim {
         self.drop(x, y, if xp < 3.0 { 0 } else if xp < 8.0 { 1 } else { 2 }, xp);
         if self.dun.mech == "piles" { let rp = self.rnd.next(); if rp < 0.15 && self.piles.len() < 6 { self.piles.push(Pile { x, y, t: 5.0 }); } }   // s11 Sedlec: a bone pile may rise where it fell
         if self.enemies[ei].beh == "split" && !self.enemies[ei].child { self.brood(ei); }      // a swarm breaks into two swarmlings (no rnd)
-        if elite || mini { self.drop(x + 4.0, y, 6, 0.0); return; }   // a mini-boss drops a chest too
+        if elite || mini { self.relic_roll(oi, mini); self.drop(x + 4.0, y, 6, 0.0); return; }   // a mini-boss drops a chest too
         let r = self.rnd.next();
         let luck = or1(self.players[oi].cl.heart_luck);
         if r < 0.10 { self.drop(x + 3.0, y + 3.0, 3, 1.0); }
@@ -619,6 +627,7 @@ impl Sim {
         if self.players[pi].dead || self.players[pi].inv > 0.0 { return; }
         let (dodge, blink, blink_cd) = { let p = &self.players[pi]; (p.cl.dodge, p.cl.blink, p.blink_cd) };
         if dodge != 0.0 && self.rnd.next() < dodge { self.players[pi].inv = 0.2; let id = self.players[pi].id; self.emit(Ev::Personal('m', id)); return; }
+        if self.players[pi].relic_shield > 0 { self.players[pi].relic_shield = 0; self.players[pi].inv = 0.5; return; }   // bulwark: the charge takes this hit (no rnd)
         if blink != 0.0 && blink_cd <= 0.0 {
             let p = &mut self.players[pi];
             p.blink_cd = 8.0; p.inv = 1.0;
@@ -652,6 +661,7 @@ impl Sim {
             {
                 let p = &mut self.players[pi];
                 p.inv = (p.inv - dt).max(0.0); p.blink_cd = (p.blink_cd - dt).max(0.0);
+                if Self::rel(p, "bulwark") && p.relic_shield == 0 { p.relic_cd += 1; if p.relic_cd >= 1200 { p.relic_shield = 1; p.relic_cd = 0; } }   // bulwark: a new charge each 60 s (1200 ticks) while none is up
             }
             if self.players[pi].dead {
                 if self.players.len() > 1 && !self.players[pi].gone {
@@ -1681,7 +1691,7 @@ impl Sim {
             for &pi in alive {
                 let p = &self.players[pi];
                 let d2 = dist2(p.x, p.y, g.x, g.y);
-                let rad = if g.tier <= 3 { PICKUP_R * p.st.magnet * or1(p.cl.magnet) * (1.0 + 0.25 * Self::pl(p, "magnet") as f64) } else { TOUCH_R };
+                let rad = if g.tier <= 3 { PICKUP_R * p.st.magnet * or1(p.cl.magnet) * (1.0 + 0.25 * Self::pl(p, "magnet") as f64) * Self::relic_mul(p, "lodestone", 1.3) } else { TOUCH_R };
                 if d2 < bd { bd = d2; best = Some(pi); }
                 if g.mag || d2 < rad * rad { g.mag = true; best = Some(pi); bd = d2; break; }
             }
@@ -1716,8 +1726,29 @@ impl Sim {
         }
         false
     }
+    /// A relic from an elite or a mini-boss (relicRoll in shared/sim.js): one rnd per kill; the first mini-boss of a run is sure, an elite 25 %; at most max_relics held, never a duplicate.
+    fn relic_roll(&mut self, pi: usize, mini: bool) {
+        let r = self.rnd.next();
+        let sure = mini && !self.mini_killed;
+        if mini { self.mini_killed = true; }
+        if !(sure || r < 0.25) || self.players[pi].relics.len() >= data().max_relics { return; }
+        let held = self.players[pi].relics.clone();
+        let pool: Vec<&'static str> = data().relics.iter().map(|x| x.id.as_str()).filter(|id| !held.iter().any(|h| h == id)).collect();
+        if pool.is_empty() { return; }
+        let id = pool[(self.rnd.next() * pool.len() as f64).floor() as usize % pool.len()];
+        self.gain_relic(pi, id);
+    }
+    /// the chance of a critical hit (as critChance in shared/sim.js)
+    fn crit_chance(&self, pi: usize) -> f64 { 0.05 + self.players[pi].cl.crit + if Self::rel(&self.players[pi], "keen") { 0.08 } else { 0.0 } }
+    fn gain_relic(&mut self, pi: usize, id: &str) {
+        let php = self.mods.php;
+        let p = &mut self.players[pi];
+        p.relics.push(id.to_string());
+        if id == "bulwark" { p.relic_shield = 1; p.relic_cd = 0; }
+        Self::recalc(p, php);
+    }
     fn add_xp(&mut self, pi: usize, v: f64) {
-        let mul = { let p = &self.players[pi]; or1(p.cl.xp) * (1.0 + 0.1 * Self::pl(p, "moudrost") as f64) };
+        let mul = { let p = &self.players[pi]; or1(p.cl.xp) * (1.0 + 0.1 * Self::pl(p, "moudrost") as f64) * Self::relic_mul(p, "scholar", 1.1) };
         self.players[pi].xp += v * mul;
         while self.players[pi].xp >= lvl_need(self.players[pi].level) {
             let need = lvl_need(self.players[pi].level);
@@ -1847,7 +1878,7 @@ impl Sim {
         let mut s = json!({
             "k": self.tick, "T": r1(now), "p": players, "e": es, "o": os, "b": bs, "g": gs, "hz": hs, "pl": pls, "v": v,
             "me": { "xp": me.xp.floor(), "need": lvl_need(me.level), "level": me.level, "coins": me.coins.floor(), "kills": me.kills, "spd": r1(me.spd), "pend": me.pending.len(), "rr": me.rr, "bn": me.bn,
-                    "ch": ch, "w": me.weapons.iter().map(|w| json!([w.wix, w.lvl])).collect::<Vec<_>>(), "ps": ps, "dead": me.dead, "boss": boss_pct, "bm": boss_move, "shield": self.enemies.iter().any(|e| e.boss && !e.dead && self.shielded(e.stage)) },
+                    "ch": ch, "w": me.weapons.iter().map(|w| json!([w.wix, w.lvl])).collect::<Vec<_>>(), "ps": ps, "rl": me.relics, "dead": me.dead, "boss": boss_pct, "bm": boss_move, "shield": self.enemies.iter().any(|e| e.boss && !e.dead && self.shielded(e.stage)) },
         });
         if let Some(g) = self.gust { s["wd"] = json!([r1(g.dx), r1(g.dy), r1(g.left)]); }   // the wind, only while it blows
         // the minions of the heroes near me (only when one stands): [owner, x, y, hp %]
@@ -3256,6 +3287,134 @@ mod tests {
         assert_eq!(h, MINI_CHECKSUM);
     }
     const MINI_CHECKSUM: i64 = 10_052_342;   // the same number as MINI_CHECKSUM in test/mini-bosses.test.js
+
+
+    // ---------- relics: test/relics.test.js (the same drops, effects and pinned scene) ----------
+    fn relic_sim(seed: u32) -> Sim { Sim::new(seed, "s1", vec![input("bohatyr", 1)], Mods::default()) }
+    fn relic_kill_last(sim: &mut Sim) { let ei = sim.enemies.len() - 1; sim.kill(ei, Some(0)); }
+    fn relic_elite(sim: &mut Sim) { sim.enemies.clear(); sim.spawn(&[0], 5); relic_kill_last(sim); }
+    fn relic_mini(sim: &mut Sim) { sim.enemies.clear(); sim.spawn_at(&[0], 4, true); relic_kill_last(sim); }
+    fn close(a: f64, b: f64) -> bool { (a - b).abs() < 1e-9 }
+
+    #[test]
+    fn relic_pool_is_eight_with_a_cap_of_three() {
+        assert_eq!(data().relics.len(), 8);
+        assert_eq!(data().max_relics, 3);
+        let mut ids: Vec<&str> = data().relics.iter().map(|r| r.id.as_str()).collect();
+        ids.sort(); ids.dedup();
+        assert_eq!(ids.len(), 8);
+        assert!(relic_sim(7).players[0].relics.is_empty());
+    }
+
+    #[test]
+    fn first_mini_boss_of_a_run_always_drops_a_relic() {
+        for seed in 1..=10u32 {
+            let mut sim = relic_sim(seed);
+            relic_mini(&mut sim);
+            assert_eq!(sim.players[0].relics.len(), 1, "seed {}", seed);
+        }
+    }
+
+    #[test]
+    fn elite_drops_on_about_a_quarter_and_the_same_seed_drops_the_same() {
+        let drop = |seed: u32| { let mut s = relic_sim(seed); relic_elite(&mut s); s.players[0].relics.join(",") };
+        let mut n = 0;
+        for seed in 1..=400u32 { let r = drop(seed); if !r.is_empty() { n += 1; } assert_eq!(drop(seed), r, "seed {}", seed); }
+        assert!(n > 70 && n < 130, "{} drops of 400", n);
+    }
+
+    #[test]
+    fn plain_monster_never_drops_a_relic() {
+        let mut sim = relic_sim(5);
+        for _ in 0..200 { sim.enemies.clear(); sim.spawn(&[0], 0); relic_kill_last(&mut sim); }
+        assert!(sim.players[0].relics.is_empty());
+    }
+
+    #[test]
+    fn never_more_than_three_held_and_no_duplicates() {
+        let mut sim = relic_sim(3);
+        for _ in 0..30 { relic_elite(&mut sim); }
+        let r = &sim.players[0].relics;
+        assert_eq!(r.len(), 3);
+        let mut u = r.clone(); u.sort(); u.dedup();
+        assert_eq!(u.len(), r.len());
+    }
+
+    #[test]
+    fn held_relic_is_in_the_snapshot() {
+        let mut sim = relic_sim(7);
+        sim.gain_relic(0, "scholar");
+        assert_eq!(sim.snapshot(1, None)["me"]["rl"], json!(["scholar"]));
+    }
+
+    #[test]
+    fn relic_effects_match_the_js_sim() {
+        let base = relic_sim(7);
+        let (b_dmg, b_spd, b_cd, b_crit) = (base.dmg_mul(0), base.players[0].spd, base.cd_mul(0), base.crit_chance(0));
+        let mut r = relic_sim(7);
+        r.gain_relic(0, "ember");
+        assert!(close(r.dmg_mul(0) / b_dmg, 1.08), "ember");
+        let mut r = relic_sim(7); r.gain_relic(0, "swift");
+        assert!(close(r.players[0].spd / b_spd, 1.1), "swift");
+        let mut r = relic_sim(7); r.gain_relic(0, "quick");
+        assert!(close(r.cd_mul(0) / b_cd, 0.92), "quick");
+        let mut r = relic_sim(7); r.gain_relic(0, "keen");
+        assert!(close(r.crit_chance(0) - b_crit, 0.08), "keen");
+        let mut r = relic_sim(7); r.gain_relic(0, "scholar");
+        r.add_xp(0, 1.0); let mut b = relic_sim(7); b.add_xp(0, 1.0);
+        assert!(close(r.players[0].xp / b.players[0].xp, 1.1), "scholar");
+        // leech: 2 % of 100 dealt comes back
+        let mut r = relic_sim(7); r.gain_relic(0, "leech");
+        r.players[0].hp = 50.0;
+        r.enemies.clear(); r.spawn(&[0], 0); let ei = r.enemies.len() - 1; r.enemies[ei].hp = 1000.0; r.enemies[ei].max_hp = 1000.0;
+        r.hurt_enemy(ei, 100.0, Some(0), true);
+        assert!(close(r.players[0].hp, 52.0), "leech hp {}", r.players[0].hp);
+        // lodestone: a gem 30 units off is pulled in only with the relic
+        let pull = |sim: &mut Sim| { let (x, y) = (sim.players[0].x + 30.0, sim.players[0].y); sim.picks = vec![Pick { id: 99999, tier: 0, x, y, v: 1.0, mag: false }]; sim.update_picks(&[0]); sim.picks[0].mag };
+        assert!(!pull(&mut relic_sim(7)), "not without the relic");
+        let mut r = relic_sim(7); r.gain_relic(0, "lodestone");
+        assert!(pull(&mut r), "with the relic");
+        // bulwark: one hit absorbed, the charge back after 1200 ticks
+        let mut r = relic_sim(7); r.gain_relic(0, "bulwark");
+        assert_eq!(r.players[0].relic_shield, 1);
+        let hp0 = r.players[0].hp; let (px, py) = (r.players[0].x, r.players[0].y);
+        r.hurt_player(0, 20.0, px - 30.0, py);
+        assert!(close(r.players[0].hp, hp0), "the charge takes the hit");
+        assert_eq!(r.players[0].relic_shield, 0);
+        r.players[0].inv = 0.0; r.hurt_player(0, 20.0, px - 30.0, py);
+        assert!(r.players[0].hp < hp0, "the next hit lands");
+        let mut t = relic_sim(7); t.gain_relic(0, "bulwark"); t.players[0].relic_shield = 0;
+        for _ in 0..1199 { t.players[0].hp = t.players[0].max_hp; t.set_input(1, 0.0, 0.0); t.step(); }
+        assert_eq!(t.players[0].relic_shield, 0, "not yet at 59.95 s");
+        t.players[0].hp = t.players[0].max_hp; t.set_input(1, 0.0, 0.0); t.step();
+        assert_eq!(t.players[0].relic_shield, 1, "back at 60 s");
+    }
+
+    /// The scripted relic scene of test/relics.test.js (`relicScene`): s1 for 90 s with seed 7, the hero standing still; every boss is cut
+    /// down as it appears, the mini-boss at 1:30 on its spawn tick (its sure relic roll is the last thing in the scene: the JS and Rust sims
+    /// drift apart a few seconds after an elite or mini-boss death, a pre-existing gap, so the scene ends there). The relics held and the snapshots
+    /// from 85 s are folded (the same numbers as the JS scene).
+    #[test]
+    fn the_same_relic_checksum_as_the_js_sim() {
+        const MOD: i64 = 1_000_000_007;
+        let mut h = 0i64;
+        let mut sim = relic_sim(7);
+        for i in 1..=(20 * 90) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            let mut ei = 0;
+            while ei < sim.enemies.len() {
+                let e = &sim.enemies[ei];
+                if !e.dead && (e.boss || (e.mini && i == 20 * 90)) { sim.kill(ei, Some(0)); }
+                ei += 1;
+            }
+            if i >= 1700 && i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
+        }
+        let relics = sim.players[0].relics.join(",");
+        assert_eq!(relics, "lodestone", "the mini-boss at 1:30 is sure to drop one");
+        for c in relics.chars() { h = (h * 31 + c as i64) % MOD; }
+        assert_eq!(h, RELIC_CHECKSUM);
+    }
+    const RELIC_CHECKSUM: i64 = 590_728_681;   // the same number as RELIC_CHECKSUM in test/relics.test.js
 
     /// The boss phase scene of test/boss-phases.test.js (`phaseChecksum`): s1, the hero standing still; the first boss is set to
     /// 40 % hp at 65 s. Pinned by the same number as PHASE_CHECKSUM there.

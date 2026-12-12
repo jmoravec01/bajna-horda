@@ -241,6 +241,8 @@ pub struct Data {
     pub legend_of: HashMap<String, String>,
     pub arms: Vec<Arm>,
     pub curses: Vec<Curse>,
+    pub relics: Vec<Relic>,
+    pub max_relics: usize,
     pub mutators: Vec<Mutator>,
     pub evolutions: Vec<Evolution>,
     pub evolution_configs: HashMap<String, EvolutionConfig>,
@@ -299,6 +301,8 @@ pub fn move_params(id: &str, ov: &Value) -> MoveParams {
 pub struct CurseMods { pub hp: Option<f64>, pub dmg: Option<f64>, pub spd: Option<f64>, pub spawn: Option<f64>, pub php: Option<f64>, pub pdmg: Option<f64>, #[serde(rename = "noHeal")] pub no_heal: Option<bool> }
 #[derive(Deserialize, Debug)]
 pub struct Curse { pub id: String, pub mods: CurseMods, pub bonus: f64 }
+#[derive(Deserialize, Debug)]
+pub struct Relic { pub id: String }   // shared/data.js RELICS (the effects are in sim.rs)
 
 /// The weekly mutator (shared/data.js MUTATORS): sim mods and an optional reward multiplier (xp only).
 #[derive(Deserialize, Debug)]

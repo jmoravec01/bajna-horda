@@ -15,6 +15,8 @@ const out = {
   legend_of: D.LEGEND_OF,
   slots: D.SLOTS,
   curses: D.CURSES,
+  relics: D.RELICS.map((r) => ({ id: r.id })),
+  max_relics: D.MAX_RELICS,
   mutators: D.MUTATORS,
   evolutions: D.EVOLUTIONS,
   evolution_configs: Object.fromEntries(Object.entries(D.EVOLUTION_CONFIG).map(([k, v]) => [k, { level: v.level, tint: v.tint, name_suffix: v.nameSuffix }])),

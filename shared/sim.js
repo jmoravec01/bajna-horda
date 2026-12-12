@@ -1,6 +1,6 @@
 // Deterministic game simulation. One Sim = one run (1..6 players). The same file runs in the browser (single player)
 // and on the server (co-op). Everything random goes through this.rnd(), never Math.random().
-import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_KINDS, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES, BOSS_PHASE, EVOLUTIONS, EVOLUTION_CONFIG, WATER_DMG, heldAttack } from './data.js';
+import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_KINDS, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES, BOSS_PHASE, EVOLUTIONS, EVOLUTION_CONFIG, WATER_DMG, heldAttack, RELICS, MAX_RELICS } from './data.js';
 import { charStats, power, armOf, talentFx } from './meta.js';
 export const CULL = 290;            // entities farther than this from a player are not sent to him (the Rust server uses the same 290)
 const BASE_SPEED = 52, BASE_HP = 100, PICKUP_R = 26, TOUCH_R = 10, CELL = 24;
@@ -76,7 +76,7 @@ export class Sim {
     }
     this.tick = 0; this.nid = 1;
     this.players = []; this.enemies = []; this.objs = []; this.ebul = []; this.picks = []; this.hazards = [];
-    this.cw = -1; this.ev = []; this.over = null; this.spawnAcc = 0; this.eliteDone = 0; this.miniDone = 0; this.bossN = 0; this.piles = []; this.gust = null; this.mark = null;   // r2: the horn's mark { pid, until }
+    this.cw = -1; this.ev = []; this.over = null; this.spawnAcc = 0; this.eliteDone = 0; this.miniDone = 0; this.miniKilled = false; this.bossN = 0; this.piles = []; this.gust = null; this.mark = null;   // r2: the horn's mark { pid, until }
     this.bossArena = null;   // the boss arena { x, y, R, t0, owner }: set when a stage boss spawns, cleared when that boss dies
     this.fxAt = new Map();   // weapon slot -> tick of its last 'f' event (output only, never read by the game)
     this.grid = new Map();
@@ -95,7 +95,7 @@ export class Sim {
   makePlayer(id, c) {
     const cl = CLASS[c.cls], st = charStats(c, c.talents, c.companion);
     const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0, gateCd: 0,
-      inv: 0, thAcc: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, mn: null };   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
+      inv: 0, thAcc: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, mn: null, relics: [], relShield: 0, relCd: 0 };   // relics: the held ids (MAX_RELICS); relShield: a bulwark charge (1 = up), relCd: ticks toward the next one   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
     p.weapons.push({ id: cl.weapon, lvl: 1, cd: 0.4, ang: 0 });
     p.weapons.push({ id: heldAttack(armOf(c)[0].id), lvl: 1, cd: 0.7, ang: 0 });   // the main-hand attack of the weapon in the hero's hand
     this.recalc(p); p.hp = p.maxHp;
@@ -103,10 +103,11 @@ export class Sim {
   }
 
   pl(p, name) { return p.passives[name] || 0; }
+  rel(p, id) { return p.relics.includes(id); }
   recalc(p) {
     const hpFrac = p.maxHp ? p.hp / p.maxHp : 1;
     p.maxHp = Math.round(BASE_HP * p.cl.hp * p.st.hp * (1 + 0.12 * this.pl(p, 'srdce')) * this.php);
-    p.spd = BASE_SPEED * p.cl.spd * p.st.spd * (1 + 0.06 * this.pl(p, 'boty'));
+    p.spd = BASE_SPEED * p.cl.spd * p.st.spd * (1 + 0.06 * this.pl(p, 'boty')) * (this.rel(p, 'swift') ? 1.1 : 1);
     p.hp = Math.max(1, Math.round(p.maxHp * hpFrac));
   }
 
@@ -120,12 +121,12 @@ export class Sim {
 
   // ---------- helpers ----------
   dmgMul(p) {
-    let m = p.st.dmg * p.cl.dmg * (1 + 0.1 * this.pl(p, 'sila')) * this.pdmg;
+    let m = p.st.dmg * p.cl.dmg * (1 + 0.1 * this.pl(p, 'sila')) * this.pdmg * (this.rel(p, 'ember') ? 1.08 : 1);
     if (p.cl.ramp) { const s = this.tick * DT; m *= s < 120 ? 0.7 : 0.7 + 0.9 * Math.min(1, (s - 120) / 360); }
     return m;
   }
-  cdMul(p) { return Math.max(0.4, p.st.cd * (1 - 0.06 * this.pl(p, 'spech'))); }
-  critChance(p) { return 0.05 + (p.cl.crit || 0); }
+  cdMul(p) { return Math.max(0.4, p.st.cd * (1 - 0.06 * this.pl(p, 'spech')) * (this.rel(p, 'quick') ? 0.92 : 1)); }
+  critChance(p) { return 0.05 + (p.cl.crit || 0) + (this.rel(p, 'keen') ? 0.08 : 0); }
 
   gridBuild() {
     const g = this.grid;
@@ -218,6 +219,7 @@ export class Sim {
     const sh = Math.min(e.shield || 0, dmg); e.shield = (e.shield || 0) - sh;   // an elite's shield takes the first hits (its ring stays up while it holds)
     e.hp -= dmg - sh; e.flash = 2;
     if (p) p.dmgDone += dmg;
+    if (p && this.rel(p, 'leech')) p.hp = Math.min(p.maxHp, p.hp + dmg * 0.02);   // leech: 2 % of the damage dealt comes back as hp
     if (!quiet) this.emit('h', r1(e.x), r1(e.y), Math.ceil(dmg), this.bf);
     if (e.hp <= 0) this.kill(e, p);
   }
@@ -247,11 +249,26 @@ export class Sim {
     this.drop(e.x, e.y, xp < 3 ? 0 : xp < 8 ? 1 : 2, xp);
     if (this.dun.mech === 'piles') { const rp = this.rnd(); if (rp < 0.15 && this.piles.length < 6) this.piles.push({ x: e.x, y: e.y, t: 5 }); }   // s11 Sedlec: a bone pile may rise where it fell
     if (e.beh === 'split' && !e.child) this.brood(e);      // a swarm breaks into two swarmlings (no rnd)
-    if (e.elite || e.mini) { this.drop(e.x + 4, e.y, 6, 0); return; }   // a mini-boss drops a chest too
+    if (e.elite || e.mini) { this.relicRoll(e, owner); this.drop(e.x + 4, e.y, 6, 0); return; }   // a mini-boss drops a chest too
     const r = this.rnd();
     if (r < 0.10) this.drop(e.x + 3, e.y + 3, 3, 1);
     else if (r < 0.10 + 0.012 * (owner.cl.heartLuck || 1)) { if (!this.noHeal) this.drop(e.x, e.y, 4, 0); }
     else if (r < 0.125 + 0.012 * (owner.cl.heartLuck || 1)) this.drop(e.x, e.y, 5, 0);
+  }
+  // a relic from an elite or a mini-boss: one rnd per kill; the first mini-boss of a run is sure, an elite 25 %; never more than MAX_RELICS, never a duplicate
+  relicRoll(e, p) {
+    const r = this.rnd();
+    const sure = e.mini && !this.miniKilled;
+    if (e.mini) this.miniKilled = true;
+    if (!(sure || r < 0.25) || p.relics.length >= MAX_RELICS) return;
+    const pool = RELICS.map((x) => x.id).filter((id) => !p.relics.includes(id));
+    if (!pool.length) return;
+    this.gainRelic(p, pool[Math.floor(this.rnd() * pool.length)]);
+  }
+  gainRelic(p, id) {
+    p.relics.push(id);
+    if (id === 'bulwark') { p.relShield = 1; p.relCd = 0; }
+    this.recalc(p);
   }
   // the brood splits on death: two swarmlings, 30 % of its max HP, 80 % damage, 60 % size, 1.15x speed; they do not split again
   brood(e) {
@@ -337,6 +354,7 @@ export class Sim {
   hurtPlayer(p, dmg, fromX, fromY) {
     if (p.dead || p.inv > 0) return;
     if (p.cl.dodge && this.rnd() < p.cl.dodge) { p.inv = 0.2; this.emit('m', p.id); return; }
+    if (p.relShield > 0) { p.relShield = 0; p.inv = 0.5; return; }   // bulwark: the charge takes this hit (no rnd)
     if (p.cl.blink && p.blinkCd <= 0) {
       p.blinkCd = 8; p.inv = 1;
       const a = Math.atan2(p.y - fromY, p.x - fromX);
@@ -362,6 +380,7 @@ export class Sim {
     // players
     for (const p of this.players) {
       p.inv = Math.max(0, p.inv - DT); p.blinkCd = Math.max(0, p.blinkCd - DT);
+      if (this.rel(p, 'bulwark') && !p.relShield && ++p.relCd >= 1200) { p.relShield = 1; p.relCd = 0; }   // bulwark: a new charge each 60 s (1200 ticks) while none is up
       if (p.dead) {
         if (this.players.length > 1 && !p.gone) {
           const helper = alive.find((q) => (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 18 * 18);
@@ -1031,7 +1050,7 @@ export class Sim {
       let taken = false, best = null, bd = Infinity;
       for (const p of alive) {
         // only xp gems and coins (tiers 0-3) are pulled in; hearts, magnets and chests (upgrades) must be walked over
-        const d2 = (p.x - g.x) ** 2 + (p.y - g.y) ** 2, rad = g.tier <= 3 ? PICKUP_R * p.st.magnet * (p.cl.magnet || 1) * (1 + 0.25 * this.pl(p, 'magnet')) : TOUCH_R;
+        const d2 = (p.x - g.x) ** 2 + (p.y - g.y) ** 2, rad = g.tier <= 3 ? PICKUP_R * p.st.magnet * (p.cl.magnet || 1) * (1 + 0.25 * this.pl(p, 'magnet')) * (this.rel(p, 'lodestone') ? 1.3 : 1) : TOUCH_R;
         if (d2 < bd) { bd = d2; best = p; }
         if (g.mag || d2 < rad * rad) { g.mag = true; best = p; bd = d2; break; }
       }
@@ -1059,7 +1078,7 @@ export class Sim {
     }
   }
   addXp(p, v) {
-    p.xp += v * (p.cl.xp || 1) * (1 + 0.1 * this.pl(p, 'moudrost'));
+    p.xp += v * (p.cl.xp || 1) * (1 + 0.1 * this.pl(p, 'moudrost')) * (this.rel(p, 'scholar') ? 1.1 : 1);
     while (p.xp >= lvlNeed(p.level)) { p.xp -= lvlNeed(p.level); p.level++; if (!p.dead) p.hp = Math.min(p.maxHp, p.hp + 0.5 * p.maxHp); p.pending.push(this.choices(p)); this.emit('L', p.id); }
   }
   // chest: the open draw may carry the evolution of a maxed weapon whose partner passive is owned (always first)
@@ -1130,7 +1149,7 @@ export class Sim {
     for (const p of this.players) if (p.mn && p.mn.hp > 0 && !p.dead && near(p.mn.x, p.mn.y)) mns.push([p.id, r1(p.mn.x), r1(p.mn.y), Math.ceil(p.mn.hp / p.cl.minion.hp * 100)]);
     if (mns.length) s.mn = mns;
     s.me = { xp: Math.floor(me.xp), need: lvlNeed(me.level), level: me.level, coins: Math.floor(me.coins), kills: me.kills, spd: r1(me.spd), pend: me.pending.length, rr: me.rr, bn: me.bn, ch: me.pending[0] || null,
-      w: me.weapons.map((w) => [WEAPON_IDX[w.id], w.lvl]), ps: me.passives, dead: me.dead, boss: ((b) => (b ? Math.max(1, Math.round(b.hp / b.maxHp * 100)) : 0))(this.enemies.find((e) => e.boss && !e.dead)),
+      w: me.weapons.map((w) => [WEAPON_IDX[w.id], w.lvl]), ps: me.passives, rl: me.relics, dead: me.dead, boss: ((b) => (b ? Math.max(1, Math.round(b.hp / b.maxHp * 100)) : 0))(this.enemies.find((e) => e.boss && !e.dead)),
       bm: ((b) => (b && b.lastMove && (b.mv || b.mhold > 0.4) ? b.lastMove : ''))(this.enemies.find((e) => e.boss && !e.dead)) };       // bm: the move the boss is doing now (the client labels it)
     if (this.over) s.over = this.over;
     return s;

@@ -405,6 +405,20 @@ export const CURSES = [
 ];
 export const MAX_CURSES = 3;   // picked curses per run; the bonuses add up
 
+// relics: rare passives dropped by an elite (25 %) or a mini-boss (the first one of a run is sure); per run, per hero, no duplicates.
+// The effect sizes live in shared/sim.js and server-rs/src/sim.rs (the same numbers); names and descriptions in i18n.js (relic_<id>, relic_<id>_d).
+export const RELICS = [
+  { id: 'ember', col: '#e4572e', g: '✹' },        // +8 % hero damage
+  { id: 'swift', col: '#4fb3e8', g: '➤' },        // +10 % move speed
+  { id: 'lodestone', col: '#c9a227', g: '◎' },    // +30 % pickup radius
+  { id: 'bulwark', col: '#8e9aaf', g: '⛨' },      // one hit absorbed; a new charge each minute while none is up
+  { id: 'keen', col: '#e8e8e8', g: '✧' },         // +8 % critical chance
+  { id: 'leech', col: '#b5294e', g: '♥' },        // 2 % of the damage dealt comes back as hp
+  { id: 'quick', col: '#7bc96f', g: '⌛' },        // −8 % weapon cooldown
+  { id: 'scholar', col: '#9b6dd6', g: '✎' },      // +10 % xp
+];
+export const MAX_RELICS = 3;   // held relics per hero
+
 // weekly mutator: one global modifier for the daily dungeon, the same for everyone in a UTC week (shared/meta.js weeklyMutator)
 // mods are sim multipliers (as curses); xp is a reward multiplier only (the sim does not read it)
 export const MUTATORS = [

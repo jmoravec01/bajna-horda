@@ -412,3 +412,6 @@ img, canvas { -webkit-user-drag: none; }
 .cscroll { position: relative; display: block; overflow: hidden; height: 300px; touch-action: none; user-select: none; -webkit-user-select: none; scroll-snap-type: none; padding: 0; }
 .cscroll .cs { position: absolute; left: 0; right: 0; top: 0; height: 92px; min-height: 0; transition: none; will-change: transform; }
 .cscroll { height: clamp(200px, 42vh, 300px); }
+/* relics: a row of colored glyph squares under the hp (one per held relic; the name and effect are the tooltip) */
+.relics { top: 108px; left: 8px; display: flex; gap: 4px; pointer-events: auto; }
+.relics .rel { display: inline-block; width: 24px; height: 24px; border: 2px solid #000; border-radius: 4px; color: #111; font-style: normal; font-size: 15px; line-height: 20px; text-align: center; box-shadow: inset 0 0 0 1px #fff6; }

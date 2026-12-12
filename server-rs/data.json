@@ -4471,6 +4471,33 @@
    "bonus": 0.15
   }
  ],
+ "relics": [
+  {
+   "id": "ember"
+  },
+  {
+   "id": "swift"
+  },
+  {
+   "id": "lodestone"
+  },
+  {
+   "id": "bulwark"
+  },
+  {
+   "id": "keen"
+  },
+  {
+   "id": "leech"
+  },
+  {
+   "id": "quick"
+  },
+  {
+   "id": "scholar"
+  }
+ ],
+ "max_relics": 3,
  "mutators": [
   {
    "id": "fast",
