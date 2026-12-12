@@ -116,8 +116,8 @@ test('scholar: +10 % xp', () => {
 });
 
 // the scripted scene: s1 for 90 s with seed 7, the hero standing still; every boss is cut down as it appears, and the mini-boss at 1:30 on its
-// spawn tick, so its (sure) relic roll is the last thing in the scene. The scene ends there on purpose: the JS and Rust sims drift apart a few
-// seconds after an elite or mini-boss death (a pre-existing gap, see the report), so a pinned scene must end before that.
+// spawn tick, so its (sure) relic roll is the last thing in the scene. The scene ends there: a longer run is pinned in test/det-drift.test.js (the JS and Rust sims used to drift apart a few
+// seconds after an elite or mini-boss death, from the one-ulp gap of Math.sin/cos; shared/det.js fixed it).
 // The relics held at the end are folded in. The fold is the same as in test/mini-bosses.test.js (the Rust twin is fp_snapshot).
 const MOD = 1000000007;
 function fold(h, s) {

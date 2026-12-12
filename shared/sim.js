@@ -2,6 +2,7 @@
 // and on the server (co-op). Everything random goes through this.rnd(), never Math.random().
 import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_KINDS, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES, BOSS_PHASE, EVOLUTIONS, EVOLUTION_CONFIG, WATER_DMG, heldAttack, RELICS, MAX_RELICS } from './data.js';
 import { charStats, power, armOf, talentFx } from './meta.js';
+import { dsin, dcos, datan2, dpow } from './det.js';   // deterministic trig and pow (the Rust sim uses the same, server-rs/src/det.rs)
 export const CULL = 290;            // entities farther than this from a player are not sent to him (the Rust server uses the same 290)
 const BASE_SPEED = 52, BASE_HP = 100, PICKUP_R = 26, TOUCH_R = 10, CELL = 24;
 const PERSONAL = new Set(['L', 'u', 'x', 'g', '$', '+', 'M', 'C', 'm', 'v']);   // events only the owner needs
@@ -22,7 +23,7 @@ export const NIGHT_HP = 1.4, NIGHT_DMG = 1.2;   // s20: every monster spawned at
 // s19: two walls of bushes at y = +-200, x = +-60..300 every 40 px; the gap in the middle (|x| < 60) is the way through
 export const THORNS = (() => { const out = []; for (const y of [-200, 200]) for (let x = -300; x <= 300; x += 40) if (Math.abs(x) >= 60) out.push([x, y]); return out; })();
 // s17: the murk drifts round the middle (no rnd: a pure function of the time)
-export const fogAt = (T) => [260 * Math.cos(T / 23), 260 * Math.sin(T / 31)];
+export const fogAt = (T) => [260 * dcos(T / 23), 260 * dsin(T / 31)];
 export const fogHides = (x, y, me, T) => { const [fx, fy] = fogAt(T); return (x - fx) ** 2 + (y - fy) ** 2 < FOG_R * FOG_R && (x - me.x) ** 2 + (y - me.y) ** 2 > FOG_SEE * FOG_SEE; };
 export const GATES = [[-180, 0], [180, 0]];   // s13 Houska: the two hell gates (radius 14; a player entering one comes out of the other)                // the play area is a ring this wide: the vortex pull and the leap / blink landings use it
 
@@ -31,7 +32,7 @@ export function mulberry32(a) {
 }
 const r1 = (v) => Math.round(v * 10) / 10;
 const r2 = (v) => Math.round(v * 100) / 100;      // radians, two decimals
-const lvlNeed = (l) => Math.round(7 + 5 * Math.pow(l - 1, 1.15));
+const lvlNeed = (l) => Math.round(7 + 5 * dpow(l - 1, 1.15));
 export const SWEEP_ARC = 1.745329;               // the kosa sweep: 100 degrees wide, so half of it on each side (the renderer draws the same arc)
 const HOMING_TURN = 4;                            // rad/s a homing orb may turn
 const HOMING_RANGE = 250;                         // how far an orb still sees a target; with none it flies straight
@@ -41,7 +42,7 @@ export function weaponStats(id, L, extra = 0) {
   const d = WEAPON[id], k = L - 1, g = (n) => d.grow.includes(n), evo = L > MAX_ITEM_LVL;   // an evolved weapon (one level past the max) hits harder and fires faster
   return {
     dmg: d.dmg * 1.5 * (1 + 0.28 * k) * (evo ? 1.6 : 1),
-    cd: d.cd * Math.pow(0.95, k) * (evo ? 0.85 : 1),
+    cd: d.cd * dpow(0.95, k) * (evo ? 0.85 : 1),
     count: (d.count || 1) + (g('count') ? Math.floor(k / 2) : 0) + (d.kind === 'turret' ? extra : 0),
     area: (d.area || 0) * (g('area') || d.kind === 'orbit' ? 1 + 0.08 * k : 1),
     pierce: (d.pierce || 0) + (g('pierce') ? Math.floor(k / 3) : 0),
@@ -83,12 +84,12 @@ export class Sim {
     for (const [i, c] of players.entries()) this.players.push(this.makePlayer(i + 1, c));
     const n = this.players.length, top = Math.max(...this.players.map((p) => p.power));
     this.threat = top * (1 + 0.25 * (n - 1));
-    this.eMul = Math.pow(this.threat / 100, 0.5);
+    this.eMul = dpow(this.threat / 100, 0.5);
     this.dMul = Math.sqrt(this.eMul);
-    this.cMul = Math.pow(this.threat / 100, 0.25) * (1 + 0.7 * (n - 1));
+    this.cMul = dpow(this.threat / 100, 0.25) * (1 + 0.7 * (n - 1));
     for (const [i, p] of this.players.entries()) {
-      p.reward = Math.min(4, Math.max(1, this.eMul / Math.pow(p.power / 100, 0.5)));
-      if (n > 1) { const a = i / n * 6.283; p.x = Math.cos(a) * 12; p.y = Math.sin(a) * 12; }
+      p.reward = Math.min(4, Math.max(1, this.eMul / dpow(p.power / 100, 0.5)));
+      if (n > 1) { const a = i / n * 6.283; p.x = dcos(a) * 12; p.y = dsin(a) * 12; }
     }
   }
 
@@ -151,7 +152,7 @@ export class Sim {
     return d > r ? [x / d * r, y / d * r] : [x, y];
   }
   // m5 Rusalka Lake: the shore radius at time T (600 + 280 cos, 90 s period, 320..880); every other dungeon keeps ARENA_R
-  arenaR(T) { return this.dun.mech === 'tide' ? 600 + 280 * Math.cos(2 * Math.PI * T / 90) : ARENA_R; }
+  arenaR(T) { return this.dun.mech === 'tide' ? 600 + 280 * dcos(2 * Math.PI * T / 90) : ARENA_R; }
   // the boss arena (only while a stage boss lives): a point is kept inside the circle, `m` = margin (enemy radius)
   inArena(x, y, m = 0) {
     const a = this.bossArena, dx = x - a.x, dy = y - a.y, d = Math.sqrt(dx * dx + dy * dy), lim = a.R - m;
@@ -241,7 +242,7 @@ export class Sim {
       if (e.stage === BOSS_STAGES.length - 1) {                                       // the last boss clears the dungeon and starts endless (no end)
         this.won = true; this.endless = true; this.endlessT = this.tick * DT;
       }
-      this.drop(e.x, e.y, 6, 0); for (let i = 0; i < 4; i++) this.drop(e.x + Math.cos(i * 1.6) * 8, e.y + Math.sin(i * 1.6) * 8, 3, 5);     // the others pay with a chest and coins
+      this.drop(e.x, e.y, 6, 0); for (let i = 0; i < 4; i++) this.drop(e.x + dcos(i * 1.6) * 8, e.y + dsin(i * 1.6) * 8, 3, 5);     // the others pay with a chest and coins
       return;
     }
     const owner = p || this.players[0];
@@ -357,8 +358,8 @@ export class Sim {
     if (p.relShield > 0) { p.relShield = 0; p.inv = 0.5; return; }   // bulwark: the charge takes this hit (no rnd)
     if (p.cl.blink && p.blinkCd <= 0) {
       p.blinkCd = 8; p.inv = 1;
-      const a = Math.atan2(p.y - fromY, p.x - fromX);
-      p.x += Math.cos(a) * 30; p.y += Math.sin(a) * 30;
+      const a = datan2(p.y - fromY, p.x - fromX);
+      p.x += dcos(a) * 30; p.y += dsin(a) * 30;
       this.emit('r', r1(p.x), r1(p.y), 14, 5); return;
     }
     if (this.mark && this.mark.pid === p.id && this.tick * DT < this.mark.until) dmg *= 1.3;   // r2: the marked player takes 30 % more
@@ -465,12 +466,12 @@ export class Sim {
       const pick = alive[Math.floor(this.rnd() * alive.length)];
       if (!(this.mark && T < this.mark.until)) {
         this.mark = { pid: pick.id, until: T + 6 };
-        for (let k = 0; k < 6; k++) { const m = this.spawn(alive, 0, false); const a = k / 6 * 6.283; m.x = pick.x + Math.cos(a) * 260; m.y = pick.y + Math.sin(a) * 260; }
+        for (let k = 0; k < 6; k++) { const m = this.spawn(alive, 0, false); const a = k / 6 * 6.283; m.x = pick.x + dcos(a) * 260; m.y = pick.y + dsin(a) * 260; }
       }
     }
     // s12 Krakonoš: a gust every 9 s (one rnd for its angle), 3 s long, 46 units/s; it lasts until its time is up
     if (this.gust && (this.gust.left -= DT) <= 1e-9) this.gust = null;
-    if (d.mech === 'gust' && this.tick % 180 === 0) { const a = this.rnd() * 6.283; this.gust = { dx: Math.cos(a) * 46, dy: Math.sin(a) * 46, left: 3 }; }
+    if (d.mech === 'gust' && this.tick % 180 === 0) { const a = this.rnd() * 6.283; this.gust = { dx: dcos(a) * 46, dy: dsin(a) * 46, left: 3 }; }
     // s10 Rasel: every 6 s one peat pool near a random player (3 rnd calls), at most 3 alive; a pool slows, it never hurts
     if (d.mech === 'peat' && this.tick % 120 === 0 && this.hazards.filter((h) => h.slow > 0).length < 3) {
       const tp = alive[Math.floor(this.rnd() * alive.length)];
@@ -515,9 +516,9 @@ export class Sim {
     const target = alive[Math.floor(this.rnd() * alive.length)];
     const a = this.rnd() * 6.283, dist = 235 + this.rnd() * 20;
     const gr = d.mech === 'gates' ? this.rnd() : 1;       // s13: one rnd per spawn; below 0.5 the spawn comes out of the nearer gate (jitter 12 on the same angle)
-    let spx = target.x + Math.cos(a) * dist, spy = target.y + Math.sin(a) * dist;
+    let spx = target.x + dcos(a) * dist, spy = target.y + dsin(a) * dist;
     if (d.mech === 'tide') { const R = this.arenaR(T) - 20, dd = Math.sqrt(spx * spx + spy * spy); if (dd > R) { spx *= R / dd; spy *= R / dd; } }   // m5: no spawns in the water
-    if (gr < 0.5) { const g = GATES.reduce((b, q) => ((q[0] - target.x) ** 2 + (q[1] - target.y) ** 2 < (b[0] - target.x) ** 2 + (b[1] - target.y) ** 2 ? q : b)); spx = g[0] + Math.cos(a) * 12; spy = g[1] + Math.sin(a) * 12; }
+    if (gr < 0.5) { const g = GATES.reduce((b, q) => ((q[0] - target.x) ** 2 + (q[1] - target.y) ** 2 < (b[0] - target.x) ** 2 + (b[1] - target.y) ** 2 ? q : b)); spx = g[0] + dcos(a) * 12; spy = g[1] + dsin(a) * 12; }
     let arch, pal, hpBase, scale = 1, elite = false, boss = false;
     const bst = BOSS_STAGES[idx - 6];   // undefined for ordinary monsters, elites and helpers
     if (idx >= 10) { arch = ARCH[d.roster[Math.min(d.roster.length - 1, 2 + idx - 10)][0]]; hpBase = arch.hp * 10; scale = 1.5; }      // a boss helper: a half-boss of the stage's own kind
@@ -543,7 +544,7 @@ export class Sim {
     if (boss) {                                   // the boss arena: centred on the living players; the boss starts at its usual spawn distance, at most 0.8 R out, in its spawn direction (no rnd)
       let cx = 0, cy = 0; for (const p of alive) { cx += p.x; cy += p.y; } cx /= alive.length; cy /= alive.length;
       this.bossArena = { x: cx, y: cy, R: d.arena.r, t0: this.tick, owner: e.id };
-      const sd = Math.min(dist, d.arena.r * 0.8); e.x = cx + Math.cos(a) * sd; e.y = cy + Math.sin(a) * sd;
+      const sd = Math.min(dist, d.arena.r * 0.8); e.x = cx + dcos(a) * sd; e.y = cy + dsin(a) * sd;
     } else if (this.bossArena) [e.x, e.y] = this.inArena(e.x, e.y, e.r);   // nothing spawns outside the arena
     this.enemies.push(e);
     return e;
@@ -572,12 +573,12 @@ export class Sim {
       for (const p of alive) { const d = (p.x - e.x) ** 2 + (p.y - e.y) ** 2; if (d < bd) { bd = d; tp = p; } }
       if (e.hunt && this.mark && T < this.mark.until) { const mp = alive.find((p) => p.id === this.mark.pid); if (mp) { tp = mp; bd = (mp.x - e.x) ** 2 + (mp.y - e.y) ** 2; } }
       const dist = Math.sqrt(bd) || 1, ux = (tp.x - e.x) / dist, uy = (tp.y - e.y) / dist;
-      if (dist > 340 && !e.boss) { const a = this.rnd() * 6.283; e.x = tp.x + Math.cos(a) * 245; e.y = tp.y + Math.sin(a) * 245; if (this.bossArena) [e.x, e.y] = this.inArena(e.x, e.y, e.r); continue; }
+      if (dist > 340 && !e.boss) { const a = this.rnd() * 6.283; e.x = tp.x + dcos(a) * 245; e.y = tp.y + dsin(a) * 245; if (this.bossArena) [e.x, e.y] = this.inArena(e.x, e.y, e.r); continue; }
       let sp = e.spd * (e.slowUntil > T ? 1 - e.slowF : 1), mx = ux, my = uy;
       e.t += DT;
       if (e.em === 'summon' && e.t % 7 < DT) this.summon(e, alive);   // summoner elite: two small adds every 7 s
       switch (e.beh) {
-        case 'zig': { const w = Math.sin(e.t * 5) * 0.8; mx = ux - uy * w; my = uy + ux * w; break; }
+        case 'zig': { const w = dsin(e.t * 5) * 0.8; mx = ux - uy * w; my = uy + ux * w; break; }
         case 'shoot':
           if (dist < 75) { sp = 0; if ((e.st -= DT) <= 0) { e.st = 2.2; this.ebul.push({ id: this.nid++, x: e.x, y: e.y, vx: ux * 52, vy: uy * 52, dmg: e.dmg, life: 4, col: 0 }); } } break;
         case 'dash':
@@ -642,12 +643,12 @@ export class Sim {
     this.bossMoves(e, T, tp, enrage);
     if ((e.bt -= DT) <= 0) {            // ring of bullets
       e.bt = 3 / enrage; const n = st.ring, off = this.rnd() * 6.283;
-      for (let i = 0; i < n; i++) { const a = off + i / n * 6.283; this.ebul.push({ id: this.nid++, x: e.x, y: e.y, vx: Math.cos(a) * 45, vy: Math.sin(a) * 45, dmg: e.dmg * 0.6, life: 5, col: 0 }); }
+      for (let i = 0; i < n; i++) { const a = off + i / n * 6.283; this.ebul.push({ id: this.nid++, x: e.x, y: e.y, vx: dcos(a) * 45, vy: dsin(a) * 45, dmg: e.dmg * 0.6, life: 5, col: 0 }); }
     }
     if ((e.bs -= DT) <= 0) {            // minions
       e.bs = st.every / enrage;
       const hid = 10 + e.stage;
-      for (let i = this.enemies.filter((h) => !h.dead && h.type === hid).length; i < st.minions; i++) { const m = this.spawn([tp], hid, false); m.x = e.x + Math.cos(i) * 20; m.y = e.y + Math.sin(i) * 20; if (this.bossArena) [m.x, m.y] = this.inArena(m.x, m.y, m.r); }   // the arena holds a helper placed beside its boss
+      for (let i = this.enemies.filter((h) => !h.dead && h.type === hid).length; i < st.minions; i++) { const m = this.spawn([tp], hid, false); m.x = e.x + dcos(i) * 20; m.y = e.y + dsin(i) * 20; if (this.bossArena) [m.x, m.y] = this.inArena(m.x, m.y, m.r); }   // the arena holds a helper placed beside its boss
     }
     if (e.mv && e.mv.drive) return;                          // a movement move keeps the speed and direction it set
     if (dist < 12) e.spd = 0; else e.spd = ARCH[this.dun.boss.arch].spd * 0.8 * this.spdMod;
@@ -678,7 +679,7 @@ export class Sim {
   }
 
   // ---------- boss moves ----------
-  eb(x, y, a, spd, dmg, col) { const id = this.nid++; this.ebul.push({ id, x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, dmg, life: 5, col }); }
+  eb(x, y, a, spd, dmg, col) { const id = this.nid++; this.ebul.push({ id, x, y, vx: dcos(a) * spd, vy: dsin(a) * spd, dmg, life: 5, col }); }
   // aoe = telegraph then one hit; zone = hurts every tick for its life. Both only ever hurt players.
   hazard(x, y, r, fuse, dmg, kind, extra) {
     const h = { id: this.nid++, x, y, r, fuse, dmg, kind, life: 0, tick: 0, tc: 0, ring: 0, bx: 0, by: 0, bdmg: 0, bcol: 0, slow: 0, ...extra };   // slow: peat pools slow the players inside
@@ -700,7 +701,7 @@ export class Sim {
     const f = e.dmg * (m.f || 0);
     switch (id) {
       case 'fan': {          // aimed volley at the nearest player
-        const n = m.n | 0, base = Math.atan2(tp.y - e.y, tp.x - e.x);
+        const n = m.n | 0, base = datan2(tp.y - e.y, tp.x - e.x);
         for (let i = 0; i < n; i++) this.eb(e.x, e.y, base + (n > 1 ? i / (n - 1) - 0.5 : 0) * m.arc, m.speed, f, m.col);
         break;
       }
@@ -724,18 +725,18 @@ export class Sim {
       }
       case 'toll': this.hazard(e.x, e.y, m.r, m.fuse, f, 'aoe', { inner: m.inner }); break;   // a bell ring round the boss: only the band hurts
       case 'mirror': {       // aimed bolts; each bounces once off the arena wall
-        const n = m.n | 0, base = Math.atan2(tp.y - e.y, tp.x - e.x);
+        const n = m.n | 0, base = datan2(tp.y - e.y, tp.x - e.x);
         for (let i = 0; i < n; i++) { this.eb(e.x, e.y, base + (n > 1 ? i / (n - 1) - 0.5 : 0) * m.arc, m.speed, f, m.col); this.ebul.at(-1).bounce = true; }
         break;
       }
       case 'mines': {        // a ring of aoe hazards around the boss
         const n = m.n | 0, off = this.rnd() * 6.283;
-        for (let i = 0; i < n; i++) { const a = off + i / n * 6.283; this.hazard(e.x + Math.cos(a) * 30, e.y + Math.sin(a) * 30, m.r, m.fuse, f, 'aoe'); }
+        for (let i = 0; i < n; i++) { const a = off + i / n * 6.283; this.hazard(e.x + dcos(a) * 30, e.y + dsin(a) * 30, m.r, m.fuse, f, 'aoe'); }
         break;
       }
       case 'charge': {       // the telegraph circle on itself, then a straight run of `dist` units
         this.hazard(e.x, e.y, 14, m.windup, 0, 'aoe');                                  // visual only (dmg 0)
-        e.mv = { id, m, dx: 0, dy: 0, drive: true, t: m.windup, left: m.dist, tx: tp.x, ty: tp.y, ang: Math.atan2(tp.y - e.y, tp.x - e.x) };
+        e.mv = { id, m, dx: 0, dy: 0, drive: true, t: m.windup, left: m.dist, tx: tp.x, ty: tp.y, ang: datan2(tp.y - e.y, tp.x - e.x) };
         break;
       }
       case 'leap': {         // a circle on the player, the boss lands there when it fires
@@ -750,8 +751,8 @@ export class Sim {
         e.mv = { id, m, t: m.dur, acc: 0 };
         break;
       case 'blink': {        // a circle `dist` behind the player, the boss appears there and fires a fan
-        const a = Math.atan2(tp.y - e.y, tp.x - e.x);
-        const [bx, by] = this.bound(tp.x + Math.cos(a) * m.dist, tp.y + Math.sin(a) * m.dist, this.arenaR(T));
+        const a = datan2(tp.y - e.y, tp.x - e.x);
+        const [bx, by] = this.bound(tp.x + dcos(a) * m.dist, tp.y + dsin(a) * m.dist, this.arenaR(T));
         this.hazard(bx, by, 14, m.fuse, 0, 'aoe');                                    // visual only (dmg 0)
         e.mv = { id, m, dx: 0, dy: 0, drive: true, t: m.fuse, tx: bx, ty: by, px: tp.x, py: tp.y };
         break;
@@ -774,7 +775,7 @@ export class Sim {
       }
       case 'charge': {         // stands still for the windup, then runs dist units at spd x the normal boss speed
         mv.t -= DT;
-        mv.dx = Math.cos(mv.ang); mv.dy = Math.sin(mv.ang);
+        mv.dx = dcos(mv.ang); mv.dy = dsin(mv.ang);
         if (mv.t > 0) { e.spd = 0; return; }
         if (mv.left <= 0) { mv.done = true; e.spd = 0; return; }
         const sp = m.spd * ARCH[this.dun.boss.arch].spd * 0.8 * this.spdMod;
@@ -811,7 +812,7 @@ export class Sim {
         mv.t -= DT; mv.dx = 0; mv.dy = 0; e.spd = 0;
         if (mv.t > 0) return;
         [e.x, e.y] = this.bound(mv.tx, mv.ty, this.arenaR(T));
-        const fan = BOSS_MOVES.fan, n = fan.n | 0, base = Math.atan2(mv.py - e.y, mv.px - e.x), f = e.dmg * (fan.f || 0);
+        const fan = BOSS_MOVES.fan, n = fan.n | 0, base = datan2(mv.py - e.y, mv.px - e.x), f = e.dmg * (fan.f || 0);
         for (let i = 0; i < n; i++) this.eb(e.x, e.y, base + (n > 1 ? i / (n - 1) - 0.5 : 0) * fan.arc, fan.speed, f, m.col);
         mv.done = true;
         return;
@@ -860,30 +861,30 @@ export class Sim {
         case 'proj': {
           const ts = this.nearest(p.x, p.y, 140, st.count);
           if (!ts.length) { w.cd = 0; break; }
-          fa = Math.atan2(ts[0].y - p.y, ts[0].x - p.x);
+          fa = datan2(ts[0].y - p.y, ts[0].x - p.x);
           for (let i = 0; i < st.count; i++) {
-            const t = ts[i % ts.length], a = Math.atan2(t.y - p.y, t.x - p.x) + (i >= ts.length ? (i - ts.length + 1) * 0.25 : 0);
-            this.objs.push({ id: this.nid++, kind: 'p', wid: w.id, wix, x: p.x, y: p.y, vx: Math.cos(a) * st.speed, vy: Math.sin(a) * st.speed, ang: a, r: st.area, dmg, pierce: st.pierce, life: st.dur, owner: p, hit: [], slow: st.slow });
+            const t = ts[i % ts.length], a = datan2(t.y - p.y, t.x - p.x) + (i >= ts.length ? (i - ts.length + 1) * 0.25 : 0);
+            this.objs.push({ id: this.nid++, kind: 'p', wid: w.id, wix, x: p.x, y: p.y, vx: dcos(a) * st.speed, vy: dsin(a) * st.speed, ang: a, r: st.area, dmg, pierce: st.pierce, life: st.dur, owner: p, hit: [], slow: st.slow });
           }
           w.cd = cd; break;
         }
         case 'boomerang': {
           const ts = this.nearest(p.x, p.y, 150, st.count);
           if (!ts.length) { w.cd = 0; break; }
-          fa = Math.atan2(ts[0].y - p.y, ts[0].x - p.x);
+          fa = datan2(ts[0].y - p.y, ts[0].x - p.x);
           for (let i = 0; i < st.count; i++) {
-            const t = ts[i % ts.length], a = Math.atan2(t.y - p.y, t.x - p.x) + (i >= ts.length ? 0.5 * i : 0);
-            this.objs.push({ id: this.nid++, kind: 'b', wid: w.id, wix, x: p.x, y: p.y, vx: Math.cos(a) * st.speed, vy: Math.sin(a) * st.speed, ang: 0, r: st.area, dmg, life: st.dur, max: st.dur, owner: p, hm: new Map() });
+            const t = ts[i % ts.length], a = datan2(t.y - p.y, t.x - p.x) + (i >= ts.length ? 0.5 * i : 0);
+            this.objs.push({ id: this.nid++, kind: 'b', wid: w.id, wix, x: p.x, y: p.y, vx: dcos(a) * st.speed, vy: dsin(a) * st.speed, ang: 0, r: st.area, dmg, life: st.dur, max: st.dur, owner: p, hm: new Map() });
           }
           w.cd = cd; break;
         }
         case 'homing': {                                      // duch: orbs that turn toward the nearest enemy
           const ts = this.nearest(p.x, p.y, 140, st.count);
           if (!ts.length) { w.cd = 0; break; }
-          fa = Math.atan2(ts[0].y - p.y, ts[0].x - p.x);
+          fa = datan2(ts[0].y - p.y, ts[0].x - p.x);
           for (let i = 0; i < st.count; i++) {
-            const t = ts[i % ts.length], a = Math.atan2(t.y - p.y, t.x - p.x) + (i >= ts.length ? (i - ts.length + 1) * 0.25 : 0);
-            this.objs.push({ id: this.nid++, kind: 'h', wid: w.id, wix, x: p.x, y: p.y, vx: Math.cos(a) * st.speed, vy: Math.sin(a) * st.speed, ang: a, r: st.area, dmg, pierce: st.pierce, life: st.dur, owner: p, hit: [] });
+            const t = ts[i % ts.length], a = datan2(t.y - p.y, t.x - p.x) + (i >= ts.length ? (i - ts.length + 1) * 0.25 : 0);
+            this.objs.push({ id: this.nid++, kind: 'h', wid: w.id, wix, x: p.x, y: p.y, vx: dcos(a) * st.speed, vy: dsin(a) * st.speed, ang: a, r: st.area, dmg, pierce: st.pierce, life: st.dur, owner: p, hit: [] });
           }
           w.cd = cd; break;
         }
@@ -902,11 +903,11 @@ export class Sim {
         case 'sweep': {                                       // kosa: one half-circle arc toward the nearest enemy, each enemy once
           const t = this.nearest(p.x, p.y, st.area + 6, 1)[0];
           if (!t) { w.cd = 0; break; }
-          const a = Math.atan2(t.y - p.y, t.x - p.x);
+          const a = datan2(t.y - p.y, t.x - p.x);
           fa = a;
           this.near(p.x, p.y, st.area, (e) => {
-            const d = Math.atan2(e.y - p.y, e.x - p.x) - a;
-            if (Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) > SWEEP_ARC / 2) return;
+            const d = datan2(e.y - p.y, e.x - p.x) - a;
+            if (Math.abs(datan2(dsin(d), dcos(d))) > SWEEP_ARC / 2) return;
             this.hurtEnemy(e, dmg, p); this.knock(e, p.x, p.y, st.knock * (p.cl.knock || 1));
           });
           // a Ring event the client draws as an arc: the 6th value is the direction of the arc centre (centiradians rounded)
@@ -945,7 +946,7 @@ export class Sim {
           const mine = this.objs.filter((o) => o.kind === 't' && o.owner === p).length;
           if (mine >= st.count) { w.cd = 0; break; }
           const a = this.rnd() * 6.283;
-          this.objs.push({ id: this.nid++, kind: 't', wid: w.id, wix, x: p.x + Math.cos(a) * 16, y: p.y + Math.sin(a) * 16, r: 7, life: st.dur, cd: 0.3, rate: st.rate * cm, dmg, speed: st.speed, owner: p });
+          this.objs.push({ id: this.nid++, kind: 't', wid: w.id, wix, x: p.x + dcos(a) * 16, y: p.y + dsin(a) * 16, r: 7, life: st.dur, cd: 0.3, rate: st.rate * cm, dmg, speed: st.speed, owner: p });
           w.cd = cd; break;
         }
       }
@@ -959,7 +960,7 @@ export class Sim {
     if (Math.floor(w.ang / 6.2832) !== rev0) { this.emit('a', r1(p.x), r1(p.y), p.id, wix); this.fireFx(p, wi, wix, null); }   // once per revolution
     const R = 26 + st.area * 0.3;
     for (let i = 0; i < st.count; i++) {
-      const a = w.ang + i / st.count * 6.283, bx = p.x + Math.cos(a) * R, by = p.y + Math.sin(a) * R;
+      const a = w.ang + i / st.count * 6.283, bx = p.x + dcos(a) * R, by = p.y + dsin(a) * R;
       this.objs.push({ id: -(p.id * 100 + wi * 10 + i), kind: 'o', wix, x: bx, y: by, ang: a, r: 6, dummy: true });
       this.near(bx, by, 6, (e) => {
         if (!e.hm) e.hm = new Map();
@@ -990,10 +991,10 @@ export class Sim {
           o.life -= DT;
           const t = this.nearest(o.x, o.y, HOMING_RANGE, 1)[0];
           if (t) {
-            const sp = Math.sqrt((o.vx) * (o.vx) + (o.vy) * (o.vy)), have = Math.atan2(o.vy, o.vx), want = Math.atan2(t.y - o.y, t.x - o.x);
-            const turn = Math.max(-HOMING_TURN * DT, Math.min(HOMING_TURN * DT, Math.atan2(Math.sin(want - have), Math.cos(want - have))));
+            const sp = Math.sqrt((o.vx) * (o.vx) + (o.vy) * (o.vy)), have = datan2(o.vy, o.vx), want = datan2(t.y - o.y, t.x - o.x);
+            const turn = Math.max(-HOMING_TURN * DT, Math.min(HOMING_TURN * DT, datan2(dsin(want - have), dcos(want - have))));
             const a = have + turn;
-            o.vx = Math.cos(a) * sp; o.vy = Math.sin(a) * sp; o.ang = a;
+            o.vx = dcos(a) * sp; o.vy = dsin(a) * sp; o.ang = a;
           }
           o.x += o.vx * DT; o.y += o.vy * DT;
           this.near(o.x, o.y, o.r, (e) => {
@@ -1031,8 +1032,8 @@ export class Sim {
           if ((o.cd -= DT) <= 0) {
             const t = this.nearest(o.x, o.y, 110, 1)[0];
             if (t) {
-              const a = Math.atan2(t.y - o.y, t.x - o.x); o.cd = 1 / Math.max(0.2, o.rate);
-              this.objs.push({ id: this.nid++, kind: 'p', wid: o.wid, wix: o.wix, x: o.x, y: o.y, vx: Math.cos(a) * o.speed, vy: Math.sin(a) * o.speed, ang: a, r: 3, dmg: o.dmg, pierce: 0, life: 1.2, owner: o.owner, hit: [], tiny: true });
+              const a = datan2(t.y - o.y, t.x - o.x); o.cd = 1 / Math.max(0.2, o.rate);
+              this.objs.push({ id: this.nid++, kind: 'p', wid: o.wid, wix: o.wix, x: o.x, y: o.y, vx: dcos(a) * o.speed, vy: dsin(a) * o.speed, ang: a, r: 3, dmg: o.dmg, pierce: 0, life: 1.2, owner: o.owner, hit: [], tiny: true });
             } else o.cd = 0.2;
           }
           if (o.life <= 0) live = false; break;

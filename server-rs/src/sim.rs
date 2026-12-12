@@ -3,6 +3,7 @@ use crate::data::{class, data, dungeon, move_params, or1, weapon_idx, Class, Dun
 use crate::meta::{arm_of, char_stats, js_round, power, talent_fx, Char, Stats};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
+use crate::det::Det;
 
 pub const CULL: f64 = 290.0;     // a full-HD window shows up to ~275 px from the hero
 const BASE_SPEED: f64 = 52.0;
@@ -42,7 +43,7 @@ fn thorns() -> &'static [(f64, f64)] {
     }).as_slice()
 }
 /// s17: the murk disc's centre at time t (no rnd)
-fn fog_at(t: f64) -> (f64, f64) { (260.0 * (t / 23.0).cos(), 260.0 * (t / 31.0).sin()) }
+fn fog_at(t: f64) -> (f64, f64) { (260.0 * (t / 23.0).dcos(), 260.0 * (t / 31.0).dsin()) }
 /// s17: a monster in the murk is hidden from a hero beyond FOG_SEE px
 fn fog_hides(x: f64, y: f64, mx: f64, my: f64, t: f64) -> bool { let (fx, fy) = fog_at(t); dist2(x, y, fx, fy) < FOG_R * FOG_R && dist2(x, y, mx, my) > FOG_SEE * FOG_SEE }
 /// s19: a point of radius r is pushed out of every bush it lies in (a sliding wall)
@@ -91,7 +92,7 @@ fn in_arena(ba: BossArena, x: f64, y: f64, m: f64) -> (f64, f64) {
     (ba.x + dx / d * lim, ba.y + dy / d * lim)
 }
 fn r2(v: f64) -> f64 { js_round(v * 100.0) / 100.0 }      // radians, two decimals
-fn lvl_need(l: u32) -> f64 { js_round(7.0 + 5.0 * ((l - 1) as f64).powf(1.15)) }
+fn lvl_need(l: u32) -> f64 { js_round(7.0 + 5.0 * ((l - 1) as f64).dpow(1.15)) }
 fn dist2(ax: f64, ay: f64, bx: f64, by: f64) -> f64 { (ax - bx) * (ax - bx) + (ay - by) * (ay - by) }
 
 const SWEEP_ARC: f64 = 1.745329;                         // the kosa sweep: 100 degrees wide, so half of it on each side
@@ -118,7 +119,7 @@ pub fn weapon_stats(wix: usize, l: u32, extra: usize) -> WStats {
     let base_count = if d.count == 0.0 { 1.0 } else { d.count };
     WStats {
         dmg: d.dmg * 1.5 * (1.0 + 0.28 * k) * if evo { 1.6 } else { 1.0 },
-        cd: d.cd * 0.95f64.powf(k) * if evo { 0.85 } else { 1.0 },
+        cd: d.cd * 0.95f64.dpow(k) * if evo { 0.85 } else { 1.0 },
         count: base_count as usize + if g("count") { (k / 2.0).floor() as usize } else { 0 } + if d.kind == "turret" { extra } else { 0 },
         area: d.area * if g("area") || d.kind == "orbit" { 1.0 + 0.08 * k } else { 1.0 },
         pierce: d.pierce as i32 + if g("pierce") { (k / 3.0).floor() as i32 } else { 0 },
@@ -295,17 +296,17 @@ impl Sim {
         };
         for (i, c) in players.into_iter().enumerate() { let p = sim.make_player(i as u32 + 1, c); sim.players.push(p); }
         let k = dun.shrines;                                   // team dungeons: shrines on a ring; no RNG is used when there are none
-        if k > 0 { let off = sim.rnd.next() * 6.283; sim.shrines = (0..k).map(|i| { let a = off + i as f64 / k as f64 * 6.283; Shrine { x: a.cos() * SHRINE_DIST, y: a.sin() * SHRINE_DIST, prog: 0.0, held: false } }).collect(); }
+        if k > 0 { let off = sim.rnd.next() * 6.283; sim.shrines = (0..k).map(|i| { let a = off + i as f64 / k as f64 * 6.283; Shrine { x: a.dcos() * SHRINE_DIST, y: a.dsin() * SHRINE_DIST, prog: 0.0, held: false } }).collect(); }
         let n = sim.players.len();
         let top = sim.players.iter().map(|p| p.power).max().unwrap_or(100) as f64;
         sim.threat = top * (1.0 + 0.25 * (n as f64 - 1.0));
         sim.e_mul = (sim.threat / 100.0).sqrt();
         sim.d_mul = sim.e_mul.sqrt();
-        sim.c_mul = (sim.threat / 100.0).powf(0.25) * (1.0 + 0.7 * (n as f64 - 1.0));
+        sim.c_mul = (sim.threat / 100.0).dpow(0.25) * (1.0 + 0.7 * (n as f64 - 1.0));
         let e_mul = sim.e_mul;
         for (i, p) in sim.players.iter_mut().enumerate() {
             p.reward = (e_mul / (p.power as f64 / 100.0).sqrt()).max(1.0).min(4.0);
-            if n > 1 { let a = i as f64 / n as f64 * 6.283; p.x = a.cos() * 12.0; p.y = a.sin() * 12.0; }
+            if n > 1 { let a = i as f64 / n as f64 * 6.283; p.x = a.dcos() * 12.0; p.y = a.dsin() * 12.0; }
         }
         sim
     }
@@ -362,7 +363,7 @@ impl Sim {
     }
     fn now(&self) -> f64 { self.tick as f64 * data().consts.dt }
     /// m5 Rusalka Lake: the shore radius at time t (600 + 280 cos, 90 s period); every other dungeon keeps ARENA_R
-    fn arena_r(&self, t: f64) -> f64 { if self.dun.mech == "tide" { 600.0 + 280.0 * (2.0 * std::f64::consts::PI * t / 90.0).cos() } else { ARENA_R } }
+    fn arena_r(&self, t: f64) -> f64 { if self.dun.mech == "tide" { 600.0 + 280.0 * (2.0 * std::f64::consts::PI * t / 90.0).dcos() } else { ARENA_R } }
     fn held(&self) -> usize { self.shrines.iter().filter(|s| s.held).count() }
     /// Co-op synergy: a tank (armor below 1) with a healer alive within SYNERGY_R (regen or heal aura) takes TANK_SYNERGY of the damage on top of its armor.
     fn tank_synergy(&self, pi: usize) -> f64 {
@@ -528,7 +529,7 @@ impl Sim {
                 self.won = true; self.endless = true; self.endless_t = self.now();   // the run goes on: endless (no end)
             }
             self.drop(x, y, 6, 0.0);                                                       // the others pay with a chest and coins
-            for i in 0..4 { let a = i as f64 * 1.6; self.drop(x + a.cos() * 8.0, y + a.sin() * 8.0, 3, 5.0); }
+            for i in 0..4 { let a = i as f64 * 1.6; self.drop(x + a.dcos() * 8.0, y + a.dsin() * 8.0, 3, 5.0); }
             return;
         }
         let oi = owner.unwrap_or(0);
@@ -631,8 +632,8 @@ impl Sim {
         if blink != 0.0 && blink_cd <= 0.0 {
             let p = &mut self.players[pi];
             p.blink_cd = 8.0; p.inv = 1.0;
-            let a = (p.y - fy).atan2(p.x - fx);
-            p.x += a.cos() * 30.0; p.y += a.sin() * 30.0;
+            let a = (p.y - fy).datan2(p.x - fx);
+            p.x += a.dcos() * 30.0; p.y += a.dsin() * 30.0;
             let (x, y) = (r1(p.x), r1(p.y));
             self.emit(Ev::Ring(x, y, 14.0, 5));
             return;
@@ -795,7 +796,7 @@ impl Sim {
             if h.prog >= 1.0 {
                 h.prog = 1.0; h.held = true;
                 self.emit(Ev::Shrine(si, true));
-                for k in 0..6 { let a = k as f64 * 1.05; self.drop(sx + a.cos() * 9.0, sy + a.sin() * 9.0, 2, 6.0); }
+                for k in 0..6 { let a = k as f64 * 1.05; self.drop(sx + a.dcos() * 9.0, sy + a.dsin() * 9.0, 2, 6.0); }
             }
         }
         let every = if self.dun.raid { 80.0 } else { 150.0 };
@@ -839,14 +840,14 @@ impl Sim {
                     let _ = self.spawn(alive, 0);
                     let m = self.enemies.len() - 1;
                     let a = k as f64 / 6.0 * 6.283;
-                    self.enemies[m].x = px + a.cos() * 260.0; self.enemies[m].y = py + a.sin() * 260.0;
+                    self.enemies[m].x = px + a.dcos() * 260.0; self.enemies[m].y = py + a.dsin() * 260.0;
                 }
             }
         }
         // s12 Krakonoš: a gust every 9 s (one rnd for its angle), 3 s long, 46 units/s; it lasts until its time is up
         let gust_done = match self.gust.as_mut() { Some(g) => { g.left -= dt; g.left <= 1e-9 } None => false };
         if gust_done { self.gust = None; }
-        if self.dun.mech == "gust" && self.tick % 180 == 0 { let a = self.rnd.next() * 6.283; self.gust = Some(Gust { dx: a.cos() * 46.0, dy: a.sin() * 46.0, left: 3.0 }); }
+        if self.dun.mech == "gust" && self.tick % 180 == 0 { let a = self.rnd.next() * 6.283; self.gust = Some(Gust { dx: a.dcos() * 46.0, dy: a.dsin() * 46.0, left: 3.0 }); }
         // s10 Rasel: every 6 s one peat pool near a random player (3 rnd calls), at most 3 alive; a pool slows, it never hurts
         if self.dun.mech == "peat" && self.tick % 120 == 0 && self.hazards.iter().filter(|h| h.slow > 0.0).count() < 3 {
             let tpi = alive[(self.rnd.next() * alive.len() as f64).floor() as usize % alive.len()];
@@ -918,9 +919,9 @@ impl Sim {
         let (nt, nd) = if self.dun.mech == "night" && !boss { (NIGHT_HP, NIGHT_DMG) } else { (1.0, 1.0) };   // s20: tougher monsters at night
         let hp = hp_base * if boss { 1.0 } else { ts_hp } * self.e_mul * d.diff * self.mods.hp * em * nt;
         let (tx, ty) = (self.players[target].x, self.players[target].y);
-        let (mut spx, mut spy) = (tx + a.cos() * dist, ty + a.sin() * dist);
+        let (mut spx, mut spy) = (tx + a.dcos() * dist, ty + a.dsin() * dist);
         if self.dun.mech == "tide" { let rr = self.arena_r(t) - 20.0; let dd = (spx * spx + spy * spy).sqrt(); if dd > rr { spx *= rr / dd; spy *= rr / dd; } }   // m5: no spawns in the water
-        if gr < 0.5 { let g = GATES.iter().fold(GATES[0], |b, q| if dist2(q.0, q.1, tx, ty) < dist2(b.0, b.1, tx, ty) { *q } else { b }); spx = g.0 + a.cos() * 12.0; spy = g.1 + a.sin() * 12.0; }
+        if gr < 0.5 { let g = GATES.iter().fold(GATES[0], |b, q| if dist2(q.0, q.1, tx, ty) < dist2(b.0, b.1, tx, ty) { *q } else { b }); spx = g.0 + a.dcos() * 12.0; spy = g.1 + a.dsin() * 12.0; }
         // the bestiary key: the archetype, or the dungeon's boss
         let kid = if boss { format!("b:{}", d.id) } else if idx >= 10 { d.roster[(2 + idx - 10).min(d.roster.len() - 1)].arch.clone() } else if idx == 5 { d.elite.clone() } else { d.roster[idx].arch.clone() };
         let id = self.nid; self.nid += 1;
@@ -939,7 +940,7 @@ impl Sim {
             for &p in alive { cx += self.players[p].x; cy += self.players[p].y; }
             let n = alive.len() as f64; cx /= n; cy /= n;
             self.boss_arena = Some(BossArena { x: cx, y: cy, r: d.arena.r, t0: self.tick, owner: id });
-            let sd = dist.min(d.arena.r * 0.8); e.x = cx + a.cos() * sd; e.y = cy + a.sin() * sd;
+            let sd = dist.min(d.arena.r * 0.8); e.x = cx + a.dcos() * sd; e.y = cy + a.dsin() * sd;
         } else if let Some(ba) = self.boss_arena { (e.x, e.y) = in_arena(ba, e.x, e.y, e.r); }   // nothing spawns outside the arena
         self.enemies.push(e);
         id
@@ -978,7 +979,7 @@ impl Sim {
             let (tpx, tpy) = (self.players[tp].x, self.players[tp].y);
             let (ux, uy) = ((tpx - ex) / dist, (tpy - ey) / dist);
             if dist > 340.0 && !self.enemies[i].boss {
-                let a = self.rnd.next() * 6.283; let e = &mut self.enemies[i]; e.x = tpx + a.cos() * 245.0; e.y = tpy + a.sin() * 245.0; if let Some(ba) = self.boss_arena { (e.x, e.y) = in_arena(ba, e.x, e.y, e.r); } continue;
+                let a = self.rnd.next() * 6.283; let e = &mut self.enemies[i]; e.x = tpx + a.dcos() * 245.0; e.y = tpy + a.dsin() * 245.0; if let Some(ba) = self.boss_arena { (e.x, e.y) = in_arena(ba, e.x, e.y, e.r); } continue;
             }
             let mut sp = { let e = &self.enemies[i]; e.spd * if e.slow_until > t { 1.0 - e.slow_f } else { 1.0 } };
             let (mut mx, mut my) = (ux, uy);
@@ -986,7 +987,7 @@ impl Sim {
             if self.enemies[i].em == "summon" && self.enemies[i].t % 7.0 < dt { self.summon(i, alive); }   // summoner elite: two small adds every 7 s
             let beh = self.enemies[i].beh.clone();
             match beh.as_str() {
-                "zig" => { let w = (self.enemies[i].t * 5.0).sin() * 0.8; mx = ux - uy * w; my = uy + ux * w; }
+                "zig" => { let w = (self.enemies[i].t * 5.0).dsin() * 0.8; mx = ux - uy * w; my = uy + ux * w; }
                 "shoot" => {
                     if dist < 75.0 {
                         sp = 0.0;
@@ -1151,7 +1152,7 @@ impl Sim {
             for k in 0..n {
                 let a = off + k as f64 / n as f64 * 6.283;
                 let id = self.nid; self.nid += 1;
-                self.ebul.push(EBul { id, x, y, vx: a.cos() * 45.0, vy: a.sin() * 45.0, dmg: dmg * 0.6, life: 5.0, col: 0, bounce: false });
+                self.ebul.push(EBul { id, x, y, vx: a.dcos() * 45.0, vy: a.dsin() * 45.0, dmg: dmg * 0.6, life: 5.0, col: 0, bounce: false });
             }
         }
         self.enemies[i].bs -= dt;
@@ -1163,7 +1164,7 @@ impl Sim {
             for k in have..st.minions {
                 let _ = self.spawn(&[tp], idx);
                 let m = self.enemies.len() - 1;
-                self.enemies[m].x = bx + (k as f64).cos() * 20.0; self.enemies[m].y = by + (k as f64).sin() * 20.0;
+                self.enemies[m].x = bx + (k as f64).dcos() * 20.0; self.enemies[m].y = by + (k as f64).dsin() * 20.0;
                 if let Some(ba) = self.boss_arena { let (x, y) = in_arena(ba, self.enemies[m].x, self.enemies[m].y, self.enemies[m].r); self.enemies[m].x = x; self.enemies[m].y = y; }   // the arena holds a helper placed beside its boss
             }
         }
@@ -1174,7 +1175,7 @@ impl Sim {
     // ---------- boss moves ----------
     fn eb(&mut self, x: f64, y: f64, a: f64, spd: f64, dmg: f64, col: i64) {
         let id = self.nid; self.nid += 1;
-        self.ebul.push(EBul { id, x, y, vx: a.cos() * spd, vy: a.sin() * spd, dmg, life: 5.0, col, bounce: false });
+        self.ebul.push(EBul { id, x, y, vx: a.dcos() * spd, vy: a.dsin() * spd, dmg, life: 5.0, col, bounce: false });
     }
     fn hazard(&mut self, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, ex: HazardExtra) {
         let id = self.nid; self.nid += 1;
@@ -1204,7 +1205,7 @@ impl Sim {
         match id {
             "fan" => {                                                    // aimed volley at the nearest player
                 let n = m.n as usize;
-                let base = (tpy - by).atan2(tpx - bx);
+                let base = (tpy - by).datan2(tpx - bx);
                 for k in 0..n { let a = base + if n > 1 { k as f64 / (n - 1) as f64 - 0.5 } else { 0.0 } * m.arc; self.eb(bx, by, a, m.speed, f, col); }
             }
             "spiral" => {                                                 // arms fire every 0.08 s, the base angle turns 0.35 rad per shot
@@ -1232,7 +1233,7 @@ impl Sim {
             "toll" => self.hazard(bx, by, m.r, m.fuse, f, AOE, HazardExtra { inner: m.inner, ..Default::default() }),   // a bell ring round the boss: only the band hurts
             "mirror" => {                                                 // aimed bolts; each bounces once off the arena wall
                 let n = m.n as usize;
-                let base = (tpy - by).atan2(tpx - bx);
+                let base = (tpy - by).datan2(tpx - bx);
                 for k in 0..n {
                     let a = base + (if n > 1 { k as f64 / (n - 1) as f64 - 0.5 } else { 0.0 }) * m.arc;
                     self.eb(bx, by, a, m.speed, f, col);
@@ -1242,11 +1243,11 @@ impl Sim {
             "mines" => {                                                  // a ring of aoe hazards around the boss
                 let n = m.n as usize;
                 let off = self.rnd.next() * 6.283;
-                for k in 0..n { let a = off + k as f64 / n as f64 * 6.283; self.hazard(bx + a.cos() * MINE_RING, by + a.sin() * MINE_RING, m.r, m.fuse, f, AOE, HazardExtra::default()); }
+                for k in 0..n { let a = off + k as f64 / n as f64 * 6.283; self.hazard(bx + a.dcos() * MINE_RING, by + a.dsin() * MINE_RING, m.r, m.fuse, f, AOE, HazardExtra::default()); }
             }
             "charge" => {                                                // the telegraph circle on itself, then a straight run of `dist` units
                 self.hazard(bx, by, 14.0, m.windup, 0.0, AOE, HazardExtra::default());          // visual only (dmg 0)
-                self.enemies[i].mv = Some(MvState { id: id.to_string(), m, drive: true, t: m.windup, left: m.dist, tx: tpx, ty: tpy, ang: (tpy - by).atan2(tpx - bx), ..Default::default() });
+                self.enemies[i].mv = Some(MvState { id: id.to_string(), m, drive: true, t: m.windup, left: m.dist, tx: tpx, ty: tpy, ang: (tpy - by).datan2(tpx - bx), ..Default::default() });
             }
             "leap" => {                                                  // a circle on the player, the boss lands there when it fires
                 self.hazard(tpx, tpy, m.r, m.fuse, f, AOE, HazardExtra::default());
@@ -1255,8 +1256,8 @@ impl Sim {
             "vortex" => self.enemies[i].mv = Some(MvState { id: id.to_string(), m, drive: true, t: m.dur, ..Default::default() }),   // pulls the players in, then a slam: no hazard yet
             "trail" => self.enemies[i].mv = Some(MvState { id: id.to_string(), m, t: m.dur, ..Default::default() }),               // zones under itself every tick s; the boss keeps chasing, so it leaves a trail
             "blink" => {                                                  // a circle `dist` behind the player, the boss appears there and fires a fan
-                let a = (tpy - by).atan2(tpx - bx);
-                let (bxl, byl) = self.bound(tpx + a.cos() * m.dist, tpy + a.sin() * m.dist, self.arena_r(t));
+                let a = (tpy - by).datan2(tpx - bx);
+                let (bxl, byl) = self.bound(tpx + a.dcos() * m.dist, tpy + a.dsin() * m.dist, self.arena_r(t));
                 self.hazard(bxl, byl, 14.0, m.fuse, 0.0, AOE, HazardExtra::default());        // visual only (dmg 0)
                 self.enemies[i].mv = Some(MvState { id: id.to_string(), m, drive: true, t: m.fuse, tx: bxl, ty: byl, px: tpx, py: tpy, ..Default::default() });
             }
@@ -1285,7 +1286,7 @@ impl Sim {
             }
             "charge" => {                                                 // stands still for the windup, then runs dist units at spd x the normal boss speed
                 mv.t -= dt;
-                mv.dx = mv.ang.cos(); mv.dy = mv.ang.sin();
+                mv.dx = mv.ang.dcos(); mv.dy = mv.ang.dsin();
                 if mv.t > 0.0 { self.enemies[i].spd = 0.0; }
                 else if mv.left <= 0.0 { mv.done = true; self.enemies[i].spd = 0.0; }
                 else {
@@ -1328,7 +1329,7 @@ impl Sim {
                     self.enemies[i].x = x; self.enemies[i].y = y;
                     let fan = move_params("fan", &serde_json::json!({}));
                     let n = fan.n as usize;
-                    let base = (mv.py - y).atan2(mv.px - x);
+                    let base = (mv.py - y).datan2(mv.px - x);
                     let f = bdmg * fan.f;
                     for k in 0..n { let a = base + if n > 1 { k as f64 / (n - 1) as f64 - 0.5 } else { 0.0 } * fan.arc; self.eb(x, y, a, fan.speed, f, m.col as i64); }
                     mv.done = true;
@@ -1418,39 +1419,39 @@ impl Sim {
                 "proj" => {
                     let ts = self.nearest(px, py, 140.0, st.count, &[]);
                     if ts.is_empty() { self.players[pi].weapons[wi].cd = 0.0; continue; }
-                    fa = Some((self.enemies[ts[0]].y - py).atan2(self.enemies[ts[0]].x - px));
+                    fa = Some((self.enemies[ts[0]].y - py).datan2(self.enemies[ts[0]].x - px));
                     for k in 0..st.count {
                         let tg = ts[k % ts.len()];
                         let (tx, ty) = (self.enemies[tg].x, self.enemies[tg].y);
-                        let a = (ty - py).atan2(tx - px) + if k >= ts.len() { (k - ts.len() + 1) as f64 * 0.25 } else { 0.0 };
+                        let a = (ty - py).datan2(tx - px) + if k >= ts.len() { (k - ts.len() + 1) as f64 * 0.25 } else { 0.0 };
                         let id = self.nid; self.nid += 1;
-                        self.objs.push(Obj { id, kind: OK::P, wix, x: px, y: py, vx: a.cos() * st.speed, vy: a.sin() * st.speed, ang: a, r: st.area, dmg, pierce: st.pierce, life: st.dur, owner: pi, slow: st.slow, ..Default::default() });
+                        self.objs.push(Obj { id, kind: OK::P, wix, x: px, y: py, vx: a.dcos() * st.speed, vy: a.dsin() * st.speed, ang: a, r: st.area, dmg, pierce: st.pierce, life: st.dur, owner: pi, slow: st.slow, ..Default::default() });
                     }
                     self.players[pi].weapons[wi].cd = cd;
                 }
                 "boomerang" => {
                     let ts = self.nearest(px, py, 150.0, st.count, &[]);
                     if ts.is_empty() { self.players[pi].weapons[wi].cd = 0.0; continue; }
-                    fa = Some((self.enemies[ts[0]].y - py).atan2(self.enemies[ts[0]].x - px));
+                    fa = Some((self.enemies[ts[0]].y - py).datan2(self.enemies[ts[0]].x - px));
                     for k in 0..st.count {
                         let tg = ts[k % ts.len()];
                         let (tx, ty) = (self.enemies[tg].x, self.enemies[tg].y);
-                        let a = (ty - py).atan2(tx - px) + if k >= ts.len() { 0.5 * k as f64 } else { 0.0 };
+                        let a = (ty - py).datan2(tx - px) + if k >= ts.len() { 0.5 * k as f64 } else { 0.0 };
                         let id = self.nid; self.nid += 1;
-                        self.objs.push(Obj { id, kind: OK::B, wix, x: px, y: py, vx: a.cos() * st.speed, vy: a.sin() * st.speed, r: st.area, dmg, life: st.dur, max: st.dur, owner: pi, ..Default::default() });
+                        self.objs.push(Obj { id, kind: OK::B, wix, x: px, y: py, vx: a.dcos() * st.speed, vy: a.dsin() * st.speed, r: st.area, dmg, life: st.dur, max: st.dur, owner: pi, ..Default::default() });
                     }
                     self.players[pi].weapons[wi].cd = cd;
                 }
                 "homing" => {                                   // duch: orbs that turn toward the nearest enemy
                     let ts = self.nearest(px, py, 140.0, st.count, &[]);
                     if ts.is_empty() { self.players[pi].weapons[wi].cd = 0.0; continue; }
-                    fa = Some((self.enemies[ts[0]].y - py).atan2(self.enemies[ts[0]].x - px));
+                    fa = Some((self.enemies[ts[0]].y - py).datan2(self.enemies[ts[0]].x - px));
                     for k in 0..st.count {
                         let tg = ts[k % ts.len()];
                         let (tx, ty) = (self.enemies[tg].x, self.enemies[tg].y);
-                        let a = (ty - py).atan2(tx - px) + if k >= ts.len() { (k - ts.len() + 1) as f64 * 0.25 } else { 0.0 };
+                        let a = (ty - py).datan2(tx - px) + if k >= ts.len() { (k - ts.len() + 1) as f64 * 0.25 } else { 0.0 };
                         let id = self.nid; self.nid += 1;
-                        self.objs.push(Obj { id, kind: OK::H, wix, x: px, y: py, vx: a.cos() * st.speed, vy: a.sin() * st.speed, ang: a, r: st.area, dmg, pierce: st.pierce, life: st.dur, owner: pi, ..Default::default() });
+                        self.objs.push(Obj { id, kind: OK::H, wix, x: px, y: py, vx: a.dcos() * st.speed, vy: a.dsin() * st.speed, ang: a, r: st.area, dmg, pierce: st.pierce, life: st.dur, owner: pi, ..Default::default() });
                     }
                     self.players[pi].weapons[wi].cd = cd;
                 }
@@ -1469,12 +1470,12 @@ impl Sim {
                 "sweep" => {                                    // kosa: one half-circle arc toward the nearest enemy, each enemy once
                     let tg = self.nearest(px, py, st.area + 6.0, 1, &[]).first().copied();
                     let Some(tg) = tg else { self.players[pi].weapons[wi].cd = 0.0; continue; };
-                    let a = (self.enemies[tg].y - py).atan2(self.enemies[tg].x - px);
+                    let a = (self.enemies[tg].y - py).datan2(self.enemies[tg].x - px);
                     fa = Some(a);
                     let knock = st.knock * or1(self.players[pi].cl.knock);
                     for e in self.near(px, py, st.area) {
-                        let d = (self.enemies[e].y - py).atan2(self.enemies[e].x - px) - a;
-                        if d.sin().atan2(d.cos()).abs() > SWEEP_ARC / 2.0 { continue; }
+                        let d = (self.enemies[e].y - py).datan2(self.enemies[e].x - px) - a;
+                        if d.dsin().datan2(d.dcos()).abs() > SWEEP_ARC / 2.0 { continue; }
                         self.hurt_enemy(e, dmg, Some(pi), false);
                         self.knock(e, px, py, knock);
                     }
@@ -1527,7 +1528,7 @@ impl Sim {
                     if mine >= st.count { self.players[pi].weapons[wi].cd = 0.0; continue; }
                     let a = self.rnd.next() * 6.283;
                     let id = self.nid; self.nid += 1;
-                    self.objs.push(Obj { id, kind: OK::T, wix, x: px + a.cos() * 16.0, y: py + a.sin() * 16.0, r: 7.0, life: st.dur, cd: 0.3, rate: st.rate * cm, dmg, speed: st.speed, owner: pi, ..Default::default() });
+                    self.objs.push(Obj { id, kind: OK::T, wix, x: px + a.dcos() * 16.0, y: py + a.dsin() * 16.0, r: 7.0, life: st.dur, cd: 0.3, rate: st.rate * cm, dmg, speed: st.speed, owner: pi, ..Default::default() });
                     self.players[pi].weapons[wi].cd = cd;
                 }
                 _ => {}
@@ -1555,7 +1556,7 @@ impl Sim {
         let (px, py, pid) = (self.players[pi].x, self.players[pi].y, self.players[pi].id as i64);
         for i in 0..st.count {
             let a = ang + i as f64 / st.count as f64 * 6.283;
-            let (bx, by) = (px + a.cos() * r, py + a.sin() * r);
+            let (bx, by) = (px + a.dcos() * r, py + a.dsin() * r);
             self.objs.push(Obj { id: -(pid * 100 + wi as i64 * 10 + i as i64), kind: OK::O, wix, x: bx, y: by, ang: a, r: 6.0, dummy: true, ..Default::default() });
             for e in self.near(bx, by, 6.0) {
                 let key = pid * 10 + wi as i64;
@@ -1595,11 +1596,11 @@ impl Sim {
                     o.life -= dt;
                     if let Some(tg) = self.nearest(o.x, o.y, HOMING_RANGE, 1, &[]).first().copied() {
                         let sp = ((o.vx) * (o.vx) + (o.vy) * (o.vy)).sqrt();
-                        let have = o.vy.atan2(o.vx);
-                        let want = (self.enemies[tg].y - o.y).atan2(self.enemies[tg].x - o.x);
-                        let turn = (want - have).sin().atan2((want - have).cos()).clamp(-HOMING_TURN * dt, HOMING_TURN * dt);
+                        let have = o.vy.datan2(o.vx);
+                        let want = (self.enemies[tg].y - o.y).datan2(self.enemies[tg].x - o.x);
+                        let turn = (want - have).dsin().datan2((want - have).dcos()).clamp(-HOMING_TURN * dt, HOMING_TURN * dt);
                         let a = have + turn;
-                        o.vx = a.cos() * sp; o.vy = a.sin() * sp; o.ang = a;
+                        o.vx = a.dcos() * sp; o.vy = a.dsin() * sp; o.ang = a;
                     }
                     o.x += o.vx * dt; o.y += o.vy * dt;
                     for e in self.near(o.x, o.y, o.r) {
@@ -1663,11 +1664,11 @@ impl Sim {
                     if o.cd <= 0.0 {
                         let tg = self.nearest(o.x, o.y, 110.0, 1, &[]).first().copied();
                         if let Some(tg) = tg {
-                            let a = (self.enemies[tg].y - o.y).atan2(self.enemies[tg].x - o.x);
+                            let a = (self.enemies[tg].y - o.y).datan2(self.enemies[tg].x - o.x);
                             o.cd = 1.0 / o.rate.max(0.2);
                             let id = self.nid; self.nid += 1;
                             // like the JS version, a shot fired this step is moved in the same step
-                            list.push(Obj { id, kind: OK::P, wix: o.wix, x: o.x, y: o.y, vx: a.cos() * o.speed, vy: a.sin() * o.speed, ang: a, r: 3.0, dmg: o.dmg, pierce: 0, life: 1.2, owner: o.owner, ..Default::default() });
+                            list.push(Obj { id, kind: OK::P, wix: o.wix, x: o.x, y: o.y, vx: a.dcos() * o.speed, vy: a.dsin() * o.speed, ang: a, r: 3.0, dmg: o.dmg, pierce: 0, life: 1.2, owner: o.owner, ..Default::default() });
                         } else { o.cd = 0.2; }
                     }
                     if o.life <= 0.0 { live = false; }
@@ -2015,7 +2016,7 @@ mod tests {
         let front = sim.enemies[0].id;
         { let e = &mut sim.enemies[0]; e.x = sim.players[0].x; e.y = sim.players[0].y + 60.0; }   // straight above: a right angle to turn
         sim.objs.push(Obj { id: -1, kind: OK::H, wix: weapon_idx("duch"), x: sim.players[0].x, y: sim.players[0].y, vx: 70.0, vy: 0.0, ang: 0.0, r: 5.0, dmg: 9.0, pierce: 0, life: 3.0, owner: 0, ..Default::default() });
-        let heading = |sim: &Sim| { let o = sim.objs.last().unwrap(); o.vy.atan2(o.vx) };
+        let heading = |sim: &Sim| { let o = sim.objs.last().unwrap(); o.vy.datan2(o.vx) };
         let mut heads = vec![];
         for _ in 0..5 {
             sim.players[0].hp = sim.players[0].max_hp;
@@ -2175,7 +2176,7 @@ mod tests {
             }
         }
         if let Some((gx, gy)) = best { if fx.hypot(fy) < 0.6 { let d = bd.sqrt().max(1e-9); fx += (gx - px) / d * 0.7; fy += (gy - py) / d * 0.7; } }
-        if fx.hypot(fy) < 0.05 { let a = sim.tick as f64 * 0.02 + id as f64; fx = a.cos() * 0.3; fy = a.sin() * 0.3; }
+        if fx.hypot(fy) < 0.05 { let a = sim.tick as f64 * 0.02 + id as f64; fx = a.dcos() * 0.3; fy = a.dsin() * 0.3; }
         sim.set_input(id, fx, fy);
     }
     fn run_bot(dun: &str, players: Vec<SimPlayerIn>, seed: u32) -> Sim {
@@ -2204,14 +2205,14 @@ mod tests {
     fn every_class_and_dungeon_runs() {
         for d in &data().dungeons { for c in &data().classes {
             let mut sim = Sim::new(3, &d.id, vec![input(&c.id, 1)], Mods::default());
-            for i in 0..20 * 30 { if sim.over.is_some() { break; } sim.set_input(1, (i as f64 / 40.0).cos(), (i as f64 / 40.0).sin()); while !sim.players[0].pending.is_empty() { sim.choose(1, 0); } sim.step(); }
+            for i in 0..20 * 30 { if sim.over.is_some() { break; } sim.set_input(1, (i as f64 / 40.0).dcos(), (i as f64 / 40.0).dsin()); while !sim.players[0].pending.is_empty() { sim.choose(1, 0); } sim.step(); }
         } }
     }
 
     #[test]
     fn deterministic() {
         let run = || { let mut s = Sim::new(42, "s2", vec![input("perun", 5), input("golem", 9)], Mods::default());
-            for i in 0..20 * 90 { s.set_input(1, (i as f64 / 30.0).sin(), (i as f64 / 50.0).cos()); s.set_input(2, (i as f64 / 30.0).cos(), 0.3); for p in 0..2 { while !s.players[p].pending.is_empty() { s.choose(p as u32 + 1, 1); } } s.step(); }
+            for i in 0..20 * 90 { s.set_input(1, (i as f64 / 30.0).dsin(), (i as f64 / 50.0).dcos()); s.set_input(2, (i as f64 / 30.0).dcos(), 0.3); for p in 0..2 { while !s.players[p].pending.is_empty() { s.choose(p as u32 + 1, 1); } } s.step(); }
             s.snapshot(1, None).to_string() };
         assert_eq!(run(), run());
     }
@@ -3063,7 +3064,7 @@ mod tests {
     }
 
     /// Same run as test/sim.test.js `s11 piles` (seed 7, a staff in hand, 25 s, standing): nid and kills pinned.
-    /// Longer runs with weapons drift by ulps (atan2 / sin / cos differ between V8 and libm), so the pin stops at 25 s.
+    /// Pinned at 25 s (the runs stay short of the tick where the sims used to drift by ulps before det.rs).
     #[test]
     fn piles_match_js() {
         let mut run = Sim::new(7, "s11", vec![input("bohatyr", 1)], Mods::default());
@@ -3392,7 +3393,7 @@ mod tests {
 
     /// The scripted relic scene of test/relics.test.js (`relicScene`): s1 for 90 s with seed 7, the hero standing still; every boss is cut
     /// down as it appears, the mini-boss at 1:30 on its spawn tick (its sure relic roll is the last thing in the scene: the JS and Rust sims
-    /// drift apart a few seconds after an elite or mini-boss death, a pre-existing gap, so the scene ends there). The relics held and the snapshots
+    /// drift apart a few seconds after an elite or mini-boss death until shared/det.js and det.rs fixed it; the scene ends there, the long one is below). The relics held and the snapshots
     /// from 85 s are folded (the same numbers as the JS scene).
     #[test]
     fn the_same_relic_checksum_as_the_js_sim() {
@@ -3415,6 +3416,29 @@ mod tests {
         assert_eq!(h, RELIC_CHECKSUM);
     }
     const RELIC_CHECKSUM: i64 = 590_728_681;   // the same number as RELIC_CHECKSUM in test/relics.test.js
+
+    /// The long relic scene of test/det-drift.test.js: the relic scene run to 130 s (2600 ticks), past the point where the sims used to
+    /// drift apart a few seconds after the mini-boss death (the cause was the one-ulp gap of Math.sin/cos, see det.rs). Pinned by the same number.
+    #[test]
+    fn the_same_long_scene_checksum_as_the_js_sim() {
+        const MOD: i64 = 1_000_000_007;
+        let mut h = 0i64;
+        let mut sim = relic_sim(7);
+        for i in 1..=(20 * 130) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            let mut ei = 0;
+            while ei < sim.enemies.len() {
+                let e = &sim.enemies[ei];
+                if !e.dead && (e.boss || (e.mini && i == 20 * 90)) { sim.kill(ei, Some(0)); }
+                ei += 1;
+            }
+            if i >= 1700 && i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
+        }
+        let relics = sim.players[0].relics.join(",");
+        assert_eq!(relics, "lodestone");
+        for c in relics.chars() { h = (h * 31 + c as i64) % MOD; }
+        assert_eq!(h, 293_429_092);   // the same number as LONG_SCENE_CHECKSUM in test/det-drift.test.js
+    }
 
     /// The boss phase scene of test/boss-phases.test.js (`phaseChecksum`): s1, the hero standing still; the first boss is set to
     /// 40 % hp at 65 s. Pinned by the same number as PHASE_CHECKSUM there.

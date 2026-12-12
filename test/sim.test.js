@@ -815,7 +815,7 @@ test('s11 piles: a death may leave a pile, a pile raises a half-hp skel after 5 
   assert.equal(sim.piles.length, 0);
   assert.ok(p.xp > xp0, 'the clearing player gets xp');
   assert.equal(sim.enemies.filter((e) => e.type === 0 && !e.dead).length, before + 0, 'no skel from a cleared pile');
-  // a run with a staff: the same ids and kills in both sims (pinned, see the Rust test). 25 s: longer runs with weapons drift
+  // a run with a staff: the same ids and kills in both sims (pinned, see the Rust test). 25 s: longer runs with weapons used to drift
   // by ulps between V8 and libm (atan2 / sin / cos), which is not a rule difference
   const run = new Sim({ seed: 7, dungeonId: 's11', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
   for (let i = 1; i <= 20 * 25; i++) { run.setInput(1, 0, 0); run.players[0].hp = run.players[0].maxHp; run.step(); }

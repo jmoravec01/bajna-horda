@@ -1,6 +1,7 @@
 // Bájná horda server (Rust): static files, JSON API (accounts, characters, single-player runs) and co-op WebSockets.
 // Behaviour matches server/server.js; the Node server is the reference (see test/server.test.js, which runs against both).
 mod data;
+mod det;
 mod db;
 mod meta;
 mod rooms;
