@@ -220,6 +220,7 @@ export class Sim {
       if (p.cl.burn) this.burn(e, dmg * p.cl.burn, 2, p);
     }
     if (p && e.beh === 'shield' && (p.x - e.x) * e.fx + (p.y - e.y) * e.fy > 0) dmg *= 0.3;   // a knight's shield takes 70 % off a hit from the side it faces
+    if (p && e.beh === 'helma') { if ((p.x - e.x) * e.fx + (p.y - e.y) * e.fy > 0) dmg *= 0.3; else dmg *= 1.3; }   // a strasidlo's armour takes 70 % off from the front and adds 30 % from behind
     const sh = Math.min(e.shield || 0, dmg); e.shield = (e.shield || 0) - sh;   // an elite's shield takes the first hits (its ring stays up while it holds)
     e.hp -= dmg - sh; e.flash = 2;
     if (p) p.dmgDone += dmg;
@@ -236,6 +237,7 @@ export class Sim {
   }
   kill(e, p) {
     if (e.beh === 'revive' && !e.risen) { e.risen = true; e.hp = e.maxHp * 0.5; e.under = true; e.st = 1.2; return; }   // a revenant sinks into the earth on its first fall and rises at half hp
+    if (e.beh === 'kostej' && !e.risen) { e.risen = true; e.hp = e.maxHp * 0.3; return; }   // a kostějův sluha gets up once at 30 % hp, no sinking
     e.dead = true;
     this.emit('d', r1(e.x), r1(e.y), e.boss ? 2 : e.elite || e.mini ? 1 : 0);
     if (p) { p.kills++; p.kinds[e.kid] = (p.kinds[e.kid] || 0) + 1; }
@@ -613,7 +615,8 @@ export class Sim {
           if (e.st > 0) { e.st -= DT; if (e.st > 0.35) sp = 0; else { mx = e.dashX; my = e.dashY; sp *= 4; } if (e.st <= 0 && dist < 20) this.hurtPlayer(tp, e.dmg * 1.5, e.x, e.y); }
           else if (dist < 110 && e.t % 3 < DT) { e.st = 0.85; e.dashX = ux; e.dashY = uy; sp = 0; }
           break;
-        case 'shield':         // a knight walks at the hero; its facing turns slowly toward him (no rnd, no trig: the Rust sim does the same sums)
+        case 'shield':
+        case 'helma':          // a strasidlo's armour walks at the hero and turns its front toward him, like the knight
           e.fx += (ux - e.fx) * 0.075; e.fy += (uy - e.fy) * 0.075; { const fl = Math.sqrt(e.fx * e.fx + e.fy * e.fy) || 1; e.fx /= fl; e.fy /= fl; }
           break;
         case 'volley':         // a frost wolf keeps 120 px and fires three icicles in a fan every 2.5 s (the side ones 12 px/s off the aim)
@@ -685,6 +688,19 @@ export class Sim {
         case 'drain':          // a vampyr walks at the hero; after a bite it dives back for 0.6 s at 2.5x speed (see the contact damage below)
           if (e.st > 0) { e.st -= DT; mx = e.dashX; my = e.dashY; sp *= 2.5; }
           break;
+        case 'morous':         // Morous walks at the hero; within 200 px every 4 s he stands 1 s with the line of the charge fixed, then runs it at 3.5x for 0.5 s
+          if (e.st > 0) { e.st -= DT; if (e.st > 0.5) sp = 0; else { mx = e.dashX; my = e.dashY; sp *= 3.5; } }
+          else if (dist < 200 && e.t % 4 < DT) { e.st = 1.0; e.dashX = ux; e.dashY = uy; sp = 0; }
+          break;
+        case 'orbit': {        // a lebka circles the hero at 80 px (the side alternates with its id, a pull toward 80 px); every 3 s it rams him at 3x for 0.5 s (no rnd)
+          if (e.st > 0) { e.st -= DT; mx = e.dashX; my = e.dashY; sp *= 3; }
+          else {
+            const s = (e.id & 1) ? 1 : -1, k = (dist - 80) / 80;
+            mx = -uy * s + ux * k; my = ux * s + uy * k;
+            if (e.t % 3 < DT) { e.st = 0.5; e.dashX = ux; e.dashY = uy; }
+          }
+          break;
+        }
         case 'boss': this.bossAI(e, T, tp, ux, uy, dist); sp = e.spd * (e.slowUntil > T ? 1 - e.slowF * 0.4 : 1); break;
       }
       if (e.mv && e.mv.drive) { mx = e.mv.dx; my = e.mv.dy; }   // charge / leap / vortex / blink steer the boss themselves

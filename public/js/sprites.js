@@ -154,6 +154,15 @@ const ART = {
     ['...bbbbb...', '..baaaaab..', '..kcaaakc..', '..baaaaab..', 'aaaaaaaaaaa', '...baaab...', '...baaab...', '..bbaaabb..', '..bb.bb....', '.bb...bb...']],
   vampyr_maly: [['...kkkkk...', '..kaaaaak..', '..acaaaca..', '...aawaa...', '..bbbbbbb..', '.bbbbbbbbb.', '.bbbbbbbbb.', 'bbbbbbbbbbb', '.bb.....bb.', '.b.......b.'],
     ['...kkkkk...', '..kaaaaak..', '..acaaaca..', 'bb.aawaa.bb', 'bbbbbbbbbbb', 'bbhbbbbbhbb', '.bbbbbbbbb.', '..bbbbbbb..', '.bb.bbb.bb.', '.b.......b.']],
+  // wave D, batch 2: a strasidlo (an empty armour with a floating helmet, its visor eyes; frame 2 the helmet bobs); a morous (a dark hood, two red eyes, the cloak flares on frame 2); a kostějův sluha (a tall skeleton with a golden crown, the arms swing); a létající lebka (a floating skull, the jaw opens on frame 2)
+  strasidlo_helma: [['...bbbbb...', '..bhhhhhb..', '..bcbcbcb..', '...bbbbb...', '...........', '..aaaaaaa..', '.aaaaaaaaa.', '.abbbbbbba.', '.aaaaaaaaa.', '..a.....a..', '.aa.....aa.'],
+    ['...........', '...bbbbb...', '..bhhhhhb..', '..bcbcbcb..', '...bbbbb...', '..aaaaaaa..', '.aaaaaaaaa.', '.abbbbbbba.', '.aaaaaaaaa.', '..a.....a..', '.aa.....aa.']],
+  morous: [['...bbbbb...', '..baaaaab..', '..bcaaacb..', '..baaaaab..', '...baaab...', '..baaaaab..', '.baaaaaaab.', 'baaaaaaaaab', 'baaaaaaaaab', 'bbbbbbbbbbb'],
+    ['...bbbbb...', '..baaaaab..', '..bcaaacb..', '..baaaaab..', '...baaab...', '.baaaaaaab.', 'baaaaaaaaab', 'baaaaaaaaab', 'bbaaaaaaabb', 'bbbbbbbbbbb']],
+  kostej_pul: [['..c.c.c.c..', '..ccccccc..', '...aaaaa...', '...akaka...', '....a.a....', '..bbbbbbb..', '..baabaab..', '...bbbbb...', '....bab....', '...b...b...', '..b.....b..', '..bb...bb..'],
+    ['..c.c.c.c..', '..ccccccc..', '...aaaaa...', '...akaka...', '....a.a....', '.bbbbbbbbb.', '..baabaab..', '...bbbbb...', '...bab.....', '..b...b....', '.b.....b...', '.bb...bb...']],
+  lebka_leta: [['...aaaaa...', '..aaaaaaa..', '.aaaaaaaaa.', '.akkaaakka.', '.aaaaaaaaa.', '..aaaaaaa..', '...a.a.a...', '....bbb....'],
+    ['...aaaaa...', '..aaaaaaa..', '.aaaaaaaaa.', '.akkaaakka.', '.aaaaaaaaa.', '..aaaaaaa..', '..b.b.b.b..', '...bbbbb...']],
 };
 const enemyCache = new Map();
 export function enemySprite(arch, pal) {

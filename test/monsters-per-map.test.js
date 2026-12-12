@@ -994,3 +994,119 @@ const WAVE_D_CHECKSUM = 787110416;   // measured on the JS sim, then matched by 
 test('the wave-D scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveDChecksum(), WAVE_D_CHECKSUM);
 });
+
+// ---- wave D, batch 2: a strasidlo (armour: front 0.3x, back 1.3x), a morous (telegraphed charge), a kostějův sluha (gets up once at 30 %), a létající lebka (circles, then rams) ----
+const WAVE_D2 = ['strasidlo_helma', 'morous', 'kostej_pul', 'lebka_leta'];
+
+test('wave D2: four archetypes with their own behaviours, a bestiary entry (cs + en), two sprite frames each', () => {
+  assert.deepEqual(WAVE_D2.map((a) => ARCH[a].beh), ['helma', 'morous', 'kostej', 'orbit']);
+  for (const a of WAVE_D2) {
+    assert.ok(BESTIARY[a].cs && BESTIARY[a].en && BESTIARY[a].lore.cs && BESTIARY[a].lore.en, a);
+    const frames = enemySprite(a, ['#888888', '#444444', '#ff3333']);
+    assert.equal(frames.length, 2, `${a} has two frames`);
+    assert.ok(frames[0].width > 0 && frames[0].height > 0 && frames[1].width > 0, `${a} frames are drawn`);
+  }
+  assert.equal(BESTIARY.strasidlo_helma.cs, 'Prázdná zbroj');
+  assert.equal(BESTIARY.morous.cs, 'Morous');
+  assert.equal(BESTIARY.kostej_pul.cs, 'Kostějův sluha');
+  assert.equal(BESTIARY.lebka_leta.cs, 'Létající lebka');
+});
+
+test('wave D2: s15 a strasidlo (the ghost slot), s9 a lebka (the bat slot), s13 a kostějův sluha (the skel slot), s20 a morous (the skel slot); weight kept, five slots', () => {
+  const swapped = { s15: ['strasidlo_helma', 3, 70], s9: ['lebka_leta', 4, 30], s13: ['kostej_pul', 4, 30], s20: ['morous', 4, 70] };
+  for (const [id, [arch, w, at]] of Object.entries(swapped)) {
+    const d = DUNGEONS.single.find((x) => x.id === id);
+    const news = d.roster.filter((r) => WAVE_D2.includes(r[0]));
+    assert.deepEqual(news.map((r) => r[0]), [arch], `${id} has ${arch}`);
+    assert.equal(news[0][3], w, `${id} keeps the slot weight`);
+    assert.equal(news[0][2], at, `${id} keeps the slot time`);
+    assert.equal(d.roster.length, 5, `${id} keeps five roster slots`);
+  }
+});
+
+test('a strasidlo takes 70 % less from the front it faces and 30 % more from behind', () => {
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's15', players: [ch('bohatyr')] }));
+  const p = hero(sim);
+  sim.enemies = [];
+  const front = sim.spawn([p], rosterIdx('s15', 'strasidlo_helma'), false);   // the hero is on its front side (+x)
+  const back = sim.spawn([p], rosterIdx('s15', 'strasidlo_helma'), false);    // the hero is behind it (-x)
+  for (const e of [front, back]) { e.fx = 1; e.fy = 0; e.hp = e.maxHp; }
+  front.x = p.x - 40; front.y = p.y;
+  back.x = p.x + 40; back.y = p.y;
+  const hf = front.hp, hb = back.hp;
+  sim.hurtEnemy(front, 10, p, true);
+  sim.hurtEnemy(back, 10, p, true);
+  const lossFront = hf - front.hp, lossBack = hb - back.hp;
+  assert.ok(lossFront > 0 && lossBack > 0, 'both hits land');
+  assert.ok(Math.abs(lossFront / lossBack - 0.3 / 1.3) < 1e-9, `front 0.3x, back 1.3x: ${lossFront} vs ${lossBack}`);
+});
+
+test('a kostějův sluha gets up once at 30 % hp, and the second fall kills it', () => {
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's13', players: [ch('bohatyr')] }));
+  const p = hero(sim);
+  sim.enemies = [];
+  const k = sim.spawn([p], rosterIdx('s13', 'kostej_pul'), false);
+  sim.hurtEnemy(k, 1e9, p, true);
+  assert.ok(!k.dead && !k.under, 'it gets up, no sinking');
+  assert.ok(Math.abs(k.hp - k.maxHp * 0.3) < 1e-9, `it rises at 30 % hp, got ${k.hp}`);
+  sim.hurtEnemy(k, 1e9, p, true);
+  assert.ok(k.dead, 'the second fall kills it');
+});
+
+test('a morous stands 1 s before each charge, then runs straight at 3.5x', () => {
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's20', players: [ch('bohatyr')] }));
+  const p = hero(sim);
+  sim.enemies = [];
+  const m = sim.spawn([p], rosterIdx('s20', 'morous'), false);
+  m.x = p.x + 150; m.y = p.y;
+  let charges = 0, stood = 0;
+  for (let i = 1; i <= 20 * 9; i++) {
+    p.hp = p.maxHp; sim.setInput(1, 0, 0);
+    const x0 = m.x, st0 = m.st;
+    sim.step();
+    if (st0 === 1.0 || (m.st > 0.5 && st0 > 0.5 && m.st < 1.0)) { if (Math.abs(m.x - x0) < 1e-9) stood++; }
+    if (m.st === 1.0) charges++;
+  }
+  assert.ok(charges >= 1 && charges <= 3, `one charge per 4 s, got ${charges}`);
+  assert.ok(stood >= 10, `it stands still for the telegraph, ${stood} ticks`);
+});
+
+test('a lebka circles the hero at about 80 px, then rams him', () => {
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's9', players: [ch('bohatyr')] }));
+  const p = hero(sim);
+  sim.enemies = [];
+  const l = sim.spawn([p], rosterIdx('s9', 'lebka_leta'), false);
+  l.x = p.x + 150; l.y = p.y;
+  let rams = 0;
+  for (let i = 1; i <= 20 * 4; i++) { p.hp = p.maxHp; sim.setInput(1, 0, 0); const st0 = l.st; sim.step(); if (l.st === 0.5 && st0 <= 0) rams++; }
+  assert.ok(rams >= 1, 'it rams within 3 s');
+  const d = Math.hypot(l.x - p.x, l.y - p.y);
+  assert.ok(d < 150, `it comes in to circle, at ${d}`);
+});
+
+// the wave-D2 scene: a strasidlo in s15 (60 px), a morous in s20 (150 px), a kostějův sluha in s13 (it falls at 4 s and gets up), a lebka in s9 (90 px); seed 7
+function waveD2Run(h, dun, arch, secs, every, near, killAt = 0) {
+  const sim = new Sim({ seed: 7, dungeonId: dun, players: [scene()] });
+  sim.enemies = [];
+  const m = sim.spawn([hero(sim)], rosterIdx(dun, arch), false);
+  if (near) { m.x = hero(sim).x + near; m.y = hero(sim).y; }
+  for (let i = 1; i <= 20 * secs; i++) {
+    hero(sim).hp = hero(sim).maxHp; sim.setInput(1, 0, 0); sim.step();
+    if (killAt && i === killAt) sim.hurtEnemy(m, 1e9, null, true);
+    if (i % every === 0) h = fold(h, sim.snapshot(1));
+  }
+  return h;
+}
+function waveD2Checksum() {
+  let h = 0;
+  h = waveD2Run(h, 's15', 'strasidlo_helma', 12, 20, 60);      // turns its front, walks in
+  h = waveD2Run(h, 's20', 'morous', 12, 20, 150);              // telegraphs, charges
+  h = waveD2Run(h, 's13', 'kostej_pul', 12, 20, 0, 80);        // falls at 4 s, gets up at 30 %
+  h = waveD2Run(h, 's9', 'lebka_leta', 12, 20, 90);            // circles, rams
+  return h;
+}
+const WAVE_D2_CHECKSUM = 851949768;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_d2_checksum_as_the_js_sim
+
+test('the wave-D2 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(waveD2Checksum(), WAVE_D2_CHECKSUM);
+});

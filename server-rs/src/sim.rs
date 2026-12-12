@@ -479,11 +479,11 @@ impl Sim {
                 if burn != 0.0 { self.burn(ei, dmg * burn, 2.0, Some(pi)); }
             }
         }
-        if let Some(pi) = owner {      // a knight's shield takes 70 % off a hit from the side it faces (as in shared/sim.js)
-            if self.enemies[ei].beh == "shield" {
+        if let Some(pi) = owner {      // a knight's shield takes 70 % off a hit from the side it faces; a strasidlo's armour takes 70 % off from the front and 30 % more from behind (as in shared/sim.js)
+            let e = &self.enemies[ei];
+            if e.beh == "shield" || e.beh == "helma" {
                 let (px, py) = (self.players[pi].x, self.players[pi].y);
-                let e = &self.enemies[ei];
-                if (px - e.x) * e.fx + (py - e.y) * e.fy > 0.0 { dmg *= 0.3; }
+                if (px - e.x) * e.fx + (py - e.y) * e.fy > 0.0 { dmg *= 0.3; } else if e.beh == "helma" { dmg *= 1.3; }
             }
         }
         let e = &mut self.enemies[ei];
@@ -519,6 +519,9 @@ impl Sim {
         e.kx += dx / l * amt * k * 6.0; e.ky += dy / l * amt * k * 6.0;
     }
     fn kill(&mut self, ei: usize, owner: Option<usize>) {
+        if self.enemies[ei].beh == "kostej" && !self.enemies[ei].risen {   // a kostějův sluha gets up once at 30 % hp, no sinking (as in shared/sim.js)
+            let e = &mut self.enemies[ei]; e.risen = true; e.hp = e.max_hp * 0.3; return;
+        }
         if self.enemies[ei].beh == "revive" && !self.enemies[ei].risen {   // a revenant sinks into the earth on its first fall and rises at half hp
             let e = &mut self.enemies[ei]; e.risen = true; e.hp = e.max_hp * 0.5; e.under = true; e.st = 1.2; return;
         }
@@ -1068,7 +1071,7 @@ impl Sim {
                         let e = &mut self.enemies[i]; e.st = 0.85; e.dash_x = ux; e.dash_y = uy; sp = 0.0;
                     }
                 }
-                "shield" => {        // a knight walks at the hero; its facing turns slowly toward him (no rnd, no trig)
+                "shield" | "helma" => {   // a knight (or a strasidlo) walks at the hero; its facing turns slowly toward him (no rnd, no trig)
                     let e = &mut self.enemies[i];
                     e.fx += (ux - e.fx) * 0.075; e.fy += (uy - e.fy) * 0.075;
                     let fl = (e.fx * e.fx + e.fy * e.fy).sqrt(); let fl = if fl == 0.0 { 1.0 } else { fl };
@@ -1221,6 +1224,24 @@ impl Sim {
                 }
                 "drain" => {         // a vampyr walks at the hero; after a bite it dives back for 0.6 s at 2.5x speed (see the contact damage below)
                     if self.enemies[i].st > 0.0 { self.enemies[i].st -= dt; mx = self.enemies[i].dash_x; my = self.enemies[i].dash_y; sp *= 2.5; }
+                }
+                "morous" => {       // Morous walks at the hero; within 200 px every 4 s he stands 1 s with the line of the charge fixed, then runs it at 3.5x for 0.5 s
+                    if self.enemies[i].st > 0.0 {
+                        self.enemies[i].st -= dt;
+                        if self.enemies[i].st > 0.5 { sp = 0.0; } else { let e = &self.enemies[i]; mx = e.dash_x; my = e.dash_y; sp *= 3.5; }
+                    } else if dist < 200.0 && self.enemies[i].t % 4.0 < dt {
+                        let e = &mut self.enemies[i]; e.st = 1.0; e.dash_x = ux; e.dash_y = uy; sp = 0.0;
+                    }
+                }
+                "orbit" => {        // a lebka circles the hero at 80 px (the side alternates with its id, a pull toward 80 px); every 3 s it rams him at 3x for 0.5 s (no rnd)
+                    if self.enemies[i].st > 0.0 {
+                        self.enemies[i].st -= dt; let e = &self.enemies[i]; mx = e.dash_x; my = e.dash_y; sp *= 3.0;
+                    } else {
+                        let s = if (self.enemies[i].id & 1) == 1 { 1.0 } else { -1.0 };
+                        let k = (dist - 80.0) / 80.0;
+                        mx = -uy * s + ux * k; my = ux * s + uy * k;
+                        if self.enemies[i].t % 3.0 < dt { let e = &mut self.enemies[i]; e.st = 0.5; e.dash_x = ux; e.dash_y = uy; }
+                    }
                 }
                 "boss" => {
                     self.boss_ai(i, t, tp, dist);
@@ -4091,6 +4112,54 @@ mod tests {
         assert!((s.enemies[vi].st - 0.6).abs() < 1e-9, "dives for 0.6 s");
     }
 
+    // the wave-D2 scene (as wave_d2_run in test/monsters-per-map.test.js): a strasidlo in s15 (60 px), a morous in s20 (150 px), a kostějův sluha in s13 (it falls at 4 s), a lebka in s9 (90 px); seed 7
+    fn wave_d2_run(h: &mut i64, dun: &str, arch: &str, secs: i64, every: i64, near: f64, kill_at: i64) {
+        let mut sim = Sim::new(7, dun, vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let id = sim.spawn(&[0], roster_idx(dun, arch));
+        if near != 0.0 { if let Some(ei) = sim.enemies.iter().position(|e| e.id == id) { sim.enemies[ei].x = sim.players[0].x + near; sim.enemies[ei].y = sim.players[0].y; } }
+        for i in 1..=(20 * secs) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            if kill_at != 0 && i == kill_at { if let Some(ei) = sim.enemies.iter().position(|e| e.id == id) { sim.hurt_enemy(ei, 1e9, None, true); } }
+            if i % every == 0 { fp_snapshot(h, &sim.snapshot(1, None)); }
+        }
+    }
+
+    #[test]
+    fn the_same_wave_d2_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        wave_d2_run(&mut h, "s15", "strasidlo_helma", 12, 20, 60.0, 0);
+        wave_d2_run(&mut h, "s20", "morous", 12, 20, 150.0, 0);
+        wave_d2_run(&mut h, "s13", "kostej_pul", 12, 20, 0.0, 80);
+        wave_d2_run(&mut h, "s9", "lebka_leta", 12, 20, 90.0, 0);
+        assert_eq!(h, 851_949_768);   // the same number as WAVE_D2_CHECKSUM in test/monsters-per-map.test.js
+    }
+
+    #[test]
+    fn wave_d2_strasidlo_front_and_back_and_the_kostej_gets_up_once() {
+        let mut sim = Sim::new(5, "s15", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let fid = sim.spawn(&[0], roster_idx("s15", "strasidlo_helma"));
+        let bid = sim.spawn(&[0], roster_idx("s15", "strasidlo_helma"));
+        let fi = sim.enemies.iter().position(|e| e.id == fid).unwrap();
+        let bi = sim.enemies.iter().position(|e| e.id == bid).unwrap();
+        let (px, py) = (sim.players[0].x, sim.players[0].y);
+        for (i, x) in [(fi, px - 40.0), (bi, px + 40.0)] { sim.enemies[i].x = x; sim.enemies[i].y = py; sim.enemies[i].fx = 1.0; sim.enemies[i].fy = 0.0; sim.enemies[i].hp = sim.enemies[i].max_hp; }
+        let (hf, hb) = (sim.enemies[fi].hp, sim.enemies[bi].hp);
+        sim.hurt_enemy(fi, 10.0, Some(0), true);
+        sim.hurt_enemy(bi, 10.0, Some(0), true);
+        let (lf, lb) = (hf - sim.enemies[fi].hp, hb - sim.enemies[bi].hp);
+        assert!(((lf / lb) - 0.3 / 1.3).abs() < 1e-9, "front 0.3x, back 1.3x: {lf} vs {lb}");
+        let mut s2 = Sim::new(5, "s13", vec![input("bohatyr", 1)], Mods::default());
+        s2.enemies.clear();
+        let kid = s2.spawn(&[0], roster_idx("s13", "kostej_pul"));
+        let ki = s2.enemies.iter().position(|e| e.id == kid).unwrap();
+        s2.hurt_enemy(ki, 1e9, Some(0), true);
+        assert!(!s2.enemies[ki].dead && !s2.enemies[ki].under, "it gets up, no sinking");
+        assert!((s2.enemies[ki].hp - s2.enemies[ki].max_hp * 0.3).abs() < 1e-9, "it rises at 30 % hp");
+        s2.hurt_enemy(ki, 1e9, Some(0), true);
+        assert!(s2.enemies[ki].dead, "the second fall kills it");
+    }
 }
 
 #[cfg(test)]
