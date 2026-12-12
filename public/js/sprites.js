@@ -86,15 +86,15 @@ const ART = {
   // the bomber (bomb): a round bomb with two white eyes over black pupils and a fuse spark (c); the spark flickers
   bomb: [['.......cc.', '......bb..', '.....bb...', '...hhhhh..', '..haaaaad.', '.awwawwaa.', '.akkakkaa.', '.aaaaaaadd', '..dddddd..'],
          ['.....c.c..', '......bb..', '.....bb...', '...hhhhh..', '..haaaaad.', '.awwawwaa.', '.akkakkaa.', '.aaaaaaadd', '..dddddd..']],
-  // wave A: the caterpillar (split): a segmented green worm, the legs alternate
-  caterpillar: [['.hhhhhhh....', 'haaaaaaaah..', 'aakaaaaaaaad', 'aaaaaaaaaaad', '.dddddddddd.', 'b.b.b.b.b.b.'],
-                ['.hhhhhhh....', 'haaaaaaaah..', 'aakaaaaaaaad', 'aaaaaaaaaaad', '.dddddddddd.', '.b.b.b.b.b.b']],
-  // the revenant (revive): a pale corpse with its arms out; the feet step
-  revenant: [['...hhhh...', '..haaaah..', '..aawwaa..', 'aaaaaaaaaa', '.baaaaaab.', '..baaaab..', '..bbaabb..', '..bb..bb..', '.bb....bb.'],
-             ['...hhhh...', '..haaaah..', '..aawwaa..', 'aaaaaaaaaa', '.baaaaaab.', '..baaaab..', '..bbaabb..', '...bb.bb..', '..bb..bb..']],
-  // the mudman (mud): a dripping blob with one eye; the drips alternate
-  mudman: [['....bbbb....', '..bbaaaabb..', '.baakaaaaab.', 'baaaaaaaaaab', 'baaaaaaaaaab', '.bbbbbbbbbb.', '.bb.bb.bb.b.'],
-           ['....bbbb....', '..bbaaaabb..', '.baakaaaaab.', 'baaaaaaaaaab', 'baaaaaaaaaab', '.bbbbbbbbbb.', 'b.bb.bb.bb.b']],
+  // wave A: the caterpillar (split): a segmented green worm with two 2-pixel eyes (white glint over black) and yellow spots on the back; the legs alternate, the spots shift on the second frame
+  caterpillar: [['.hhhhhhhh...', 'haawkaawkaah', 'aaakkaakkaaa', 'aacaaaacaaad', '.dddddddddd.', 'b.b.b.b.b.b.'],
+                ['.hhhhhhhh...', 'haawkaawkaah', 'aaakkaakkaaa', 'aaacaaaacaad', '.dddddddddd.', '.b.b.b.b.b.b']],
+  // the revenant (revive): a pale corpse with red eyes (black socket, red glow) and its arms out; the feet step
+  revenant: [['...hhhh...', '..haaaah..', '.akcaaakca', 'aaaaaaaaaa', '.baaaaaab.', '..baaaab..', '..bbaabb..', '..bb..bb..', '.bb....bb.'],
+             ['...hhhh...', '..haaaah..', '.akcaaakca', 'aaaaaaaaaa', '.baaaaaab.', '..baaaab..', '..bbaabb..', '...bb.bb..', '..bb..bb..']],
+  // the mudman (mud): a dripping blob with one big eye (white glint over black) and orange bubbles; the drips alternate
+  mudman: [['....bbbb....', '..bbaaaabb..', '.baawkaaaab.', 'baaakkaaaaab', 'baacaaaaacab', '.bbbbbbbbbb.', '.bb.bb.bb.b.'],
+           ['....bbbb....', '..bbaaaabb..', '.baawkaaaab.', 'baaakkaaaaab', 'baacaaaaacab', '.bbbbbbbbbb.', 'b.bb.bb.bb.b']],
   // the werewolf (leap): ears up, the forelegs swap
   werewolf: [['..bb....bb..', '..hbbbbbbh..', '.aaaaaaaaaaa', 'aawkaaaaaaaa', '.aaaaaaaaaaa', '..aaaaaaaa..', '..aa....aa..', '..bb....bb..'],
              ['..bb....bb..', '..hbbbbbbh..', '.aaaaaaaaaaa', 'aawkaaaaaaaa', '.aaaaaaaaaaa', '..aaaaaaaa..', '.aa....aa...', '.bb....bb...']],
