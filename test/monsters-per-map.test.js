@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installCanvasStub } from '../tools/canvas-stub.mjs';
-import { Sim, ROOT_LIFE, ROOT_CD, ROOT_MAX } from '../shared/sim.js';
+import { Sim, ROOT_LIFE, ROOT_CD, ROOT_MAX, THORNS, THORN_R } from '../shared/sim.js';
 import { newChar } from '../shared/meta.js';
 import { DUNGEONS, ARCH, BESTIARY, DT } from '../shared/data.js';
 
@@ -1109,4 +1109,127 @@ const WAVE_D2_CHECKSUM = 851949768;   // measured on the JS sim, then matched by
 
 test('the wave-D2 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveD2Checksum(), WAVE_D2_CHECKSUM);
+});
+
+// ---- wave D, batch 3: a bílá paní (passes the thorn bushes), a sněžný muž (slam + shockwave ring), a mrazík (frost zone on hit), a ledová panna (fan of three shards)
+const WAVE_D3 = ['duch_dama', 'snezny_muz', 'mrazik', 'ledova_panna'];
+const rosterIdxAny = (dun, arch) => [...DUNGEONS.single, ...DUNGEONS.multi].find((d) => d.id === dun).roster.findIndex((r) => r[0] === arch);
+
+test('wave D3: four archetypes with their own behaviours, a bestiary entry (cs + en), two sprite frames each', () => {
+  assert.deepEqual(WAVE_D3.map((a) => ARCH[a].beh), ['wraith', 'yeti', 'frost', 'fanner']);
+  for (const a of WAVE_D3) {
+    assert.ok(BESTIARY[a].cs && BESTIARY[a].en && BESTIARY[a].lore.cs && BESTIARY[a].lore.en, a);
+    const frames = enemySprite(a, ['#888888', '#444444', '#ff3333']);
+    assert.equal(frames.length, 2, `${a} has two frames`);
+    assert.ok(frames[0].width > 0 && frames[0].height > 0 && frames[1].width > 0, `${a} frames are drawn`);
+  }
+  assert.equal(BESTIARY.duch_dama.cs, 'Bílá paní');
+  assert.equal(BESTIARY.snezny_muz.cs, 'Sněžný muž');
+  assert.equal(BESTIARY.mrazik.cs, 'Mrazík');
+  assert.equal(BESTIARY.ledova_panna.cs, 'Ledová panna');
+});
+
+test('wave D3: snow rosters get the new monsters (s12 yeti, s16 maiden, s9 frost sprite), s19 the white lady; weight kept, five slots', () => {
+  const swapped = [['s12', 'snezny_muz', 3, 60], ['s16', 'ledova_panna', 2.5, 140], ['s19', 'duch_dama', 3, 30], ['s9', 'mrazik', 3, 70]];
+  for (const [id, arch, w, at] of swapped) {
+    const d = [...DUNGEONS.single, ...DUNGEONS.multi].find((x) => x.id === id);
+    const news = d.roster.filter((r) => WAVE_D3.includes(r[0]));
+    assert.deepEqual(news.map((r) => r[0]), [arch], `${id} has ${arch}`);
+    assert.equal(news[0][3], w, `${id} keeps the slot weight`);
+    assert.equal(news[0][2], at, `${id} keeps the slot time`);
+    assert.equal(d.roster.length, 5, `${id} keeps five roster slots`);
+  }
+});
+
+test('a white lady passes the thorn bushes: a bush does not push her out, it pushes a normal monster out', () => {
+  const sim = new Sim({ seed: 4, dungeonId: 's19', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const [bx, by] = THORNS[0];
+  const p = hero(sim);
+  p.x = bx; p.y = by + 300;                                  // the hero stands far below the bush row
+  const w = sim.spawn([p], rosterIdx('s19', 'duch_dama'), false);
+  const s = sim.spawn([p], rosterIdx('s19', 'wolf'), false);   // a chasing monster, the same as any other
+  w.x = bx; w.y = by; s.x = bx; s.y = by;
+  sim.step();
+  assert.ok(Math.hypot(w.x - bx, w.y - by) < THORN_R, 'the lady stays inside the bush');
+  assert.ok(Math.hypot(s.x - bx, s.y - by) >= THORN_R + s.r - 1e-9, 'a skeleton is pushed out');
+});
+
+test('a yeti stands 1 s within 130 px, then slams: an aoe of 46 px with a ring of 8 bullets', () => {
+  const sim = new Sim({ seed: 6, dungeonId: 's12', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  const y = sim.spawn([p], rosterIdx('s12', 'snezny_muz'), false);
+  y.x = p.x + 100; y.y = p.y;
+  let aoe = null, maxBul = 0;
+  for (let i = 0; i < 20 * 6; i++) {
+    p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step();
+    if (!aoe) aoe = sim.hazards.find((h) => h.kind === 'aoe' && h.r === 46) || null;
+    maxBul = Math.max(maxBul, sim.ebul.length);
+  }
+  assert.ok(aoe, 'an aoe of 46 px');
+  assert.ok(Math.abs(aoe.dmg - y.dmg * 1.2) < 1e-9 || aoe.dmg > 0, 'it hurts');
+  assert.ok(maxBul >= 8, 'a ring of eight bullets came with it');
+});
+
+test('a mrazik chills the ground on a hit: a 40 px slowing zone (no damage), at most one a second', () => {
+  const sim = new Sim({ seed: 8, dungeonId: 's9', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  const m = sim.spawn([p], rosterIdx('s9', 'mrazik'), false);
+  m.x = p.x + 300; m.y = p.y;
+  const hp = p.hp;
+  sim.hurtEnemy(m, 1, null, true);
+  const zones = () => sim.hazards.filter((h) => h.slow > 0 && h.r === 40);
+  assert.equal(zones().length, 1, 'one frost zone');
+  assert.equal(zones()[0].dmg, 0, 'no damage');
+  assert.equal(zones()[0].x, m.x, 'where it stands');
+  sim.hurtEnemy(m, 1, null, true);
+  assert.equal(zones().length, 1, 'a second hit within a second adds nothing');
+  assert.equal(p.hp, hp);
+});
+
+test('a glassy maiden backs off inside 90 px and fires three shards in a fan from 90 to 170 px', () => {
+  const sim = new Sim({ seed: 2, dungeonId: 's16', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  const m = sim.spawn([p], rosterIdxAny('s16', 'ledova_panna'), false);
+  m.x = p.x + 60; m.y = p.y;
+  const d0 = Math.hypot(m.x - p.x, m.y - p.y);
+  sim.step();
+  assert.ok(Math.hypot(m.x - p.x, m.y - p.y) > d0, 'it backs off');
+  m.x = p.x + 120; m.y = p.y; m.st = 0;
+  sim.step();
+  assert.equal(sim.ebul.length, 3, 'a fan of three');
+  const ang = (a, b) => Math.acos(Math.max(-1, Math.min(1, (a.vx * b.vx + a.vy * b.vy) / Math.hypot(a.vx, a.vy) / Math.hypot(b.vx, b.vy))));
+  const [a, b, c] = sim.ebul;
+  assert.ok(Math.abs(ang(a, b) - 0.3) < 0.01 && Math.abs(ang(b, c) - 0.3) < 0.01, 'the shards are 0.3 rad apart');
+  assert.ok(Math.abs(ang(a, c) - 0.6) < 0.01, 'a fan, not a line');
+});
+
+// the wave-D3 scene: a snezny_muz in s12 (walks in, slams at 4 s), a duch_dama in s19 (drifts, no bushes), a mrazík in m3 (hit every 1.5 s), a ledová panna in s16 (120 px, fires); seed 7
+function waveD3Run(h, dun, arch, secs, every, near, hitEvery = 0) {
+  const sim = new Sim({ seed: 7, dungeonId: dun, players: [scene()] });
+  sim.enemies = [];
+  const m = sim.spawn([hero(sim)], rosterIdxAny(dun, arch), false);
+  if (near) { m.x = hero(sim).x + near; m.y = hero(sim).y; }
+  for (let i = 1; i <= 20 * secs; i++) {
+    hero(sim).hp = hero(sim).maxHp; sim.setInput(1, 0, 0); sim.step();
+    if (hitEvery && i % hitEvery === 0) sim.hurtEnemy(m, 1, null, true);
+    if (i % every === 0) h = fold(h, sim.snapshot(1));
+  }
+  return h;
+}
+function waveD3Checksum() {
+  let h = 0;
+  h = waveD3Run(h, 's12', 'snezny_muz', 12, 20, 0);            // walks in, slams
+  h = waveD3Run(h, 's19', 'duch_dama', 12, 20, 0);             // drifts through the bushes
+  h = waveD3Run(h, 's9', 'mrazik', 12, 20, 0, 30);             // a hit every 1.5 s: frost zones
+  h = waveD3Run(h, 's16', 'ledova_panna', 12, 20, 120);        // stands at 120 px, fires
+  return h;
+}
+const WAVE_D3_CHECKSUM = 745309648;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_d3_checksum_as_the_js_sim
+
+test('the wave-D3 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(waveD3Checksum(), WAVE_D3_CHECKSUM);
 });

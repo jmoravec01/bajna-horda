@@ -163,6 +163,15 @@ const ART = {
     ['..c.c.c.c..', '..ccccccc..', '...aaaaa...', '...akaka...', '....a.a....', '.bbbbbbbbb.', '..baabaab..', '...bbbbb...', '...bab.....', '..b...b....', '.b.....b...', '.bb...bb...']],
   lebka_leta: [['...aaaaa...', '..aaaaaaa..', '.aaaaaaaaa.', '.akkaaakka.', '.aaaaaaaaa.', '..aaaaaaa..', '...a.a.a...', '....bbb....'],
     ['...aaaaa...', '..aaaaaaa..', '.aaaaaaaaa.', '.akkaaakka.', '.aaaaaaaaa.', '..aaaaaaa..', '..b.b.b.b..', '...bbbbb...']],
+  // wave D, batch 3: a bílá paní (a long dress, its hem wisps on frame 2); a sněžný muž (huge arms, they drop on frame 2); a mrazík (a staff in the hand, the other side on frame 2); a ledová panna (shards float at her sides, they swap)
+  duch_dama: [['...aaa.....', '..aaaaa....', '..akaka....', '..aaaaa....', '...aaa.....', '..aaaaaaa..', '.aaaaaaaaa.', '.aaaaaaaaa.', 'aaaaaaaaaaa', 'abbbbbbbbba', '.b.b.b.b.b.'],
+    ['...aaa.....', '..aaaaa....', '..akaka....', '..aaaaa....', '...aaa.....', '..aaaaaaa..', '.aaaaaaaaa.', '.aaaaaaaaa.', 'aaaaaaaaaaa', 'abbbbbbbbba', 'b.b.b.b.b.b']],
+  snezny_muz: [['....aaaaa....', '...aaaaaaa...', '..aakaaakaa..', '..aaaaaaaaa..', '.aaaaaaaaaaa.', 'aaaaaaaaaaaaa', 'aahaaaaaaahaa', '.aaaaaaaaaaa.', '..aaaaaaaaa..', '...aaa.aaa...', '...bbb.bbb...', '..bbb...bbb..'],
+    ['....aaaaa....', '...aaaaaaa...', '..aakaaakaa..', '..aaaaaaaaa..', '.aaaaaaaaaaa.', '.aaaaaaaaaaa.', 'aaaaaaaaaaaaa', '.aaaaaaaaaaa.', '..aaaaaaaaa..', '...aaa.aaa...', '...bbb.bbb...', '..bbb...bbb..']],
+  mrazik: [['...ccc...', '..ccccc..', '..aaaaa..', '..akaka..', '..awwwa..', '..wwwww..', '.bbbbbbb.', '.bbbbbbb.', '.bbbbbbb.', '.bbbbbbb.', '.b.....b.'],
+    ['...ccc...', '..ccccc..', '..aaaaa..', '..akaka..', '..awwwa..', '..wwwww..', '.bbbbbbb.', '.bbbbbbb.', '.bbbbbbb.', '.bbbbbbb.', 'b.......b']],
+  ledova_panna: [['c..aaa..c', '...aaa...', '..aaaaa..', '..akaka..', '...aaa...', '..bbbbb..', '.bbbbbbb.', '.bbbbbbb.', 'bbbbbbbbb', 'bbbbbbbbb', '.wbbbbbw.'],
+    ['.c.aaa.c.', '...aaa...', '..aaaaa..', '..akaka..', '...aaa...', '..bbbbb..', '.bbbbbbb.', '.bbbbbbb.', 'bbbbbbbbb', 'bbbbbbbbb', 'w.w.w.w.w']],
 };
 const enemyCache = new Map();
 export function enemySprite(arch, pal) {

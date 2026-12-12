@@ -211,6 +211,13 @@ export class Sim {
     }
     return dmg;
   }
+  // a mrazík's frost: a 40 px slowing zone where it stands (no damage), at most one per second
+  frost(e) {
+    const T = this.tick * DT;
+    if (T < (e.frCd || 0)) return;
+    e.frCd = T + 1;
+    this.hazard(e.x, e.y, 40, 0, 0, 'zone', { life: 1.2, every: 0.5, slow: 0.4 });
+  }
   hurtEnemy(e, dmg, p, quiet) {
     if (e.dead || e.under) return;     // a mole under the ground cannot be hit
     this.bf = 0;            // what this hit was: 1 type bonus, 2 critical, 4 bleed, 8 stun, 16 heal
@@ -223,6 +230,7 @@ export class Sim {
     if (p && e.beh === 'helma') { if ((p.x - e.x) * e.fx + (p.y - e.y) * e.fy > 0) dmg *= 0.3; else dmg *= 1.3; }   // a strasidlo's armour takes 70 % off from the front and adds 30 % from behind
     const sh = Math.min(e.shield || 0, dmg); e.shield = (e.shield || 0) - sh;   // an elite's shield takes the first hits (its ring stays up while it holds)
     e.hp -= dmg - sh; e.flash = 2;
+    if (e.beh === 'frost' && dmg > 0) this.frost(e);   // a mrazík chills the ground round him on every hit
     if (p) p.dmgDone += dmg;
     if (p && this.rel(p, 'leech')) p.hp = Math.min(p.maxHp, p.hp + dmg * 0.02);   // leech: 2 % of the damage dealt comes back as hp
     if (!quiet) this.emit('h', r1(e.x), r1(e.y), Math.ceil(dmg), this.bf);
@@ -701,6 +709,24 @@ export class Sim {
           }
           break;
         }
+        case 'wraith':         // a white lady drifts at the hero slowly; she is not stopped by the thorn bushes (see below)
+          break;
+        case 'yeti':           // a yeti walks at the hero; every 4 s within 130 px it stands 1 s, then slams: an aoe of 46 px (0.5 s fuse, 1.2x its damage) with a ring of 8 bullets (0.6x) round its feet
+          if (e.st > 0) { sp = 0; if ((e.st -= DT) <= 0) this.hazard(e.x, e.y, 46, 0.5, e.dmg * 1.2, 'aoe', { ring: 8, bx: e.x, by: e.y, bdmg: e.dmg * 0.6, bcol: 2 }); }
+          else if (dist < 130 && e.t % 4 < DT) { e.st = 1.0; sp = 0; }
+          break;
+        case 'fanner': {       // a glassy maiden backs off inside 90 px; from 90 to 170 px she stands and every 3 s fires a fan of three shards (0.3 rad apart, 52 units/s, 0.7x its damage)
+          if (dist < 90) { mx = -ux; my = -uy; sp *= 0.5; }
+          else if (dist < 170) {
+            sp = 0;
+            if ((e.st -= DT) <= 0) {
+              e.st = 3.0;
+              const c = 0.9553364891, s = 0.2955202067;   // cos and sin of 0.3 rad (the same literals in the Rust sim)
+              for (const [vx, vy] of [[ux * c - uy * s, ux * s + uy * c], [ux, uy], [ux * c + uy * s, -ux * s + uy * c]]) this.ebul.push({ id: this.nid++, x: e.x, y: e.y, vx: vx * 52, vy: vy * 52, dmg: e.dmg * 0.7, life: 4, col: 3 });
+            }
+          }
+          break;
+        }
         case 'boss': this.bossAI(e, T, tp, ux, uy, dist); sp = e.spd * (e.slowUntil > T ? 1 - e.slowF * 0.4 : 1); break;
       }
       if (e.mv && e.mv.drive) { mx = e.mv.dx; my = e.mv.dy; }   // charge / leap / vortex / blink steer the boss themselves
@@ -711,7 +737,7 @@ export class Sim {
         this.near(e.x, e.y, 0, (o) => { if (o === e) return; const dx = e.x - o.x, dy = e.y - o.y, d2 = dx * dx + dy * dy, rr = (e.r + o.r) * 0.9; if (d2 < rr * rr && d2 > 0.01) { const d = Math.sqrt(d2); sx += dx / d * (rr - d); sy += dy / d * (rr - d); } });
         e.x += sx * 0.35; e.y += sy * 0.35;
       }
-      if (this.dun.mech === 'thorns' && !e.boss) [e.x, e.y] = this.blockThorns(e.x, e.y, e.r);   // s19: the bushes block the monsters too
+      if (this.dun.mech === 'thorns' && !e.boss && e.beh !== 'wraith') [e.x, e.y] = this.blockThorns(e.x, e.y, e.r);   // s19: the bushes block the monsters too (a white lady passes through them)
       if (this.bossArena) [e.x, e.y] = this.inArena(e.x, e.y, e.r);   // the boss arena's wall holds every enemy, the boss and its helpers included
       // contact damage
       if (!e.under) for (const p of alive) {      // a mole under the ground does not bite

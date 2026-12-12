@@ -192,6 +192,7 @@ pub struct Enemy {
     mlist: Vec<(String, MoveParams)>, mt: Vec<f64>, mhold: f64, mv: Option<MvState>, last_move: String, ph2: bool,   // ph2: the boss is in phase 2 (below half hp)
     under: bool, child: bool,   // a mole under the ground (untargetable, no bite); a swarmling from a brood (60 % size, no split)
     risen: bool, fx: f64, fy: f64,   // a revenant has risen once (wave A); a knight's facing (unit vector)
+    fr_cd: f64,   // wave D3: a mrazík's next frost zone is not before this time (one a second)
     em: String, shield: f64, enraged: bool, summoned: bool, mini: bool, open: bool,   // a rakev's lid is up (wave C); an elite's modifier (shield, summon, enrage), its shield left, whether it has enraged, a summoner's add
 }
 
@@ -490,6 +491,7 @@ impl Sim {
         let sh = e.shield.min(dmg); e.shield -= sh;   // an elite's shield takes the first hits (as in shared/sim.js)
         e.hp -= dmg - sh; e.flash = 2;
         let (x, y) = (r1(e.x), r1(e.y));
+        if self.enemies[ei].beh == "frost" && dmg > 0.0 { self.frost(ei); }   // a mrazík chills the ground round him on every hit (as in shared/sim.js)
         if let Some(pi) = owner {
             self.players[pi].dmg_done += dmg;
             if Self::rel(&self.players[pi], "leech") { let p = &mut self.players[pi]; p.hp = (p.hp + dmg * 0.02).min(p.max_hp); }   // leech: 2 % of the damage dealt comes back as hp
@@ -1243,6 +1245,36 @@ impl Sim {
                         if self.enemies[i].t % 3.0 < dt { let e = &mut self.enemies[i]; e.st = 0.5; e.dash_x = ux; e.dash_y = uy; }
                     }
                 }
+                "wraith" => {}     // a white lady drifts at the hero slowly; the thorn bushes do not stop her (see below)
+                "yeti" => {        // a yeti walks at the hero; every 4 s within 130 px it stands 1 s, then slams: an aoe of 46 px (0.5 s fuse, 1.2x its damage) with a ring of 8 bullets (0.6x) round its feet
+                    if self.enemies[i].st > 0.0 {
+                        sp = 0.0;
+                        self.enemies[i].st -= dt;
+                        if self.enemies[i].st <= 0.0 {
+                            let e = &self.enemies[i];
+                            let (x, y, dmg, bdmg) = (e.x, e.y, e.dmg * 1.2, e.dmg * 0.6);
+                            self.hazard(x, y, 46.0, 0.5, dmg, AOE, HazardExtra { ring: 8, bx: x, by: y, bdmg, bcol: 2, ..Default::default() });
+                        }
+                    } else if dist < 130.0 && self.enemies[i].t % 4.0 < dt {
+                        self.enemies[i].st = 1.0; sp = 0.0;
+                    }
+                }
+                "fanner" => {      // a glassy maiden backs off inside 90 px; from 90 to 170 px she stands and every 3 s fires a fan of three shards (0.3 rad apart, 52 units/s, 0.7x its damage)
+                    if dist < 90.0 { mx = -ux; my = -uy; sp *= 0.5; }
+                    else if dist < 170.0 {
+                        sp = 0.0;
+                        self.enemies[i].st -= dt;
+                        if self.enemies[i].st <= 0.0 {
+                            self.enemies[i].st = 3.0;
+                            let (ex, ey, dmg) = { let e = &self.enemies[i]; (e.x, e.y, e.dmg * 0.7) };
+                            let c = 0.9553364891f64; let s = 0.2955202067f64;   // cos and sin of 0.3 rad (the same literals as shared/sim.js)
+                            for (vx, vy) in [(ux * c - uy * s, ux * s + uy * c), (ux, uy), (ux * c + uy * s, -ux * s + uy * c)] {
+                                let id = self.nid; self.nid += 1;
+                                self.ebul.push(EBul { id, x: ex, y: ey, vx: vx * 52.0, vy: vy * 52.0, dmg, life: 4.0, col: 3, bounce: false });
+                            }
+                        }
+                    }
+                }
                 "boss" => {
                     self.boss_ai(i, t, tp, dist);
                     let e = &self.enemies[i];
@@ -1265,7 +1297,7 @@ impl Sim {
                 }
                 let e = &mut self.enemies[i]; e.x += sx * 0.35; e.y += sy * 0.35;
             }
-            if self.dun.mech == "thorns" && !self.enemies[i].boss { let (x, y) = block_thorns(self.enemies[i].x, self.enemies[i].y, self.enemies[i].r); self.enemies[i].x = x; self.enemies[i].y = y; }   // s19: the bushes block the monsters too
+            if self.dun.mech == "thorns" && !self.enemies[i].boss && self.enemies[i].beh != "wraith" { let (x, y) = block_thorns(self.enemies[i].x, self.enemies[i].y, self.enemies[i].r); self.enemies[i].x = x; self.enemies[i].y = y; }   // s19: the bushes block the monsters too
             if let Some(ba) = self.boss_arena { let (x, y) = in_arena(ba, self.enemies[i].x, self.enemies[i].y, self.enemies[i].r); self.enemies[i].x = x; self.enemies[i].y = y; }   // the arena's wall holds every enemy
             // contact damage
             let (ex, ey, er, edmg) = { let e = &self.enemies[i]; (e.x, e.y, e.r, e.dmg) };
@@ -1366,6 +1398,14 @@ impl Sim {
     fn eb(&mut self, x: f64, y: f64, a: f64, spd: f64, dmg: f64, col: i64) {
         let id = self.nid; self.nid += 1;
         self.ebul.push(EBul { id, x, y, vx: a.dcos() * spd, vy: a.dsin() * spd, dmg, life: 5.0, col, bounce: false });
+    }
+    // a mrazík's frost: a 40 px slowing zone where it stands (no damage), at most one a second (as frost in shared/sim.js)
+    fn frost(&mut self, ei: usize) {
+        let t = self.now();
+        if t < self.enemies[ei].fr_cd { return; }
+        let (x, y) = (self.enemies[ei].x, self.enemies[ei].y);
+        self.enemies[ei].fr_cd = t + 1.0;
+        self.hazard(x, y, 40.0, 0.0, 0.0, ZONE, HazardExtra { life: 1.2, every: 0.5, slow: 0.4, ..Default::default() });
     }
     fn hazard(&mut self, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, ex: HazardExtra) {
         let id = self.nid; self.nid += 1;
@@ -4133,6 +4173,46 @@ mod tests {
         wave_d2_run(&mut h, "s13", "kostej_pul", 12, 20, 0.0, 80);
         wave_d2_run(&mut h, "s9", "lebka_leta", 12, 20, 90.0, 0);
         assert_eq!(h, 851_949_768);   // the same number as WAVE_D2_CHECKSUM in test/monsters-per-map.test.js
+    }
+
+    // the wave-D3 scene (as waveD3Run in test/monsters-per-map.test.js): a snezny_muz in s12 (walks in, slams), a duch_dama in s19 (drifts), a mrazik in m3 (a hit every 1.5 s), a ledova_panna in s16 (120 px); seed 7
+    fn wave_d3_run(h: &mut i64, dun: &str, arch: &str, secs: i64, every: i64, near: f64, hit_every: i64) {
+        let mut sim = Sim::new(7, dun, vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let id = sim.spawn(&[0], roster_idx(dun, arch));
+        if near != 0.0 { if let Some(ei) = sim.enemies.iter().position(|e| e.id == id) { sim.enemies[ei].x = sim.players[0].x + near; sim.enemies[ei].y = sim.players[0].y; } }
+        for i in 1..=(20 * secs) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            if hit_every != 0 && i % hit_every == 0 { if let Some(ei) = sim.enemies.iter().position(|e| e.id == id) { sim.hurt_enemy(ei, 1.0, None, true); } }
+            if i % every == 0 { fp_snapshot(h, &sim.snapshot(1, None)); }
+        }
+    }
+
+    #[test]
+    fn the_same_wave_d3_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        wave_d3_run(&mut h, "s12", "snezny_muz", 12, 20, 0.0, 0);
+        wave_d3_run(&mut h, "s19", "duch_dama", 12, 20, 0.0, 0);
+        wave_d3_run(&mut h, "s9", "mrazik", 12, 20, 0.0, 30);
+        wave_d3_run(&mut h, "s16", "ledova_panna", 12, 20, 120.0, 0);
+        assert_eq!(h, 745_309_648);   // the same number as WAVE_D3_CHECKSUM in test/monsters-per-map.test.js
+    }
+
+    #[test]
+    fn wave_d3_a_white_lady_passes_the_thorn_bushes_a_wolf_does_not() {
+        let mut sim = Sim::new(4, "s19", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let (bx, by) = (-300.0f64, -200.0f64);   // the first bush of the row (THORNS in shared/sim.js)
+        sim.players[0].x = bx; sim.players[0].y = by + 300.0;
+        let w = sim.spawn(&[0], roster_idx("s19", "duch_dama"));
+        let v = sim.spawn(&[0], roster_idx("s19", "wolf"));
+        for id in [w, v] { let ei = sim.enemies.iter().position(|e| e.id == id).unwrap(); sim.enemies[ei].x = bx; sim.enemies[ei].y = by; }
+        sim.step();
+        let wi = sim.enemies.iter().position(|e| e.id == w).unwrap();
+        let vi = sim.enemies.iter().position(|e| e.id == v).unwrap();
+        let (dw, dv) = ((sim.enemies[wi].x - bx).hypot(sim.enemies[wi].y - by), (sim.enemies[vi].x - bx).hypot(sim.enemies[vi].y - by));
+        assert!(dw < 18.0, "the lady stays inside the bush");
+        assert!(dv >= 18.0 + sim.enemies[vi].r - 1e-9, "a wolf is pushed out");
     }
 
     #[test]
