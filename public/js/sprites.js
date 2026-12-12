@@ -95,15 +95,15 @@ const ART = {
   // the mudman (mud): a dripping blob with one big eye (white glint over black) and orange bubbles; the drips alternate
   mudman: [['....bbbb....', '..bbaaaabb..', '.baawkaaaab.', 'baaakkaaaaab', 'baacaaaaacab', '.bbbbbbbbbb.', '.bb.bb.bb.b.'],
            ['....bbbb....', '..bbaaaabb..', '.baawkaaaab.', 'baaakkaaaaab', 'baacaaaaacab', '.bbbbbbbbbb.', 'b.bb.bb.bb.b']],
-  // the werewolf (leap): ears up, the forelegs swap
-  werewolf: [['..bb....bb..', '..hbbbbbbh..', '.aaaaaaaaaaa', 'aawkaaaaaaaa', '.aaaaaaaaaaa', '..aaaaaaaa..', '..aa....aa..', '..bb....bb..'],
-             ['..bb....bb..', '..hbbbbbbh..', '.aaaaaaaaaaa', 'aawkaaaaaaaa', '.aaaaaaaaaaa', '..aaaaaaaa..', '.aa....aa...', '.bb....bb...']],
-  // the shield knight (shield): a helm with a slit visor, the round shield (c) on his front; the legs alternate
-  knight: [['...hhhh...', '..hhhhhh..', '..hwwwwh..', '..bkkkkb..', '.aaaaaaaa.', 'ccaaaaaaaad', '.caaaaaaa.', '..aa..aa..', '..bb..bb..'],
-           ['...hhhh...', '..hhhhhh..', '..hwwwwh..', '..bkkkkb..', '.aaaaaaaa.', 'ccaaaaaaaad', '.caaaaaaa.', '.aa...aa..', '.bb...bb..']],
-  // the frost wolf (volley): an icy wolf with pale ears and blue-white coat; the legs alternate
-  frostwolf: [['.hh.....hh..', '.haaaaaaaah.', 'aaaaaaaaaaaa', 'aackaaaaaaaa', '.aaaaaaaaaa.', '..aaaaaaaa..', '..aa....aa..', '..bb....bb..'],
-              ['.hh.....hh..', '.haaaaaaaah.', 'aaaaaaaaaaaa', 'aackaaaaaaaa', '.aaaaaaaaaa.', '..aaaaaaaa..', '.aa....aa...', '.bb....bb...']],
+  // the werewolf (leap): ears up over a dark mane, two 2-pixel yellow eyes with black pupils; the forelegs and hind legs splay apart on the second frame
+  werewolf: [['.........b.b..', '........bbbbb.', '.aaaaaaaaccbh.', '.aaaaaaaakkaa.', '.aaaaaaaaaaaa.', '..aaaaaaaaaa..', '..aa.....aa...', '..bb.....bb...'],
+             ['.........b.b..', '........bbbbb.', '.aaaaaaaaccbh.', '.aaaaaaaakkaa.', '.aaaaaaaaaaaa.', '..aaaaaaaaaa..', '.aa......aa...', '.bb......bb...']],
+  // the shield knight (shield): a helm with a dark visor and two white-glint eye slits, the round gold shield (c) on his front; the legs alternate
+  knight: [['...hhhhh...', '..haaaaah..', '.bkkwkkwkb.', '.bbkkkkkbb.', 'ccaaaaaaaad', 'ccaaaaaaaad', '.caaaaaaad.', '..aa..aa...', '..bb..bb...'],
+           ['...hhhhh...', '..haaaaah..', '.bkkwkkwkb.', '.bbkkkkkbb.', 'ccaaaaaaaad', 'ccaaaaaaaad', '.caaaaaaad.', '.aa....aa..', '.bb....bb..']],
+  // the frost wolf (volley): a pale ice wolf with frost-tipped ears, two cyan eyes with black pupils and a blue-dark underside; the legs alternate
+  frostwolf: [['.......h.h...', '......haaah..', '.aaaaaaaaccah', '.aaaaaaaakkaa', 'aaaaaaaaaaaaa', '.aaaaaaaaaaa.', '..aaaaaaaaa..', '..aa.....aa..', '..bb.....bb..'],
+              ['.......h.h...', '......haaah..', '.aaaaaaaaccah', '.aaaaaaaakkaa', 'aaaaaaaaaaaaa', '.aaaaaaaaaaa.', '..aaaaaaaaa..', '.aa.....aa...', '.bb.....bb...']],
   // wave B: the vodyanoy (drown): a bearded water goblin, the legs alternate
   vodyanoy: [['...hhhh....', '..haaaaah..', '..akaaaka..', '.baaaaaab.', 'aaaaaaaaaaa', '.baaaaaab.', '...bbaabb..', '..bb..bb...'],
              ['...hhhh....', '..haaaaah..', '..akaaaka..', '.baaaaaab.', 'aaaaaaaaaaa', '.baaaaaab.', '...bbaabb..', '...bb.bb...']],
