@@ -50,12 +50,15 @@ function fromArt(rows, pal, borderless) {
 // ---------- enemies ----------
 // Two hand-drawn frames per enemy (walk / flap / wobble). Keys: a base, b dark, c accent (eyes), h highlight, d deep shade, w white, k black.
 const ART = {
-  slime: [['...hhhh...', '..hhaaaa..', '.haaaaaaa.', '.aawaawaa.', '.aakaakaa.', 'aaaaaaaaaa', 'abbbbbbbba', '.dbbbbbbd.'],
-          ['..........', '...hhhh...', '.hhaaaaaa.', '.aawaawaa.', '.aakaakaa.', 'aaaaaaaaaa', 'abbbbbbbba', 'dbbbbbbbbd']],
-  bat: [['bb........bb', 'bbb..dd..bbb', 'bbbbhaahbbbb', '.bbbaccabbb.', '..bbbaabbb..', '...b.aa.b...', '............'],
-        ['............', '....d..d....', '...hhaahh...', 'bb.baccab.bb', 'bbbbbaabbbbb', '.bbb.aa.bbb.', '..b......b..']],
-  skel: [['..hhhh..', '.haaaaa.', '.acaaca.', '.aaaaaa.', '..akka..', '...bb...', '.aaddaa.', 'a.abba.a', '..abba..', '..dddd..', '..a..a..', '.aa..aa.'],
-         ['..hhhh..', '.haaaaa.', '.acaaca.', '.aaaaaa.', '..akka..', '...bb...', '.aaddaa.', 'a.abba.a', '..abba..', '..dddd..', '...aa...', '..aaaa..']],
+  // the slime: a dome with two 2x2 eyes (accent white over black pupil); the squash frame is flatter and wider at the base
+  slime: [['...hhhh...', '..hhaaaa..', '.haaaaaaa.', '.accaacca.', 'aakkaakkaa', 'aaaaaaaaaa', 'abbbbbbbba', '.dbbbbbbd.'],
+          ['..........', '..........', '.hhhhhhhh.', 'aaccaaccaa', 'aakkaakkaa', 'aaaaaaaaaa', 'abbbbbbbba', 'dbbbbbbbbd']],
+  // the bat: wings up with a notched edge, a head with two accent eyes; the wings sweep down on the second frame
+  bat: [['bb..d...d..bb', 'bbb.dhhhd.bbb', 'bbbbacacabbbb', 'bbbbbaaabbbbb', '.bbb.aaa.bbb.', '.....baab....', '......bb.....'],
+        ['.....d.d.....', '....dhhhd....', '....acaca....', 'bbbbbaaabbbbb', 'bb..baaab..bb', 'bb.b.aab.b.bb', '...b.....b...']],
+  // the skeleton: sockets with a glowing accent pixel; the stride alternates between the open and the closed stance
+  skel: [['..hhhh..', '.haaaaa.', '.kcaack.', '.aaaaaa.', '..akka..', '...bb...', '.aaddaa.', 'a.abba.a', '..abba..', '..dddd..', '..a..a..', '.aa..aa.'],
+         ['..hhhh..', '.haaaaa.', '.kcaack.', '.aaaaaa.', '..akka..', '...bb...', '.aaddaa.', '.aabbaa.', '..abba..', '..dddd..', '...aa...', '..aaaa..']],
   wolf: [['..........a.a..', '.........aaaaa.', 'aa.....hhaacaak', '.hhhhhhhaaaaaaa', '..aaaaaaaaaaaa.', '..aaaaaaaaaaa..', '..ab.ab..ab.ab.', '..bb.bb..bb.bb.'],
          ['..........a.a..', '.........aaaaa.', 'aa.....hhaacaak', '.hhhhhhhaaaaaaa', '..aaaaaaaaaaaa.', '..aaaaaaaaaaa..', '.ab.ab...ab.ab.', '.bb.bb...bb.bb.']],
   spider: [['b..b....b..b', '.bbb.hh.bbb.', '..bbhaahbb..', 'bbbacaacabbb', '..bbaddabb..', '.bb.aaaa.bb.', 'b..b.aa.b..b'],
