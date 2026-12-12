@@ -3,7 +3,7 @@ FROM rust:1-alpine AS build
 RUN apk add --no-cache build-base
 WORKDIR /src
 COPY server-rs ./server-rs
-RUN cd server-rs && cargo build --release --locked
+RUN cd server-rs && cargo build --release --locked -j 2   # two cores only: the game on the same host must not lag during a deploy
 
 FROM alpine:3.22
 RUN addgroup -S -g 10001 horde && adduser -S -u 10001 -G horde horde
