@@ -59,12 +59,15 @@ const ART = {
   // the skeleton: sockets with a glowing accent pixel; the stride alternates between the open and the closed stance
   skel: [['..hhhh..', '.haaaaa.', '.kcaack.', '.aaaaaa.', '..akka..', '...bb...', '.aaddaa.', 'a.abba.a', '..abba..', '..dddd..', '..a..a..', '.aa..aa.'],
          ['..hhhh..', '.haaaaa.', '.kcaack.', '.aaaaaa.', '..akka..', '...bb...', '.aaddaa.', '.aabbaa.', '..abba..', '..dddd..', '...aa...', '..aaaa..']],
-  wolf: [['..........a.a..', '.........aaaaa.', 'aa.....hhaacaak', '.hhhhhhhaaaaaaa', '..aaaaaaaaaaaa.', '..aaaaaaaaaaa..', '..ab.ab..ab.ab.', '..bb.bb..bb.bb.'],
-         ['..........a.a..', '.........aaaaa.', 'aa.....hhaacaak', '.hhhhhhhaaaaaaa', '..aaaaaaaaaaaa.', '..aaaaaaaaaaa..', '.ab.ab...ab.ab.', '.bb.bb...bb.bb.']],
-  spider: [['b..b....b..b', '.bbb.hh.bbb.', '..bbhaahbb..', 'bbbacaacabbb', '..bbaddabb..', '.bb.aaaa.bb.', 'b..b.aa.b..b'],
-           ['.b..b..b..b.', '..bb.hh.bb..', '...bhaahb...', '.bbacaacabb.', '..bbaddabb..', '..b.aaaa.b..', '.b...aa...b.']],
-  ghost: [['...hhhh...', '..hhhhaa..', '.hhaaaaaa.', '.aakaakaa.', '.aakaakaa.', '.aaaaaaaa.', '.aaabbaaa.', '.aaaaaaaa.', '.aaaaaaaa.', '.aa.aa.aa.', '.a..a..a..'],
-          ['...hhhh...', '..hhhhaa..', '.hhaaaaaa.', '.aakaakaa.', '.aakaakaa.', '.aaaaaaaa.', '.aaabbaaa.', '.aaaaaaaa.', '.aaaaaaaa.', '..aa.aa.aa', '..a..a..a.']],
+  // the wolf: a long body on four legs, a pointed snout with a yellow eye and a dark jaw, a raised tail; the legs stride on the second frame
+  wolf: [['.........a.a...', 'a........aaaaa.', 'aa.hhhhhhaaccak', '.hhhhhhhaaaaaaa', '..aaaaaaaaaabb.', '..aaaaaaaaaaa..', '.aa..aa...aa.aa', '.bb..bb...bb.bb'],
+         ['.........a.a...', 'a........aaaaa.', 'aa.hhhhhhaaccak', '.hhhhhhhaaaaaaa', '..aaaaaaaaaabb.', '..aaaaaaaaaaa..', 'aa..aa..aa..aa.', 'bb..bb..bb..bb.']],
+  // the spider: a round abdomen, a head with two orange eyes, legs bent at the knee; the legs swap on the second frame
+  spider: [['b..b.hh.b..b', '.bb.caac.bb.', '..bbaaaabb..', '.bbbaddabbb.', '..bbaaaabb..', '.bb.aaaa.bb.', 'b..b.aa.b..b'],
+           ['.b..b..b..b.', 'b.b.caac.b.b', '..bbaaaabb..', '.bbbaddabbb.', '..bbaaaabb..', 'b.b.aaaa.b.b', '.b.b.aa.b.b.']],
+  // the ghost: a rounded sheet with two black eyes and a small mouth; the skirt ripples on the second frame
+  ghost: [['..hhhhhh..', '.haaaaaah.', 'haaaaaaaah', 'aakkaakkaa', 'aakkaakkaa', 'aaaaaaaaaa', 'aaaabbaaaa', 'aaaaaaaaaa', 'aaaaaaaaaa', 'a.a.aa.a.a', 'a..a..a..a'],
+          ['..hhhhhh..', '.haaaaaah.', 'haaaaaaaah', 'aakkaakkaa', 'aakkaakkaa', 'aaaaaaaaaa', 'aaaabbaaaa', 'aaaaaaaaaa', 'aaaaaaaaaa', '.a.aaaa.a.', 'a.a....a.a']],
   ogre: [['.....dddddd.....', '....dhhhhaad....', '...dhhaaaaaad...', '...dhacaacaad...', '...daaaaaaaad...', '...dawwwwwwad...', '....daaaaaad....', '..dddhaaaabddd..', '.ddaabbbbbbaadd.', 'ddaaabaaaabaaadd', 'dhaaabaaaabaaabd', 'daaaabaaaabaaaad', '..dbbbaaaabbbd..', '....baab.baab...', '....bbb...bbb...', '...bbbb...bbbb..'],
          ['.....dddddd.....', '....dhhhhaad....', '...dhhaaaaaad...', '...dhacaacaad...', '...daaaaaaaad...', '...dawwwwwwad...', '....daaaaaad....', '..dddhaaaabddd..', '.ddaabbbbbbaadd.', 'ddaaabaaaabaaadd', 'dhaaabaaaabaaabd', 'daaaabaaaabaaaad', '..dbbbaaaabbbd..', '...baab...baab..', '...bbb.....bbb..', '..bbbb.....bbbb.']],
   boar: [['..bb.........bb', '.bhhbbbbbbbbaab', 'bhhhhaaaaaaaaaa', 'baaaaaaaaaaackw', 'baaaaaaaaaaaaaw', '.baaaaaaaaaaab.', '..bbaabbbbaabb.', '..bb.b....b.bb.'],
