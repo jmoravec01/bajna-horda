@@ -65,11 +65,12 @@ export class Sim {
     this.rnd = mulberry32(seed);
     this.dun = DUNGEON[dungeonId];
     this.spdMod = 1; this.endless = false; this.endlessT = 0; this.won = false;     // endless starts when the last boss dies (no end); the time after that is the score
-    this.php = 1; this.noHeal = false;
+    this.php = 1; this.noHeal = false; this.pdmg = 1;
     if (mods) {
       const m = (v) => Math.min(3, Math.max(0.5, +v || 1));
       this.spdMod = m(mods.spd);
       this.php = m(mods.php);
+      this.pdmg = m(mods.pdmg);
       this.noHeal = !!mods.noHeal;
       this.dun = { ...this.dun, diff: this.dun.diff * m(mods.hp), hit: this.dun.hit * m(mods.dmg), spawn: this.dun.spawn * m(mods.spawn) };
     }
@@ -119,7 +120,7 @@ export class Sim {
 
   // ---------- helpers ----------
   dmgMul(p) {
-    let m = p.st.dmg * p.cl.dmg * (1 + 0.1 * this.pl(p, 'sila'));
+    let m = p.st.dmg * p.cl.dmg * (1 + 0.1 * this.pl(p, 'sila')) * this.pdmg;
     if (p.cl.ramp) { const s = this.tick * DT; m *= s < 120 ? 0.7 : 0.7 + 0.9 * Math.min(1, (s - 120) / 360); }
     return m;
   }

@@ -1,5 +1,5 @@
 // Meta progression: character stats, levels, equipment, run rewards. Pure functions shared by the server and the offline (guest) store.
-import { CURSES, MAX_CURSES, CLASS, DUNGEON, DUNGEONS, MAX_CHARS, MAX_LEVEL, MAX_EQUIP, SLOTS, ARM, starterOf, MAX_PLUS, TALENTS, TALENT, TALENT_COST, COMPANION } from './data.js';
+import { CURSES, MAX_CURSES, CLASS, DUNGEON, DUNGEONS, MAX_CHARS, MAX_LEVEL, MAX_EQUIP, SLOTS, ARM, starterOf, MAX_PLUS, TALENTS, TALENT, TALENT_COST, COMPANION, MUTATORS } from './data.js';
 
 export const newChar = (id, name, cls) => ({ id, name, cls, level: 1, xp: 0, equip: { armor: 1, ring: 1, boots: 1 }, arms: { [starterOf(cls)]: 0 }, held: starterOf(cls) });
 export const newProfile = () => ({ coins: 0, chars: [], progress: { single: 1, multi: 1 }, best: {}, talents: {}, companion: '', kills: {}, ach: [] });
@@ -112,10 +112,21 @@ export const cleanCurses = (ids) => (Array.isArray(ids) ? [...new Set(ids)].filt
 export const curseMods = (ids) => { const m = { hp: 1, dmg: 1, spd: 1, spawn: 1, php: 1, noHeal: false }, on = cleanCurses(ids); for (const c of CURSES) if (on.includes(c.id)) for (const [k, v] of Object.entries(c.mods)) { if (typeof v === 'boolean') m[k] = v; else m[k] *= v; } return m; };
 export const curseBonus = (ids) => { const on = cleanCurses(ids); return CURSES.filter((c) => on.includes(c.id)).reduce((a, c) => a + c.bonus, 0); };
 
+// the weekly mutator's sim mods merged into the run's curse mods (null = a plain run, as before)
+export const mutatorOf = (id) => (typeof id === 'string' && MUTATORS.find((m) => m.id === id)) || null;
+export function runMods(curses, mutator) {
+  const mu = mutatorOf(mutator);
+  const base = curses?.length ? curseMods(curses) : null;
+  if (!mu) return base;
+  const m = { pdmg: 1, ...(base || curseMods([])) };
+  for (const [k, v] of Object.entries(mu.mods)) { if (typeof v === 'boolean') m[k] = m[k] || v; else m[k] *= v; }
+  return m;
+}
+
 // what a finished run pays (rewardMul > 1 for players carried by stronger friends)
-export function runReward({ timeSec, kills, coinsPicked, cleared, dungeonId, rewardMul = 1, curses = [] }) {
-  const d = DUNGEON[dungeonId], half = cleared ? 1 : 0.5;
-  const xp = Math.floor((timeSec * 0.4 + kills * 0.6 + (cleared ? 250 : 0)) * d.xp * rewardMul * half);
+export function runReward({ timeSec, kills, coinsPicked, cleared, dungeonId, rewardMul = 1, curses = [], mutator = '' }) {
+  const d = DUNGEON[dungeonId], half = cleared ? 1 : 0.5, xpMul = mutatorOf(mutator)?.xp ?? 1;
+  const xp = Math.floor((timeSec * 0.4 + kills * 0.6 + (cleared ? 250 : 0)) * d.xp * rewardMul * half * xpMul);
   const coins = Math.floor((coinsPicked + kills * 0.1 + (cleared ? 60 : 0)) * d.xp * rewardMul * half * (1 + curseBonus(curses)));
   return { xp, coins };
 }
@@ -173,6 +184,9 @@ export function createChar(profile, name, cls, id) {
 }
 // the daily seed: every player gets the same dungeon run on the same UTC day (the Rust server uses the same formula)
 export const dayNumber = (ms = Date.now()) => Math.floor(ms / 86400000);
+// the weekly mutator: Monday-based UTC weeks counted from 1970-01-05 (week 1), index = week % MUTATORS.length (the Rust server uses the same)
+export const weekNumber = (day = dayNumber()) => Math.floor((day + 3) / 7);
+export const weeklyMutator = (day = dayNumber()) => MUTATORS[weekNumber(day) % MUTATORS.length].id;
 export function dailySeed(dun, day = dayNumber()) {
   let h = 2166136261;
   for (const c of dun) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;

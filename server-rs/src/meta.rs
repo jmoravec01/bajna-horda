@@ -241,6 +241,7 @@ pub struct RunResult<'a> {
     pub cleared: bool,
     pub reward_mul: f64,
     pub curses: &'a [String],
+    pub mutator: &'a str,   // the weekly mutator id ("" = none): an xp multiplier here
 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Reward { pub xp: i64, pub coins: i64 }
@@ -248,7 +249,7 @@ pub struct Reward { pub xp: i64, pub coins: i64 }
 pub fn run_reward(r: &RunResult) -> Reward {
     let d = dungeon(r.dungeon_id).expect("dungeon");
     let half = if r.cleared { 1.0 } else { 0.5 };
-    let xp = ((r.time_sec * 0.4 + r.kills * 0.6 + if r.cleared { 250.0 } else { 0.0 }) * d.xp * r.reward_mul * half).floor();
+    let xp = ((r.time_sec * 0.4 + r.kills * 0.6 + if r.cleared { 250.0 } else { 0.0 }) * d.xp * r.reward_mul * half * mutator_xp(r.mutator)).floor();
     let coins = ((r.coins_picked + r.kills * 0.1 + if r.cleared { 60.0 } else { 0.0 }) * d.xp * r.reward_mul * half * (1.0 + curse_bonus(r.curses))).floor();
     Reward { xp: xp as i64, coins: coins as i64 }
 }
@@ -381,7 +382,7 @@ mod tests {
     #[test]
     fn keeps_the_fastest_clear_per_dungeon() {
         let mut p = profile();
-        let run = |time_sec: f64, cleared: bool| RunResult { dungeon_id: "s1", kills: 10.0, coins_picked: 0.0, time_sec, cleared, reward_mul: 1.0, curses: &[] };
+        let run = |time_sec: f64, cleared: bool| RunResult { dungeon_id: "s1", kills: 10.0, coins_picked: 0.0, time_sec, cleared, reward_mul: 1.0, curses: &[], mutator: "" };
         apply_run(&mut p, 1, &run(250.0, true));
         apply_run(&mut p, 1, &run(280.0, true));
         apply_run(&mut p, 1, &run(100.0, false));
@@ -479,12 +480,25 @@ pub fn clean_curses(v: Option<&serde_json::Value>) -> Vec<String> {
 }
 pub fn curse_mods(ids: &[String]) -> crate::sim::Mods {
     let mut m = crate::sim::Mods::default();
-    for c in data().curses.iter().filter(|c| ids.contains(&c.id)) {
-        m.hp *= c.mods.hp.unwrap_or(1.0); m.dmg *= c.mods.dmg.unwrap_or(1.0); m.spd *= c.mods.spd.unwrap_or(1.0); m.spawn *= c.mods.spawn.unwrap_or(1.0);
-        m.php *= c.mods.php.unwrap_or(1.0); m.no_heal |= c.mods.no_heal.unwrap_or(false);
-    }
+    for c in data().curses.iter().filter(|c| ids.contains(&c.id)) { apply_mods(&mut m, &c.mods); }
     m
 }
+fn apply_mods(m: &mut crate::sim::Mods, c: &crate::data::CurseMods) {
+    m.hp *= c.hp.unwrap_or(1.0); m.dmg *= c.dmg.unwrap_or(1.0); m.spd *= c.spd.unwrap_or(1.0); m.spawn *= c.spawn.unwrap_or(1.0);
+    m.php *= c.php.unwrap_or(1.0); m.pdmg *= c.pdmg.unwrap_or(1.0); m.no_heal |= c.no_heal.unwrap_or(false);
+}
+
+// ---- weekly mutator (port of shared/meta.js mutatorOf / runMods / weekNumber / weeklyMutator) ----
+pub fn mutator_of(id: &str) -> Option<&'static crate::data::Mutator> { data().mutators.iter().find(|m| m.id == id) }
+pub fn mutator_xp(id: &str) -> f64 { mutator_of(id).and_then(|m| m.xp).unwrap_or(1.0) }
+/// the curse mods with the mutator's mods on top (the same as curse_mods when the mutator is "")
+pub fn run_mods(ids: &[String], mutator: &str) -> crate::sim::Mods {
+    let mut m = curse_mods(ids);
+    if let Some(mu) = mutator_of(mutator) { apply_mods(&mut m, &mu.mods); }
+    m.fixed()
+}
+pub fn week_number(day: i64) -> i64 { (day + 3).div_euclid(7) }
+pub fn weekly_mutator(day: i64) -> &'static str { let n = data().mutators.len() as i64; &data().mutators[week_number(day).rem_euclid(n) as usize].id }
 pub fn curse_bonus(ids: &[String]) -> f64 { data().curses.iter().filter(|c| ids.contains(&c.id)).map(|c| c.bonus).sum() }
 
 #[cfg(test)]
@@ -497,7 +511,7 @@ mod curse_tests {
         let m = curse_mods(&ids);
         assert_eq!((m.hp, m.dmg, m.spawn), (1.5, 1.0, 1.5));
         assert!((curse_bonus(&ids) - 0.45).abs() < 1e-9);
-        let run = |c: &[String]| run_reward(&RunResult { dungeon_id: "s1", kills: 10.0, coins_picked: 100.0, time_sec: 60.0, cleared: true, reward_mul: 1.0, curses: c }).coins;
+        let run = |c: &[String]| run_reward(&RunResult { dungeon_id: "s1", kills: 10.0, coins_picked: 100.0, time_sec: 60.0, cleared: true, reward_mul: 1.0, curses: c, mutator: "" }).coins;
         assert!(run(&ids) > run(&[]));
     }
     #[test]
@@ -617,5 +631,39 @@ mod achievement_tests {
         assert_eq!(p.kills.get("b:s1"), Some(&1));
         assert_eq!(ach_stats(&p, 0)["kills"], 6);
         assert_eq!(ach_stats(&p, 0)["bosses"], 1);
+    }
+}
+
+#[cfg(test)]
+mod mutator_tests {
+    use super::*;
+
+    #[test]
+    fn the_weekly_mutator_rotates_by_monday_week_and_matches_js() {
+        // shared/meta.js: weekNumber(4) = 1 (Mon 1970-01-05), weeklyMutator(day) = MUTATORS[week % 4]
+        assert_eq!(week_number(0), 0);            // Thu 1970-01-01 is still in the week before
+        assert_eq!(week_number(3), 0);            // Sun 1970-01-04
+        assert_eq!(week_number(4), 1);            // Mon 1970-01-05
+        assert_eq!(week_number(20000), 2857);     // 2024-10-04 (Fri)
+        assert_eq!(weekly_mutator(4), "glass");   // week 1 -> index 1
+        assert_eq!(weekly_mutator(10), "glass");  // Sunday 1970-01-11 is the same week
+        assert_eq!(weekly_mutator(11), "nohl");   // Monday after
+        assert_eq!(weekly_mutator(4 + 7 * 4), "glass");   // the cycle repeats every 4 weeks
+    }
+
+    #[test]
+    fn the_mutator_mods_merge_into_the_run_and_the_xp_mutator_only_pays_less() {
+        let plain = run_mods(&[], "");
+        assert!((plain.spd - 1.0).abs() < 1e-9 && (plain.pdmg - 1.0).abs() < 1e-9 && !plain.no_heal);
+        let glass = run_mods(&[], "glass");
+        assert!((glass.pdmg - 2.0).abs() < 1e-9 && (glass.php - 0.5).abs() < 1e-9);
+        assert!((run_mods(&[], "fast").spd - 2.0).abs() < 1e-9);
+        assert!(run_mods(&[], "nohl").no_heal);
+        let both = run_mods(&["krehky".to_string()], "glass");
+        assert!((both.php - 0.5).abs() < 1e-9, "0.7 * 0.5 clamps to the 0.5 floor, as in the JS sim");
+        let r = |m: &'static str| run_reward(&RunResult { dungeon_id: "s1", kills: 10.0, coins_picked: 100.0, time_sec: 60.0, cleared: true, reward_mul: 1.0, curses: &[], mutator: m });
+        assert_eq!(r("slow").xp, r("").xp / 2);
+        assert_eq!(r("slow").coins, r("").coins);
+        assert_eq!(r("glass").xp, r("").xp);
     }
 }

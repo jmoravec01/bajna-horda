@@ -232,6 +232,7 @@ pub struct Data {
     pub legend_of: HashMap<String, String>,
     pub arms: Vec<Arm>,
     pub curses: Vec<Curse>,
+    pub mutators: Vec<Mutator>,
     pub evolutions: Vec<Evolution>,
     pub evolution_configs: HashMap<String, EvolutionConfig>,
     pub talents: Vec<Talent>,
@@ -286,9 +287,13 @@ pub fn move_params(id: &str, ov: &Value) -> MoveParams {
 }
 
 #[derive(Deserialize, Debug)]
-pub struct CurseMods { pub hp: Option<f64>, pub dmg: Option<f64>, pub spd: Option<f64>, pub spawn: Option<f64>, pub php: Option<f64>, #[serde(rename = "noHeal")] pub no_heal: Option<bool> }
+pub struct CurseMods { pub hp: Option<f64>, pub dmg: Option<f64>, pub spd: Option<f64>, pub spawn: Option<f64>, pub php: Option<f64>, pub pdmg: Option<f64>, #[serde(rename = "noHeal")] pub no_heal: Option<bool> }
 #[derive(Deserialize, Debug)]
 pub struct Curse { pub id: String, pub mods: CurseMods, pub bonus: f64 }
+
+/// The weekly mutator (shared/data.js MUTATORS): sim mods and an optional reward multiplier (xp only).
+#[derive(Deserialize, Debug)]
+pub struct Mutator { pub id: String, pub mods: CurseMods, pub xp: Option<f64> }
 #[derive(Deserialize, Debug)]
 pub struct Evolution { pub w: String, pub p: String }
 #[derive(Deserialize, Debug)]

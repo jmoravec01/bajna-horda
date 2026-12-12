@@ -276,13 +276,13 @@ struct Shrine { x: f64, y: f64, prog: f64, held: bool }
 
 /// Custom-run multipliers on top of the dungeon numbers (1.0 = a normal run), kept in the 0.5..3.0 slider range.
 #[derive(Clone, Copy)]
-pub struct Mods { pub hp: f64, pub dmg: f64, pub spd: f64, pub spawn: f64, pub php: f64, pub no_heal: bool }
+pub struct Mods { pub hp: f64, pub dmg: f64, pub spd: f64, pub spawn: f64, pub php: f64, pub pdmg: f64, pub no_heal: bool }
 impl Mods {
     #[cfg(test)]
-    pub fn new(hp: f64, dmg: f64, spd: f64, spawn: f64) -> Self { Mods { hp, dmg, spd, spawn, php: 1.0, no_heal: false }.fixed() }
-    pub fn fixed(mut self) -> Self { let f = |v: f64| v.clamp(0.5, 3.0); self.hp = f(self.hp); self.dmg = f(self.dmg); self.spd = f(self.spd); self.spawn = f(self.spawn); self.php = f(self.php); self }
+    pub fn new(hp: f64, dmg: f64, spd: f64, spawn: f64) -> Self { Mods { hp, dmg, spd, spawn, php: 1.0, pdmg: 1.0, no_heal: false }.fixed() }
+    pub fn fixed(mut self) -> Self { let f = |v: f64| v.clamp(0.5, 3.0); self.hp = f(self.hp); self.dmg = f(self.dmg); self.spd = f(self.spd); self.spawn = f(self.spawn); self.php = f(self.php); self.pdmg = f(self.pdmg); self }
 }
-impl Default for Mods { fn default() -> Self { Mods { hp: 1.0, dmg: 1.0, spd: 1.0, spawn: 1.0, php: 1.0, no_heal: false } } }
+impl Default for Mods { fn default() -> Self { Mods { hp: 1.0, dmg: 1.0, spd: 1.0, spawn: 1.0, php: 1.0, pdmg: 1.0, no_heal: false } } }
 
 impl Sim {
     pub fn new(seed: u32, dungeon_id: &str, players: Vec<SimPlayerIn>, mods: Mods) -> Sim {
@@ -344,7 +344,7 @@ impl Sim {
     // ---------- helpers ----------
     fn dmg_mul(&self, pi: usize) -> f64 {
         let p = &self.players[pi];
-        let mut m = p.st.dmg * p.cl.dmg * (1.0 + 0.1 * Self::pl(p, "sila") as f64) * (1.0 + 0.08 * self.held() as f64);   // every held shrine: +8 % damage for the team
+        let mut m = p.st.dmg * p.cl.dmg * (1.0 + 0.1 * Self::pl(p, "sila") as f64) * (1.0 + 0.08 * self.held() as f64) * self.mods.pdmg;   // every held shrine: +8 % damage for the team; pdmg: the weekly mutator's glass cannon
         if p.cl.ramp != 0.0 {
             let s = self.tick as f64 * data().consts.dt;
             m *= if s < 120.0 { 0.7 } else { 0.7 + 0.9 * ((s - 120.0) / 360.0).min(1.0) };
@@ -3614,6 +3614,26 @@ mod curse_parity_tests {
             }
         }
         assert_eq!(h, 20_597_730);   // the same number as CURSE_CHECKSUM in test/curses.test.js
+    }
+
+    #[test]
+    fn the_same_glass_run_as_the_js_sim() {
+        // test/mutator.test.js: seed 11, s1, a standing bohatyr topped up before each step, 60 s with the glass cannon mutator
+        let r = |v: f64| (v * 100.0 + 0.5).floor() as i64;
+        let mut sim = Sim::new(11, "s1", vec![bohatyr()], crate::meta::run_mods(&[], "glass"));
+        let mut h = 0i64;
+        let push = |h: &mut i64, v: i64| *h = (*h * 31 + v) % 1_000_000_007;
+        for i in 1..=(20 * 60) {
+            sim.set_input(1, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp;
+            sim.step();
+            if i % 40 == 0 {
+                let p = &sim.players[0];
+                let sum: f64 = sim.enemies.iter().filter(|e| !e.dead).map(|e| e.hp).sum();
+                for v in [r(p.hp), r(p.max_hp), sim.picks.len() as i64, sim.picks.iter().filter(|g| g.tier == 4).count() as i64, sim.enemies.iter().filter(|e| !e.dead).count() as i64, r(sum)] { push(&mut h, v); }
+            }
+        }
+        assert_eq!(h, 975_011_611);   // the same number as GLASS_CHECKSUM in test/mutator.test.js
+        assert!((sim.players[0].max_hp - 55.0).abs() <= 1.0);
     }
 
     #[test]

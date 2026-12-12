@@ -132,7 +132,8 @@ async fn api(app: &Arc<App>, method: &Method, path: &str, headers: &HeaderMap, a
         ("GET", p) if p.starts_with("daily/") => {
             let dun: String = p[6..].chars().take(8).collect(); let day = meta::day_number();
             let top: Vec<Value> = app.db.daily_top(day, &dun, 10).into_iter().map(|(n, t)| json!([n, t])).collect();
-            Ok(json!({"day": day, "dun": dun, "top": top}))
+            // the board is per UTC day, and a day always has the same weekly mutator: the board is per week+mutator too
+            Ok(json!({"day": day, "dun": dun, "mutator": meta::weekly_mutator(day), "top": top}))
         }
         ("GET", "me") => { let u = app.need(headers)?; Ok(json!({"user": u.name, "room": u.room, "profile": App::profile_json(&app.profile(u.id)?)})) }
         ("POST", "chars") => {

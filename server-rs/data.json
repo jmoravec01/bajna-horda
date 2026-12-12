@@ -4454,6 +4454,32 @@
    "bonus": 0.15
   }
  ],
+ "mutators": [
+  {
+   "id": "fast",
+   "mods": {
+    "spd": 2
+   }
+  },
+  {
+   "id": "glass",
+   "mods": {
+    "pdmg": 2,
+    "php": 0.5
+   }
+  },
+  {
+   "id": "nohl",
+   "mods": {
+    "noHeal": true
+   }
+  },
+  {
+   "id": "slow",
+   "mods": {},
+   "xp": 0.5
+  }
+ ],
  "evolutions": [
   {
    "w": "kosa",

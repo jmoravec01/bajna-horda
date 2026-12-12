@@ -403,6 +403,15 @@ export const CURSES = [
 ];
 export const MAX_CURSES = 3;   // picked curses per run; the bonuses add up
 
+// weekly mutator: one global modifier for the daily dungeon, the same for everyone in a UTC week (shared/meta.js weeklyMutator)
+// mods are sim multipliers (as curses); xp is a reward multiplier only (the sim does not read it)
+export const MUTATORS = [
+  { id: 'fast',  mods: { spd: 2 } },                    // enemies move twice as fast
+  { id: 'glass', mods: { pdmg: 2, php: 0.5 } },        // glass cannon: hero damage x2, max hp x0.5
+  { id: 'nohl',  mods: { noHeal: true } },             // no heart drops
+  { id: 'slow',  mods: {}, xp: 0.5 },                  // half XP (the coins stay)
+];
+
 // ---- weapon evolutions: a chest offers level MAX_ITEM_LVL + 1 for a maxed weapon whose partner passive is owned ----
 export const EVOLUTIONS = [
   { w: 'kosa', p: 'magnet' },     // Žatva
