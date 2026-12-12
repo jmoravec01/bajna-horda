@@ -1052,6 +1052,30 @@
    "r": 7,
    "xp": 3,
    "beh": "hook"
+  },
+  "ohnivy_muz": {
+   "hp": 15,
+   "dmg": 9,
+   "spd": 24,
+   "r": 7,
+   "xp": 3,
+   "beh": "fire"
+  },
+  "lesni_pani": {
+   "hp": 11,
+   "dmg": 8,
+   "spd": 26,
+   "r": 6,
+   "xp": 3,
+   "beh": "archer"
+  },
+  "zmok": {
+   "hp": 10,
+   "dmg": 5,
+   "spd": 20,
+   "r": 7,
+   "xp": 2,
+   "beh": "zmok"
   }
  },
  "dungeons": [
@@ -1098,7 +1122,7 @@
      "weight": 3
     },
     {
-     "arch": "boar",
+     "arch": "zmok",
      "at": 190,
      "weight": 2
     },
@@ -2902,7 +2926,7 @@
      "weight": 4
     },
     {
-     "arch": "ghost",
+     "arch": "lesni_pani",
      "at": 70,
      "weight": 3
     },
@@ -3270,7 +3294,7 @@
      "weight": 4
     },
     {
-     "arch": "ghost",
+     "arch": "ohnivy_muz",
      "at": 30,
      "weight": 4
     },

@@ -134,6 +134,12 @@ const ART = {
   // kikimora: a hunched bog hag with a net on her shoulder; yellow-green eyes, the legs step
   kikimora: [['....bbb....', '...bhhhb...', '..baaaaab..', '..bcakacb..', '.baaaaaaab.', 'kbaaaaaaabk', '.kbaaaaabk.', '..baaaaab..', '..bd...db..', '.bb.....bb.'],
              ['....bbb....', '...bhhhb...', '..baaaaab..', '..bcakacb..', '.baaaaaaab.', 'kbaaaaaaabk', '..kbaaabk..', '..baaaaab..', '..bd...db..', '..bb...bb..']],
+  // wave C, batch 3. ohnivy_muz (fire): a walking torch, dark body and a flame on the head that flips; the legs step
+  ohnivy_muz: [['.....c.....', '....cac....', '...chahc...', '...bahab...', '..bwkawkb..', '..baaaaab..', '.baaaaaaab.', '.baaaaaaab.', '..baaaaab..', '...baaab...', '..bb...bb..', '..bb...bb..'], ['....c.c....', '...cahac...', '...chahc...', '...bahab...', '..bwkawkb..', '..baaaaab..', '.baaaaaaab.', '.baaaaaaab.', '..baaaaab..', '...baaab...', '.bb.....bb.', '.bb.....bb.']],
+  // lesni_pani (archer): a pale archer in a leaf cloak with a bow at her side; the arrow nocks on the second frame
+  lesni_pani: [['...bbbbb...', '..bhhhhhb..', '..bwkhkwb..', '..baaaaab..', '.caaaaaaab.', '.caaaaaaab.', '..baaaaab..', '..baaaaab..', '...baaab...', '..bb...bb..', '..bb...bb..'], ['...bbbbb...', '..bhhhhhb..', '..bwkhkwb..', '..baaaaab..', '.caaaaaaab.', '.caaaaaaab.', '..baaaaab..', '.baaaaaab..', '...baaab...', '.bb.....bb.', '.bb.....bb.']],
+  // zmok: a brown fuzzy ball with two white eyes and two short legs; the legs step
+  zmok: [['....bbb....', '..bbaaabb..', '.baaaaaaab.', '.baacwkcab.', '.baaaaaaab.', '.baaaaaaab.', '..baaaaab..', '...bbbbb...', '...bb.bb...'], ['....bbb....', '..bbaaabb..', '.baaaaaaab.', '.baacwkcab.', '.baaaaaaab.', '.baaaaaaab.', '..baaaaab..', '...bbbbb...', '..bb...bb..']],
 };
 const enemyCache = new Map();
 export function enemySprite(arch, pal) {

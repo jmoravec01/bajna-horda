@@ -204,10 +204,10 @@ struct MvState { id: String, m: MoveParams, left: f64, acc: f64, ang: f64, t: f6
 
 /// aoe: fuse counts down, then one hit and it is gone. zone: lives, hurts every tick. Neither hurts enemies.
 #[derive(Clone)]
-struct Hazard { id: i64, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, life: f64, tick: f64, tc: f64, ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, slow: f64, inner: f64, mud: bool, lava: bool, root: bool, grave: bool, glow: bool }
+struct Hazard { id: i64, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, life: f64, tick: f64, tc: f64, ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, slow: f64, inner: f64, mud: bool, lava: bool, root: bool, grave: bool, glow: bool, fire: bool }
 
 #[derive(Default, Clone, Copy)]
-struct HazardExtra { ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, life: f64, every: f64, slow: f64, inner: f64, mud: bool, lava: bool, root: bool, grave: bool, glow: bool }
+struct HazardExtra { ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, life: f64, every: f64, slow: f64, inner: f64, mud: bool, lava: bool, root: bool, grave: bool, glow: bool, fire: bool }
 
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
 enum OK { #[default] P, B, H, X, Z, T, O }
@@ -542,7 +542,8 @@ impl Sim {
         let xp = exp * (1.0 + 0.15 * (self.now() * self.dun.pace / 120.0).min(4.0));
         self.drop(x, y, if xp < 3.0 { 0 } else if xp < 8.0 { 1 } else { 2 }, xp);
         if self.dun.mech == "piles" { let rp = self.rnd.next(); if rp < 0.15 && self.piles.len() < 6 { self.piles.push(Pile { x, y, t: 5.0 }); } }   // s11 Sedlec: a bone pile may rise where it fell
-        if self.enemies[ei].beh == "split" && !self.enemies[ei].child { self.brood(ei); }      // a swarm breaks into two swarmlings (no rnd)
+        if self.enemies[ei].beh == "split" && !self.enemies[ei].child { self.brood(ei, 0.3, 0.8, 1.15); }      // a swarm breaks into two swarmlings (no rnd)
+        if self.enemies[ei].beh == "zmok" && !self.enemies[ei].child { self.brood(ei, 0.25, 0.6, 1.2); }   // a žmolek breaks into two tiny ones (a quarter of its hp, 0.6x damage, 1.2x speed)
         if elite || mini { self.relic_roll(oi, mini); self.drop(x + 4.0, y, 6, 0.0); return; }   // a mini-boss drops a chest too
         let r = self.rnd.next();
         let luck = or1(self.players[oi].cl.heart_luck);
@@ -551,14 +552,14 @@ impl Sim {
         else if r < 0.125 + 0.012 * luck { self.drop(x, y, 5, 0.0); }
     }
     /// The brood splits on death: two swarmlings, 30 % of its max HP, 80 % damage, 60 % size, 1.15x speed; they do not split again (no rnd, as in shared/sim.js).
-    fn brood(&mut self, ei: usize) {
+    fn brood(&mut self, ei: usize, hp_f: f64, dmg_f: f64, spd_f: f64) {
         let (x, y, typ, kid, max_hp, dmg, spd, r, xp, arch_spd) = { let e = &self.enemies[ei]; (e.x, e.y, e.typ, e.kid.clone(), e.max_hp, e.dmg, e.spd, e.r, e.xp, e.arch_spd) };
         for i in 0..2 {
             let id = self.nid; self.nid += 1;
             let (x, y) = (x + if i == 0 { -6.0 } else { 6.0 }, y);
             let (x, y) = match self.boss_arena { Some(ba) => in_arena(ba, x, y, r * 0.6), None => (x, y) };   // the arena wall holds them too (no rnd)
-            self.enemies.push(Enemy { id, typ, kid: kid.clone(), beh: "split".to_string(), x, y, hp: max_hp * 0.3, max_hp: max_hp * 0.3, dmg: dmg * 0.8,
-                spd: spd * 1.15, r: r * 0.6, xp: xp * 0.5, arch_spd, child: true, ..Default::default() });
+            self.enemies.push(Enemy { id, typ, kid: kid.clone(), beh: "split".to_string(), x, y, hp: max_hp * hp_f, max_hp: max_hp * hp_f, dmg: dmg * dmg_f,
+                spd: spd * spd_f, r: r * 0.6, xp: xp * 0.5, arch_spd, child: true, ..Default::default() });
         }
     }
     fn drop(&mut self, x: f64, y: f64, tier: u8, v: f64) {
@@ -1158,6 +1159,24 @@ impl Sim {
                         self.players[tp].x -= ux * s; self.players[tp].y -= uy * s;
                     }
                 }
+                "fire" => {          // an ohnivý muž walks at the hero; every 0.7 s it leaves a fire patch under itself (2.5 s, hurts the heroes inside every 0.5 s, 0.25x its damage; at most ten alive)
+                    if self.enemies[i].t % 0.7 < dt && self.hazards.iter().filter(|h| h.fire).count() < 10 {
+                        let (x, y, dmg) = { let e = &self.enemies[i]; (e.x, e.y, e.dmg * 0.25) };
+                        self.hazard(x, y, 14.0, 0.0, dmg, ZONE, HazardExtra { life: 2.5, every: 0.5, fire: true, ..Default::default() });
+                    }
+                }
+                "archer" => {        // a lesní paní shoots single arrows from 90 to 260 px (every 2.2 s, 70 units/s, orange, 0.7x its damage); within 90 px she runs off at 1.3x speed
+                    if dist < 90.0 { sp *= 1.3; mx = -ux; my = -uy; }
+                    else if dist < 260.0 {
+                        sp = 0.0;
+                        self.enemies[i].st -= dt;
+                        if self.enemies[i].st <= 0.0 {
+                            self.enemies[i].st = 2.2;
+                            let (ex, ey, dmg) = { let e = &self.enemies[i]; (e.x, e.y, e.dmg * 0.7) };
+                            self.eb(ex, ey, uy.datan2(ux), 70.0, dmg, 1);
+                        }
+                    }
+                }
                 "boss" => {
                     self.boss_ai(i, t, tp, dist);
                     let e = &self.enemies[i];
@@ -1274,7 +1293,7 @@ impl Sim {
     }
     fn hazard(&mut self, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, ex: HazardExtra) {
         let id = self.nid; self.nid += 1;
-        let mut h = Hazard { id, x, y, r, fuse, dmg, kind, life: 0.0, tick: 0.0, tc: 0.0, ring: 0, bx: 0.0, by: 0.0, bdmg: 0.0, bcol: 0, slow: ex.slow, inner: ex.inner, mud: ex.mud, lava: ex.lava, root: ex.root, grave: ex.grave, glow: ex.glow };
+        let mut h = Hazard { id, x, y, r, fuse, dmg, kind, life: 0.0, tick: 0.0, tc: 0.0, ring: 0, bx: 0.0, by: 0.0, bdmg: 0.0, bcol: 0, slow: ex.slow, inner: ex.inner, mud: ex.mud, lava: ex.lava, root: ex.root, grave: ex.grave, glow: ex.glow, fire: ex.fire };
         if kind == ZONE { h.life = ex.life; h.tick = ex.every; h.tc = ex.every; }
         if ex.ring > 0 { h.ring = ex.ring; h.bx = ex.bx; h.by = ex.by; h.bdmg = ex.bdmg; h.bcol = ex.bcol; }
         self.hazards.push(h);
@@ -1962,7 +1981,7 @@ impl Sim {
         let os: Vec<Value> = self.objs.iter().filter(|o| near(o.x, o.y)).map(|o| json!([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang), r1(o.r), if o.kind == OK::Z { js_round(o.life * 10.0) / 10.0 } else { 0.0 }])).collect();
         let bs: Vec<Value> = self.ebul.iter().filter(|b| near(b.x, b.y)).map(|b| json!([b.id, r1(b.x), r1(b.y), b.col])).collect();
         let hs: Vec<Value> = self.hazards.iter().filter(|h| near(h.x, h.y)).map(|h| {
-            let k = if h.kind == AOE { 0 } else if h.mud { 3 } else if h.lava { 4 } else if h.glow { 5 } else if h.slow > 0.0 { 2 } else { 1 };
+            let k = if h.kind == AOE { 0 } else if h.mud { 3 } else if h.lava { 4 } else if h.glow { 5 } else if h.fire { 6 } else if h.slow > 0.0 { 2 } else { 1 };
             if h.inner > 0.0 { json!([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), k, r1(h.inner)]) } else { json!([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), k]) }
         }).collect();
         let gs: Vec<Value> = self.picks.iter().filter(|g| near(g.x, g.y)).map(|g| json!([g.id, g.tier, r1(g.x), r1(g.y)])).collect();
@@ -3936,6 +3955,15 @@ mod tests {
         wave_c_run(&mut h, "s17", "polednice_m", 12, 20, 150.0);    // stops at 110 px, throws its rings
         wave_c_run(&mut h, "s14", "kikimora", 12, 20, 120.0);       // hooks and pulls
         assert_eq!(h, 572_379_823);   // the same number as WAVE_C2_CHECKSUM in test/monsters-per-map.test.js
+    }
+
+    #[test]
+    fn the_same_wave_c3_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        wave_c_run(&mut h, "s20", "ohnivy_muz", 12, 20, 150.0);   // walks in, leaves its patches
+        wave_c_run(&mut h, "s17", "lesni_pani", 12, 20, 200.0);   // stands at 200 px, shoots its arrows
+        wave_c_run(&mut h, "s1", "zmok", 12, 20, 60.0);           // walks in
+        assert_eq!(h, 697_395_393);   // the same number as WAVE_C3_CHECKSUM in test/monsters-per-map.test.js
     }
 
 }

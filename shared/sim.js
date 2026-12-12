@@ -253,6 +253,7 @@ export class Sim {
     this.drop(e.x, e.y, xp < 3 ? 0 : xp < 8 ? 1 : 2, xp);
     if (this.dun.mech === 'piles') { const rp = this.rnd(); if (rp < 0.15 && this.piles.length < 6) this.piles.push({ x: e.x, y: e.y, t: 5 }); }   // s11 Sedlec: a bone pile may rise where it fell
     if (e.beh === 'split' && !e.child) this.brood(e);      // a swarm breaks into two swarmlings (no rnd)
+    if (e.beh === 'zmok' && !e.child) this.brood(e, 0.25, 0.6, 1.2);   // a žmolek breaks into two tiny ones (a quarter of its hp, 0.6x damage, 1.2x speed)
     if (e.elite || e.mini) { this.relicRoll(e, owner); this.drop(e.x + 4, e.y, 6, 0); return; }   // a mini-boss drops a chest too
     const r = this.rnd();
     if (r < 0.10) this.drop(e.x + 3, e.y + 3, 3, 1);
@@ -274,13 +275,13 @@ export class Sim {
     if (id === 'bulwark') { p.relShield = 1; p.relCd = 0; }
     this.recalc(p);
   }
-  // the brood splits on death: two swarmlings, 30 % of its max HP, 80 % damage, 60 % size, 1.15x speed; they do not split again
-  brood(e) {
+  // the brood splits on death: two swarmlings, 30 % of its max HP, 80 % damage, 60 % size, 1.15x speed; they do not split again (a žmolek passes its own shares)
+  brood(e, hpF = 0.3, dmgF = 0.8, spdF = 1.15) {
     for (let i = 0; i < 2; i++) {
       const r = e.r * 0.6;
       const [x, y] = this.bossArena ? this.inArena(e.x + (i ? 6 : -6), e.y, r) : [e.x + (i ? 6 : -6), e.y];   // the arena wall holds them too (no rnd)
       this.enemies.push({ id: this.nid++, type: e.type, kid: e.kid, arch: e.arch, beh: 'split', x, y, kx: 0, ky: 0, t: 0,
-        hp: e.maxHp * 0.3, maxHp: e.maxHp * 0.3, dmg: e.dmg * 0.8, spd: e.spd * 1.15, r, xp: e.xp * 0.5, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null,
+        hp: e.maxHp * hpF, maxHp: e.maxHp * hpF, dmg: e.dmg * dmgF, spd: e.spd * spdF, r, xp: e.xp * 0.5, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null,
         boss: false, elite: false, big: false, st: 0, dashX: 0, dashY: 0, hunt: false, under: false, child: true });
     }
   }
@@ -648,6 +649,13 @@ export class Sim {
         case 'hook':           // a kikimora keeps 90 px; every 6 s, when the nearest hero is within 180 px, her hook pulls him 2 tiles (48 px) toward her, stopping short of her body
           if (dist < 90) sp = 0;
           if (e.t % 6 < DT && dist < 180) { const s = Math.min(2 * TILE, dist - 12); tp.x -= ux * s; tp.y -= uy * s; }
+          break;
+        case 'fire':           // an ohnivý muž walks at the hero; every 0.7 s it leaves a fire patch under itself (2.5 s, hurts the heroes inside every 0.5 s, 0.25x its damage; at most ten alive)
+          if (e.t % 0.7 < DT && this.hazards.filter((h) => h.fire).length < 10) this.hazard(e.x, e.y, 14, 0, e.dmg * 0.25, 'zone', { life: 2.5, every: 0.5, fire: true });
+          break;
+        case 'archer':         // a lesní paní shoots single arrows from 90 to 260 px (every 2.2 s, 70 units/s, orange, 0.7x its damage); within 90 px she runs off at 1.3x speed
+          if (dist < 90) { sp *= 1.3; mx = -ux; my = -uy; }
+          else if (dist < 260) { sp = 0; if ((e.st -= DT) <= 0) { e.st = 2.2; this.eb(e.x, e.y, datan2(uy, ux), 70, e.dmg * 0.7, 1); } }
           break;
         case 'boss': this.bossAI(e, T, tp, ux, uy, dist); sp = e.spd * (e.slowUntil > T ? 1 - e.slowF * 0.4 : 1); break;
       }
@@ -1178,7 +1186,7 @@ export class Sim {
     for (const e of this.enemies) if (!e.dead && near(e.x, e.y) && !(fog && !e.boss && fogHides(e.x, e.y, me, T))) s.e.push([e.id, e.type, r1(e.x), r1(e.y), e.maxHp ? Math.max(1, Math.round(e.hp / e.maxHp * 100)) : 100, (e.flash ? 1 : 0) | (e.freezeUntil > this.tick * DT ? 2 : 0) | (e.burnUntil > this.tick * DT ? 4 : 0) | (e.slowUntil > this.tick * DT ? 8 : 0) | (e.under ? 32 : 0) | (e.child ? 64 : 0) | (e.shield > 0 ? 128 : 0) | (e.mini ? 256 : 0) | (e.open ? 512 : 0)]);
     for (const o of this.objs) if (near(o.x, o.y)) s.o.push([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang || 0), r1(o.r), o.kind === 'z' ? Math.round(o.life * 10) / 10 : 0]);
     for (const b of this.ebul) if (near(b.x, b.y)) s.b.push([b.id, r1(b.x), r1(b.y), b.col || 0]);
-    for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.kind === 'aoe' ? 0 : h.mud ? 3 : h.lava ? 4 : h.glow ? 5 : h.slow > 0 ? 2 : 1, ...(h.inner ? [r1(h.inner)] : [])]);
+    for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.kind === 'aoe' ? 0 : h.mud ? 3 : h.lava ? 4 : h.glow ? 5 : h.fire ? 6 : h.slow > 0 ? 2 : 1, ...(h.inner ? [r1(h.inner)] : [])]);
     for (const g of this.picks) if (near(g.x, g.y)) s.g.push([g.id, g.tier, r1(g.x), r1(g.y)]);
     for (const pl of this.piles) if (near(pl.x, pl.y)) s.pl.push([r1(pl.x), r1(pl.y), Math.round(pl.t * 2) / 2]);
     if (this.dun.mech === 'gates') s.gt = GATES;

@@ -393,6 +393,9 @@ export function render(ctx, W, H, sc, now, lastDir) {
     } else if (h[5] === 5) { // glow puddle (bludicka, wave C): pale blue, slows the players inside
       disc(ctx, px, py, r, '#6ab8ff', 0.3);
       ring(ctx, px, py, r, '#cfeaff', 0.8);
+    } else if (h[5] === 6) { // fire patch (ohnivý muž, wave C3): an orange pool that flickers and hurts the heroes inside
+      disc(ctx, px, py, r, '#ff6a1a', 0.4 + 0.12 * Math.sin(now / 90));
+      ring(ctx, px, py, r, '#ffd23f', 0.8);
     } else { // zone
       disc(ctx, px, py, r, '#8a4a8a', 0.25);
       ring(ctx, px, py, r, '#e0b0ff', 0.7);

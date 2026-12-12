@@ -683,3 +683,110 @@ const WAVE_C2_CHECKSUM = 572379823;   // the same number as the Rust test the_sa
 test('the wave-C2 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveC2Checksum(), WAVE_C2_CHECKSUM);
 });
+
+// ---- wave C, batch 3: an ohnivý muž (fire patches), a lesní paní (single arrows, runs off), a žmolek (splits once) ----
+const WAVE_C3 = ['ohnivy_muz', 'lesni_pani', 'zmok'];
+
+test('wave C3: three archetypes with their own behaviours, a bestiary entry (cs + en), two sprite frames each', () => {
+  assert.deepEqual(WAVE_C3.map((a) => ARCH[a].beh), ['fire', 'archer', 'zmok']);
+  for (const a of WAVE_C3) {
+    assert.ok(BESTIARY[a].cs && BESTIARY[a].en && BESTIARY[a].lore.cs && BESTIARY[a].lore.en, a);
+    const frames = enemySprite(a, ['#888888', '#444444', '#ff3333']);
+    assert.equal(frames.length, 2, `${a} has two frames`);
+    assert.ok(frames[0].width > 0 && frames[0].height > 0 && frames[1].width > 0, `${a} frames are drawn`);
+  }
+});
+
+test('wave C3: s20 has an ohnivý muž (the ghost slot), s17 a lesní paní (the ghost slot), s1 a žmolek (the boar slot); weight kept, five slots', () => {
+  const swapped = { s20: ['ohnivy_muz', 4, 30], s17: ['lesni_pani', 3, 70], s1: ['zmok', 2, 190] };
+  for (const [id, [arch, w, at]] of Object.entries(swapped)) {
+    const d = DUNGEONS.single.find((x) => x.id === id);
+    const news = d.roster.filter((r) => WAVE_C3.includes(r[0]));
+    assert.deepEqual(news.map((r) => r[0]), [arch], `${id} has ${arch}`);
+    assert.equal(news[0][3], w, `${id} keeps the slot weight`);
+    assert.equal(news[0][2], at, `${id} keeps the slot time`);
+    assert.equal(d.roster.length, 5, `${id} keeps five roster slots`);
+  }
+});
+
+test('an ohnivý muž walks at the hero and every 0.7 s leaves a fire patch under itself: 2.5 s, a hit every 0.5 s, 0.25x its damage', () => {
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's20', players: [ch('bohatyr')] }));
+  const p = hero(sim);
+  sim.enemies = [];
+  const f = sim.spawn([p], rosterIdx('s20', 'ohnivy_muz'), false);
+  f.x = p.x + 300; f.y = p.y;
+  const d0 = Math.hypot(f.x - p.x, f.y - p.y);
+  let patches = [], row;
+  for (let i = 1; i <= 20 * 3; i++) {
+    p.hp = p.maxHp; sim.setInput(1, 0, 0);
+    const before = sim.hazards.length;
+    sim.step();
+    const fresh = sim.hazards.slice(before).filter((h) => h.fire);
+    patches.push(...fresh.map((h) => ({ ...h })));   // a copy at the spawn: a patch's life runs out in place
+    if (!row && fresh.length) row = sim.snapshot(1).hz.find((q) => q[0] === fresh[0].id);
+  }
+  assert.ok(Math.hypot(f.x - p.x, f.y - p.y) < d0 - 50, 'it walks at the hero');
+  assert.ok(patches.length >= 4 && patches.length <= 5, `a patch every 0.7 s in 3 s, got ${patches.length}`);
+  const g = patches[0];
+  assert.equal(g.kind, 'zone');
+  assert.ok(Math.abs(g.life - 2.5) < 0.06, `a 2.5 s patch, got ${g.life}`);
+  assert.equal(g.every, 0.5);
+  assert.ok(Math.abs(g.dmg - f.dmg * 0.25) < 1e-9, '0.25x its damage');
+  assert.ok(row && row[5] === 6, 'snapshot kind 6: the fire patch');
+});
+
+test('a lesní paní shoots single orange arrows from 90 to 260 px every 2.2 s, and runs off when the hero comes within 90 px', () => {
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's17', players: [ch('bohatyr')] }));
+  const p = hero(sim);
+  sim.enemies = [];
+  const a = sim.spawn([p], rosterIdx('s17', 'lesni_pani'), false);
+  a.x = p.x + 200; a.y = p.y;
+  let arrows = [];
+  for (let i = 1; i <= 20 * 5; i++) {
+    p.hp = p.maxHp; sim.setInput(1, 0, 0);
+    const before = sim.ebul.length;
+    sim.step();
+    arrows.push(...sim.ebul.slice(before).filter((b) => b.col === 1));
+  }
+  assert.equal(arrows.length, 3, 'arrows at 0 s, 2.2 s and 4.4 s');
+  for (const b of arrows) assert.ok(Math.abs(Math.hypot(b.vx, b.vy) - 70) < 1e-9 && Math.abs(b.dmg - a.dmg * 0.7) < 1e-9, 'speed 70, 0.7x its damage');
+  assert.ok(Math.abs(a.x - (p.x + 200)) < 1e-9 && Math.abs(a.y - p.y) < 1e-9, 'it stands still at 200 px');
+  // close in: she runs off
+  a.x = p.x + 40; a.y = p.y;
+  const d0 = Math.hypot(a.x - p.x, a.y - p.y);
+  for (let i = 1; i <= 20; i++) { p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); }
+  assert.ok(Math.hypot(a.x - p.x, a.y - p.y) > d0 + 10, 'she runs off from a hero at 40 px');
+});
+
+test('a žmolek splits into two tiny ones on death (a quarter of its hp, 0.6x damage, 1.2x speed), and they do not split again', () => {
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's1', players: [ch('bohatyr')] }));
+  const p = hero(sim);
+  sim.enemies = [];
+  const z = sim.spawn([p], rosterIdx('s1', 'zmok'), false);
+  z.x = p.x + 200; z.y = p.y;
+  sim.kill(z, p);
+  const kids = sim.enemies.filter((e) => e.child && !e.dead && e.kid === 'zmok');
+  assert.equal(kids.length, 2, 'two tiny ones');
+  for (const k of kids) {
+    assert.ok(Math.abs(k.maxHp - z.maxHp * 0.25) < 1e-9, 'a quarter of its hp');
+    assert.ok(Math.abs(k.dmg - z.dmg * 0.6) < 1e-9, '0.6x its damage');
+    assert.ok(Math.abs(k.spd - z.spd * 1.2) < 1e-9, '1.2x its speed');
+    assert.ok(k.r < z.r, 'smaller');
+  }
+  sim.kill(kids[0], p);
+  assert.equal(sim.enemies.filter((e) => e.kid === 'zmok' && !e.dead && e.child).length, 1, 'a tiny one does not split again');
+});
+
+// the wave-C3 scene: an ohnivý muž in s20 (150 px away), a lesní paní in s17 (200 px), a žmolek in s1 (60 px); seed 7
+function waveC3Checksum() {
+  let h = 0;
+  h = waveCRun(h, 's20', 'ohnivy_muz', 12, 20, 150);   // walks in, leaves its patches
+  h = waveCRun(h, 's17', 'lesni_pani', 12, 20, 200);   // stands at 200 px, shoots its arrows
+  h = waveCRun(h, 's1', 'zmok', 12, 20, 60);           // walks in
+  return h;
+}
+const WAVE_C3_CHECKSUM = 697395393;   // pinned below; the same number as the Rust test the_same_wave_c3_checksum_as_the_js_sim
+
+test('the wave-C3 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(waveC3Checksum(), WAVE_C3_CHECKSUM);
+});
