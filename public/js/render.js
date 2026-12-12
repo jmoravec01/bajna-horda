@@ -264,7 +264,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
   list.sort((u, v) => u[0] - v[0]);
   for (const [, kind, e, x, y, dxm] of list) {
     if (kind === 0) {
-      const boss = e[1] >= 6 && e[1] < 10, [arch, pal] = enemyFor(d, e[1]), fr = boss ? bossSprite(d.boss.designs[e[1] - 6]) : enemySprite(arch, pal), spr = fr[(Math.floor(now / 220) + e[0]) & 1], r = enemyRadius(d, e[1]);
+      const boss = e[1] >= 6 && e[1] < 10, [arch, pal] = enemyFor(d, e[1]), fr = boss ? bossSprite(d.boss.designs[e[1] - 6]) : enemySprite(arch, pal), spr = arch === 'rakev' ? fr[(e[5] & 512) ? 1 : 0] : fr[(Math.floor(now / 220) + e[0]) & 1], r = enemyRadius(d, e[1]);   // a rakev keeps its lid shut (frame 1) until it opens (flag 512)
       const k = (boss ? r * 2.1 / spr.width : r / ARCH[arch].r) * (e[5] & 64 ? 0.6 : 1) * (e[5] & 256 ? 1.5 : 1), w = Math.round(spr.width * k), h = Math.round(spr.height * k);   // a swarmling is 60 % of its brood's size
       if (boss && e[1] === 5 + d.stages.length) { const cy = sy(y), rr = Math.round(r * 1.15); disc(ctx, sx(x), cy, rr, '#ff3030', 0.14 + 0.06 * Math.sin(now / 250)); ring(ctx, sx(x), cy, rr, '#ff6a4a', 0.8); }       // the last boss of a dungeon wears an aura
       const px = sx(x), py = sy(y);
@@ -390,6 +390,9 @@ export function render(ctx, W, H, sc, now, lastDir) {
     } else if (h[5] === 2) { // peat pool (s10): dark green, slows the players inside
       disc(ctx, px, py, r, '#2a3a14', 0.55);
       ring(ctx, px, py, r, '#6a8a3a', 0.8);
+    } else if (h[5] === 5) { // glow puddle (bludicka, wave C): pale blue, slows the players inside
+      disc(ctx, px, py, r, '#6ab8ff', 0.3);
+      ring(ctx, px, py, r, '#cfeaff', 0.8);
     } else { // zone
       disc(ctx, px, py, r, '#8a4a8a', 0.25);
       ring(ctx, px, py, r, '#e0b0ff', 0.7);

@@ -116,6 +116,15 @@ const ART = {
   // the rusalka (lure): a pale maiden with long hair, glowing eyes and her arms out; the tail sways
   rusalka: [['...hhhh....', '..bhaaahb..', '.bbacaacab.', '.bbakaakab.', 'bbaaaaaaabb', '..aaaaaaa..', '..baaaaab..', '..bb.bb....'],
             ['...hhhh....', '..bhaaahb..', '.bbacaacab.', '.bbakaakab.', '.baaaaaaab.', '..aaaaaaa..', '..baaaaab..', '..b.b.b....']],
+  // wave C: the rakev (coffin, turret): an upright coffin with its eyes in the lid; frame 2 is the lid open, the eyes glowing
+  rakev: [['....bbb....', '...baaab...', '..baaaaab..', '.baaaaaaab.', '.bwkaaakwb.', '.bbbbbbbbb.', '.baaaaaaab.', '..baaaaab..', '..baaaaab..', '..baaaaab..', '...baaab...', '....bbb....'],
+          ['....bbb....', '...baaab...', '..baaaaab..', '.baaaaaaab.', '.bckaaakcb.', '.bkkkkkkkb.', '.baaaaaaab.', '..baaaaab..', '..baaaaab..', '..baaaaab..', '...baaab...', '....bbb....']],
+  // hrobnik (gravedigger): a stout man in a cap with a shovel (left) and a lamp (right); the legs alternate
+  hrobnik: [['....bbbb....', '...bhhhhb...', '..bbbbbbbb..', '..bakakab...', 'd.baaaaaab..', 'd.baaaaaabc.', 'd.baaaaaabk.', 'd.baaaaaab..', 'hhbaaaaab...', '..bbaaaab...', '..bb..bb....', '..kk..kk....'],
+            ['....bbbb....', '...bhhhhb...', '..bbbbbbbb..', '..bakakab...', 'd.baaaaaab..', 'd.baaaaaabc.', 'd.baaaaaabk.', 'd.baaaaaab..', 'hhbaaaaab...', '..bbaaaab...', '...bb.bb....', '...kk.kk....']],
+  // bludicka (will-o-wisp): a blue flame with two eyes and a tiny lantern; frame 2 is the flame flickering
+  bludicka: [['.....h.....', '....hch....', '...bahab...', '..baaaaab..', '..bwkawkb..', '..baaaaab..', '...baaab...', '....bbb..c.', '.......kck.'],
+             ['....h.h....', '...hhch....', '...bahab...', '..baaaaab..', '..bwkawkb..', '..baaaaab..', '...baaab...', '....bbb..c.', '......kck..']],
 };
 const enemyCache = new Map();
 export function enemySprite(arch, pal) {

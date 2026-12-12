@@ -508,6 +508,7 @@ export class Sim {
       for (const [i, r] of d.roster.entries()) if (Tp >= r[2]) { avail.push(i); tot += d.roster[i][3] * (i === avail.length - 1 && 1); }
       let x = this.rnd() * tot, idx = avail[0];
       for (const i of avail) { x -= d.roster[i][3]; if (x <= 0) { idx = i; break; } }
+      if (ARCH[d.roster[idx][0]].beh === 'coffin' && this.enemies.filter((e) => e.beh === 'coffin' && !e.dead).length >= 2) continue;   // rakevs never walk in, so at most two stand on the field
       const group = ARCH[d.roster[idx][0]].beh === 'zig' ? 3 + Math.floor(this.rnd() * 3) : 1;
       for (let g = 0; g < group; g++) this.spawn(alive, idx, false);
     }
@@ -622,6 +623,20 @@ export class Sim {
           if (dist < 130) sp = 0;
           if (e.t % 3 < DT) for (const p of alive) { const dx = e.x - p.x, dy = e.y - p.y, d = Math.sqrt(dx * dx + dy * dy); if (d < 150 && d > 0) { const k = Math.min(20, d) / d; p.x += dx * k; p.y += dy * k; } }
           break;
+        case 'coffin':         // a rakev stands still; within 150 px its lid opens after 0.8 s, then every 2.5 s a cone of three bones (0.22 rad apart, 50 units/s, 0.5x its damage); out of range it shuts again
+          sp = 0;
+          if (dist < 150) { if ((e.st -= DT) <= 0) { if (!e.open) { e.open = true; e.st = 0.5; } else { e.st = 2.5; const a = datan2(uy, ux); for (let i = -1; i <= 1; i++) this.eb(e.x, e.y, a + i * 0.22, 50, e.dmg * 0.5, 0); } } }
+          else { e.open = false; e.st = 0.8; }
+          break;
+        case 'grave':          // a hrobnik walks at the hero and stops at 50 px; every 4 s he digs a grave under his feet (at most two alive): a telegraph that raises a skeleton after 3 s
+          if (dist < 50) sp = 0;
+          if (e.t % 4 < DT && this.hazards.filter((h) => h.grave).length < 2) this.hazard(e.x, e.y, 18, 3, 0, 'aoe', { grave: true });
+          break;
+        case 'wisp': {         // a bludicka drifts erratically (its heading wobbles, a sine of 1.2 at 3.5 rad/s); every 1.6 s it leaves a glow puddle under itself (3 s, slows the heroes inside 25 %, no damage, at most six)
+          const w = dsin(e.t * 3.5) * 1.2; mx = ux - uy * w; my = uy + ux * w;
+          if (e.t % 1.6 < DT && this.hazards.filter((h) => h.glow).length < 6) this.hazard(e.x, e.y, 14, 0, 0, 'zone', { life: 3, every: 0.5, slow: 0.25, glow: true });
+          break;
+        }
         case 'boss': this.bossAI(e, T, tp, ux, uy, dist); sp = e.spd * (e.slowUntil > T ? 1 - e.slowF * 0.4 : 1); break;
       }
       if (e.mv && e.mv.drive) { mx = e.mv.dx; my = e.mv.dy; }   // charge / leap / vortex / blink steer the boss themselves
@@ -843,6 +858,7 @@ export class Sim {
         if ((h.fuse -= DT) > 0) { keep.push(h); continue; }
         if (h.dmg) for (const p of alive) { const d2 = (p.x - h.x) ** 2 + (p.y - h.y) ** 2; if (d2 < h.r * h.r && d2 >= (h.inner || 0) ** 2) this.hurtPlayer(p, h.dmg, h.x, h.y); }   // dmg 0 = a telegraph circle only; inner: only the band between inner and r (the bell)
         if (h.ring) { const off = this.rnd() * 6.283; for (let i = 0; i < h.ring; i++) this.eb(h.bx, h.by, off + i / h.ring * 6.283, 45, h.bdmg, h.bcol); }
+        if (h.grave) { const m = this.spawn(alive, 0, false); m.x = h.x; m.y = h.y; }   // a grave opens: the dungeon's first monster (a skel in s8) climbs out
         continue;
       }
       if (h.lava && h.fuse > 0) { h.fuse -= DT; keep.push(h); continue; }   // s18: a crack shows its telegraph before the lava
@@ -1147,10 +1163,10 @@ export class Sim {
       e: [], o: [], b: [], g: [], hz: [], pl: [], v: evs.filter((v) => PERSONAL.has(v[0]) ? v[1] === pid : v[0] === 'B' ? true : v[0] === 'c' ? near(v[1][0], v[1][1]) : near(v[1], v[2])),
     };
     const fog = this.dun.mech === 'fog', T = this.tick * DT;
-    for (const e of this.enemies) if (!e.dead && near(e.x, e.y) && !(fog && !e.boss && fogHides(e.x, e.y, me, T))) s.e.push([e.id, e.type, r1(e.x), r1(e.y), e.maxHp ? Math.max(1, Math.round(e.hp / e.maxHp * 100)) : 100, (e.flash ? 1 : 0) | (e.freezeUntil > this.tick * DT ? 2 : 0) | (e.burnUntil > this.tick * DT ? 4 : 0) | (e.slowUntil > this.tick * DT ? 8 : 0) | (e.under ? 32 : 0) | (e.child ? 64 : 0) | (e.shield > 0 ? 128 : 0) | (e.mini ? 256 : 0)]);
+    for (const e of this.enemies) if (!e.dead && near(e.x, e.y) && !(fog && !e.boss && fogHides(e.x, e.y, me, T))) s.e.push([e.id, e.type, r1(e.x), r1(e.y), e.maxHp ? Math.max(1, Math.round(e.hp / e.maxHp * 100)) : 100, (e.flash ? 1 : 0) | (e.freezeUntil > this.tick * DT ? 2 : 0) | (e.burnUntil > this.tick * DT ? 4 : 0) | (e.slowUntil > this.tick * DT ? 8 : 0) | (e.under ? 32 : 0) | (e.child ? 64 : 0) | (e.shield > 0 ? 128 : 0) | (e.mini ? 256 : 0) | (e.open ? 512 : 0)]);
     for (const o of this.objs) if (near(o.x, o.y)) s.o.push([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang || 0), r1(o.r), o.kind === 'z' ? Math.round(o.life * 10) / 10 : 0]);
     for (const b of this.ebul) if (near(b.x, b.y)) s.b.push([b.id, r1(b.x), r1(b.y), b.col || 0]);
-    for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.kind === 'aoe' ? 0 : h.mud ? 3 : h.lava ? 4 : h.slow > 0 ? 2 : 1, ...(h.inner ? [r1(h.inner)] : [])]);
+    for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.kind === 'aoe' ? 0 : h.mud ? 3 : h.lava ? 4 : h.glow ? 5 : h.slow > 0 ? 2 : 1, ...(h.inner ? [r1(h.inner)] : [])]);
     for (const g of this.picks) if (near(g.x, g.y)) s.g.push([g.id, g.tier, r1(g.x), r1(g.y)]);
     for (const pl of this.piles) if (near(pl.x, pl.y)) s.pl.push([r1(pl.x), r1(pl.y), Math.round(pl.t * 2) / 2]);
     if (this.dun.mech === 'gates') s.gt = GATES;

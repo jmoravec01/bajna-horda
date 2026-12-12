@@ -447,3 +447,138 @@ const WAVE_B_CHECKSUM = 354985089;   // the same number as the Rust test the_sam
 test('the wave-B scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveBChecksum(), WAVE_B_CHECKSUM);
 });
+
+// ---- wave C: three more monsters (rakev, hrobnik, bludicka): one roster slot each in s8 (hrobnik), s10 (bludicka), s11 (rakev) ----
+const WAVE_C = ['rakev', 'hrobnik', 'bludicka'];
+
+test('wave C: three archetypes with their own behaviours, a bestiary entry (cs + en), two sprite frames each', () => {
+  assert.deepEqual(WAVE_C.map((a) => ARCH[a].beh), ['coffin', 'grave', 'wisp']);
+  for (const a of WAVE_C) {
+    assert.ok(BESTIARY[a].cs && BESTIARY[a].en && BESTIARY[a].lore.cs && BESTIARY[a].lore.en, a);
+    const frames = enemySprite(a, ['#888888', '#444444', '#ff3333']);
+    assert.equal(frames.length, 2, `${a} has two frames`);
+    assert.ok(frames[0].width > 0 && frames[0].height > 0 && frames[1].width > 0, `${a} frames are drawn`);
+  }
+});
+
+test('wave C: s8 has a hrobnik, s10 a bludicka, s11 a rakev, each in the slot of a swapped monster (weight kept, five slots)', () => {
+  const swapped = { s8: ['hrobnik', 3], s10: ['bludicka', 4], s11: ['rakev', 3] };
+  for (const [id, [arch, w]] of Object.entries(swapped)) {
+    const d = DUNGEONS.single.find((x) => x.id === id);
+    const news = d.roster.filter((r) => WAVE_C.includes(r[0]));
+    assert.deepEqual(news.map((r) => r[0]), [arch], `${id} has ${arch}`);
+    assert.equal(news[0][3], w, `${id} keeps the slot weight`);
+    assert.equal(d.roster.length, 5, `${id} keeps five roster slots`);
+  }
+});
+
+test('a rakev stays shut beyond 150 px; within it the lid opens after 0.8 s and then a cone of three bones every 2.5 s', () => {
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's11', players: [ch('bohatyr')] }));
+  const p = hero(sim);
+  sim.enemies = [];
+  const r = sim.spawn([p], rosterIdx('s11', 'rakev'), false);
+  const shots = [];
+  const orig = sim.eb.bind(sim);
+  sim.eb = (x, y, a, spd, dmg, col) => { shots.push({ x, y, a, spd, dmg, col }); return orig(x, y, a, spd, dmg, col); };
+  r.x = p.x + 200; r.y = p.y; r.t = 0;
+  for (let i = 0; i < 20 * 4; i++) sim.step();
+  assert.equal(r.x, p.x + 200, 'it does not move');
+  assert.ok(!r.open && shots.length === 0, 'shut and silent beyond 150 px');
+  r.x = p.x + 100; r.y = p.y; r.st = 0.8;      // the wait it starts out of range
+  let steps = 0;
+  while (!r.open && steps < 40) { sim.step(); steps++; }
+  assert.ok(steps >= 16 && steps <= 17, `the lid opens after 0.8 s, got ${steps} ticks`);
+  assert.equal(shots.length, 0, 'no bones on the opening');
+  for (let i = 0; i < 20 * 2; i++) sim.step();
+  assert.equal(shots.length, 3, 'a cone of three bones');
+  const angs = shots.map((b) => b.a);
+  assert.ok(Math.abs(angs[2] - angs[0] - 0.44) < 1e-9, 'spread 0.44 rad across the cone');
+  assert.ok(shots.every((b) => b.spd === 50 && Math.abs(b.dmg - r.dmg * 0.5) < 1e-9 && b.col === 0), 'speed 50, 0.5x its damage');
+  const row = sim.snapshot(1).e.find((q) => q[0] === r.id);
+  assert.ok(row && (row[5] & 512), 'flag 512 marks the lid up');
+});
+
+test('rakevs never walk in, so the director keeps at most two standing on the field (a hero who stands still for 2 min in s11)', () => {
+  const sim = new Sim({ seed: 9, dungeonId: 's11', players: [ch('bohatyr')] });
+  let most = 0, seen = 0;
+  for (let i = 0; i < 20 * 120; i++) {
+    sim.setInput(1, 0, 0); hero(sim).hp = hero(sim).maxHp; sim.step();
+    const n = sim.enemies.filter((e) => e.beh === 'coffin' && !e.dead && e.type === rosterIdx('s11', 'rakev')).length;   // the director's rakevs (a boss helper of s11 is a rakev too, type 10+)
+    most = Math.max(most, n); if (n) seen++;
+  }
+  assert.ok(seen > 0, 'rakevs do come');
+  assert.ok(most <= 2, `at most two alive, got ${most}`);
+});
+
+test('a hrobnik digs a grave under his feet every 4 s; after 3 s a skeleton climbs out of it; at most two graves at once', () => {
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's8', players: [ch('bohatyr')] }));
+  const p = hero(sim);
+  sim.enemies = [];
+  const h = sim.spawn([p], rosterIdx('s8', 'hrobnik'), false);
+  h.x = p.x + 160; h.y = p.y; h.t = 3.99;     // the first drop is on the next step (t % 4 < DT)
+  sim.step();
+  const g = sim.hazards.find((q) => q.grave);
+  assert.ok(g, 'a grave telegraph at once (t = 0 is a drop time)');
+  assert.equal(g.kind, 'aoe');
+  assert.equal(g.dmg, 0, 'no damage');
+  assert.ok(Math.abs(g.fuse - 3) < 0.06, 'a 3 s fuse');
+  const skels = () => sim.enemies.filter((e) => !e.dead && e.type === 0 && Math.hypot(e.x - g.x, e.y - g.y) < 1e-6).length;
+  assert.equal(skels(), 0);
+  let n = 0;
+  while (sim.hazards.some((q) => q.id === g.id) && n < 20 * 4) { sim.step(); n++; }
+  assert.ok(n >= 59 && n <= 61, `the grave opens after 3 s, got ${n} ticks`);
+  const sk = sim.enemies[sim.enemies.length - 1];
+  assert.equal(sk.kid, 'skel', 'a skeleton (the dungeon\'s first monster in s8)');
+  assert.equal(sk.dead, false);
+  assert.ok(Math.hypot(sk.x - g.x, sk.y - g.y) < 12, 'it climbs out where the grave was');
+  for (let i = 0; i < 20 * 9; i++) { p.hp = p.maxHp; sim.step(); }
+  assert.ok(sim.hazards.filter((q) => q.grave).length <= 2, 'at most two graves alive');
+});
+
+test('a bludicka drifts off its line and leaves slowing glow puddles, one every 1.6 s, no damage', () => {
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's10', players: [ch('bohatyr')] }));
+  const p = hero(sim);
+  sim.enemies = [];
+  const b = sim.spawn([p], rosterIdx('s10', 'bludicka'), false);
+  b.x = p.x + 220; b.y = p.y + 0; b.t = 0;
+  const x0 = b.x, y0 = b.y;
+  let maxOff = 0;
+  for (let i = 0; i < 20 * 3; i++) {
+    sim.step();
+    const dx = p.x - x0, dy = p.y - y0, L = Math.hypot(dx, dy) || 1;
+    maxOff = Math.max(maxOff, Math.abs((b.x - x0) * dy - (b.y - y0) * dx) / L);
+  }
+  assert.ok(maxOff > 3, `it wobbles off the line, got ${maxOff.toFixed(1)} px`);
+  const puddles = sim.hazards.filter((q) => q.glow);
+  assert.ok(puddles.length >= 1 && puddles.length <= 2, `1 or 2 puddles in 3 s, got ${puddles.length}`);
+  assert.equal(puddles[0].kind, 'zone');
+  assert.equal(puddles[0].dmg, 0, 'no damage');
+  assert.equal(puddles[0].slow, 0.25, 'slows the heroes inside');
+  const row = sim.snapshot(1).hz.find((q) => q[0] === puddles[0].id);
+  assert.ok(row && row[5] === 5, 'snapshot kind 5: the glow puddle');
+});
+
+// the wave-C scene: a rakev in s11 that stands 100 px from the hero (the lid opens), a bludicka in s10, a hrobnik in s8 (seed 7)
+function waveCRun(h, dun, arch, secs, every, near) {
+  const sim = new Sim({ seed: 7, dungeonId: dun, players: [scene()] });
+  sim.enemies = [];
+  const m = sim.spawn([hero(sim)], rosterIdx(dun, arch), false);
+  if (near) { m.x = hero(sim).x + near; m.y = hero(sim).y; }
+  for (let i = 1; i <= 20 * secs; i++) {
+    hero(sim).hp = hero(sim).maxHp; sim.setInput(1, 0, 0); sim.step();
+    if (i % every === 0) h = fold(h, sim.snapshot(1));
+  }
+  return h;
+}
+function waveCChecksum() {
+  let h = 0;
+  h = waveCRun(h, 's11', 'rakev', 10, 20, 100);      // shuts, lid up, bones
+  h = waveCRun(h, 's10', 'bludicka', 10, 20, 0);     // drifts, glow puddles
+  h = waveCRun(h, 's8', 'hrobnik', 12, 20, 0);       // graves, skeletons
+  return h;
+}
+const WAVE_C_CHECKSUM = 703347392;   // pinned below; the same number as the Rust test the_same_wave_c_checksum_as_the_js_sim
+
+test('the wave-C scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(waveCChecksum(), WAVE_C_CHECKSUM);
+});

@@ -1004,6 +1004,30 @@
    "r": 6,
    "xp": 3,
    "beh": "lure"
+  },
+  "rakev": {
+   "hp": 22,
+   "dmg": 9,
+   "spd": 0,
+   "r": 7,
+   "xp": 3,
+   "beh": "coffin"
+  },
+  "hrobnik": {
+   "hp": 16,
+   "dmg": 7,
+   "spd": 14,
+   "r": 7,
+   "xp": 3,
+   "beh": "grave"
+  },
+  "bludicka": {
+   "hp": 9,
+   "dmg": 2,
+   "spd": 26,
+   "r": 5,
+   "xp": 3,
+   "beh": "wisp"
   }
  },
  "dungeons": [
@@ -1788,7 +1812,7 @@
      "weight": 4
     },
     {
-     "arch": "bat",
+     "arch": "hrobnik",
      "at": 70,
      "weight": 3
     },
@@ -2043,7 +2067,7 @@
      "weight": 4
     },
     {
-     "arch": "ghost",
+     "arch": "bludicka",
      "at": 30,
      "weight": 4
     },
@@ -2162,7 +2186,7 @@
      "weight": 3
     },
     {
-     "arch": "bat",
+     "arch": "rakev",
      "at": 60,
      "weight": 3
     },

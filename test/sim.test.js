@@ -767,7 +767,7 @@ test('s10 peat: a pool every 6 s, at most three, slows the players inside by 40 
   let most = 0;
   for (let i = 1; i <= 20 * 60; i++) {
     sim.setInput(1, 0, 0); sim.players[0].hp = sim.players[0].maxHp; sim.step();
-    const pools = sim.hazards.filter((h) => h.slow > 0);
+    const pools = sim.hazards.filter((h) => h.slow > 0 && !h.glow);   // the bludička's glow puddles (wave C, from 30 s) are not peat pools
     most = Math.max(most, pools.length);
     if (i === 120 || i === 240) at[i] = pools.map((h) => [Math.round(h.x * 100), Math.round(h.y * 100)]);
     for (const h of pools) assert.ok(h.kind === 'zone' && h.dmg === 0 && h.slow === 0.4 && h.r === 22, 'a pool is a zone with dmg 0');

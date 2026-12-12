@@ -191,7 +191,7 @@ pub struct Enemy {
     mlist: Vec<(String, MoveParams)>, mt: Vec<f64>, mhold: f64, mv: Option<MvState>, last_move: String, ph2: bool,   // ph2: the boss is in phase 2 (below half hp)
     under: bool, child: bool,   // a mole under the ground (untargetable, no bite); a swarmling from a brood (60 % size, no split)
     risen: bool, fx: f64, fy: f64,   // a revenant has risen once (wave A); a knight's facing (unit vector)
-    em: String, shield: f64, enraged: bool, summoned: bool, mini: bool,   // an elite's modifier (shield, summon, enrage), its shield left, whether it has enraged, a summoner's add
+    em: String, shield: f64, enraged: bool, summoned: bool, mini: bool, open: bool,   // a rakev's lid is up (wave C); an elite's modifier (shield, summon, enrage), its shield left, whether it has enraged, a summoner's add
 }
 
 /// The state of a move that keeps running after it started (spiral arms turning, charge run, ...).
@@ -203,10 +203,10 @@ struct MvState { id: String, m: MoveParams, left: f64, acc: f64, ang: f64, t: f6
 
 /// aoe: fuse counts down, then one hit and it is gone. zone: lives, hurts every tick. Neither hurts enemies.
 #[derive(Clone)]
-struct Hazard { id: i64, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, life: f64, tick: f64, tc: f64, ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, slow: f64, inner: f64, mud: bool, lava: bool, root: bool }
+struct Hazard { id: i64, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, life: f64, tick: f64, tc: f64, ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, slow: f64, inner: f64, mud: bool, lava: bool, root: bool, grave: bool, glow: bool }
 
 #[derive(Default, Clone, Copy)]
-struct HazardExtra { ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, life: f64, every: f64, slow: f64, inner: f64, mud: bool, lava: bool, root: bool }
+struct HazardExtra { ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, life: f64, every: f64, slow: f64, inner: f64, mud: bool, lava: bool, root: bool, grave: bool, glow: bool }
 
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
 enum OK { #[default] P, B, H, X, Z, T, O }
@@ -896,6 +896,8 @@ impl Sim {
             let mut x = self.rnd.next() * tot;
             let mut idx = avail[0];
             for &i in &avail { x -= d.roster[i].weight; if x <= 0.0 { idx = i; break; } }
+            // rakevs never walk in, so at most two stand on the field (the JS director does the same)
+            if data().arch[&d.roster[idx].arch].beh == "coffin" && self.enemies.iter().filter(|e| e.beh == "coffin" && !e.dead).count() >= 2 { continue; }
             let group = if data().arch[&d.roster[idx].arch].beh == "zig" { 3 + (self.rnd.next() * 3.0).floor() as usize } else { 1 };
             for _ in 0..group { self.spawn(alive, idx); }
         }
@@ -1105,6 +1107,36 @@ impl Sim {
                         }
                     }
                 }
+                "coffin" => {        // a rakev stands still; within 150 px its lid opens after 0.8 s, then every 2.5 s a cone of three bones (0.22 rad apart, 50 units/s, 0.5x its damage); out of range it shuts again
+                    sp = 0.0;
+                    if dist < 150.0 {
+                        self.enemies[i].st -= dt;
+                        if self.enemies[i].st <= 0.0 {
+                            if !self.enemies[i].open { self.enemies[i].open = true; self.enemies[i].st = 0.5; }
+                            else {
+                                self.enemies[i].st = 2.5;
+                                let (ex, ey) = { let e = &self.enemies[i]; (e.x, e.y) };
+                                let dmg = self.enemies[i].dmg * 0.5;
+                                let a = uy.datan2(ux);
+                                for k in -1i64..=1 { self.eb(ex, ey, a + (k as f64) * 0.22, 50.0, dmg, 0); }
+                            }
+                        }
+                    } else { self.enemies[i].open = false; self.enemies[i].st = 0.8; }
+                }
+                "grave" => {         // a hrobnik walks at the hero and stops at 50 px; every 4 s he digs a grave under his feet (at most two alive): a telegraph that raises a skeleton after 3 s
+                    if dist < 50.0 { sp = 0.0; }
+                    if self.enemies[i].t % 4.0 < dt && self.hazards.iter().filter(|h| h.grave).count() < 2 {
+                        let (x, y) = { let e = &self.enemies[i]; (e.x, e.y) };
+                        self.hazard(x, y, 18.0, 3.0, 0.0, AOE, HazardExtra { grave: true, ..Default::default() });
+                    }
+                }
+                "wisp" => {          // a bludicka drifts erratically (its heading wobbles, a sine of 1.2 at 3.5 rad/s); every 1.6 s it leaves a glow puddle under itself (3 s, slows the heroes inside 25 %, no damage, at most six)
+                    let w = (self.enemies[i].t * 3.5).dsin() * 1.2; mx = ux - uy * w; my = uy + ux * w;
+                    if self.enemies[i].t % 1.6 < dt && self.hazards.iter().filter(|h| h.glow).count() < 6 {
+                        let (x, y) = { let e = &self.enemies[i]; (e.x, e.y) };
+                        self.hazard(x, y, 14.0, 0.0, 0.0, ZONE, HazardExtra { life: 3.0, every: 0.5, slow: 0.25, glow: true, ..Default::default() });
+                    }
+                }
                 "boss" => {
                     self.boss_ai(i, t, tp, dist);
                     let e = &self.enemies[i];
@@ -1221,7 +1253,7 @@ impl Sim {
     }
     fn hazard(&mut self, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, ex: HazardExtra) {
         let id = self.nid; self.nid += 1;
-        let mut h = Hazard { id, x, y, r, fuse, dmg, kind, life: 0.0, tick: 0.0, tc: 0.0, ring: 0, bx: 0.0, by: 0.0, bdmg: 0.0, bcol: 0, slow: ex.slow, inner: ex.inner, mud: ex.mud, lava: ex.lava, root: ex.root };
+        let mut h = Hazard { id, x, y, r, fuse, dmg, kind, life: 0.0, tick: 0.0, tc: 0.0, ring: 0, bx: 0.0, by: 0.0, bdmg: 0.0, bcol: 0, slow: ex.slow, inner: ex.inner, mud: ex.mud, lava: ex.lava, root: ex.root, grave: ex.grave, glow: ex.glow };
         if kind == ZONE { h.life = ex.life; h.tick = ex.every; h.tc = ex.every; }
         if ex.ring > 0 { h.ring = ex.ring; h.bx = ex.bx; h.by = ex.by; h.bdmg = ex.bdmg; h.bcol = ex.bcol; }
         self.hazards.push(h);
@@ -1423,6 +1455,7 @@ impl Sim {
                     let off = self.rnd.next() * 6.283;
                     for k in 0..h.ring { let a = off + k as f64 / h.ring as f64 * 6.283; self.eb(h.bx, h.by, a, 45.0, h.bdmg, h.bcol); }
                 }
+                if h.grave { let m = self.spawn(alive, 0); let mm = self.enemies.last_mut().unwrap(); mm.x = hx; mm.y = hy; }   // a grave opens: the dungeon's first monster climbs out
                 continue;
             }
             if h.lava && h.fuse > 0.0 { keep.push(Hazard { fuse: h.fuse - dt, ..h }); continue; }   // s18: a crack shows its telegraph before the lava
@@ -1902,13 +1935,13 @@ impl Sim {
         for e in &self.enemies {
             if e.dead || !near(e.x, e.y) || (fog && !e.boss && fog_hides(e.x, e.y, me.x, me.y, now)) { continue; }
             let hpq = if e.max_hp != 0.0 { js_round(e.hp / e.max_hp * 100.0).max(1.0) } else { 100.0 };
-            let flags = (if e.flash != 0 { 1 } else { 0 }) | (if e.freeze_until > now { 2 } else { 0 }) | (if e.burn_until > now { 4 } else { 0 }) | (if e.slow_until > now { 8 } else { 0 }) | (if e.boss && self.shielded(e.stage) { 16 } else { 0 }) | (if e.under { 32 } else { 0 }) | (if e.child { 64 } else { 0 }) | (if e.shield > 0.0 { 128 } else { 0 }) | (if e.mini { 256 } else { 0 });
+            let flags = (if e.flash != 0 { 1 } else { 0 }) | (if e.freeze_until > now { 2 } else { 0 }) | (if e.burn_until > now { 4 } else { 0 }) | (if e.slow_until > now { 8 } else { 0 }) | (if e.boss && self.shielded(e.stage) { 16 } else { 0 }) | (if e.under { 32 } else { 0 }) | (if e.child { 64 } else { 0 }) | (if e.shield > 0.0 { 128 } else { 0 }) | (if e.mini { 256 } else { 0 }) | (if e.open { 512 } else { 0 });
             es.push(json!([e.id, e.typ, r1(e.x), r1(e.y), hpq, flags]));
         }
         let os: Vec<Value> = self.objs.iter().filter(|o| near(o.x, o.y)).map(|o| json!([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang), r1(o.r), if o.kind == OK::Z { js_round(o.life * 10.0) / 10.0 } else { 0.0 }])).collect();
         let bs: Vec<Value> = self.ebul.iter().filter(|b| near(b.x, b.y)).map(|b| json!([b.id, r1(b.x), r1(b.y), b.col])).collect();
         let hs: Vec<Value> = self.hazards.iter().filter(|h| near(h.x, h.y)).map(|h| {
-            let k = if h.kind == AOE { 0 } else if h.mud { 3 } else if h.lava { 4 } else if h.slow > 0.0 { 2 } else { 1 };
+            let k = if h.kind == AOE { 0 } else if h.mud { 3 } else if h.lava { 4 } else if h.glow { 5 } else if h.slow > 0.0 { 2 } else { 1 };
             if h.inner > 0.0 { json!([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), k, r1(h.inner)]) } else { json!([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), k]) }
         }).collect();
         let gs: Vec<Value> = self.picks.iter().filter(|g| near(g.x, g.y)).map(|g| json!([g.id, g.tier, r1(g.x), r1(g.y)])).collect();
@@ -3852,6 +3885,27 @@ mod tests {
         wave_a_run(&mut h, "s11", "strzyga", 8, 20, &[30]);
         wave_a_run(&mut h, "s12", "leshyspawn", 10, 20, &[]);
         assert_eq!(h, 354_985_089);   // the same number as WAVE_B_CHECKSUM in test/monsters-per-map.test.js
+    }
+
+    /// The twin of waveCRun in test/monsters-per-map.test.js: one standing hero, one monster, placed `near` px east of the hero (0 = where it spawned).
+    fn wave_c_run(h: &mut i64, dun: &str, arch: &str, secs: i64, every: i64, near: f64) {
+        let mut sim = Sim::new(7, dun, vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let id = sim.spawn(&[0], roster_idx(dun, arch));
+        if near != 0.0 { if let Some(ei) = sim.enemies.iter().position(|e| e.id == id) { sim.enemies[ei].x = sim.players[0].x + near; sim.enemies[ei].y = sim.players[0].y; } }
+        for i in 1..=(20 * secs) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            if i % every == 0 { fp_snapshot(h, &sim.snapshot(1, None)); }
+        }
+    }
+
+    #[test]
+    fn the_same_wave_c_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        wave_c_run(&mut h, "s11", "rakev", 10, 20, 100.0);   // shuts, lid up, bones
+        wave_c_run(&mut h, "s10", "bludicka", 10, 20, 0.0);  // drifts, glow puddles
+        wave_c_run(&mut h, "s8", "hrobnik", 12, 20, 0.0);    // graves, skeletons
+        assert_eq!(h, 703_347_392);   // the same number as WAVE_C_CHECKSUM in test/monsters-per-map.test.js
     }
 
 }
