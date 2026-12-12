@@ -68,12 +68,15 @@ const ART = {
   // the ghost: a rounded sheet with two black eyes and a small mouth; the skirt ripples on the second frame
   ghost: [['..hhhhhh..', '.haaaaaah.', 'haaaaaaaah', 'aakkaakkaa', 'aakkaakkaa', 'aaaaaaaaaa', 'aaaabbaaaa', 'aaaaaaaaaa', 'aaaaaaaaaa', 'a.a.aa.a.a', 'a..a..a..a'],
           ['..hhhhhh..', '.haaaaaah.', 'haaaaaaaah', 'aakkaakkaa', 'aakkaakkaa', 'aaaaaaaaaa', 'aaaabbaaaa', 'aaaaaaaaaa', 'aaaaaaaaaa', '.a.aaaa.a.', 'a.a....a.a']],
-  ogre: [['.....dddddd.....', '....dhhhhaad....', '...dhhaaaaaad...', '...dhacaacaad...', '...daaaaaaaad...', '...dawwwwwwad...', '....daaaaaad....', '..dddhaaaabddd..', '.ddaabbbbbbaadd.', 'ddaaabaaaabaaadd', 'dhaaabaaaabaaabd', 'daaaabaaaabaaaad', '..dbbbaaaabbbd..', '....baab.baab...', '....bbb...bbb...', '...bbbb...bbbb..'],
-         ['.....dddddd.....', '....dhhhhaad....', '...dhhaaaaaad...', '...dhacaacaad...', '...daaaaaaaad...', '...dawwwwwwad...', '....daaaaaad....', '..dddhaaaabddd..', '.ddaabbbbbbaadd.', 'ddaaabaaaabaaadd', 'dhaaabaaaabaaabd', 'daaaabaaaabaaaad', '..dbbbaaaabbbd..', '...baab...baab..', '...bbb.....bbb..', '..bbbb.....bbbb.']],
-  boar: [['..bb.........bb', '.bhhbbbbbbbbaab', 'bhhhhaaaaaaaaaa', 'baaaaaaaaaaackw', 'baaaaaaaaaaaaaw', '.baaaaaaaaaaab.', '..bbaabbbbaabb.', '..bb.b....b.bb.'],
-         ['..bb.........bb', '.bhhbbbbbbbbaab', 'bhhhhaaaaaaaaaa', 'baaaaaaaaaaackw', 'baaaaaaaaaaaaaw', '.baaaaaaaaaaab.', '..bbbaabbbbaab.', '..b.bb...b.bb..']],
-  imp: [['b........b', 'bb.hhhh.bb', '.bhaaaahb.', '..aacaac..', '..aaaaaa..', '..aawwaa..', '...aaaa...', '..bbaabb..', '.bbaaaabb.', '..aa..aa..', '..bb..bb..'],
-        ['..........', 'b..hhhh..b', 'bbhaaaahbb', '..aacaac..', '..aaaaaa..', '..aawwaa..', '...aaaa...', '..bbaabb..', '.bbaaaabb.', '.aa....aa.', '.bb....bb.']],
+  // the ogre: a broad brute with a dark brow, two 2-pixel yellow eyes with black pupils and a tusked mouth; the legs stride apart on the second frame
+  ogre: [['.....dddddd.....', '....dhhhhaad....', '...dhhaaaaaad...', '...dbbbbbbbbd...', '...daccaaccad...', '...dakkaakkad...', '....daaaaaad....', '..dddbwwwwbddd..', '.ddaabbbbbbaadd.', 'ddaaabaaaabaaadd', 'dhaaabaaaabaaabd', 'daaaabaaaabaaaad', '..dbbbaaaabbbd..', '....baab.baab...', '....bbb.bbb.....', '...bbbb.bbbb....'],
+         ['.....dddddd.....', '....dhhhhaad....', '...dhhaaaaaad...', '...dbbbbbbbbd...', '...daccaaccad...', '...dakkaakkad...', '....daaaaaad....', '..dddbwwwwbddd..', '.ddaabbbbbbaadd.', 'ddaaabaaaabaaadd', 'dhaaabaaaabaaabd', 'daaaabaaaabaaaad', '..dbbbaaaabbbd..', '..baab...baab...', '..bbb.....bbb...', '..bbbb.....bbbb.']],
+  // the boar: a bristled mane over a round body, a white eye with a black pupil and a white tusk on the snout; the legs trot on the second frame
+  boar: [['....bbbbbbbb...', '..bhhaaaaaaaab.', 'bhckaaaaaaaaaab', 'bdwaaaaaaaaaaab', '.baaaaaaaaaaab.', '..baaaaaaaaaab.', '..bbaabbbbaabb.', '..bb.b....b.bb.'],
+         ['....bbbbbbbb...', '..bhhaaaaaaaab.', 'bhckaaaaaaaaaab', 'bdwaaaaaaaaaaab', '.baaaaaaaaaaab.', '..baaaaaaaaaab.', '..bbbaabbbbaab.', '..b.bb...b.bb..']],
+  // the imp: two curled horns, two 2-pixel yellow eyes over black pupils and a fanged mouth; the wings splay on the second frame
+  imp: [['b........b', 'bb.hhhh.bb', '.bhaaaahb.', '..ccaacc..', '..kkaakk..', '..aawwaa..', '...aaaa...', '..bbaabb..', '.bbaaaabb.', '..aa..aa..', '..bb..bb..'],
+        ['.b......b.', 'bb.hhhh.bb', '.bhaaaahb.', '..ccaacc..', '..kkaakk..', '..aawwaa..', '.b.aaaa.b.', '..bbaabb..', '.bbaaaabb.', '.aa....aa.', '.bb....bb.']],
   // the mole (burrow): a dome with a pink snout; the paws alternate
   mole: [['....hhhh....', '...haaaaa...', '..aakaaaaa..', '.aaaaaaaaca.', '.aaaaaaaaaa.', 'bbaaaaaaaabb', 'bbb.bbbb.bbb'],
          ['....hhhh....', '...haaaaa...', '..aakaaaaa..', '.aaaaaaaaca.', '.aaaaaaaaaa.', 'bbaaaaaaaabb', 'bb.bbbb.bbb.']],
