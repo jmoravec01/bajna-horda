@@ -75,7 +75,7 @@ export class Sim {
     }
     this.tick = 0; this.nid = 1;
     this.players = []; this.enemies = []; this.objs = []; this.ebul = []; this.picks = []; this.hazards = [];
-    this.cw = -1; this.ev = []; this.over = null; this.spawnAcc = 0; this.eliteDone = 0; this.bossN = 0; this.piles = []; this.gust = null; this.mark = null;   // r2: the horn's mark { pid, until }
+    this.cw = -1; this.ev = []; this.over = null; this.spawnAcc = 0; this.eliteDone = 0; this.miniDone = 0; this.bossN = 0; this.piles = []; this.gust = null; this.mark = null;   // r2: the horn's mark { pid, until }
     this.bossArena = null;   // the boss arena { x, y, R, t0, owner }: set when a stage boss spawns, cleared when that boss dies
     this.fxAt = new Map();   // weapon slot -> tick of its last 'f' event (output only, never read by the game)
     this.grid = new Map();
@@ -230,7 +230,7 @@ export class Sim {
   kill(e, p) {
     if (e.beh === 'revive' && !e.risen) { e.risen = true; e.hp = e.maxHp * 0.5; e.under = true; e.st = 1.2; return; }   // a revenant sinks into the earth on its first fall and rises at half hp
     e.dead = true;
-    this.emit('d', r1(e.x), r1(e.y), e.boss ? 2 : e.elite ? 1 : 0);
+    this.emit('d', r1(e.x), r1(e.y), e.boss ? 2 : e.elite || e.mini ? 1 : 0);
     if (p) { p.kills++; p.kinds[e.kid] = (p.kinds[e.kid] || 0) + 1; }
     if (e.boss) {
       if (this.bossArena && this.bossArena.owner === e.id) this.bossArena = null;   // the arena closes with its boss
@@ -246,7 +246,7 @@ export class Sim {
     this.drop(e.x, e.y, xp < 3 ? 0 : xp < 8 ? 1 : 2, xp);
     if (this.dun.mech === 'piles') { const rp = this.rnd(); if (rp < 0.15 && this.piles.length < 6) this.piles.push({ x: e.x, y: e.y, t: 5 }); }   // s11 Sedlec: a bone pile may rise where it fell
     if (e.beh === 'split' && !e.child) this.brood(e);      // a swarm breaks into two swarmlings (no rnd)
-    if (e.elite) { this.drop(e.x + 4, e.y, 6, 0); return; }
+    if (e.elite || e.mini) { this.drop(e.x + 4, e.y, 6, 0); return; }   // a mini-boss drops a chest too
     const r = this.rnd();
     if (r < 0.10) this.drop(e.x + 3, e.y + 3, 3, 1);
     else if (r < 0.10 + 0.012 * (owner.cl.heartLuck || 1)) { if (!this.noHeal) this.drop(e.x, e.y, 4, 0); }
@@ -434,6 +434,9 @@ export class Sim {
     const Tp = T * PACE;                                   // difficulty clock
     // elites at 2:00 and 4:00; bosses at 1:00, 3:00 and 5:00
     if (this.eliteDone < 2 && T >= 120 + this.eliteDone * 120) { this.eliteDone++; this.spawn(alive, 5, true); }
+    // mini-bosses at fixed times, not during a stage boss fight (no rnd of their own): the dungeon's last roster monster, tougher, with a chest on its death
+    // (it waits while a stage boss lives: a boss fight is the boss and its helpers only)
+    if (this.miniDone < d.mini.length && T >= d.mini[this.miniDone] && !this.enemies.some((e) => e.boss && !e.dead)) { this.miniDone++; this.spawn(alive, d.roster.length - 1, false, true); }
     // one stage boss at a time: a due boss waits until the one alive dies, so there is only ever one boss arena (it closes with its boss)
     const st = BOSS_STAGES[this.bossN];
     if (st && T >= st.at && !this.enemies.some((e) => e.boss && !e.dead)) { this.spawn(alive, 6 + this.bossN, true); this.bossN++; this.emit('B', this.bossN); }
@@ -487,7 +490,7 @@ export class Sim {
     }
   }
 
-  spawn(alive, idx, special) {
+  spawn(alive, idx, special, mini = false) {
     const d = this.dun, T = this.tick * DT;
     const target = alive[Math.floor(this.rnd() * alive.length)];
     const a = this.rnd() * 6.283, dist = 235 + this.rnd() * 20;
@@ -500,6 +503,7 @@ export class Sim {
     if (idx >= 10) { arch = ARCH[d.roster[Math.min(d.roster.length - 1, 2 + idx - 10)][0]]; hpBase = arch.hp * 10; scale = 1.5; }      // a boss helper: a half-boss of the stage's own kind
     else if (idx >= 6) { arch = ARCH[d.boss.arch]; pal = d.boss.pal; hpBase = d.boss.hp * bst.hp; scale = (d.boss.scale || 2.6) * bst.size; boss = true; }
     else if (idx === 5) { arch = ARCH[d.elite[0]]; pal = d.elite[1]; hpBase = arch.hp * 8; scale = 1.5; elite = true; }
+    else if (mini) { arch = ARCH[d.roster[idx][0]]; hpBase = arch.hp * 4; scale = 1.5; }
     else { arch = ARCH[d.roster[idx][0]]; hpBase = arch.hp; }
     const Tp = T * PACE, tsHp = 1 + Tp / 60 * 0.6, tsDmg = 1 + Tp / 60 * 0.12;
     const nt = d.mech === 'night' && !boss ? NIGHT_HP : 1, nd = d.mech === 'night' && !boss ? NIGHT_DMG : 1;   // s20: tougher monsters at night
@@ -507,8 +511,8 @@ export class Sim {
     const hp = hpBase * (boss ? 1 : tsHp) * this.eMul * d.diff * em * nt;
     const kid = boss ? 'b:' + d.id : idx >= 10 ? d.roster[Math.min(d.roster.length - 1, 2 + idx - 10)][0] : idx === 5 ? d.elite[0] : d.roster[idx][0];   // the bestiary key: the archetype, or the dungeon's boss
     const e = { id: this.nid++, type: idx, kid, arch, beh: arch.beh, x: spx, y: spy,
-      hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : idx >= 10 ? 1.4 : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit * em * nd, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12) * this.spdMod, r: arch.r * scale, xp: arch.xp * (elite ? 6 : idx >= 10 ? 4 : 1),
-      kx: 0, ky: 0, t: this.rnd() * 3, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss, elite, big: arch.r * scale >= 8,
+      hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : idx >= 10 ? 1.4 : mini ? 1.2 : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit * em * nd, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12) * this.spdMod, r: arch.r * scale, xp: arch.xp * (elite || mini ? 6 : idx >= 10 ? 4 : 1),
+      kx: 0, ky: 0, t: this.rnd() * 3, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss, elite, mini, big: arch.r * scale >= 8,
       em: elite ? d.em : '', shield: elite && d.em === 'shield' ? hp * 0.25 : 0, enraged: false, summoned: false, st: 0, dashX: 0, dashY: 0, under: false, child: false, risen: false, fx: 0, fy: 0,
       hunt: !!(this.mark && T < this.mark.until && idx < d.roster.length && d.roster[idx][0] === 'wolf') };   // a hound that comes during the mark hunts the marked player
     if (boss) {
@@ -1095,7 +1099,7 @@ export class Sim {
       e: [], o: [], b: [], g: [], hz: [], pl: [], v: evs.filter((v) => PERSONAL.has(v[0]) ? v[1] === pid : v[0] === 'B' ? true : v[0] === 'c' ? near(v[1][0], v[1][1]) : near(v[1], v[2])),
     };
     const fog = this.dun.mech === 'fog', T = this.tick * DT;
-    for (const e of this.enemies) if (!e.dead && near(e.x, e.y) && !(fog && !e.boss && fogHides(e.x, e.y, me, T))) s.e.push([e.id, e.type, r1(e.x), r1(e.y), e.maxHp ? Math.max(1, Math.round(e.hp / e.maxHp * 100)) : 100, (e.flash ? 1 : 0) | (e.freezeUntil > this.tick * DT ? 2 : 0) | (e.burnUntil > this.tick * DT ? 4 : 0) | (e.slowUntil > this.tick * DT ? 8 : 0) | (e.under ? 32 : 0) | (e.child ? 64 : 0) | (e.shield > 0 ? 128 : 0)]);
+    for (const e of this.enemies) if (!e.dead && near(e.x, e.y) && !(fog && !e.boss && fogHides(e.x, e.y, me, T))) s.e.push([e.id, e.type, r1(e.x), r1(e.y), e.maxHp ? Math.max(1, Math.round(e.hp / e.maxHp * 100)) : 100, (e.flash ? 1 : 0) | (e.freezeUntil > this.tick * DT ? 2 : 0) | (e.burnUntil > this.tick * DT ? 4 : 0) | (e.slowUntil > this.tick * DT ? 8 : 0) | (e.under ? 32 : 0) | (e.child ? 64 : 0) | (e.shield > 0 ? 128 : 0) | (e.mini ? 256 : 0)]);
     for (const o of this.objs) if (near(o.x, o.y)) s.o.push([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang || 0), r1(o.r), o.kind === 'z' ? Math.round(o.life * 10) / 10 : 0]);
     for (const b of this.ebul) if (near(b.x, b.y)) s.b.push([b.id, r1(b.x), r1(b.y), b.col || 0]);
     for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.kind === 'aoe' ? 0 : h.mud ? 3 : h.lava ? 4 : h.slow > 0 ? 2 : 1, ...(h.inner ? [r1(h.inner)] : [])]);

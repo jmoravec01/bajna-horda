@@ -184,7 +184,7 @@ pub struct Enemy {
     mlist: Vec<(String, MoveParams)>, mt: Vec<f64>, mhold: f64, mv: Option<MvState>, last_move: String,
     under: bool, child: bool,   // a mole under the ground (untargetable, no bite); a swarmling from a brood (60 % size, no split)
     risen: bool, fx: f64, fy: f64,   // a revenant has risen once (wave A); a knight's facing (unit vector)
-    em: String, shield: f64, enraged: bool, summoned: bool,   // an elite's modifier (shield, summon, enrage), its shield left, whether it has enraged, a summoner's add
+    em: String, shield: f64, enraged: bool, summoned: bool, mini: bool,   // an elite's modifier (shield, summon, enrage), its shield left, whether it has enraged, a summoner's add
 }
 
 /// The state of a move that keeps running after it started (spiral arms turning, charge run, ...).
@@ -251,6 +251,7 @@ pub struct Sim {
     pub over: Option<Over>,
     spawn_acc: f64,
     elite_done: u32,
+    mini_done: u32,
     boss_n: usize,
     grid: HashMap<i64, Vec<usize>>,
     pub threat: f64,
@@ -288,7 +289,7 @@ impl Sim {
         let dun = dungeon(dungeon_id).expect("dungeon");
         let mut sim = Sim {
             rnd: Rng::new(seed), dun, tick: 0, nid: 1, players: vec![], enemies: vec![], objs: vec![], ebul: vec![], hazards: vec![], picks: vec![], ev: vec![], over: None,
-            spawn_acc: 0.0, elite_done: 0, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, endless: false, endless_t: 0.0, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, fx_at: HashMap::new(), mods: mods.fixed(), piles: vec![], gust: None, mark: None, boss_arena: None, cw: None,
+            spawn_acc: 0.0, elite_done: 0, mini_done: 0, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, endless: false, endless_t: 0.0, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, fx_at: HashMap::new(), mods: mods.fixed(), piles: vec![], gust: None, mark: None, boss_arena: None, cw: None,
         };
         for (i, c) in players.into_iter().enumerate() { let p = sim.make_player(i as u32 + 1, c); sim.players.push(p); }
         let k = dun.shrines;                                   // team dungeons: shrines on a ring; no RNG is used when there are none
@@ -507,8 +508,8 @@ impl Sim {
             let e = &mut self.enemies[ei]; e.risen = true; e.hp = e.max_hp * 0.5; e.under = true; e.st = 1.2; return;
         }
         self.enemies[ei].dead = true;
-        let (x, y, boss, stage, elite, exp) = { let e = &self.enemies[ei]; (e.x, e.y, e.boss, e.stage, e.elite, e.xp) };
-        self.emit(Ev::Die(r1(x), r1(y), if boss { 2 } else if elite { 1 } else { 0 }));
+        let (x, y, boss, stage, elite, mini, exp) = { let e = &self.enemies[ei]; (e.x, e.y, e.boss, e.stage, e.elite, e.mini, e.xp) };
+        self.emit(Ev::Die(r1(x), r1(y), if boss { 2 } else if elite || mini { 1 } else { 0 }));
         let kid = self.enemies[ei].kid.clone();
         if let Some(pi) = owner { self.players[pi].kills += 1; *self.players[pi].kinds.entry(kid).or_insert(0) += 1; }
         if boss {
@@ -527,7 +528,7 @@ impl Sim {
         self.drop(x, y, if xp < 3.0 { 0 } else if xp < 8.0 { 1 } else { 2 }, xp);
         if self.dun.mech == "piles" { let rp = self.rnd.next(); if rp < 0.15 && self.piles.len() < 6 { self.piles.push(Pile { x, y, t: 5.0 }); } }   // s11 Sedlec: a bone pile may rise where it fell
         if self.enemies[ei].beh == "split" && !self.enemies[ei].child { self.brood(ei); }      // a swarm breaks into two swarmlings (no rnd)
-        if elite { self.drop(x + 4.0, y, 6, 0.0); return; }
+        if elite || mini { self.drop(x + 4.0, y, 6, 0.0); return; }   // a mini-boss drops a chest too
         let r = self.rnd.next();
         let luck = or1(self.players[oi].cl.heart_luck);
         if r < 0.10 { self.drop(x + 3.0, y + 3.0, 3, 1.0); }
@@ -810,6 +811,8 @@ impl Sim {
         let tp = t * self.dun.pace;                                // difficulty clock
         // elites at 2:00 and 4:00 (single: bosses at 1:00, 3:00, 5:00; team runs: 2:00, 5:30, 9:00)
         if self.elite_done < 2 && t >= 120.0 + self.elite_done as f64 * 120.0 { self.elite_done += 1; self.spawn(alive, 5); }
+        // mini-bosses at fixed times, not during a stage boss fight (no rnd of their own): the dungeon's last roster monster, tougher, with a chest on its death
+        if (self.mini_done as usize) < self.dun.mini.len() && t >= self.dun.mini[self.mini_done as usize] && !self.enemies.iter().any(|e| e.boss && !e.dead) { self.mini_done += 1; self.spawn_at(alive, self.dun.roster.len() - 1, true); }
         // one stage boss at a time: a due boss waits until the one alive dies, so there is only ever one boss arena (the JS director)
         let boss_alive = self.enemies.iter().any(|e| e.boss && !e.dead);
         if let Some(st) = self.dun.stages().get(self.boss_n) {
@@ -882,7 +885,9 @@ impl Sim {
         }
     }
 
-    fn spawn(&mut self, alive: &[usize], idx: usize) -> i64 {
+    fn spawn(&mut self, alive: &[usize], idx: usize) -> i64 { self.spawn_at(alive, idx, false) }
+
+    fn spawn_at(&mut self, alive: &[usize], idx: usize, mini: bool) -> i64 {
         let d = self.dun;
         let t = self.now();
         let target = alive[(self.rnd.next() * alive.len() as f64).floor() as usize % alive.len()];
@@ -894,6 +899,7 @@ impl Sim {
         if idx >= 10 { arch = &data().arch[&d.roster[(2 + idx - 10).min(d.roster.len() - 1)].arch]; hp_base = arch.hp * 10.0; scale = 1.5; elite = false; boss = false; }      // a boss helper: a half-boss of the stage's own kind
         else if let Some(b) = bst { arch = &data().arch[&d.boss.arch]; hp_base = d.boss.hp * b.hp; scale = d.boss.scale * b.size; boss = true; elite = false; }
         else if idx == 5 { arch = &data().arch[&d.elite]; hp_base = arch.hp * 8.0; scale = 1.5; elite = true; boss = false; }
+        else if mini { arch = &data().arch[&d.roster[idx].arch]; hp_base = arch.hp * 4.0; scale = 1.5; elite = false; boss = false; }
         else { arch = &data().arch[&d.roster[idx].arch]; hp_base = arch.hp; scale = 1.0; elite = false; boss = false; }
         let tpace = t * d.pace;
         let ts_hp = 1.0 + tpace / 60.0 * 0.6;
@@ -910,8 +916,8 @@ impl Sim {
         let id = self.nid; self.nid += 1;
         let spd = arch.spd * if boss { 0.8 } else { 1.0 } * (1.0 + self.rnd.next() * 0.12) * self.mods.spd;
         let mut e = Enemy { id, typ: idx, kid, beh: arch.beh.clone(), x: spx, y: spy, hp, max_hp: hp,
-            dmg: arch.dmg * if boss { 1.3 * bst.map_or(1.0, |b| b.dmg) } else if idx >= 10 { 1.4 } else { 1.0 } * ts_dmg * self.d_mul * (d.diff * self.mods.hp).sqrt() * d.hit * self.mods.dmg * em * nd, spd, r: arch.r * scale, xp: arch.xp * if elite { 6.0 } else if idx >= 10 { 4.0 } else { 1.0 },
-            t: self.rnd.next() * 3.0, boss, elite, big: arch.r * scale >= 8.0, arch_spd: arch.spd,
+            dmg: arch.dmg * if boss { 1.3 * bst.map_or(1.0, |b| b.dmg) } else if idx >= 10 { 1.4 } else if mini { 1.2 } else { 1.0 } * ts_dmg * self.d_mul * (d.diff * self.mods.hp).sqrt() * d.hit * self.mods.dmg * em * nd, spd, r: arch.r * scale, xp: arch.xp * if elite || mini { 6.0 } else if idx >= 10 { 4.0 } else { 1.0 },
+            t: self.rnd.next() * 3.0, boss, elite, mini, big: arch.r * scale >= 8.0, arch_spd: arch.spd,
             hunt: self.mark.is_some_and(|(_, until)| t < until) && idx < d.roster.len() && d.roster[idx].arch == "wolf", em: if elite { d.em.clone() } else { String::new() }, shield: if elite && d.em == "shield" { hp * 0.25 } else { 0.0 }, ..Default::default() };   // a hound that comes during the mark hunts the marked player
         if boss {
             e.beh = "boss".to_string(); e.bt = 3.0; e.bs = 2.0; e.xp = 0.0; e.stage = idx - 6;
@@ -1808,7 +1814,7 @@ impl Sim {
         for e in &self.enemies {
             if e.dead || !near(e.x, e.y) || (fog && !e.boss && fog_hides(e.x, e.y, me.x, me.y, now)) { continue; }
             let hpq = if e.max_hp != 0.0 { js_round(e.hp / e.max_hp * 100.0).max(1.0) } else { 100.0 };
-            let flags = (if e.flash != 0 { 1 } else { 0 }) | (if e.freeze_until > now { 2 } else { 0 }) | (if e.burn_until > now { 4 } else { 0 }) | (if e.slow_until > now { 8 } else { 0 }) | (if e.boss && self.shielded(e.stage) { 16 } else { 0 }) | (if e.under { 32 } else { 0 }) | (if e.child { 64 } else { 0 }) | (if e.shield > 0.0 { 128 } else { 0 });
+            let flags = (if e.flash != 0 { 1 } else { 0 }) | (if e.freeze_until > now { 2 } else { 0 }) | (if e.burn_until > now { 4 } else { 0 }) | (if e.slow_until > now { 8 } else { 0 }) | (if e.boss && self.shielded(e.stage) { 16 } else { 0 }) | (if e.under { 32 } else { 0 }) | (if e.child { 64 } else { 0 }) | (if e.shield > 0.0 { 128 } else { 0 }) | (if e.mini { 256 } else { 0 });
             es.push(json!([e.id, e.typ, r1(e.x), r1(e.y), hpq, flags]));
         }
         let os: Vec<Value> = self.objs.iter().filter(|o| near(o.x, o.y)).map(|o| json!([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang), r1(o.r), if o.kind == OK::Z { js_round(o.life * 10.0) / 10.0 } else { 0.0 }])).collect();
@@ -3221,6 +3227,42 @@ mod tests {
         assert_eq!(h, ELITE_VARIANTS_CHECKSUM);   // the same number as ELITE_CHECKSUM in test/elite-variants.test.js
     }
     const ELITE_VARIANTS_CHECKSUM: i64 = 495_986_399;
+    /// The scripted mini-boss scene of test/mini-bosses.test.js (`miniChecksum`): s1 for 110 s, the hero standing still,
+    /// the mini-boss (1:30) hit for 30 at 92.5 s. Pinned by the same number as MINI_CHECKSUM there.
+    #[test]
+    fn the_same_mini_boss_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        let mut sim = Sim::new(7, "s1", vec![input("bohatyr", 1)], Mods::default());
+        for i in 1..=(20 * 110) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            if i == 1850 { if let Some(ei) = sim.enemies.iter().position(|e| e.mini) { sim.hurt_enemy(ei, 30.0, None, false); } }
+            if i >= 1780 && i % 40 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
+        }
+        assert_eq!(h, MINI_CHECKSUM);
+    }
+    const MINI_CHECKSUM: i64 = 669_658_714;   // the same number as MINI_CHECKSUM in test/mini-bosses.test.js
+
+    /// Mini-bosses come at 1:30 and 3:30 (s1), are flagged in the snapshot and drop a chest where they die.
+    #[test]
+    fn mini_bosses_come_at_fixed_times_and_drop_a_chest() {
+        let mut sim = Sim::new(7, "s1", vec![input("bohatyr", 1)], Mods::default());
+        let mut seen: Vec<(i64, f64)> = vec![];
+        for _ in 0..(20 * 215) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            for e in sim.enemies.iter() { if e.mini && !seen.iter().any(|s| s.0 == e.id) { seen.push((e.id, sim.now())); } }
+            let bosses: Vec<usize> = (0..sim.enemies.len()).filter(|&i| sim.enemies[i].boss && !sim.enemies[i].dead).collect();
+            for i in bosses { sim.kill(i, Some(0)); }   // each stage boss is cut down at once, as in test/mini-bosses.test.js
+        }
+        assert_eq!(seen.len(), 2);
+        assert!((seen[0].1 - 90.0).abs() < 0.1 && (seen[1].1 - 210.0).abs() < 0.1, "came at {:?}", seen);
+        let mut k = Sim::new(7, "s1", vec![input("bohatyr", 1)], Mods::default());
+        k.enemies.clear();
+        k.spawn_at(&[0], 4, true);
+        let (x, y) = { let e = k.enemies.last().unwrap(); (e.x, e.y) };
+        let ei = k.enemies.len() - 1;
+        k.kill(ei, Some(0));
+        assert!(k.picks.iter().any(|g| g.tier == 6 && (g.x - (x + 4.0)).abs() < 1e-9 && (g.y - y).abs() < 1e-9), "a chest where it fell");
+    }
     /// The same behaviour as the shield and enrage tests in test/elite-variants.test.js.
     #[test]
     fn elite_shield_takes_the_first_hits_and_enrage_comes_once_below_30_percent() {

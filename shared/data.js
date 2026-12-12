@@ -276,7 +276,9 @@ export const DUNGEONS = {
 export const DUNGEON = Object.fromEntries([...DUNGEONS.single, ...DUNGEONS.multi].map((d) => [d.id, d]));
 // each dungeon's elite has one modifier, by its place in the list (single, then team): shield, summoner, enrage in turn
 export const ELITE_MODS = ['shield', 'summon', 'enrage'];
-[...DUNGEONS.single, ...DUNGEONS.multi].forEach((d, i) => { d.em = ELITE_MODS[i % 3]; });
+// mini-bosses: a tougher roster monster at fixed times between the stage bosses (single: 1:30 and 3:30 between 1:00/3:00/5:00; team: 3:45 and 7:15 between 2:00/5:30/9:00); its death drops a chest
+export const MINI_AT = { single: [90, 210], team: [225, 435] };
+[...DUNGEONS.single, ...DUNGEONS.multi].forEach((d, i) => { d.em = ELITE_MODS[i % 3]; d.mini = d.stages === BOSS_STAGES ? MINI_AT.single : MINI_AT.team; });
 
 // ---- boss moves ----
 // catalog id -> default params; a dungeon's boss.moves holds [id, {param overrides}] per stage.

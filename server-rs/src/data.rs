@@ -164,6 +164,9 @@ pub struct ArenaCfg { pub r: f64, pub grow: f64, pub grace: f64, pub base: f64, 
 #[derive(Deserialize, Debug)]
 pub struct Dungeon {
     pub id: String,
+    /// the two mini-boss times in seconds (shared/data.js MINI_AT); read from data.json
+    #[serde(default)]
+    pub mini: Vec<f64>,
     /// the elite's modifier (shield, summon, enrage); set by shared/data.js, read from data.json
     #[serde(default)]
     pub em: String,
