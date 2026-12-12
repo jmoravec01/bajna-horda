@@ -77,15 +77,15 @@ const ART = {
   // the imp: two curled horns, two 2-pixel yellow eyes over black pupils and a fanged mouth; the wings splay on the second frame
   imp: [['b........b', 'bb.hhhh.bb', '.bhaaaahb.', '..ccaacc..', '..kkaakk..', '..aawwaa..', '...aaaa...', '..bbaabb..', '.bbaaaabb.', '..aa..aa..', '..bb..bb..'],
         ['.b......b.', 'bb.hhhh.bb', '.bhaaaahb.', '..ccaacc..', '..kkaakk..', '..aawwaa..', '.b.aaaa.b.', '..bbaabb..', '.bbaaaabb.', '.aa....aa.', '.bb....bb.']],
-  // the mole (burrow): a dome with a pink snout; the paws alternate
-  mole: [['....hhhh....', '...haaaaa...', '..aakaaaaa..', '.aaaaaaaaca.', '.aaaaaaaaaa.', 'bbaaaaaaaabb', 'bbb.bbbb.bbb'],
-         ['....hhhh....', '...haaaaa...', '..aakaaaaa..', '.aaaaaaaaca.', '.aaaaaaaaaa.', 'bbaaaaaaaabb', 'bb.bbbb.bbb.']],
-  // the brood (split): a blob with three eyes and legs; the legs alternate
-  brood: [['...hhhh...', '..haaaaa..', '.haaaaaaa.', '.aakaaakaa.', '.aaaaaaaaa.', '..aaaaaa..', '.b.b..b.b.', 'b.b....b.b'],
-          ['...hhhh...', '..haaaaa..', '.haaaaaaa.', '.aakaaakaa.', '.aaaaaaaaa.', '..aaaaaa..', 'b..b..b..b', '.b.b..b.b.']],
-  // the bomber (bomb): a round bomb with a fuse spark (c); the spark flickers
-  bomb: [['.......cc.', '......bb..', '.....bb...', '...hhhhh..', '..haaaaad.', '.haawaaaad', '.aawaaaaad', '.aaaaaaadd', '..dddddd..'],
-         ['........c.', '......cc..', '.....bb...', '...hhhhh..', '..haaaaad.', '.haawaaaad', '.aawaaaaad', '.aaaaaaadd', '..dddddd..']],
+  // the mole (burrow): a dome with two 2-pixel eyes (white glint over black), a pink snout; the front claws splay on the second frame
+  mole: [['....hhhh....', '...haaaaa...', '..aawkaawkaa', '.aaakkaakkaa', '.aaaaaaaacca', 'bbaaaaaaaabb', 'bbb.bbbb.bbb'],
+         ['....hhhh....', '...haaaaa...', '..aawkaawkaa', '.aaakkaakkaa', '.aaaaaaaacca', 'bbaaaaaaaabb', 'bb..bbbb..bb']],
+  // the brood (split): a blob with three 2-pixel pale eyes over black pupils and legs; the legs alternate
+  brood: [['....hhhh...', '...haaaaa..', '..haaaaaaa.', '.ccaccaccaa', '.kkakkakkaa', '.aaaaaaaaa.', '.b.b..b.b..', 'b.b....b.b'],
+          ['....hhhh...', '...haaaaa..', '..haaaaaaa.', '.ccaccaccaa', '.kkakkakkaa', '.aaaaaaaaa.', 'b..b..b..b', '.b.b..b.b.']],
+  // the bomber (bomb): a round bomb with two white eyes over black pupils and a fuse spark (c); the spark flickers
+  bomb: [['.......cc.', '......bb..', '.....bb...', '...hhhhh..', '..haaaaad.', '.awwawwaa.', '.akkakkaa.', '.aaaaaaadd', '..dddddd..'],
+         ['.....c.c..', '......bb..', '.....bb...', '...hhhhh..', '..haaaaad.', '.awwawwaa.', '.akkakkaa.', '.aaaaaaadd', '..dddddd..']],
   // wave A: the caterpillar (split): a segmented green worm, the legs alternate
   caterpillar: [['.hhhhhhh....', 'haaaaaaaah..', 'aakaaaaaaaad', 'aaaaaaaaaaad', '.dddddddddd.', 'b.b.b.b.b.b.'],
                 ['.hhhhhhh....', 'haaaaaaaah..', 'aakaaaaaaaad', 'aaaaaaaaaaad', '.dddddddddd.', '.b.b.b.b.b.b']],
