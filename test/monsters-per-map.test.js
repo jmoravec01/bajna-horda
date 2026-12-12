@@ -582,3 +582,104 @@ const WAVE_C_CHECKSUM = 703347392;   // pinned below; the same number as the Rus
 test('the wave-C scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveCChecksum(), WAVE_C_CHECKSUM);
 });
+
+// ---- wave C, batch 2: a hejkal (blinks), a divoženka (thorn ring), a kikimora (hook) ----
+const WAVE_C2 = ['hejkal', 'polednice_m', 'kikimora'];
+
+test('wave C2: three archetypes with their own behaviours, a bestiary entry (cs + en), two sprite frames each', () => {
+  assert.deepEqual(WAVE_C2.map((a) => ARCH[a].beh), ['blink', 'thorns', 'hook']);
+  for (const a of WAVE_C2) {
+    assert.ok(BESTIARY[a].cs && BESTIARY[a].en && BESTIARY[a].lore.cs && BESTIARY[a].lore.en, a);
+    const frames = enemySprite(a, ['#888888', '#444444', '#ff3333']);
+    assert.equal(frames.length, 2, `${a} has two frames`);
+    assert.ok(frames[0].width > 0 && frames[0].height > 0 && frames[1].width > 0, `${a} frames are drawn`);
+  }
+});
+
+test('wave C2: s4 has a hejkal (the ghost slot), s14 a kikimora (the boar slot), s17 a divoženka (the bat slot); weight kept, five slots', () => {
+  const swapped = { s4: ['hejkal', 3], s14: ['kikimora', 2.5], s17: ['polednice_m', 2.5] };
+  for (const [id, [arch, w]] of Object.entries(swapped)) {
+    const d = DUNGEONS.single.find((x) => x.id === id);
+    const news = d.roster.filter((r) => WAVE_C2.includes(r[0]));
+    assert.deepEqual(news.map((r) => r[0]), [arch], `${id} has ${arch}`);
+    assert.equal(news[0][3], w, `${id} keeps the slot weight`);
+    assert.equal(d.roster.length, 5, `${id} keeps five roster slots`);
+  }
+});
+
+test('a hejkal blinks 3 tiles (72 px) toward the hero every 4 s; the step closes in one go, then it walks again', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's4', players: [ch('bohatyr')] });
+  const p = hero(sim);
+  sim.enemies = [];
+  const h = sim.spawn([p], rosterIdx('s4', 'hejkal'), false);
+  h.x = p.x + 300; h.y = p.y;
+  let prev = Math.hypot(h.x - p.x, h.y - p.y), jumps = [];
+  for (let i = 1; i <= 20 * 9; i++) {
+    p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step();
+    const d = Math.hypot(h.x - p.x, h.y - p.y);
+    if (prev - d > 3) jumps.push({ i, drop: prev - d });
+    prev = d;
+  }
+  assert.equal(jumps.length, 1, 'one blink before the hejkal is within reach (at 4 s; the next one would be at 16 px, which it skips)');
+  for (const j of jumps) assert.ok(j.drop > 60 && j.drop < 80, `a blink of ~72 px, got ${j.drop}`);
+  assert.ok(jumps[0].i <= 20 * 4 + 1, `the first blink comes within 4 s (the spawn sets its clock), got step ${jumps[0].i}`);
+});
+
+test('a divoženka keeps 110 px and every 3 s throws a ring of six green thorns, evenly spaced, 0.6x its damage', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's17', players: [ch('bohatyr')] });
+  const p = hero(sim);
+  sim.enemies = [];
+  const d = sim.spawn([p], rosterIdx('s17', 'polednice_m'), false);
+  d.x = p.x + 150; d.y = p.y;
+  let thorns = [];
+  for (let i = 1; i <= 20 * 3.5; i++) {
+    p.hp = p.maxHp; sim.setInput(1, 0, 0);
+    const before = sim.ebul.length;
+    sim.step();
+    thorns.push(...sim.ebul.slice(before).filter((b) => b.col === 3));
+  }
+  assert.equal(thorns.length, 6, 'one volley of six in 3.5 s');
+  const dist = Math.hypot(d.x - p.x, d.y - p.y);
+  assert.ok(dist > 107 && dist < 113, `it stops at 110 px, got ${dist}`);
+  const angs = thorns.map((b) => Math.atan2(b.vy, b.vx)).sort((a, b) => a - b);
+  for (let k = 1; k < 6; k++) assert.ok(Math.abs(angs[k] - angs[k - 1] - Math.PI / 3) < 0.01, '60 degrees apart');
+  for (const b of thorns) {
+    assert.ok(Math.abs(Math.hypot(b.vx, b.vy) - 45) < 1e-9, 'speed 45');
+    assert.ok(Math.abs(b.dmg - d.dmg * 0.6) < 1e-9, '0.6x its damage');
+  }
+});
+
+test('a kikimora every 6 s hooks the nearest hero within 180 px: he is pulled 2 tiles (48 px) toward her, not past her', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's14', players: [ch('bohatyr')] });
+  const p = hero(sim);
+  sim.enemies = [];
+  const k = sim.spawn([p], rosterIdx('s14', 'kikimora'), false);
+  k.x = p.x + 120; k.y = p.y;
+  const x0 = p.x;
+  for (let i = 1; i <= 20 * 5; i++) { p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); }
+  assert.equal(p.x, x0, 'no hook before 6 s');
+  for (let i = 1; i <= 20 * 1.5; i++) { p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); }
+  const pulled = p.x - x0;
+  assert.ok(pulled > 44 && pulled < 52, `a pull of 48 px toward her, got ${pulled}`);
+  assert.ok(p.x < k.x - 25, 'it stops short of her body');
+});
+
+function waveC2Checksum() {
+  let h = 0;
+  const run = (dun, arch, secs, every, near) => {
+    const sim = new Sim({ seed: 7, dungeonId: dun, players: [scene()] });
+    sim.enemies = [];
+    const e = sim.spawn([hero(sim)], rosterIdx(dun, arch), false);
+    if (near) { e.x = hero(sim).x + near; e.y = hero(sim).y; }
+    for (let i = 1; i <= 20 * secs; i++) { hero(sim).hp = hero(sim).maxHp; sim.setInput(1, 0, 0); sim.step(); if (i % every === 0) h = fold(h, sim.snapshot(1)); }
+  };
+  run('s4', 'hejkal', 12, 20, 200);            // blinks, then walks in
+  run('s17', 'polednice_m', 12, 20, 150);      // stops at 110 px, throws its rings
+  run('s14', 'kikimora', 12, 20, 120);         // hooks and pulls
+  return h;
+}
+const WAVE_C2_CHECKSUM = 572379823;   // the same number as the Rust test the_same_wave_c2_checksum_as_the_js_sim
+
+test('the wave-C2 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(waveC2Checksum(), WAVE_C2_CHECKSUM);
+});

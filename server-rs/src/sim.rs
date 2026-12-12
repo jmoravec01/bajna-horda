@@ -11,6 +11,7 @@ const BASE_HP: f64 = 100.0;
 const PICKUP_R: f64 = 26.0;
 const TOUCH_R: f64 = 10.0;      // hearts, magnets and chests are not pulled in: walk over them
 const CELL: f64 = 24.0;
+const TILE: f64 = 24.0;          // the step of the wave-C2 monsters (a hejkal blinks 3 tiles, a kikimora pulls 2); shared/sim.js has the same TILE
 const HARD_GRACE: f64 = 180.0;    // seconds the last boss has, then the run fails
 const ENDLESS_STEP: f64 = 0.15;    // endless: hp and damage +15 % for every full minute after the last boss (shared/sim.js)
 pub fn endless_mul(secs: f64) -> f64 { 1.0 + ENDLESS_STEP * (secs / 60.0).floor() }
@@ -1135,6 +1136,26 @@ impl Sim {
                     if self.enemies[i].t % 1.6 < dt && self.hazards.iter().filter(|h| h.glow).count() < 6 {
                         let (x, y) = { let e = &self.enemies[i]; (e.x, e.y) };
                         self.hazard(x, y, 14.0, 0.0, 0.0, ZONE, HazardExtra { life: 3.0, every: 0.5, slow: 0.25, glow: true, ..Default::default() });
+                    }
+                }
+                "blink" => {        // a hejkal walks at the hero; every 4 s it vanishes and reappears 3 tiles (72 px) closer, stopping short of his body
+                    if self.enemies[i].t % 4.0 < dt && dist > 16.0 {
+                        let s = (3.0 * TILE).min(dist - 16.0);
+                        self.enemies[i].x += ux * s; self.enemies[i].y += uy * s;
+                    }
+                }
+                "thorns" => {       // a divoženka keeps 110 px; within 220 px every 3 s she throws a ring of six thorns (45 units/s, green, 0.6x its damage)
+                    if dist < 110.0 { sp = 0.0; }
+                    if self.enemies[i].t % 3.0 < dt && dist < 220.0 {
+                        let (ex, ey, dmg) = { let e = &self.enemies[i]; (e.x, e.y, e.dmg * 0.6) };
+                        for k in 0..6 { self.eb(ex, ey, (k as f64) / 6.0 * 6.283, 45.0, dmg, 3); }
+                    }
+                }
+                "hook" => {         // a kikimora keeps 90 px; every 6 s, when the nearest hero is within 180 px, her hook pulls him 2 tiles (48 px) toward her, stopping short of her body
+                    if dist < 90.0 { sp = 0.0; }
+                    if self.enemies[i].t % 6.0 < dt && dist < 180.0 {
+                        let s = (2.0 * TILE).min(dist - 12.0);
+                        self.players[tp].x -= ux * s; self.players[tp].y -= uy * s;
                     }
                 }
                 "boss" => {
@@ -3906,6 +3927,15 @@ mod tests {
         wave_c_run(&mut h, "s10", "bludicka", 10, 20, 0.0);  // drifts, glow puddles
         wave_c_run(&mut h, "s8", "hrobnik", 12, 20, 0.0);    // graves, skeletons
         assert_eq!(h, 703_347_392);   // the same number as WAVE_C_CHECKSUM in test/monsters-per-map.test.js
+    }
+
+    #[test]
+    fn the_same_wave_c2_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        wave_c_run(&mut h, "s4", "hejkal", 12, 20, 200.0);          // blinks, then walks in
+        wave_c_run(&mut h, "s17", "polednice_m", 12, 20, 150.0);    // stops at 110 px, throws its rings
+        wave_c_run(&mut h, "s14", "kikimora", 12, 20, 120.0);       // hooks and pulls
+        assert_eq!(h, 572_379_823);   // the same number as WAVE_C2_CHECKSUM in test/monsters-per-map.test.js
     }
 
 }

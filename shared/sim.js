@@ -5,6 +5,7 @@ import { charStats, power, armOf, talentFx } from './meta.js';
 import { dsin, dcos, datan2, dpow } from './det.js';   // deterministic trig and pow (the Rust sim uses the same, server-rs/src/det.rs)
 export const CULL = 290;            // entities farther than this from a player are not sent to him (the Rust server uses the same 290)
 const BASE_SPEED = 52, BASE_HP = 100, PICKUP_R = 26, TOUCH_R = 10, CELL = 24;
+const TILE = 24;   // the step of the wave-C2 monsters (a hejkal blinks 3 tiles, a kikimora pulls 2); the Rust sim has the same TILE
 const PERSONAL = new Set(['L', 'u', 'x', 'g', '$', '+', 'M', 'C', 'm', 'v']);   // events only the owner needs
 const FX_FIRE = new Set(['proj', 'boomerang', 'homing', 'turret', 'sweep']);   // weapon kinds that send an 'f' cast event (pulse, chain, zone and bomb have their own events or none)
 const FX_GAP = 3;                   // ticks (150 ms at 20 Hz) between two 'f' events of one weapon: at most ~6.7 per second
@@ -637,6 +638,17 @@ export class Sim {
           if (e.t % 1.6 < DT && this.hazards.filter((h) => h.glow).length < 6) this.hazard(e.x, e.y, 14, 0, 0, 'zone', { life: 3, every: 0.5, slow: 0.25, glow: true });
           break;
         }
+        case 'blink':          // a hejkal walks at the hero; every 4 s it vanishes and reappears 3 tiles (72 px) closer, stopping short of his body
+          if (e.t % 4 < DT && dist > 16) { const s = Math.min(3 * TILE, dist - 16); e.x += ux * s; e.y += uy * s; }
+          break;
+        case 'thorns':         // a divoženka keeps 110 px; within 220 px every 3 s she throws a ring of six thorns (45 units/s, green, 0.6x its damage)
+          if (dist < 110) sp = 0;
+          if (e.t % 3 < DT && dist < 220) for (let i = 0; i < 6; i++) this.eb(e.x, e.y, i / 6 * 6.283, 45, e.dmg * 0.6, 3);
+          break;
+        case 'hook':           // a kikimora keeps 90 px; every 6 s, when the nearest hero is within 180 px, her hook pulls him 2 tiles (48 px) toward her, stopping short of her body
+          if (dist < 90) sp = 0;
+          if (e.t % 6 < DT && dist < 180) { const s = Math.min(2 * TILE, dist - 12); tp.x -= ux * s; tp.y -= uy * s; }
+          break;
         case 'boss': this.bossAI(e, T, tp, ux, uy, dist); sp = e.spd * (e.slowUntil > T ? 1 - e.slowF * 0.4 : 1); break;
       }
       if (e.mv && e.mv.drive) { mx = e.mv.dx; my = e.mv.dy; }   // charge / leap / vortex / blink steer the boss themselves

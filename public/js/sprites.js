@@ -125,6 +125,15 @@ const ART = {
   // bludicka (will-o-wisp): a blue flame with two eyes and a tiny lantern; frame 2 is the flame flickering
   bludicka: [['.....h.....', '....hch....', '...bahab...', '..baaaaab..', '..bwkawkb..', '..baaaaab..', '...baaab...', '....bbb..c.', '.......kck.'],
              ['....h.h....', '...hhch....', '...bahab...', '..baaaaab..', '..bwkawkb..', '..baaaaab..', '...baaab...', '....bbb..c.', '......kck..']],
+  // wave C, batch 2. hejkal: a tall thin shadow with antlers and glowing eyes; the legs step
+  hejkal: [['h.h.....h.h', '.h.h...h.h.', '..hh.h.hh..', '...baaab...', '...bcacb...', '...baaab...', '..baaaaab..', '..baaaaab..', '...baaab...', '...baaab...', '...bd.db...', '...bb.bb...'],
+           ['h.h.....h.h', '.h.h...h.h.', '..hh.h.hh..', '...baaab...', '...bwawb...', '...baaab...', '..baaaaab..', '..baaaaab..', '...baaab...', '...baaab...', '..bd...db..', '..bb...bb..']],
+  // divozenka (polednice): a green-haired forest woman, dark eyes, a bundle of thorns at her hips; the skirt sways
+  polednice_m: [['...aaaaa...', '..aahhhaa..', '..ahkhkha..', '...bhhhb...', '..baaaaab..', '.kbaaaaabk.', '..baaaaab..', '...baaab...', '..baaaaaab.', '...bb.bb...', '...bb.bb...'],
+                ['...aaaaa...', '..aahhhaa..', '..ahkhkha..', '...bhhhb...', '..baaaaab..', 'kbaaaaaabk.', '..baaaaab..', '...baaab...', '...baaaab...', '..bb...bb..', '..bb...bb..']],
+  // kikimora: a hunched bog hag with a net on her shoulder; yellow-green eyes, the legs step
+  kikimora: [['....bbb....', '...bhhhb...', '..baaaaab..', '..bcakacb..', '.baaaaaaab.', 'kbaaaaaaabk', '.kbaaaaabk.', '..baaaaab..', '..bd...db..', '.bb.....bb.'],
+             ['....bbb....', '...bhhhb...', '..baaaaab..', '..bcakacb..', '.baaaaaaab.', 'kbaaaaaaabk', '..kbaaabk..', '..baaaaab..', '..bd...db..', '..bb...bb..']],
 };
 const enemyCache = new Map();
 export function enemySprite(arch, pal) {

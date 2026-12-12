@@ -1028,6 +1028,30 @@
    "r": 5,
    "xp": 3,
    "beh": "wisp"
+  },
+  "hejkal": {
+   "hp": 14,
+   "dmg": 8,
+   "spd": 30,
+   "r": 7,
+   "xp": 3,
+   "beh": "blink"
+  },
+  "polednice_m": {
+   "hp": 12,
+   "dmg": 6,
+   "spd": 22,
+   "r": 6,
+   "xp": 3,
+   "beh": "thorns"
+  },
+  "kikimora": {
+   "hp": 18,
+   "dmg": 6,
+   "spd": 20,
+   "r": 7,
+   "xp": 3,
+   "beh": "hook"
   }
  },
  "dungeons": [
@@ -1359,7 +1383,7 @@
      "weight": 3
     },
     {
-     "arch": "ghost",
+     "arch": "hejkal",
      "at": 90,
      "weight": 3
     },
@@ -2538,7 +2562,7 @@
      "weight": 3
     },
     {
-     "arch": "boar",
+     "arch": "kikimora",
      "at": 150,
      "weight": 2.5
     },
@@ -2883,7 +2907,7 @@
      "weight": 3
     },
     {
-     "arch": "bat",
+     "arch": "polednice_m",
      "at": 140,
      "weight": 2.5
     },
