@@ -177,6 +177,10 @@ export const ARCH = {
   ohnivy_muz:  { hp: 15, dmg: 9, spd: 24, r: 7, xp: 3, beh: 'fire' },
   lesni_pani:  { hp: 11, dmg: 8, spd: 26, r: 6, xp: 3, beh: 'archer' },
   zmok:        { hp: 10, dmg: 5, spd: 20, r: 7, xp: 2, beh: 'zmok' },
+  // wave C, batch 4
+  vlkodlak_pup:   { hp: 7, dmg: 5, spd: 40, r: 4, xp: 1, beh: 'pack' },
+  bahnak:         { hp: 16, dmg: 7, spd: 18, r: 7, xp: 3, beh: 'bog' },
+  hastrman_elder: { hp: 22, dmg: 6, spd: 14, r: 7, xp: 4, beh: 'pot' },
 };
 
 // ---- dungeons ----
@@ -194,7 +198,7 @@ export const DUNGEONS = {
       roster: [['slime', ['#6fd45a', '#2c7a22', '#fff'], 0, 6], ['caterpillar', ['#7ad04a', '#2e6a1e', '#ff6'], 40, 3], ['mole', ['#8b6a4a', '#4a3520', '#f8a'], 100, 3], ['zmok', ['#9a7040', '#4a2e12', '#fff'], 190, 2], ['ogre', ['#6a9a5a', '#2d4a24', '#ee5'], 280, 1]],
       elite: ['ogre', ['#c05a3a', '#5a2a1a', '#ff0']], boss: { arch: 'ogre', pal: ['#d4a017', '#6b4a05', '#f33'], names: ['Bořivoj', 'Spytihněv', 'Vratislav'], designs: ['fox', 'boar', 'tur'], hp: 1650, moves: [[['fan', { col: 0 }]], [['charge', { col: 1 }]], [['charge', { col: 1 }], ['slam', { col: 1 }]]] } }),
     dun({ id: 's2', mode: 'single', cs: 'Krypta', en: 'Crypt', diff: 1.28, xp: 1.3, bg: ['#3a3548', '#322d40', '#46405a', '#2a2636'], deco: 'bones',
-      roster: [['skel', ['#e8e4d0', '#8a8670', '#e33'], 0, 6], ['revenant', ['#a8c0a0', '#44543e', '#f33'], 30, 3], ['ghost', ['#b8d8f0', '#5a7a9a', '#fff'], 90, 3], ['brood', ['#6a4a8a', '#2a1a3a', '#c8f'], 170, 2], ['ogre', ['#8a7a9a', '#3a2a4a', '#8ef'], 270, 1]],
+      roster: [['skel', ['#e8e4d0', '#8a8670', '#e33'], 0, 6], ['revenant', ['#a8c0a0', '#44543e', '#f33'], 30, 3], ['vlkodlak_pup', ['#9aa6b0', '#3e4650', '#fff'], 90, 3], ['brood', ['#6a4a8a', '#2a1a3a', '#c8f'], 170, 2], ['ogre', ['#8a7a9a', '#3a2a4a', '#8ef'], 270, 1]],
       elite: ['ogre', ['#6a6a8a', '#2a2a4a', '#ff0']], boss: { arch: 'skel', pal: ['#c8b8f0', '#4a3a7a', '#f3f'], names: ['Soběslav', 'Ctibor', 'Vladislav'], designs: ['havran', 'zmije', 'kun'], hp: 2300, scale: 3, moves: [[['fan', { n: 10, cd: 4, col: 0 }]], [['trail', { col: 3 }]], [['rain', { n: 9, cd: 6, col: 1 }], ['gapring', { col: 4 }]]] } }),
     dun({ id: 's3', mode: 'single', cs: 'Sopka', en: 'Volcano', diff: 1.5, xp: 1.7, bg: ['#452720', '#3a1e17', '#562f25', '#2b1611'], deco: 'lava',
       roster: [['imp', ['#e8502a', '#7a1a0a', '#ff0'], 0, 6], ['mudman', ['#8a5a2a', '#3a2008', '#ffa030'], 30, 3], ['bomb', ['#4a4a4a', '#151515', '#f60'], 90, 3], ['boar', ['#b03a1a', '#4a1008', '#fd0'], 170, 2], ['ogre', ['#5a3a3a', '#1a0f0f', '#f60'], 260, 1]],
@@ -221,7 +225,7 @@ export const DUNGEONS = {
 
     // s10 (Nov 2026 plan): peat pools slow the players inside them (mech 'peat'); fog is the client's vignette
     dun({ id: 's10', mode: 'single', cs: 'Rašeliniště', en: 'Rasel Peat Bog', diff: 4.8, xp: 5.0, hit: 2.05, spawn: 1.25, mech: 'peat', bg: ['#3b3a22', '#33321d', '#4a4a2e', '#22210f'], deco: 'peat',
-      roster: [['slime', ['#5a7a3a', '#2a3a10', '#ff0'], 0, 4], ['bludicka', ['#6ab8ff', '#1a3a8a', '#fff'], 30, 4], ['vodyanoy', ['#4a4a2a', '#1a1a0a', '#ee3'], 60, 3], ['boar', ['#5a4030', '#25180e', '#fff'], 120, 3], ['ogre', ['#5a5a3a', '#22220f', '#ee5'], 220, 1.5]],
+      roster: [['slime', ['#5a7a3a', '#2a3a10', '#ff0'], 0, 4], ['bludicka', ['#6ab8ff', '#1a3a8a', '#fff'], 30, 4], ['vodyanoy', ['#4a4a2a', '#1a1a0a', '#ee3'], 60, 3], ['hastrman_elder', ['#3a8a7a', '#15352e', '#ffd23f'], 120, 3], ['ogre', ['#5a5a3a', '#22220f', '#ee5'], 220, 1.5]],
       elite: ['ogre', ['#4a6a3a', '#1a2a10', '#ff0']], boss: { arch: 'ogre', pal: ['#8a9a50', '#3a4a1a', '#f33'], names: ['Blažej', 'Ondřej', 'Matouš'], designs: ['volavka', 'los', 'bobr'], hp: 8600, scale: 3.4, moves: [[['fan', { n: 8, cd: 4, col: 0 }], ['blink', { dist: 60, col: 2 }]], [['charge', { dist: 130, cd: 6, col: 1 }], ['trail', { dur: 4, r: 10, col: 3 }]], [['mines', { n: 6, r: 11, col: 3 }], ['vortex', { pull: 30, col: 2 }]]] } }),
     // s11 (Nov 2026 plan): bone piles may raise a skel where a monster fell (mech 'piles')
     dun({ id: 's11', mode: 'single', cs: 'Kostnice Sedlec', en: 'Sedlec Ossuary', diff: 5.0, xp: 5.4, hit: 2.1, spawn: 1.25, mech: 'piles', bg: ['#2e2a26', '#26221f', '#3a342e', '#1c1917'], deco: 'skulls',
@@ -237,7 +241,7 @@ export const DUNGEONS = {
       elite: ['ogre', ['#a03a1a', '#4a1408', '#ff0']], boss: { arch: 'ogre', pal: ['#ff7a20', '#5a1a05', '#fff'], names: ['Ludvík', 'Svatoslav', 'Bohdan'], designs: ['cerberus', 'ropuha', 'certoun'], hp: 10500, scale: 3.4, moves: [[['leap', { r: 24, cd: 8, col: 1 }], ['spiral', { arms: 2, dur: 3, col: 1 }]], [['trail', { dur: 6, r: 10, cd: 10, col: 3 }], ['blink', { dist: 70, cd: 7, col: 2 }]], [['slam', { r: 50, fuse: 1.2, cd: 5, col: 1 }], ['mines', { n: 8, r: 10, cd: 9, col: 4 }]]] } }),
     // s14 (Dec 2026 plan): mud patches slow the players and the monsters inside them, never hurt (mech 'mud')
     dun({ id: 's14', mode: 'single', cs: 'Lysá bažina', en: 'Lysa Mire', diff: 5.8, xp: 6.6, hit: 2.25, spawn: 1.25, mech: 'mud', bg: ['#2e3a22', '#263119', '#3a4a2a', '#1a2214'], deco: 'peat',
-      roster: [['slime', ['#6a8a3a', '#2a3a10', '#ff0'], 0, 5], ['ghost', ['#a8c8a0', '#3a5a40', '#fff'], 30, 4], ['spider', ['#3a4a2a', '#141a0a', '#ee3'], 70, 3], ['kikimora', ['#5a6a3a', '#222a14', '#c8f060'], 150, 2.5], ['ogre', ['#4a5a3a', '#1a2210', '#ee5'], 240, 2]],
+      roster: [['slime', ['#6a8a3a', '#2a3a10', '#ff0'], 0, 5], ['ghost', ['#a8c8a0', '#3a5a40', '#fff'], 30, 4], ['bahnak', ['#6a5a3a', '#2a2214', '#9ad03a'], 70, 3], ['kikimora', ['#5a6a3a', '#222a14', '#c8f060'], 150, 2.5], ['ogre', ['#4a5a3a', '#1a2210', '#ee5'], 240, 2]],
       elite: ['ogre', ['#5a6a3a', '#1e2a10', '#ff0']], boss: { arch: 'slime', pal: ['#8a7a3a', '#3a3010', '#f33'], names: ['Dalibor', 'Lumír', 'Zdislav'], designs: ['bahnik', 'vodnik', 'kachna'], hp: 11000, scale: 3.4, moves: [[['sink', {}], ['leap', { r: 22, col: 0 }]], [['trail', { dur: 6, r: 10, cd: 10, col: 3 }], ['fan', { n: 8, cd: 5, col: 3 }]], [['sink', { cd: 6 }], ['mines', { n: 6, col: 3 }]]] } }),
     // s15 (Dec 2026 plan): every 8 s the bell rings a shockwave ring round the tower; it hurts the players inside the ring only (mech 'bell')
     dun({ id: 's15', mode: 'single', cs: 'Zvonice', en: 'Bell Tower', diff: 6.1, xp: 7.0, hit: 2.3, spawn: 1.25, mech: 'bell', bg: ['#3e3e4e', '#36364a', '#46465a', '#2a2a38'], deco: 'castle',
@@ -521,6 +525,9 @@ export const BESTIARY = {
   ohnivy_muz: { cs: 'Ohnivý muž', en: 'Fire Man', lore: { cs: 'Chodící pochodeň v temné noci. Za sebou nechává plameny, které na zemi hoří a chvíli pálí.', en: 'A walking torch in the dark night. It leaves flames on the ground that burn for a while and hurt whoever stands in them.' } },
   lesni_pani: { cs: 'Divá lovkyně', en: 'Wild Huntress', lore: { cs: 'Bledá lučištnice v plášti z listí. Střílí jednotlivé šípy z dálky, ale když se k ní přiblížíš, uteče.', en: 'A pale archer in a cloak of leaves. She shoots single arrows from afar, but runs off when you come close.' } },
   zmok: { cs: 'Žmolek', en: 'Zmok', lore: { cs: 'Hnědý chlupatý klubíčko se dvěma nožkami. Když padne, rozpadne se na dva drobné žmolky.', en: 'A brown fuzzy ball on two legs. When it falls, it splits into two tiny ones.' } },
+  vlkodlak_pup: { cs: 'Vlčí mládě', en: 'Wolf Cub', lore: { cs: 'Malý šedý vlček, který běhá po pěti. Jakmile se objeví, vyrazí k tobě jedním prudkým výpadem.', en: 'A small grey wolf cub that runs in packs of five. As soon as it appears, it lunges at you in one fast dash.' } },
+  bahnak: { cs: 'Bahňák', en: 'Bog Lump', lore: { cs: 'Hlinitý shluk s rákosem na hlavě. Kam jde, nechává za sebou jedovaté louže, které pálí každého, kdo v nich stojí.', en: 'A mud blob with reeds on its head. Wherever it walks it leaves poison puddles that burn whoever stands in them.' } },
+  hastrman_elder: { cs: 'Hastrman starý', en: 'Old Hastrman', lore: { cs: 'Modrozelený rybí muž s hrncem duší. Každých osm vteřin z hrnce vyskočí dva slizáci.', en: 'A blue-green fish-man with a pot of souls. Every eight seconds two slimes jump out of the pot.' } },
   polednice_m: { cs: 'Divoženka', en: 'Forest Maiden', lore: { cs: 'Zelenovlasá lesní žena s pytlíkem trnů. Každé tři vteřiny kolem sebe hodí kruh šesti trnů a mezi nimi musíš najít mezeru.', en: 'A green-haired forest woman with a bundle of thorns. Every three seconds she throws a ring of six thorns around her, and you have to find a gap between them.' } },
   kikimora: { cs: 'Kikimora', en: 'Kikimora', lore: { cs: 'Shrbená bažinná bába se sítí. Každých šest vteřin po tobě hodí háček a přitáhne tě o kousek blíž.', en: 'A hunched bog hag with a net. Every six seconds she casts a hook and drags you a little closer.' } },
   rakev: { cs: 'Rakev', en: 'Coffin', lore: { cs: 'Stojí zavřená a nehýbe se. Když se k ní přiblížíš, víko se otevře a z něj vylétnou kosti ve vějíři.', en: 'Stands shut and does not move. When you come near, the lid opens and bones fly out in a fan.' } },

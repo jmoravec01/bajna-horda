@@ -511,9 +511,16 @@ export class Sim {
       let x = this.rnd() * tot, idx = avail[0];
       for (const i of avail) { x -= d.roster[i][3]; if (x <= 0) { idx = i; break; } }
       if (ARCH[d.roster[idx][0]].beh === 'coffin' && this.enemies.filter((e) => e.beh === 'coffin' && !e.dead).length >= 2) continue;   // rakevs never walk in, so at most two stand on the field
+      if (ARCH[d.roster[idx][0]].beh === 'pack') { this.packSpawn(alive, idx); continue; }   // a vlčí mládě comes in a pack of five
       const group = ARCH[d.roster[idx][0]].beh === 'zig' ? 3 + Math.floor(this.rnd() * 3) : 1;
       for (let g = 0; g < group; g++) this.spawn(alive, idx, false);
     }
+  }
+
+  // a vlčí mládě pack: five pups; the four beside the lead sit 14 px off it and share its dash
+  packSpawn(alive, idx) {
+    const L = this.spawn(alive, idx, false);
+    for (let g = 1; g < 5; g++) { const m = this.spawn(alive, idx, false); m.x = L.x + dcos(g * 1.2566) * 14; m.y = L.y + dsin(g * 1.2566) * 14; m.st = L.st; m.dashX = L.dashX; m.dashY = L.dashY; }
   }
 
   spawn(alive, idx, special, mini = false) {
@@ -541,6 +548,7 @@ export class Sim {
       kx: 0, ky: 0, t: this.rnd() * 3, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss, elite, mini, big: arch.r * scale >= 8,
       em: elite ? d.em : '', shield: elite && d.em === 'shield' ? hp * 0.25 : 0, enraged: false, summoned: false, st: 0, dashX: 0, dashY: 0, under: false, child: false, risen: false, fx: 0, fy: 0,
       hunt: !!(this.mark && T < this.mark.until && idx < d.roster.length && d.roster[idx][0] === 'wolf') };   // a hound that comes during the mark hunts the marked player
+    if (arch.beh === 'pack') { e.st = 0.7; e.dashX = -dcos(a); e.dashY = -dsin(a); }   // a vlčí mládě dashes at the hero from its spawn spot for 0.7 s
     if (boss) {
       e.beh = 'boss'; e.bt = 3; e.bs = 2; e.xp = 0; e.stage = idx - 6; e.ph2 = false;
       e.mlist = (d.boss.moves?.[e.stage] || []).map(([id, ov]) => [id, { ...BOSS_MOVES[id], ...ov }]);   // the moves of this stage, defaults filled in
@@ -656,6 +664,16 @@ export class Sim {
         case 'archer':         // a lesní paní shoots single arrows from 90 to 260 px (every 2.2 s, 70 units/s, orange, 0.7x its damage); within 90 px she runs off at 1.3x speed
           if (dist < 90) { sp *= 1.3; mx = -ux; my = -uy; }
           else if (dist < 260) { sp = 0; if ((e.st -= DT) <= 0) { e.st = 2.2; this.eb(e.x, e.y, datan2(uy, ux), 70, e.dmg * 0.7, 1); } }
+          break;
+        case 'pack':           // a vlčí mládě dashes at the hero for 0.7 s from its spawn (3.2x speed), then walks at him
+          if (e.st > 0) { e.st -= DT; mx = e.dashX; my = e.dashY; sp *= 3.2; }
+          break;
+        case 'bog':            // a bahňák walks at the hero; while it walks, every 1.2 s it leaves a poison puddle under itself (3 s, a hit every 0.5 s, 0.3x its damage; at most eight alive)
+          if (dist > 24 && e.t % 1.2 < DT && this.hazards.filter((h) => h.poison).length < 8) this.hazard(e.x, e.y, 14, 0, e.dmg * 0.3, 'zone', { life: 3, every: 0.5, poison: true });
+          break;
+        case 'pot':            // a hastrman starý keeps 60 px; every 8 s he summons two slimes from his pot (roster slot 0; six summoned alive at most)
+          if (dist < 60) sp = 0;
+          if (e.t % 8 < DT) this.summon(e, alive);
           break;
         case 'boss': this.bossAI(e, T, tp, ux, uy, dist); sp = e.spd * (e.slowUntil > T ? 1 - e.slowF * 0.4 : 1); break;
       }
@@ -1186,7 +1204,7 @@ export class Sim {
     for (const e of this.enemies) if (!e.dead && near(e.x, e.y) && !(fog && !e.boss && fogHides(e.x, e.y, me, T))) s.e.push([e.id, e.type, r1(e.x), r1(e.y), e.maxHp ? Math.max(1, Math.round(e.hp / e.maxHp * 100)) : 100, (e.flash ? 1 : 0) | (e.freezeUntil > this.tick * DT ? 2 : 0) | (e.burnUntil > this.tick * DT ? 4 : 0) | (e.slowUntil > this.tick * DT ? 8 : 0) | (e.under ? 32 : 0) | (e.child ? 64 : 0) | (e.shield > 0 ? 128 : 0) | (e.mini ? 256 : 0) | (e.open ? 512 : 0)]);
     for (const o of this.objs) if (near(o.x, o.y)) s.o.push([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang || 0), r1(o.r), o.kind === 'z' ? Math.round(o.life * 10) / 10 : 0]);
     for (const b of this.ebul) if (near(b.x, b.y)) s.b.push([b.id, r1(b.x), r1(b.y), b.col || 0]);
-    for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.kind === 'aoe' ? 0 : h.mud ? 3 : h.lava ? 4 : h.glow ? 5 : h.fire ? 6 : h.slow > 0 ? 2 : 1, ...(h.inner ? [r1(h.inner)] : [])]);
+    for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.kind === 'aoe' ? 0 : h.mud ? 3 : h.lava ? 4 : h.glow ? 5 : h.fire ? 6 : h.poison ? 7 : h.slow > 0 ? 2 : 1, ...(h.inner ? [r1(h.inner)] : [])]);
     for (const g of this.picks) if (near(g.x, g.y)) s.g.push([g.id, g.tier, r1(g.x), r1(g.y)]);
     for (const pl of this.piles) if (near(pl.x, pl.y)) s.pl.push([r1(pl.x), r1(pl.y), Math.round(pl.t * 2) / 2]);
     if (this.dun.mech === 'gates') s.gt = GATES;

@@ -204,10 +204,10 @@ struct MvState { id: String, m: MoveParams, left: f64, acc: f64, ang: f64, t: f6
 
 /// aoe: fuse counts down, then one hit and it is gone. zone: lives, hurts every tick. Neither hurts enemies.
 #[derive(Clone)]
-struct Hazard { id: i64, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, life: f64, tick: f64, tc: f64, ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, slow: f64, inner: f64, mud: bool, lava: bool, root: bool, grave: bool, glow: bool, fire: bool }
+struct Hazard { id: i64, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, life: f64, tick: f64, tc: f64, ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, slow: f64, inner: f64, mud: bool, lava: bool, root: bool, grave: bool, glow: bool, fire: bool, poison: bool }
 
 #[derive(Default, Clone, Copy)]
-struct HazardExtra { ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, life: f64, every: f64, slow: f64, inner: f64, mud: bool, lava: bool, root: bool, grave: bool, glow: bool, fire: bool }
+struct HazardExtra { ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, life: f64, every: f64, slow: f64, inner: f64, mud: bool, lava: bool, root: bool, grave: bool, glow: bool, fire: bool, poison: bool }
 
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
 enum OK { #[default] P, B, H, X, Z, T, O }
@@ -900,12 +900,25 @@ impl Sim {
             for &i in &avail { x -= d.roster[i].weight; if x <= 0.0 { idx = i; break; } }
             // rakevs never walk in, so at most two stand on the field (the JS director does the same)
             if data().arch[&d.roster[idx].arch].beh == "coffin" && self.enemies.iter().filter(|e| e.beh == "coffin" && !e.dead).count() >= 2 { continue; }
+            if data().arch[&d.roster[idx].arch].beh == "pack" { self.pack_spawn(alive, idx); continue; }   // a vlčí mládě comes in a pack of five
             let group = if data().arch[&d.roster[idx].arch].beh == "zig" { 3 + (self.rnd.next() * 3.0).floor() as usize } else { 1 };
             for _ in 0..group { self.spawn(alive, idx); }
         }
     }
 
     fn spawn(&mut self, alive: &[usize], idx: usize) -> i64 { self.spawn_at(alive, idx, false) }
+
+    // a vlčí mládě pack: five pups; the four beside the lead sit 14 px off it and share its dash
+    fn pack_spawn(&mut self, alive: &[usize], idx: usize) {
+        self.spawn(alive, idx);
+        let (lx, ly, lst, ldx, ldy) = { let l = self.enemies.last().unwrap(); (l.x, l.y, l.st, l.dash_x, l.dash_y) };
+        for g in 1..5 {
+            self.spawn(alive, idx);
+            let m = self.enemies.last_mut().unwrap();
+            let ga = g as f64 * 1.2566;
+            m.x = lx + ga.dcos() * 14.0; m.y = ly + ga.dsin() * 14.0; m.st = lst; m.dash_x = ldx; m.dash_y = ldy;
+        }
+    }
 
     fn spawn_at(&mut self, alive: &[usize], idx: usize, mini: bool) -> i64 {
         let d = self.dun;
@@ -939,6 +952,7 @@ impl Sim {
             dmg: arch.dmg * if boss { 1.3 * bst.map_or(1.0, |b| b.dmg) } else if idx >= 10 { 1.4 } else if mini { 1.2 } else { 1.0 } * ts_dmg * self.d_mul * (d.diff * self.mods.hp).sqrt() * d.hit * self.mods.dmg * em * nd, spd, r: arch.r * scale, xp: arch.xp * if elite || mini { 6.0 } else if idx >= 10 { 4.0 } else { 1.0 },
             t: self.rnd.next() * 3.0, boss, elite, mini, big: arch.r * scale >= 8.0, arch_spd: arch.spd,
             hunt: self.mark.is_some_and(|(_, until)| t < until) && idx < d.roster.len() && d.roster[idx].arch == "wolf", em: if elite { d.em.clone() } else { String::new() }, shield: if elite && d.em == "shield" { hp * 0.25 } else { 0.0 }, ..Default::default() };   // a hound that comes during the mark hunts the marked player
+        if arch.beh == "pack" { e.st = 0.7; e.dash_x = -a.dcos(); e.dash_y = -a.dsin(); }   // a vlčí mládě dashes at the hero from its spawn spot for 0.7 s
         if boss {
             e.beh = "boss".to_string(); e.bt = 3.0; e.bs = 2.0; e.xp = 0.0; e.stage = idx - 6;
             e.mlist = d.boss.moves.get(e.stage).map(|l| l.iter().map(|(id, ov)| (id.clone(), move_params(id, ov))).collect()).unwrap_or_default();
@@ -1177,6 +1191,19 @@ impl Sim {
                         }
                     }
                 }
+                "pack" => {          // a vlčí mládě dashes at the hero for 0.7 s from its spawn (3.2x speed), then walks at him
+                    if self.enemies[i].st > 0.0 { self.enemies[i].st -= dt; mx = self.enemies[i].dash_x; my = self.enemies[i].dash_y; sp *= 3.2; }
+                }
+                "bog" => {           // a bahňák walks at the hero; while it walks, every 1.2 s it leaves a poison puddle under itself (3 s, a hit every 0.5 s, 0.3x its damage; at most eight alive)
+                    if dist > 24.0 && self.enemies[i].t % 1.2 < dt && self.hazards.iter().filter(|h| h.poison).count() < 8 {
+                        let (x, y, dmg) = { let e = &self.enemies[i]; (e.x, e.y, e.dmg * 0.3) };
+                        self.hazard(x, y, 14.0, 0.0, dmg, ZONE, HazardExtra { life: 3.0, every: 0.5, poison: true, ..Default::default() });
+                    }
+                }
+                "pot" => {           // a hastrman starý keeps 60 px; every 8 s he summons two slimes from his pot (roster slot 0; six summoned alive at most)
+                    if dist < 60.0 { sp = 0.0; }
+                    if self.enemies[i].t % 8.0 < dt { self.summon(i, alive); }
+                }
                 "boss" => {
                     self.boss_ai(i, t, tp, dist);
                     let e = &self.enemies[i];
@@ -1293,7 +1320,7 @@ impl Sim {
     }
     fn hazard(&mut self, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, ex: HazardExtra) {
         let id = self.nid; self.nid += 1;
-        let mut h = Hazard { id, x, y, r, fuse, dmg, kind, life: 0.0, tick: 0.0, tc: 0.0, ring: 0, bx: 0.0, by: 0.0, bdmg: 0.0, bcol: 0, slow: ex.slow, inner: ex.inner, mud: ex.mud, lava: ex.lava, root: ex.root, grave: ex.grave, glow: ex.glow, fire: ex.fire };
+        let mut h = Hazard { id, x, y, r, fuse, dmg, kind, life: 0.0, tick: 0.0, tc: 0.0, ring: 0, bx: 0.0, by: 0.0, bdmg: 0.0, bcol: 0, slow: ex.slow, inner: ex.inner, mud: ex.mud, lava: ex.lava, root: ex.root, grave: ex.grave, glow: ex.glow, fire: ex.fire, poison: ex.poison };
         if kind == ZONE { h.life = ex.life; h.tick = ex.every; h.tc = ex.every; }
         if ex.ring > 0 { h.ring = ex.ring; h.bx = ex.bx; h.by = ex.by; h.bdmg = ex.bdmg; h.bcol = ex.bcol; }
         self.hazards.push(h);
@@ -1981,7 +2008,7 @@ impl Sim {
         let os: Vec<Value> = self.objs.iter().filter(|o| near(o.x, o.y)).map(|o| json!([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang), r1(o.r), if o.kind == OK::Z { js_round(o.life * 10.0) / 10.0 } else { 0.0 }])).collect();
         let bs: Vec<Value> = self.ebul.iter().filter(|b| near(b.x, b.y)).map(|b| json!([b.id, r1(b.x), r1(b.y), b.col])).collect();
         let hs: Vec<Value> = self.hazards.iter().filter(|h| near(h.x, h.y)).map(|h| {
-            let k = if h.kind == AOE { 0 } else if h.mud { 3 } else if h.lava { 4 } else if h.glow { 5 } else if h.fire { 6 } else if h.slow > 0.0 { 2 } else { 1 };
+            let k = if h.kind == AOE { 0 } else if h.mud { 3 } else if h.lava { 4 } else if h.glow { 5 } else if h.fire { 6 } else if h.poison { 7 } else if h.slow > 0.0 { 2 } else { 1 };
             if h.inner > 0.0 { json!([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), k, r1(h.inner)]) } else { json!([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), k]) }
         }).collect();
         let gs: Vec<Value> = self.picks.iter().filter(|g| near(g.x, g.y)).map(|g| json!([g.id, g.tier, r1(g.x), r1(g.y)])).collect();
@@ -3964,6 +3991,40 @@ mod tests {
         wave_c_run(&mut h, "s17", "lesni_pani", 12, 20, 200.0);   // stands at 200 px, shoots its arrows
         wave_c_run(&mut h, "s1", "zmok", 12, 20, 60.0);           // walks in
         assert_eq!(h, 697_395_393);   // the same number as WAVE_C3_CHECKSUM in test/monsters-per-map.test.js
+    }
+
+    #[test]
+    fn the_same_wave_c4_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        wave_c_run(&mut h, "s2", "vlkodlak_pup", 12, 20, 60.0);      // a dash, then it bites
+        wave_c_run(&mut h, "s14", "bahnak", 12, 20, 150.0);          // walks in, leaves its puddles
+        wave_c_run(&mut h, "s10", "hastrman_elder", 12, 20, 200.0);  // stops at 60 px, summons slimes
+        assert_eq!(h, 158_770_943);   // the same number as WAVE_C4_CHECKSUM in test/monsters-per-map.test.js
+    }
+
+    #[test]
+    fn wave_c4_pack_dash_and_summons() {
+        // a pack of five: the four beside the lead share its 0.7 s dash
+        let mut sim = Sim::new(5, "s2", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        sim.pack_spawn(&[0], roster_idx("s2", "vlkodlak_pup"));
+        let pups: Vec<(f64, f64, f64)> = sim.enemies.iter().filter(|e| e.kid == "vlkodlak_pup").map(|e| (e.x, e.y, e.st)).collect();
+        assert_eq!(pups.len(), 5);
+        assert!(pups.iter().all(|q| (q.2 - 0.7).abs() < 1e-12 && ((q.0 - pups[0].0).powi(2) + (q.1 - pups[0].1).powi(2)).sqrt() < 20.0));
+        // a hastrman starý at 200 px summons two slimes every 8 s
+        let mut s = Sim::new(5, "s10", vec![input("bohatyr", 1)], Mods::default());
+        s.enemies.clear();
+        let id = s.spawn(&[0], roster_idx("s10", "hastrman_elder"));
+        let hi = s.enemies.iter().position(|e| e.id == id).unwrap();
+        s.enemies[hi].x = s.players[0].x + 200.0; s.enemies[hi].y = s.players[0].y;
+        // the heroes fight here (no isolation as in the JS test), so the summoned slimes die: keep the peak of the living ones
+        let mut peak = 0;
+        for _ in 0..(20 * 20) {
+            s.players[0].hp = s.players[0].max_hp; s.set_input(1, 0.0, 0.0); s.step();
+            peak = peak.max(s.enemies.iter().filter(|e| e.summoned && e.kid == "slime" && !e.dead).count());
+        }
+        assert!((2..=6).contains(&peak), "two slimes per summon, at most six alive, peak {peak}");
+        let _ = hi;   // the 60 px stop is pinned by the JS test (isolated); here the heroes fight and knockback moves it, the checksum scene covers the rest
     }
 
 }

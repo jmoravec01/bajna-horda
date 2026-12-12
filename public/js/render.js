@@ -396,6 +396,9 @@ export function render(ctx, W, H, sc, now, lastDir) {
     } else if (h[5] === 6) { // fire patch (ohnivý muž, wave C3): an orange pool that flickers and hurts the heroes inside
       disc(ctx, px, py, r, '#ff6a1a', 0.4 + 0.12 * Math.sin(now / 90));
       ring(ctx, px, py, r, '#ffd23f', 0.8);
+    } else if (h[5] === 7) { // poison puddle (bahňák, wave C4): sickly green, burns the heroes inside
+      disc(ctx, px, py, r, '#7aff3a', 0.35 + 0.1 * Math.sin(now / 110));
+      ring(ctx, px, py, r, '#d8ff8a', 0.8);
     } else { // zone
       disc(ctx, px, py, r, '#8a4a8a', 0.25);
       ring(ctx, px, py, r, '#e0b0ff', 0.7);

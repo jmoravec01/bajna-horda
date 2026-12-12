@@ -140,6 +140,13 @@ const ART = {
   lesni_pani: [['...bbbbb...', '..bhhhhhb..', '..bwkhkwb..', '..baaaaab..', '.caaaaaaab.', '.caaaaaaab.', '..baaaaab..', '..baaaaab..', '...baaab...', '..bb...bb..', '..bb...bb..'], ['...bbbbb...', '..bhhhhhb..', '..bwkhkwb..', '..baaaaab..', '.caaaaaaab.', '.caaaaaaab.', '..baaaaab..', '.baaaaaab..', '...baaab...', '.bb.....bb.', '.bb.....bb.']],
   // zmok: a brown fuzzy ball with two white eyes and two short legs; the legs step
   zmok: [['....bbb....', '..bbaaabb..', '.baaaaaaab.', '.baacwkcab.', '.baaaaaaab.', '.baaaaaaab.', '..baaaaab..', '...bbbbb...', '...bb.bb...'], ['....bbb....', '..bbaaabb..', '.baaaaaaab.', '.baacwkcab.', '.baaaaaaab.', '.baaaaaaab.', '..baaaaab..', '...bbbbb...', '..bb...bb..']],
+  // wave C, batch 4: a vlčí mládě (grey cub, ears, the legs step), a bahňák (mud blob with reeds, no legs), a hastrman starý (fish-man, the pot of souls at the belly)
+  vlkodlak_pup: [['..b.....b..', '..bb...bb..', '.bbaaaaabb.', '.bwkaaawkb.', '.baahhhaab.', '..baacaab..', '.baaaaaaab.', '..baaaaab..', '..bb...bb..'],
+    ['..b.....b..', '..bb...bb..', '.bbaaaaabb.', '.bwkaaawkb.', '.baahhhaab.', '..baacaab..', '.baaaaaaab.', '..baaaaab..', '.b.bb.bb.b.']],
+  bahnak: [['.c.c.c.c...', '..cccccc...', '.bhhhhhhhb.', '.bhwkahwkb.', '.baaaaaaab.', 'baaaaaaaaab', 'bbaaaaaaabb', '.bbaaaaabb.', '.bb.....bb.'],
+    ['..c.c.c.c..', '.c.cccccc..', '.bhhhhhhhb.', '.bhwkahwkb.', '.baaaaaaab.', 'baaaaaaaaab', 'bbaaaaaaabb', '..bbaaabb..', '..bb...bb..']],
+  hastrman_elder: [['..bhhhhhb..', '.bahhhhhab.', '.bawkaawkb.', '.bbaaaaabb.', '.baaaaaaab.', '.baaaaaaab.', '.bbbbbbbbb.', '..bcccccb..', '..ddddddd..', '..b.....b..'],
+    ['..bhhhhhb..', '.bahhhhhab.', '.bawkaawkb.', '.bbaaaaabb.', '.baaaaaaab.', '.baaaaaaab.', '.bbbbbbbbb.', '..bcbcbcb..', '..ddddddd..', '.bb.....bb.']],
 };
 const enemyCache = new Map();
 export function enemySprite(arch, pal) {

@@ -1076,6 +1076,30 @@
    "r": 7,
    "xp": 2,
    "beh": "zmok"
+  },
+  "vlkodlak_pup": {
+   "hp": 7,
+   "dmg": 5,
+   "spd": 40,
+   "r": 4,
+   "xp": 1,
+   "beh": "pack"
+  },
+  "bahnak": {
+   "hp": 16,
+   "dmg": 7,
+   "spd": 18,
+   "r": 7,
+   "xp": 3,
+   "beh": "bog"
+  },
+  "hastrman_elder": {
+   "hp": 22,
+   "dmg": 6,
+   "spd": 14,
+   "r": 7,
+   "xp": 4,
+   "beh": "pot"
   }
  },
  "dungeons": [
@@ -1209,7 +1233,7 @@
      "weight": 3
     },
     {
-     "arch": "ghost",
+     "arch": "vlkodlak_pup",
      "at": 90,
      "weight": 3
     },
@@ -2125,7 +2149,7 @@
      "weight": 3
     },
     {
-     "arch": "boar",
+     "arch": "hastrman_elder",
      "at": 120,
      "weight": 3
     },
@@ -2581,7 +2605,7 @@
      "weight": 4
     },
     {
-     "arch": "spider",
+     "arch": "bahnak",
      "at": 70,
      "weight": 3
     },

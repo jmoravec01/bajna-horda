@@ -790,3 +790,106 @@ const WAVE_C3_CHECKSUM = 697395393;   // pinned below; the same number as the Ru
 test('the wave-C3 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveC3Checksum(), WAVE_C3_CHECKSUM);
 });
+
+// ---- wave C, batch 4: a vlčí mládě (a pack of five, a dash on spawn), a bahňák (poison puddles), a hastrman starý (summons slimes) ----
+const WAVE_C4 = ['vlkodlak_pup', 'bahnak', 'hastrman_elder'];
+
+test('wave C4: three archetypes with their own behaviours, a bestiary entry (cs + en), two sprite frames each', () => {
+  assert.deepEqual(WAVE_C4.map((a) => ARCH[a].beh), ['pack', 'bog', 'pot']);
+  for (const a of WAVE_C4) {
+    assert.ok(BESTIARY[a].cs && BESTIARY[a].en && BESTIARY[a].lore.cs && BESTIARY[a].lore.en, a);
+    const frames = enemySprite(a, ['#888888', '#444444', '#ff3333']);
+    assert.equal(frames.length, 2, `${a} has two frames`);
+    assert.ok(frames[0].width > 0 && frames[0].height > 0 && frames[1].width > 0, `${a} frames are drawn`);
+  }
+});
+
+test('wave C4: s2 has a vlčí mládě (the ghost slot), s14 a bahňák (the spider slot), s10 a hastrman starý (the boar slot); weight kept, five slots', () => {
+  const swapped = { s2: ['vlkodlak_pup', 3, 90], s14: ['bahnak', 3, 70], s10: ['hastrman_elder', 3, 120] };
+  for (const [id, [arch, w, at]] of Object.entries(swapped)) {
+    const d = DUNGEONS.single.find((x) => x.id === id);
+    const news = d.roster.filter((r) => WAVE_C4.includes(r[0]));
+    assert.deepEqual(news.map((r) => r[0]), [arch], `${id} has ${arch}`);
+    assert.equal(news[0][3], w, `${id} keeps the slot weight`);
+    assert.equal(news[0][2], at, `${id} keeps the slot time`);
+    assert.equal(d.roster.length, 5, `${id} keeps five roster slots`);
+  }
+});
+
+test('a vlčí mládě pack is five pups: the four beside the lead share its dash (0.7 s), and a lone pup dashes at the hero from its spawn spot', () => {
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's2', players: [ch('bohatyr')] }));
+  const p = hero(sim);
+  sim.enemies = [];
+  sim.packSpawn([p], rosterIdx('s2', 'vlkodlak_pup'));
+  const pups = sim.enemies.filter((e) => e.kid === 'vlkodlak_pup');
+  assert.equal(pups.length, 5, 'five pups');
+  const L = pups[0];
+  for (const q of pups) {
+    assert.ok(Math.hypot(q.x - L.x, q.y - L.y) < 20, 'beside the lead');
+    assert.equal(q.st, 0.7, 'the dash runs 0.7 s');
+  }
+  sim.enemies = [];
+  const lone = sim.spawn([p], rosterIdx('s2', 'vlkodlak_pup'), false);
+  const d0 = Math.hypot(lone.x - p.x, lone.y - p.y);
+  for (let i = 1; i <= 10; i++) { p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); }   // 0.5 s
+  assert.ok(Math.hypot(lone.x - p.x, lone.y - p.y) < d0 - 50, 'a dash: 3.2x its speed, far more than a walk covers in 0.5 s');
+});
+
+test('a bahňák walks at the hero and, while it walks, every 1.2 s leaves a poison puddle: 3 s, a hit every 0.5 s, 0.3x its damage, at most eight', () => {
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's14', players: [ch('bohatyr')] }));
+  const p = hero(sim);
+  sim.enemies = [];
+  const b = sim.spawn([p], rosterIdx('s14', 'bahnak'), false);
+  b.x = p.x + 300; b.y = p.y;
+  const d0 = Math.hypot(b.x - p.x, b.y - p.y);
+  const puddles = [];
+  for (let i = 1; i <= 20 * 4; i++) {
+    p.hp = p.maxHp; sim.setInput(1, 0, 0);
+    const before = sim.hazards.length;
+    sim.step();
+    puddles.push(...sim.hazards.slice(before).filter((h) => h.poison).map((h) => ({ ...h })));
+  }
+  assert.ok(Math.hypot(b.x - p.x, b.y - p.y) < d0 - 50, 'it walks at the hero');
+  assert.ok(puddles.length >= 3 && puddles.length <= 4, `a puddle every 1.2 s in 4 s, got ${puddles.length}`);
+  const g = puddles[0];
+  assert.equal(g.kind, 'zone');
+  assert.ok(Math.abs(g.life - 3) < 0.06, `a 3 s puddle, got ${g.life}`);
+  assert.equal(g.every, 0.5);
+  assert.ok(Math.abs(g.dmg - b.dmg * 0.3) < 1e-9, '0.3x its damage');
+  const last = puddles[puddles.length - 1];   // the last one lies near the hero (the first one was spawned 300 px away)
+  const row = sim.snapshot(1).hz.find((q) => q[0] === last.id);
+  assert.ok(row && row[5] === 7, 'snapshot kind 7: the poison puddle');
+  // the cap: eight alive, no more
+  sim.hazards = sim.hazards.filter((h) => !h.poison);
+  for (let i = 0; i < 8; i++) sim.hazard(p.x, p.y + 400, 14, 0, 0, 'zone', { life: 9, every: 0.5, poison: true });
+  for (let i = 1; i <= 20 * 2; i++) { p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); }
+  assert.equal(sim.hazards.filter((h) => h.poison).length, 8, 'at most eight alive');
+});
+
+test('a hastrman starý keeps 60 px and every 8 s summons two slimes from his pot (at most six summoned alive)', () => {
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's10', players: [ch('bohatyr')] }));
+  const p = hero(sim);
+  sim.enemies = [];
+  const h = sim.spawn([p], rosterIdx('s10', 'hastrman_elder'), false);
+  h.x = p.x + 200; h.y = p.y;
+  for (let i = 1; i <= 20 * 20; i++) { p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); }
+  const slimes = sim.enemies.filter((e) => e.summoned && e.kid === 'slime' && !e.dead);
+  assert.ok(slimes.length >= 4 && slimes.length <= 6, `two slimes every 8 s in 20 s, got ${slimes.length}`);
+  for (const s of slimes) assert.ok(s.child, 'summoned adds are children');
+  const dist = Math.hypot(h.x - p.x, h.y - p.y);
+  assert.ok(dist > 50 && dist < 70, `it stops at about 60 px, got ${dist}`);
+});
+
+// the wave-C4 scene: a vlčí mládě in s2 (60 px away), a bahňák in s14 (150 px), a hastrman starý in s10 (200 px); seed 7
+function waveC4Checksum() {
+  let h = 0;
+  h = waveCRun(h, 's2', 'vlkodlak_pup', 12, 20, 60);      // a dash, then it bites
+  h = waveCRun(h, 's14', 'bahnak', 12, 20, 150);          // walks in, leaves its puddles
+  h = waveCRun(h, 's10', 'hastrman_elder', 12, 20, 200);  // stops at 60 px, summons slimes
+  return h;
+}
+const WAVE_C4_CHECKSUM = 158770943;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_c4_checksum_as_the_js_sim
+
+test('the wave-C4 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(waveC4Checksum(), WAVE_C4_CHECKSUM);
+});
