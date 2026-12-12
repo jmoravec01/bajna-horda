@@ -28,8 +28,8 @@ test('the three new archetypes: distinct behaviours, a bestiary entry, two sprit
   }
 });
 
-test('every single dungeon s1..s7 has a new monster in its roster, and the roster weight is kept', () => {
-  const before = { s1: 3, s2: 2, s3: 3, s4: 3, s5: 3, s6: 2.5, s7: 2.5 };     // the weights of the slots that were swapped
+test('every single dungeon s1..s6 has a new monster in its roster, and the roster weight is kept', () => {
+  const before = { s1: 3, s2: 2, s3: 3, s4: 3, s5: 3, s6: 2.5 };     // the weights of the slots that were swapped (s7..s12: wave B)
   for (const [id, w] of Object.entries(before)) {
     const d = DUNGEONS.single.find((x) => x.id === id);
     const news = d.roster.filter((r) => NEW.includes(r[0]));
@@ -289,4 +289,123 @@ const WAVE_A_CHECKSUM = 442920941;   // the same number as the Rust test the_sam
 
 test('the wave-A scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveAChecksum(), WAVE_A_CHECKSUM);
+});
+
+// ---- wave B: four more monsters (vodyanoy, strzyga, leshyspawn, rusalka) in the rosters of s7..s12 ----
+const WAVE_B = ['vodyanoy', 'strzyga', 'leshyspawn', 'rusalka'];
+
+test('wave B: four archetypes with their own behaviours, a bestiary entry (cs + en), two sprite frames each', () => {
+  assert.deepEqual(WAVE_B.map((a) => ARCH[a].beh), ['drown', 'flit', 'roots', 'lure']);
+  for (const a of WAVE_B) {
+    assert.ok(BESTIARY[a].cs && BESTIARY[a].en && BESTIARY[a].lore.cs && BESTIARY[a].lore.en, a);
+    const frames = enemySprite(a, ['#888888', '#444444', '#ff3333']);
+    assert.equal(frames.length, 2, `${a} has two frames`);
+    assert.ok(frames[0].width > 0 && frames[0].height > 0 && frames[1].width > 0, `${a} frames are drawn`);
+  }
+});
+
+test('wave B: each of s7..s12 swaps one slot for one of the four, the slot weight is kept', () => {
+  const swapped = { s7: ['strzyga', 2.5], s8: ['leshyspawn', 2.5], s9: ['rusalka', 2.5], s10: ['vodyanoy', 3], s11: ['strzyga', 2.5], s12: ['leshyspawn', 2.5] };
+  for (const [id, [arch, w]] of Object.entries(swapped)) {
+    const d = DUNGEONS.single.find((x) => x.id === id);
+    const news = d.roster.filter((r) => WAVE_B.includes(r[0]));
+    assert.deepEqual(news.map((r) => r[0]), [arch], `${id} has ${arch}`);
+    assert.equal(news[0][3], w, `${id} keeps the slot weight`);
+    assert.equal(d.roster.length, 5, `${id} keeps five roster slots`);
+  }
+});
+
+// unit tests of wave B: the hero does not fire and no director spawns, so only the monster under test acts
+const isolate = (sim) => { sim.fire = () => {}; sim.director = () => {}; return sim; };
+
+// the hits a monster deals to a hero, recorded per call (so other spawns in the director do not count)
+function recordHits(sim) {
+  const hits = [];
+  const orig = sim.hurtPlayer.bind(sim);
+  sim.hurtPlayer = (p, d, x, y) => { hits.push({ d, x, y }); return orig(p, d, x, y); };
+  return hits;
+}
+
+test('a vodyanoy stops at 32 px and its drowning aura hurts the heroes within 36 px, not the ones beyond', () => {
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's10', players: [ch('bohatyr')] }));
+  const p = hero(sim);
+  sim.enemies = [];
+  const v = sim.spawn([p], rosterIdx('s10', 'vodyanoy'), false);
+  v.x = p.x + 20; v.y = p.y; v.t = 0;                  // the aura's timer starts at 0
+  const hits = recordHits(sim);
+  for (let i = 0; i < 20 * 2; i++) sim.step();
+  const mine = hits.filter((h) => h.x === v.x && h.y === v.y);
+  assert.ok(mine.length >= 3 && mine.length <= 5, `aura ticks in 2 s, got ${mine.length}`);
+  assert.ok(mine.every((h) => Math.abs(h.d - v.dmg * 0.5) < 1e-9), 'half its damage per tick');
+  assert.ok(Math.abs(v.x - (p.x + 20)) < 1e-9, 'it stands still inside 32 px');
+  const far = sim.spawn([p], rosterIdx('s10', 'vodyanoy'), false);
+  far.x = p.x + 80; far.y = p.y; far.t = 0.2;
+  hits.length = 0;
+  sim.step();
+  assert.equal(hits.filter((h) => Math.abs(h.x - far.x) < 2 && Math.abs(h.y - far.y) < 2).length, 0, 'no aura beyond 36 px');
+});
+
+test('a strzyga hops sideways every 1.6 s (a jump of about 26 px) and heals itself while it touches a hero', () => {
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's7', players: [ch('bohatyr')] }));
+  const p = hero(sim);
+  sim.enemies = [];
+  const s = sim.spawn([p], rosterIdx('s7', 'strzyga'), false);
+  s.x = p.x + 60; s.y = p.y;
+  let biggest = 0;
+  for (let i = 0; i < 20 * 2; i++) {
+    const x0 = s.x, y0 = s.y;
+    p.hp = p.maxHp; sim.step();
+    biggest = Math.max(biggest, Math.hypot(s.x - x0, s.y - y0));
+  }
+  assert.ok(biggest > 20 && biggest < 30, `a hop of about 26 px, got ${biggest.toFixed(1)}`);
+  s.x = p.x + 2; s.y = p.y; s.hp = s.maxHp * 0.5; s.t = 0.5;     // no hop on this step
+  const before = s.hp;
+  sim.step();
+  assert.ok(s.hp > before, 'the bite comes back as hp');
+  assert.ok(s.hp <= s.maxHp, 'never above max');
+});
+
+test('a leshy spawn roots the nearest hero: a slowing zone under him every 2.5 s, no damage', () => {
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's8', players: [ch('bohatyr')] }));
+  const p = hero(sim);
+  sim.enemies = [];
+  const l = sim.spawn([p], rosterIdx('s8', 'leshyspawn'), false);
+  l.x = p.x + 150; l.y = p.y; l.t = 0;
+  const roots = [];
+  for (let i = 0; i < 20 * 4; i++) {
+    sim.step();
+    for (const h of sim.hazards) if (h.kind === 'zone' && h.slow === 0.5 && h.r === 22 && !roots.includes(h)) roots.push(h);
+  }
+  assert.ok(roots.length >= 1 && roots.length <= 2, `root zones cast in 4 s, got ${roots.length}`);
+  assert.equal(roots[0].dmg, 0, 'no damage');
+  assert.ok(Math.abs(roots[0].x - p.x) < 1e-9 && Math.abs(roots[0].y - p.y) < 1e-9, 'under the hero');
+});
+
+test('a rusalka keeps 130 px and every 3 s pulls the heroes within 150 px 20 px toward her', () => {
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's9', players: [ch('bohatyr')] }));
+  const p = hero(sim);
+  sim.enemies = [];
+  const r = sim.spawn([p], rosterIdx('s9', 'rusalka'), false);
+  r.x = p.x + 120; r.y = p.y;
+  const x0 = p.x, rx0 = r.x;
+  for (let i = 0; i < 20 * 3 + 2; i++) sim.step();      // 3.1 s: one or two pulls (the timer starts at a random phase)
+  assert.ok(p.x - x0 > 15 && p.x - x0 <= 40 + 1e-9, `pulled 20 px per pull toward her, got ${(p.x - x0).toFixed(2)}`);
+  assert.equal(r.x, rx0, 'she keeps her distance and stays put');
+});
+
+// the wave-B scene: the same helper as the wave-A scene, one monster per dungeon s7..s12 (seed 7), a kill in s11
+function waveBChecksum() {
+  let h = 0;
+  h = waveARun(h, 's7', 'strzyga', 8, 20, []);           // flits and bites
+  h = waveARun(h, 's8', 'leshyspawn', 10, 20, []);       // roots the hero
+  h = waveARun(h, 's9', 'rusalka', 10, 20, []);          // pulls the hero in
+  h = waveARun(h, 's10', 'vodyanoy', 10, 20, []);        // drowning aura
+  h = waveARun(h, 's11', 'strzyga', 8, 20, [30]);        // a sure kill
+  h = waveARun(h, 's12', 'leshyspawn', 10, 20, []);      // roots in the blizzard
+  return h;
+}
+const WAVE_B_CHECKSUM = 612607217;   // the same number as the Rust test the_same_wave_b_checksum_as_the_js_sim
+
+test('the wave-B scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(waveBChecksum(), WAVE_B_CHECKSUM);
 });

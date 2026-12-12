@@ -1066,6 +1066,39 @@ impl Sim {
                         }
                     }
                 }
+                "drown" => {        // a vodyanoy stops at 32 px; its drowning aura hurts the heroes within 36 px every 0.5 s (the hits ignore the invulnerability)
+                    if dist < 32.0 { sp = 0.0; }
+                    if self.enemies[i].t % 0.5 < dt {
+                        let (ex, ey, dmg) = { let e = &self.enemies[i]; (e.x, e.y, e.dmg * 0.5) };
+                        for &p in alive {
+                            let (px, py) = (self.players[p].x, self.players[p].y);
+                            if dist2(px, py, ex, ey) < 1296.0 { self.players[p].inv = 0.0; self.hurt_player(p, dmg, ex, ey); }
+                        }
+                    }
+                }
+                "flit" => {         // a strzyga hops 26 px sideways every 1.6 s (the side alternates with its id, no rnd)
+                    if self.enemies[i].t % 1.6 < dt {
+                        let e = &mut self.enemies[i];
+                        let s = if (e.id & 1) == 1 { 1.0 } else { -1.0 };
+                        e.x += -uy * s * 26.0; e.y += ux * s * 26.0;
+                    }
+                }
+                "roots" => {        // a leshy spawn creeps slowly and every 2.5 s roots the nearest hero: a slowing zone under him for 1.6 s
+                    if self.enemies[i].t % 2.5 < dt {
+                        self.hazard(tpx, tpy, 22.0, 0.0, 0.0, ZONE, HazardExtra { life: 1.6, every: 0.5, slow: 0.5, ..Default::default() });
+                    }
+                }
+                "lure" => {         // a rusalka keeps 130 px; every 3 s it pulls each hero within 150 px 20 px toward her
+                    if dist < 130.0 { sp = 0.0; }
+                    if self.enemies[i].t % 3.0 < dt {
+                        let (ex, ey) = { let e = &self.enemies[i]; (e.x, e.y) };
+                        for &p in alive {
+                            let (dx, dy) = (ex - self.players[p].x, ey - self.players[p].y);
+                            let d = (dx * dx + dy * dy).sqrt();
+                            if d < 150.0 && d > 0.0 { let k = 20f64.min(d) / d; self.players[p].x += dx * k; self.players[p].y += dy * k; }
+                        }
+                    }
+                }
                 "boss" => {
                     self.boss_ai(i, t, tp, dist);
                     let e = &self.enemies[i];
@@ -1095,7 +1128,10 @@ impl Sim {
             if !self.enemies[i].under {            // a mole under the ground does not bite
                 for &p in alive {
                     let rr = er + 4.0;
-                    if dist2(self.players[p].x, self.players[p].y, ex, ey) < rr * rr { self.hurt_player(p, edmg, ex, ey); }
+                    if dist2(self.players[p].x, self.players[p].y, ex, ey) < rr * rr {
+                        self.hurt_player(p, edmg, ex, ey);
+                        if self.enemies[i].beh == "flit" { let e = &mut self.enemies[i]; e.hp = (e.hp + edmg * 0.25 * dt).min(e.max_hp); }   // a strzyga heals a quarter of its bite
+                    }
                 }
             }
         }
@@ -3759,6 +3795,18 @@ mod tests {
         wave_a_run(&mut h, "s5", "knight", 10, 20, &[]);
         wave_a_run(&mut h, "s6", "frostwolf", 10, 20, &[]);
         assert_eq!(h, 442_920_941);   // the same number as WAVE_A_CHECKSUM in test/monsters-per-map.test.js
+    }
+
+    #[test]
+    fn the_same_wave_b_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        wave_a_run(&mut h, "s7", "strzyga", 8, 20, &[]);
+        wave_a_run(&mut h, "s8", "leshyspawn", 10, 20, &[]);
+        wave_a_run(&mut h, "s9", "rusalka", 10, 20, &[]);
+        wave_a_run(&mut h, "s10", "vodyanoy", 10, 20, &[]);
+        wave_a_run(&mut h, "s11", "strzyga", 8, 20, &[30]);
+        wave_a_run(&mut h, "s12", "leshyspawn", 10, 20, &[]);
+        assert_eq!(h, 612_607_217);   // the same number as WAVE_B_CHECKSUM in test/monsters-per-map.test.js
     }
 
 }

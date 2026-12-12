@@ -606,6 +606,20 @@ export class Sim {
         case 'volley':         // a frost wolf keeps 120 px and fires three icicles in a fan every 2.5 s (the side ones 12 px/s off the aim)
           if (dist < 120) { sp = 0; if ((e.st -= DT) <= 0) { e.st = 2.5; const px = -uy, py = ux; for (const s of [-12, 0, 12]) this.ebul.push({ id: this.nid++, x: e.x, y: e.y, vx: ux * 48 + px * s, vy: uy * 48 + py * s, dmg: e.dmg * 0.7, life: 4, col: 2 }); } }
           break;
+        case 'drown':          // a vodyanoy stops at 32 px; its drowning aura hurts the heroes within 36 px every 0.5 s (the hits ignore the 0.5 s invulnerability, so they land on time)
+          if (dist < 32) sp = 0;
+          if (e.t % 0.5 < DT) for (const p of alive) { const dx = p.x - e.x, dy = p.y - e.y; if (dx * dx + dy * dy < 1296) { p.inv = 0; this.hurtPlayer(p, e.dmg * 0.5, e.x, e.y); } }
+          break;
+        case 'flit':           // a strzyga hops 26 px sideways every 1.6 s (the side alternates with its id, no rnd)
+          if (e.t % 1.6 < DT) { const s = (e.id & 1) ? 1 : -1; e.x += -uy * s * 26; e.y += ux * s * 26; }
+          break;
+        case 'roots':          // a leshy spawn creeps slowly and every 2.5 s roots the nearest hero: a slowing zone under him for 1.6 s
+          if (e.t % 2.5 < DT) this.hazard(tp.x, tp.y, 22, 0, 0, 'zone', { life: 1.6, every: 0.5, slow: 0.5 });
+          break;
+        case 'lure':           // a rusalka keeps 130 px; every 3 s it pulls each hero within 150 px 20 px toward her
+          if (dist < 130) sp = 0;
+          if (e.t % 3 < DT) for (const p of alive) { const dx = e.x - p.x, dy = e.y - p.y, d = Math.sqrt(dx * dx + dy * dy); if (d < 150 && d > 0) { const k = Math.min(20, d) / d; p.x += dx * k; p.y += dy * k; } }
+          break;
         case 'boss': this.bossAI(e, T, tp, ux, uy, dist); sp = e.spd * (e.slowUntil > T ? 1 - e.slowF * 0.4 : 1); break;
       }
       if (e.mv && e.mv.drive) { mx = e.mv.dx; my = e.mv.dy; }   // charge / leap / vortex / blink steer the boss themselves
@@ -621,7 +635,7 @@ export class Sim {
       // contact damage
       if (!e.under) for (const p of alive) {      // a mole under the ground does not bite
         const rr = e.r + 4;
-        if ((p.x - e.x) ** 2 + (p.y - e.y) ** 2 < rr * rr) this.hurtPlayer(p, e.dmg, e.x, e.y);
+        if ((p.x - e.x) ** 2 + (p.y - e.y) ** 2 < rr * rr) { this.hurtPlayer(p, e.dmg, e.x, e.y); if (e.beh === 'flit') e.hp = Math.min(e.maxHp, e.hp + e.dmg * 0.25 * DT); }   // a strzyga heals a quarter of its bite
       }
     }
     // enemy bullets

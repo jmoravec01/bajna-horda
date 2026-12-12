@@ -138,6 +138,9 @@ export const PASSIVE = Object.fromEntries(PASSIVES.map((p) => [p.id, p]));
 // mudman (mud: a slowing puddle under its feet every 1.5 s, at most 8 on the field), werewolf (leap: crouches 0.85 s,
 // pounces at 4x for 0.35 s, 1.5x bite on landing beside the hero), knight (shield: hits from the side it faces take 70 % less,
 // the facing turns slowly toward the hero), frostwolf (volley: stops at 120 px, three icicles in a fan every 2.5 s)
+// wave B: vodyanoy (drown: stops at 32 px, a drowning aura hurts the heroes within 36 px every 0.5 s),
+// strzyga (flit: hops 26 px sideways every 1.6 s; heals a quarter of its bite while it touches a hero),
+// leshyspawn (roots: rooted, a slow root under a hero every 2.5 s), rusalka (lure: keeps 130 px, every 3 s pulls the heroes within 150 px 20 px toward her)
 export const ARCH = {
   slime:  { hp: 8,  dmg: 6,  spd: 22, r: 5, xp: 1, beh: 'chase' },
   bat:    { hp: 5,  dmg: 5,  spd: 40, r: 4, xp: 1, beh: 'zig' },
@@ -157,6 +160,11 @@ export const ARCH = {
   werewolf:    { hp: 20, dmg: 13, spd: 30, r: 6, xp: 4, beh: 'leap' },
   knight:      { hp: 30, dmg: 12, spd: 16, r: 7, xp: 4, beh: 'shield' },
   frostwolf:   { hp: 13, dmg: 9,  spd: 28, r: 6, xp: 3, beh: 'volley' },
+  // wave B
+  vodyanoy:    { hp: 18, dmg: 6,  spd: 18, r: 7, xp: 3, beh: 'drown' },
+  strzyga:     { hp: 11, dmg: 9,  spd: 46, r: 5, xp: 2, beh: 'flit' },
+  leshyspawn:  { hp: 24, dmg: 6,  spd: 6,  r: 8, xp: 3, beh: 'roots' },
+  rusalka:     { hp: 13, dmg: 7,  spd: 24, r: 6, xp: 3, beh: 'lure' },
 };
 
 // ---- dungeons ----
@@ -190,26 +198,26 @@ export const DUNGEONS = {
       roster: [['wolf', ['#a89a6a', '#5a4e2a', '#ee5'], 0, 5], ['bat', ['#2a2a35', '#0e0e14', '#fd0'], 30, 4], ['frostwolf', ['#cfeaff', '#5a8ab0', '#3ff'], 80, 3], ['mole', ['#a8844a', '#5a4020', '#fff'], 160, 2.5], ['ogre', ['#c8a850', '#6a5a20', '#e33'], 250, 1.8]],
       elite: ['ogre', ['#8a3a2a', '#3a1008', '#ff0']], boss: { arch: 'ogre', pal: ['#e0c040', '#6a5010', '#f33'], names: ['Neklan', 'Mojmír', 'Svatopluk'], designs: ['vrana', 'zajic', 'strasak'], hp: 6100, scale: 3.0, moves: [[['fan', { n: 12, cd: 4, arc: 1.2, col: 0 }], ['mines', { n: 6, col: 3 }]], [['charge', { dist: 150, cd: 6, col: 1 }], ['spiral', { arms: 3, dur: 3, col: 3 }]], [['vortex', { pull: 32, col: 2 }], ['rain', { n: 10, cd: 6, col: 1 }], ['leap', { r: 26, col: 0 }]]] } }),
     dun({ id: 's7', mode: 'single', cs: 'Bouřná hora', en: 'Thunder Peak', diff: 3.9, xp: 3.8, hit: 1.9, bg: ['#2e3550', '#262c44', '#3a4262', '#1e2338'], deco: 'storm',
-      roster: [['imp', ['#6a9aff', '#1a2a7a', '#ff0'], 0, 5], ['bat', ['#aab0c8', '#4a5070', '#ff0'], 30, 4], ['wolf', ['#6a7090', '#2a2e48', '#8ef'], 80, 3], ['brood', ['#5a5a7a', '#22223a', '#8ef'], 150, 2.5], ['ogre', ['#7a8098', '#2a3048', '#ff0'], 240, 1.8]],
+      roster: [['imp', ['#6a9aff', '#1a2a7a', '#ff0'], 0, 5], ['bat', ['#aab0c8', '#4a5070', '#ff0'], 30, 4], ['wolf', ['#6a7090', '#2a2e48', '#8ef'], 80, 3], ['strzyga', ['#5a5a7a', '#22223a', '#8ef'], 150, 2.5], ['ogre', ['#7a8098', '#2a3048', '#ff0'], 240, 1.8]],
       elite: ['ogre', ['#4a6ad8', '#1a2a6a', '#ff0']], boss: { arch: 'ogre', pal: ['#dfe8ff', '#3a4a8a', '#ff3'], names: ['Ratibor', 'Zdeslav', 'Perun'], designs: ['sokol', 'kamzik', 'hromoptak'], hp: 6800, scale: 3.2, moves: [[['fan', { n: 10, cd: 4, speed: 60, col: 0 }], ['mines', { col: 4 }]], [['charge', { dist: 160, cd: 5, col: 2 }], ['blink', { dist: 80, cd: 7, col: 2 }]], [['slam', { r: 60, fuse: 1.0, cd: 4, f: 1.6, col: 1 }], ['vortex', { col: 2 }], ['rain', { n: 9, cd: 6, col: 1 }]]] } }),
     dun({ id: 's8', mode: 'single', cs: 'Zapomenutý hřbitov', en: 'Forgotten Graveyard', diff: 4.2, xp: 4.2, hit: 1.95, bg: ['#2c2a34', '#24222c', '#383542', '#1a1920'], deco: 'graves',
-      roster: [['skel', ['#d8d4c0', '#7a7668', '#e33'], 0, 5], ['ghost', ['#b8c8e8', '#5a6a8a', '#fff'], 30, 4], ['bat', ['#3a3048', '#120c1a', '#f6f'], 70, 3], ['spider', ['#4a3a5a', '#160e20', '#ee3'], 150, 2.5], ['ogre', ['#6a6a78', '#22222e', '#ee5'], 240, 1.8]],
+      roster: [['skel', ['#d8d4c0', '#7a7668', '#e33'], 0, 5], ['ghost', ['#b8c8e8', '#5a6a8a', '#fff'], 30, 4], ['bat', ['#3a3048', '#120c1a', '#f6f'], 70, 3], ['leshyspawn', ['#4a3a5a', '#160e20', '#ee3'], 150, 2.5], ['ogre', ['#6a6a78', '#22222e', '#ee5'], 240, 1.8]],
       elite: ['ogre', ['#8a8aa0', '#2a2a3a', '#ff0']], boss: { arch: 'ogre', pal: ['#c8c0d8', '#3a3250', '#f6f'], names: ['Dobroslav', 'Svatoboj', 'Přemysl'], designs: ['lasice', 'jezek', 'kuna'], hp: 7400, scale: 3.1, moves: [[['spiral', { arms: 2, dur: 4, col: 2 }], ['mines', { n: 8, col: 0 }]], [['trail', { dur: 5, col: 3 }], ['charge', { dist: 130, cd: 5, col: 0 }], ['gapring', { col: 1 }]], [['slam', { r: 55, fuse: 1.2, cd: 4, col: 3 }], ['vortex', { pull: 36, col: 4 }], ['blink', { dist: 90, cd: 6, col: 2 }], ['fan', { n: 14, cd: 5, arc: 2, col: 1 }]]] } }),
     dun({ id: 's9', mode: 'single', cs: 'Šumavské hřebeny', en: 'Šumava Peaks', diff: 4.6, xp: 4.8, hit: 2.0, bg: ['#4a5a6a', '#3e4e5e', '#5a6a7a', '#2e3c4a'], deco: 'peaks',
-      roster: [['wolf', ['#dce8f4', '#7a8a9a', '#8ef'], 0, 5], ['bat', ['#8a9ab0', '#3a4a60', '#8ef'], 30, 4], ['ghost', ['#e8f4ff', '#8aa4c0', '#fff'], 70, 3], ['boar', ['#7a7a8a', '#2a2a3a', '#fff'], 140, 2.5], ['ogre', ['#aab8c8', '#4a5a6a', '#8ef'], 230, 2]],
+      roster: [['wolf', ['#dce8f4', '#7a8a9a', '#8ef'], 0, 5], ['bat', ['#8a9ab0', '#3a4a60', '#8ef'], 30, 4], ['ghost', ['#e8f4ff', '#8aa4c0', '#fff'], 70, 3], ['rusalka', ['#7a7a8a', '#2a2a3a', '#fff'], 140, 2.5], ['ogre', ['#aab8c8', '#4a5a6a', '#8ef'], 230, 2]],
       elite: ['ogre', ['#7ab0e0', '#1a3a6a', '#fff']], boss: { arch: 'ogre', pal: ['#eaf6ff', '#4a6a9a', '#8ef'], names: ['Větroslav', 'Mrazimír', 'Šumislav'], designs: ['kamzicek', 'rys2', 'orlice'], hp: 8000, scale: 3.3, moves: [[['fan', { n: 12, cd: 3, speed: 70, col: 2 }], ['blink', { dist: 100, cd: 6, col: 2 }]], [['charge', { dist: 170, cd: 5, col: 4 }], ['trail', { dur: 4, r: 13, col: 2 }]], [['vortex', { pull: 40, col: 4 }], ['rain', { n: 12, cd: 5, col: 2 }], ['leap', { r: 30, col: 4 }]]] } }),
 
     // s10 (Nov 2026 plan): peat pools slow the players inside them (mech 'peat'); fog is the client's vignette
     dun({ id: 's10', mode: 'single', cs: 'Rašeliniště', en: 'Rasel Peat Bog', diff: 4.8, xp: 5.0, hit: 2.05, spawn: 1.25, mech: 'peat', bg: ['#3b3a22', '#33321d', '#4a4a2e', '#22210f'], deco: 'peat',
-      roster: [['slime', ['#5a7a3a', '#2a3a10', '#ff0'], 0, 4], ['ghost', ['#9af0c0', '#2e7a5a', '#fff'], 30, 4], ['spider', ['#4a4a2a', '#1a1a0a', '#ee3'], 60, 3], ['boar', ['#5a4030', '#25180e', '#fff'], 120, 3], ['ogre', ['#5a5a3a', '#22220f', '#ee5'], 220, 1.5]],
+      roster: [['slime', ['#5a7a3a', '#2a3a10', '#ff0'], 0, 4], ['ghost', ['#9af0c0', '#2e7a5a', '#fff'], 30, 4], ['vodyanoy', ['#4a4a2a', '#1a1a0a', '#ee3'], 60, 3], ['boar', ['#5a4030', '#25180e', '#fff'], 120, 3], ['ogre', ['#5a5a3a', '#22220f', '#ee5'], 220, 1.5]],
       elite: ['ogre', ['#4a6a3a', '#1a2a10', '#ff0']], boss: { arch: 'ogre', pal: ['#8a9a50', '#3a4a1a', '#f33'], names: ['Blažej', 'Ondřej', 'Matouš'], designs: ['volavka', 'los', 'bobr'], hp: 8600, scale: 3.4, moves: [[['fan', { n: 8, cd: 4, col: 0 }], ['blink', { dist: 60, col: 2 }]], [['charge', { dist: 130, cd: 6, col: 1 }], ['trail', { dur: 4, r: 10, col: 3 }]], [['mines', { n: 6, r: 11, col: 3 }], ['vortex', { pull: 30, col: 2 }]]] } }),
     // s11 (Nov 2026 plan): bone piles may raise a skel where a monster fell (mech 'piles')
     dun({ id: 's11', mode: 'single', cs: 'Kostnice Sedlec', en: 'Sedlec Ossuary', diff: 5.0, xp: 5.4, hit: 2.1, spawn: 1.25, mech: 'piles', bg: ['#2e2a26', '#26221f', '#3a342e', '#1c1917'], deco: 'skulls',
-      roster: [['skel', ['#e8e0c8', '#8a8270', '#e33'], 0, 5], ['ghost', ['#d8d0f0', '#6a5a8a', '#fff'], 30, 3], ['bat', ['#4a4048', '#1a1418', '#f6f'], 60, 3], ['spider', ['#5a5048', '#1e1a16', '#e3e'], 140, 2.5], ['ogre', ['#8a8070', '#2a261e', '#ee5'], 230, 1.8]],
+      roster: [['skel', ['#e8e0c8', '#8a8270', '#e33'], 0, 5], ['ghost', ['#d8d0f0', '#6a5a8a', '#fff'], 30, 3], ['bat', ['#4a4048', '#1a1418', '#f6f'], 60, 3], ['strzyga', ['#5a5048', '#1e1a16', '#e3e'], 140, 2.5], ['ogre', ['#8a8070', '#2a261e', '#ee5'], 230, 1.8]],
       elite: ['ogre', ['#c0b8a0', '#4a4438', '#ff0']], boss: { arch: 'skel', pal: ['#f0e8d0', '#5a5040', '#f33'], names: ['Lubomír', 'Vilém', 'Mikuláš'], designs: ['lebka', 'kostrec', 'kostnik'], hp: 9200, scale: 3.0, moves: [[['spiral', { arms: 3, dur: 3, col: 4 }]], [['gapring', { n: 24, gap: 0.6, cd: 5, col: 4 }], ['charge', { dist: 120, cd: 7, col: 0 }]], [['rain', { n: 8, cd: 7, col: 1 }], ['leap', { r: 24, col: 0 }]]] } }),
     // s12 (Nov 2026 plan): a gust every 9 s pushes the players and the enemy bullets (mech 'gust')
     dun({ id: 's12', mode: 'single', cs: 'Krakonošova vánice', en: "Krakonoš's Blizzard", diff: 4.7, xp: 5.8, hit: 2.15, spawn: 1.25, mech: 'gust', bg: ['#5a6e7e', '#4c5f6e', '#6c8090', '#3a4a58'], deco: 'snow',
-      roster: [['wolf', ['#e8f0f8', '#6a7f90', '#38f'], 0, 4], ['bat', ['#9ab0c8', '#3a4e66', '#8ef'], 30, 3], ['ghost', ['#eaf6ff', '#7a9ac0', '#fff'], 60, 3], ['boar', ['#dfe8f0', '#6a7e90', '#fff'], 130, 2.5], ['ogre', ['#b8cce0', '#48607a', '#8ef'], 230, 1.8]],
+      roster: [['wolf', ['#e8f0f8', '#6a7f90', '#38f'], 0, 4], ['bat', ['#9ab0c8', '#3a4e66', '#8ef'], 30, 3], ['ghost', ['#eaf6ff', '#7a9ac0', '#fff'], 60, 3], ['leshyspawn', ['#dfe8f0', '#6a7e90', '#fff'], 130, 2.5], ['ogre', ['#b8cce0', '#48607a', '#8ef'], 230, 1.8]],
       elite: ['ogre', ['#4a7ab0', '#1a3a6a', '#fff']], boss: { arch: 'ogre', pal: ['#f4fbff', '#5a7a9a', '#8ef'], names: ['Dušan', 'Rudolf', 'Vilibald'], designs: ['sob', 'snehulak', 'mrazik'], hp: 9800, scale: 3.2, moves: [[['charge', { dist: 120, spd: 3.4, cd: 6, col: 2 }], ['fan', { n: 9, arc: 1.0, cd: 5, col: 2 }]], [['slam', { r: 40, ring: 12, cd: 6, col: 2 }], ['rain', { n: 7, cd: 7, col: 2 }]], [['gapring', { n: 26, gap: 0.5, speed: 45, cd: 5, col: 2 }], ['vortex', { pull: 34, col: 2 }]]] } }),
     // s13 (Nov 2026 plan): two hell gates; a player through one comes out of the other, and half the spawns come out of a gate (mech 'gates')
     dun({ id: 's13', mode: 'single', cs: 'Houska', en: 'Houska Hell Gate', diff: 5.5, xp: 6.2, hit: 2.2, spawn: 1.25, mech: 'gates', bg: ['#3a1a1a', '#2e1414', '#4a2222', '#1e0c0c'], deco: 'castle',
@@ -493,6 +501,10 @@ export const BESTIARY = {
   werewolf: { cs: 'Vlkodlak', en: 'Werewolf', lore: { cs: 'Přikrčí se a skočí na tebe jedním obřím skokem. Kdo stojí přímo v dopadu, dostane víc.', en: 'Crouches and pounces in one huge leap. Whoever stands where it lands takes more.' } },
   knight: { cs: 'Rytíř se štítem', en: 'Shield Knight', lore: { cs: 'Drží štít před sebou. Zepředu ho téměř nezraníš, zezadu ano, a na zbytek se musíš obejít.', en: 'Holds a shield in front of him. Hard to hurt from the front, easy from behind, so go round him.' } },
   frostwolf: { cs: 'Mrazivý vlk', en: 'Frost Wolf', lore: { cs: 'Drží odstup a vypálí tři rampouchy v jednom vějíři. Dostaneš je, dokud se k němu nedostaneš.', en: 'Keeps its distance and fires three icicles in a fan. You take them until you reach it.' } },
+  vodyanoy: { cs: 'Vodník', en: 'Vodyanoy', lore: { cs: 'Stojí u vody a kolem sebe táhne studený vodní kruh. Kdo mu vstoupí do dosahu, dostává se pod hladinu.', en: 'Stands by the water and drags a cold ring of it around himself. Whoever comes within reach is pulled under the surface.' } },
+  strzyga: { cs: 'Strzyga', en: 'Strzyga', lore: { cs: 'Rychlá a nevypočitatelná. Přeskakuje z místa na místo a z každého svého úderu si bere život zpět.', en: 'Fast and unpredictable. It hops from place to place and takes back the life of every bite it lands.' } },
+  leshyspawn: { cs: 'Leshyho výhonek', en: 'Leshy Spawn', lore: { cs: 'Zakořeněný v zemi, sotva se pohne. Jeho kořeny ti podrazí nohy tam, kde zrovna stojíš.', en: 'Rooted in the ground and barely moves. Its roots trip you up right where you stand.' } },
+  rusalka: { cs: 'Rusalka', en: 'Rusalka', lore: { cs: 'Zpívá u břehu a drží se stranou. Její píseň tě přitáhne blíž, dokud nejsi v dosahu jejího pohledu.', en: 'Sings from the shore and keeps its distance. Its song draws you closer until you are within reach of it.' } },
 };
 // bosses: one per dungeon (the three stage bosses share its lore); the kill key is 'b:' + dungeon id
 export const BOSS_LORE = {

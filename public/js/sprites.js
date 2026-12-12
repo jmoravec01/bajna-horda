@@ -95,6 +95,18 @@ const ART = {
   // the frost wolf (volley): an icy wolf with pale ears and blue-white coat; the legs alternate
   frostwolf: [['.hh.....hh..', '.haaaaaaaah.', 'aaaaaaaaaaaa', 'aackaaaaaaaa', '.aaaaaaaaaa.', '..aaaaaaaa..', '..aa....aa..', '..bb....bb..'],
               ['.hh.....hh..', '.haaaaaaaah.', 'aaaaaaaaaaaa', 'aackaaaaaaaa', '.aaaaaaaaaa.', '..aaaaaaaa..', '.aa....aa...', '.bb....bb...']],
+  // wave B: the vodyanoy (drown): a bearded water goblin, the legs alternate
+  vodyanoy: [['...hhhh....', '..haaaaah..', '..akaaaka..', '.baaaaaab.', 'aaaaaaaaaaa', '.baaaaaab.', '...bbaabb..', '..bb..bb...'],
+             ['...hhhh....', '..haaaaah..', '..akaaaka..', '.baaaaaab.', 'aaaaaaaaaaa', '.baaaaaab.', '...bbaabb..', '...bb.bb...']],
+  // the strzyga (flit): a thin pale hag with a visor, the legs alternate
+  strzyga: [['...hhhh....', '..haaaaah..', '..akaakaa..', '..aaaaaaa..', '.baaaaaab..', '..baaaab...', '..bb.bb....', '.bb...bb...'],
+            ['...hhhh....', '..haaaaah..', '..akaakaa..', '..aaaaaaa..', '.baaaaaab..', '..baaaab...', '...bb.bb...', '..bb...bb..']],
+  // the leshy spawn (leshy): a sapling with roots that flare; the roots flicker
+  leshyspawn: [['...hhh.....', '..haaaah...', '.haakaakah.', 'aaaaaaaaaaa', '.aaaaaaaaa.', 'ddaaaaaaadd', 'd.bbbbbbb.d', 'd.b.b.b.b.d'],
+               ['...hhh.....', '..haaaah...', '.haakaakah.', 'aaaaaaaaaaa', '.aaaaaaaaa.', '.daaaaaaad.', 'dd.bbbbb.dd', '.d.b.b.b.d.']],
+  // the rusalka (lure): a pale maiden with long hair and her arms out; the tail sways
+  rusalka: [['...hhhh....', '..haaaah...', '..aakaak...', '.baaaaaab.', 'bbaaaaaaabb', '..aaaaaaa..', '..baaaaab..', '..bb.bb....'],
+            ['...hhhh....', '..haaaah...', '..aakaak...', '.baaaaaab.', 'bbaaaaaaabb', '..aaaaaaa..', '..baaaaab..', '...bb.bb...']],
 };
 const enemyCache = new Map();
 export function enemySprite(arch, pal) {
