@@ -218,6 +218,9 @@ const ART = {
   // wave G, batch 4: a bear with a golden collar (the legs spread on frame 2)
   medved_kouzelny: [['.dd........dd.', 'dbbd......dbbd', '.daaaaaaaaaad.', '.daakaaaakaad.', '.daaaaaakaaad.', 'dccccccccccccd', 'daaaaaaaaaaad.', 'daaaaaaaaaaaad', 'daaaaaaaaaaad.', '.daaaaaaaaaad.', '..dbb....bbd..', '..bbb....bbb..'],
     ['.dd........dd.', 'dbbd......dbbd', '.daaaaaaaaaad.', '.daakaaaakaad.', '.daaaaaakaaad.', 'dccccccccccccd', 'daaaaaaaaaaad.', 'daaaaaaaaaaaad', 'daaaaaaaaaaaad', '.daaaaaaaaaad.', '.dbb....bbbd..', '..bbb...bbb...']],
+  // wave G, batch 5: a ghostly hag on a sleeper's chest (the sleeper's blanket stays; the hem drifts on frame 2)
+  mara: [['....ddddd....', '...dhhhhhd...', '...dhcahcd...', '...daaaaad...', '..daakkkaad..', '..daaaaaaad..', '.daaaaaaaaad.', '.daaaaaaaaad.', 'bbbbbbbbbbbbb', 'bbbbbbbbbbbbb', 'bbbbbbbbbbbbb', '.bbbbbbbbbbb.'],
+    ['....ddddd....', '...dhhhhhd...', '...dhcahcd...', '...daaaaad...', '..daakkkaad..', '..daaaaaaad..', '..daaaaaaad..', '.daaaaaaaaad.', 'bbbbbbbbbbbbb', 'bbbbbbbbbbbbb', 'bbbbbbbbbbbbb', '..bbbbbbbbb..']],
   zombie_horda: [['....ddddd....', '...daaaaad...', '..dwkaaakwd..', '..dbaaaaabd..', '.aabbaaabbaa.', '.aabbaaabbaa.', '...dbbbbbd...', '...abb.bba...', '...bb...bb...', '..kk.....kk..', '..kk.....kk..', '.............'],
     ['....ddddd....', '...daaaaad...', '..dwkaaakwd..', '..dbaaaaabd..', '.aabbaaabbaa.', '..dbbbbbd....', '...dbbbbbd...', '...abb.bba...', '...bb...bb...', '..kk.....kk..', '.kk.......kk.', '.............']],
 };

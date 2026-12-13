@@ -1349,6 +1349,14 @@
    "xp": 6,
    "beh": "bear"
   },
+  "mara": {
+   "hp": 26,
+   "dmg": 4,
+   "spd": 9,
+   "r": 7,
+   "xp": 3,
+   "beh": "hag"
+  },
   "baba_jaga_hut": {
    "hp": 44,
    "dmg": 10,
@@ -3606,7 +3614,7 @@
      "weight": 2.5
     },
     {
-     "arch": "revenant",
+     "arch": "mara",
      "at": 240,
      "weight": 2
     }

@@ -479,7 +479,8 @@ export class Sim {
     if (this.eliteDone < 2 && T >= 120 + this.eliteDone * 120) { this.eliteDone++; this.spawn(alive, 5, true); }
     // mini-bosses at fixed times, not during a stage boss fight (no rnd of their own): the dungeon's last roster monster, tougher, with a chest on its death
     // (it waits while a stage boss lives: a boss fight is the boss and its helpers only)
-    if (this.miniDone < d.mini.length && T >= d.mini[this.miniDone] && !this.enemies.some((e) => e.boss && !e.dead)) { this.miniDone++; this.spawn(alive, d.roster.length - 1, false, true); }
+    // the miniboss waits while a mara stands (her slot is the last one in s20: one at a time)
+    if (this.miniDone < d.mini.length && T >= d.mini[this.miniDone] && !this.enemies.some((e) => e.boss && !e.dead) && !(ARCH[d.roster[d.roster.length - 1][0]].beh === 'hag' && this.enemies.some((e) => e.beh === 'hag' && !e.dead))) { this.miniDone++; this.spawn(alive, d.roster.length - 1, false, true); }
     // one stage boss at a time: a due boss waits until the one alive dies, so there is only ever one boss arena (it closes with its boss)
     const st = BOSS_STAGES[this.bossN];
     if (st && T >= st.at && !this.enemies.some((e) => e.boss && !e.dead)) { this.spawn(alive, 6 + this.bossN, true); this.bossN++; this.emit('B', this.bossN); }
@@ -529,6 +530,7 @@ export class Sim {
       let x = this.rnd() * tot, idx = avail[0];
       for (const i of avail) { x -= d.roster[i][3]; if (x <= 0) { idx = i; break; } }
       if (ARCH[d.roster[idx][0]].beh === 'coffin' && this.enemies.filter((e) => e.beh === 'coffin' && !e.dead).length >= 2) continue;   // rakevs never walk in, so at most two stand on the field
+      if (ARCH[d.roster[idx][0]].beh === 'hag' && this.enemies.filter((e) => e.beh === 'hag' && !e.dead).length >= 1) continue;   // mara: one on the field at a time (one per dungeon at most)
       if (ARCH[d.roster[idx][0]].beh === 'pack') { this.packSpawn(alive, idx); continue; }   // a vlčí mládě comes in a pack of five
       if (ARCH[d.roster[idx][0]].beh === 'horde') { this.hordeSpawn(alive, idx); continue; }   // a zombie comes in a horde of eight
       const group = ARCH[d.roster[idx][0]].beh === 'zig' ? 3 + Math.floor(this.rnd() * 3) : 1;
@@ -805,6 +807,10 @@ export class Sim {
           break;
         case 'sand':           // a mumie leaves a cursed sand puddle under her feet every 1.6 s (no damage; the heroes inside are slowed 50 %, the monsters are not; at most 8 puddles)
           if (e.t % 1.6 < DT && this.hazards.filter((h) => h.sand).length < 8) this.hazard(e.x, e.y, 16, 0, 0, 'zone', { life: 5, every: 0.5, slow: 0.5, sand: true });
+          break;
+        case 'hag':            // mara: drifts at the hero and stops at 40 px; every hero within 60 px of her loses 1 xp a second (never below 0)
+          if (dist < 40) sp = 0;
+          for (const p of alive) if ((p.x - e.x) * (p.x - e.x) + (p.y - e.y) * (p.y - e.y) < 3600) p.xp = Math.max(0, p.xp - DT);
           break;
         case 'fade':           // bubak: a 4 s cycle, visible for 2.5 s, faded for 1.5 s; faded it sneaks at 1.6x (it bites only while visible, see the contact damage)
           e.faded = e.t % 4 >= 2.5; if (e.faded) sp *= 1.6;

@@ -2070,3 +2070,77 @@ const WAVE_G4_CHECKSUM = 745991781;   // measured on the JS sim, then matched by
 test('the wave-G4 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveG4Checksum(), WAVE_G4_CHECKSUM);
 });
+
+// ---- wave G, batch 5: mara (a ghostly hag: 1 xp a second drained inside her circle, one on the field at most), and three display renames (names only)
+const WAVE_G5_CHECKSUM = 311228533;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_g5_checksum_as_the_js_sim
+
+test('wave G5: mara is a hag, a bestiary entry (cs Můra, en Mara), two sprite frames', () => {
+  assert.equal(ARCH.mara.beh, 'hag');
+  assert.ok(BESTIARY.mara.cs && BESTIARY.mara.en && BESTIARY.mara.lore.cs && BESTIARY.mara.lore.en);
+  assert.equal(BESTIARY.mara.cs, 'Můra');
+  const frames = enemySprite('mara', ['#9aa0c8', '#2e3050', '#ff5a7a']);
+  assert.equal(frames.length, 2, 'mara has two frames');
+  assert.ok(frames[0].width > 0 && frames[0].height > 0 && frames[1].width > 0, 'mara frames are drawn');
+});
+
+test('wave G5: the night dungeon s20 gives mara the last (revenant) slot, at 240 s with its weight kept; five slots', () => {
+  const s20 = DUNGEONS.single.find((d) => d.id === 's20');
+  assert.deepEqual(s20.roster[4].slice(0, 4), ['mara', ['#9aa0c8', '#2e3050', '#ff5a7a'], 240, 2]);
+  assert.equal(s20.roster.length, 5);
+  assert.equal(s20.roster.filter((r) => r[0] === 'mara').length, 1, 'one mara slot');
+});
+
+test('mara: at most one on the field, even with the director running (her slot opens at 240 s)', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's20', players: [ch('bohatyr')] });
+  const p = hero(sim);
+  let most = 0;
+  for (let i = 0; i < 20 * 420; i++) {
+    sim.enemies = sim.enemies.filter((e) => e.kid === 'mara');   // nobody kills the others here: clear them so the field never fills up
+    p.hp = p.maxHp; p.inv = 0; sim.setInput(1, 0, 0); sim.step();
+    most = Math.max(most, sim.enemies.filter((e) => e.beh === 'hag' && !e.dead).length);
+  }
+  assert.equal(most, 1, `one comes in, never two at once (${most})`);
+});
+
+test('mara: each hero inside her 60 px circle loses 1 xp a second, never below 0; a hero outside keeps his xp', () => {
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's20', players: [ch('bohatyr')] }));
+  sim.enemies = [];
+  const p = hero(sim);
+  p.weapons = [];
+  const m = sim.spawn([p], rosterIdx('s20', 'mara'), false);
+  m.x = p.x + 30; m.y = p.y;
+  p.xp = 5;
+  for (let i = 0; i < 20; i++) { p.hp = p.maxHp; p.inv = 0; sim.setInput(1, 0, 0); sim.step(); }
+  assert.ok(Math.abs(p.xp - 4) < 0.06, `1 xp a second (${p.xp})`);
+  p.xp = 0.3;
+  for (let i = 0; i < 20; i++) { p.hp = p.maxHp; p.inv = 0; sim.setInput(1, 0, 0); sim.step(); }
+  assert.equal(p.xp, 0, 'never below 0');
+
+  const far = isolate(new Sim({ seed: 5, dungeonId: 's20', players: [ch('bohatyr')] }));
+  far.enemies = [];
+  const q = hero(far);
+  q.weapons = [];
+  const w = far.spawn([q], rosterIdx('s20', 'mara'), false);
+  w.x = q.x + 150; w.y = q.y;
+  q.xp = 5;
+  for (let i = 0; i < 20; i++) { q.hp = q.maxHp; q.inv = 0; far.setInput(1, 0, 0); far.step(); }
+  assert.equal(q.xp, 5, 'outside the circle nothing drains');
+});
+
+test('wave G5: three display renames (slime Šlem, skel Kostěj, wolf Vlkodlačí smečka); the names are unique in the bestiary', () => {
+  assert.equal(BESTIARY.slime.cs, 'Šlem');
+  assert.equal(BESTIARY.skel.cs, 'Kostěj');
+  assert.equal(BESTIARY.wolf.cs, 'Vlkodlačí smečka');
+  assert.equal(BESTIARY.slime.en, 'Shlem');
+  assert.equal(BESTIARY.skel.en, 'Kostej');
+  assert.equal(BESTIARY.wolf.en, 'Werewolf Pack');
+  for (const n of ['Šlem', 'Kostěj', 'Vlkodlačí smečka']) assert.equal(Object.values(BESTIARY).filter((b) => b.cs === n).length, 1, n);
+});
+
+function waveG5Checksum() {
+  return waveG2Run(0, 's20', (s) => s.spawn([hero(s)], rosterIdx('s20', 'mara'), false), 12, 20, 150);   // mara walks in from 150 px, stops at 40 px
+}
+
+test('the wave-G5 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(waveG5Checksum(), WAVE_G5_CHECKSUM);
+});

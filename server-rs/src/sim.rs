@@ -852,7 +852,7 @@ impl Sim {
         // elites at 2:00 and 4:00 (single: bosses at 1:00, 3:00, 5:00; team runs: 2:00, 5:30, 9:00)
         if self.elite_done < 2 && t >= 120.0 + self.elite_done as f64 * 120.0 { self.elite_done += 1; self.spawn(alive, 5); }
         // mini-bosses at fixed times, not during a stage boss fight (no rnd of their own): the dungeon's last roster monster, tougher, with a chest on its death
-        if (self.mini_done as usize) < self.dun.mini.len() && t >= self.dun.mini[self.mini_done as usize] && !self.enemies.iter().any(|e| e.boss && !e.dead) { self.mini_done += 1; self.spawn_at(alive, self.dun.roster.len() - 1, true); }
+        if (self.mini_done as usize) < self.dun.mini.len() && t >= self.dun.mini[self.mini_done as usize] && !self.enemies.iter().any(|e| e.boss && !e.dead) && !(data().arch[&self.dun.roster[self.dun.roster.len() - 1].arch].beh == "hag" && self.enemies.iter().any(|e| e.beh == "hag" && !e.dead)) { self.mini_done += 1; self.spawn_at(alive, self.dun.roster.len() - 1, true); }   // a mara as the miniboss waits while one stands
         // one stage boss at a time: a due boss waits until the one alive dies, so there is only ever one boss arena (the JS director)
         let boss_alive = self.enemies.iter().any(|e| e.boss && !e.dead);
         if let Some(st) = self.dun.stages().get(self.boss_n) {
@@ -922,6 +922,7 @@ impl Sim {
             for &i in &avail { x -= d.roster[i].weight; if x <= 0.0 { idx = i; break; } }
             // rakevs never walk in, so at most two stand on the field (the JS director does the same)
             if data().arch[&d.roster[idx].arch].beh == "coffin" && self.enemies.iter().filter(|e| e.beh == "coffin" && !e.dead).count() >= 2 { continue; }
+            if data().arch[&d.roster[idx].arch].beh == "hag" && self.enemies.iter().filter(|e| e.beh == "hag" && !e.dead).count() >= 1 { continue; }   // mara: one on the field at a time
             if data().arch[&d.roster[idx].arch].beh == "pack" { self.pack_spawn(alive, idx); continue; }   // a vlčí mládě comes in a pack of five
             if data().arch[&d.roster[idx].arch].beh == "horde" { self.horde_spawn(alive, idx); continue; }   // a zombie comes in a horde of eight
             let group = if data().arch[&d.roster[idx].arch].beh == "zig" { 3 + (self.rnd.next() * 3.0).floor() as usize } else { 1 };
@@ -1495,6 +1496,11 @@ impl Sim {
                         e.st -= dt;
                         if e.st > 0.6 { sp = 0.0; } else { mx = e.dash_x; my = e.dash_y; sp *= 3.5; }
                     } else if dist < 260.0 && e.t % 4.0 < dt { e.st = 1.6; e.dash_x = ux; e.dash_y = uy; }
+                }
+                "hag" => {           // mara: drifts at the hero and stops at 40 px; every hero within 60 px of her loses 1 xp a second (never below 0)
+                    if dist < 40.0 { sp = 0.0; }
+                    let (ex, ey) = (self.enemies[i].x, self.enemies[i].y);
+                    for &p in alive { let q = &mut self.players[p]; let (dx, dy) = (q.x - ex, q.y - ey); if dx * dx + dy * dy < 3600.0 { q.xp = (q.xp - dt).max(0.0); } }
                 }
                 "fade" => {           // bubak: a 4 s cycle, visible for 2.5 s, faded for 1.5 s; faded it sneaks at 1.6x (it bites only while visible)
                     let f = self.enemies[i].t % 4.0 >= 2.5;
@@ -4578,6 +4584,29 @@ mod tests {
         wave_g2_run(&mut h, "s19", roster_idx("s19", "strasak"), 12, 20, 150.0, false);
         wave_g2_run(&mut h, "s17", roster_idx("s17", "medved_kouzelny"), 12, 20, 200.0, false);
         assert_eq!(h, 745_991_781);   // the same number as WAVE_G4_CHECKSUM in test/monsters-per-map.test.js
+    }
+
+    // the wave-G5 scene (as waveG5Checksum in test/monsters-per-map.test.js): mara in s20's bat slot (150 px: she walks in and stops at 40 px, her circle drains); seed 7
+    #[test]
+    fn the_same_wave_g5_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        wave_g2_run(&mut h, "s20", roster_idx("s20", "mara"), 12, 20, 150.0, false);
+        assert_eq!(h, 311_228_533);   // the same number as WAVE_G5_CHECKSUM in test/monsters-per-map.test.js
+    }
+
+    #[test]
+    fn mara_drains_one_xp_a_second_inside_her_circle() {
+        let mut sim = Sim::new(5, "s20", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].weapons.clear();
+        let id = sim.spawn(&[0], roster_idx("s20", "mara"));
+        let mi = sim.enemies.iter().position(|e| e.id == id).unwrap();
+        sim.enemies[mi].x = sim.players[0].x + 30.0; sim.enemies[mi].y = sim.players[0].y;
+        sim.players[0].xp = 5.0;
+        for _ in 0..20 { sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step(); }
+        assert!((sim.players[0].xp - 4.0).abs() < 0.06, "1 xp a second: {}", sim.players[0].xp);
+        sim.players[0].xp = 0.3;
+        for _ in 0..20 { sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step(); }
+        assert_eq!(sim.players[0].xp, 0.0, "never below 0");
     }
 
     #[test]
