@@ -550,11 +550,11 @@ export const COMPANION = Object.fromEntries(COMPANIONS.map((c) => [c.id, c]));
 // monsters: the enemy archetypes (ARCH keys); the elites and the boss helpers count under their archetype
 export const BESTIARY = {
   slime:  { cs: 'Šlem', en: 'Shlem', lore: { cs: 'Hloupý zelený hlt, který se plazí za každým, kdo mu přijde do cesty.', en: 'A dim green blob that creeps after anything that comes close.' } },
-  bat:    { cs: 'Netopýr', en: 'Bat', lore: { cs: 'Vrhne se z tmy a krouží kolem tebe, dokud ho neuděláš.', en: 'Swoops out of the dark and loops around you until you strike.' } },
+  bat:    { cs: 'Netopýr Upír', en: 'Vampire Bat', lore: { cs: 'Vrhne se z tmy a krouží kolem tebe, dokud ho neuděláš.', en: 'Swoops out of the dark and loops around you until you strike.' } },
   skel:   { cs: 'Kostěj', en: 'Kostej', lore: { cs: 'Kosti, které si pamatují, jak se kdysi chodilo. Pomalu, ale vytrvale.', en: 'Bones that still remember how to walk. Slow, but never tired.' } },
   wolf:   { cs: 'Vlkodlačí smečka', en: 'Werewolf Pack', lore: { cs: 'Hladový lovec ze smečky. Kdo uteče, je na řadě jako další.', en: 'A hungry hunter of the pack. Whoever runs is next.' } },
-  spider: { cs: 'Pavouk', en: 'Spider', lore: { cs: 'Chrlí lepkavá vlákna z bezpečné vzdálenosti.', en: 'Spits sticky thread from a safe distance.' } },
-  ghost:  { cs: 'Přízrak', en: 'Ghost', lore: { cs: 'Prochází zdmi a šeptá jména těch, kdo zabloudili.', en: 'Passes through walls and whispers the names of those who got lost.' } },
+  spider: { cs: 'Křižák', en: 'Orb Weaver', lore: { cs: 'Chrlí lepkavá vlákna z bezpečné vzdálenosti.', en: 'Spits sticky thread from a safe distance.' } },
+  ghost:  { cs: 'Bludný duch', en: 'Wandering Spirit', lore: { cs: 'Prochází zdmi a šeptá jména těch, kdo zabloudili.', en: 'Passes through walls and whispers the names of those who got lost.' } },
   boar:   { cs: 'Kanec', en: 'Boar', lore: { cs: 'Rozběhne se jako vlak a nezastaví se, dokud do něčeho nenarazí.', en: 'Charges like a train and does not stop until something gives way.' } },
   imp:    { cs: 'Čertík', en: 'Imp', lore: { cs: 'Drzý pekelný skřítek, který rád metá ohnivé kuličky.', en: 'A cheeky hell sprite who loves throwing fireballs.' } },
   ogre:   { cs: 'Obr', en: 'Ogre', lore: { cs: 'Těžký a pomalý, ale jedna jeho rána rozbije kámen.', en: 'Heavy and slow, but one blow can break a stone.' } },
