@@ -1220,6 +1220,30 @@
    "r": 6,
    "xp": 3,
    "beh": "spit"
+  },
+  "troll_most": {
+   "hp": 110,
+   "dmg": 16,
+   "spd": 10,
+   "r": 12,
+   "xp": 7,
+   "beh": "club"
+  },
+  "vichrice": {
+   "hp": 16,
+   "dmg": 4,
+   "spd": 18,
+   "r": 7,
+   "xp": 3,
+   "beh": "whirl"
+  },
+  "drak_maly": {
+   "hp": 40,
+   "dmg": 10,
+   "spd": 16,
+   "r": 8,
+   "xp": 5,
+   "beh": "breath"
   }
  },
  "dungeons": [
@@ -1454,7 +1478,7 @@
      "weight": 3
     },
     {
-     "arch": "boar",
+     "arch": "drak_maly",
      "at": 170,
      "weight": 2
     },
@@ -1876,7 +1900,7 @@
      "weight": 5
     },
     {
-     "arch": "bat",
+     "arch": "vichrice",
      "at": 30,
      "weight": 4
     },
@@ -2481,7 +2505,7 @@
      "weight": 4
     },
     {
-     "arch": "bat",
+     "arch": "troll_most",
      "at": 30,
      "weight": 3
     },

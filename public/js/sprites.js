@@ -181,6 +181,13 @@ const ART = {
     ['....ddddd....', '..ddhhhhhdd..', '.ddhaaaaahdd.', '.daccaaaccad.', '.dakkaaakkad.', '..daaaaaaad..', '.ddbbbbbbbdd.', 'ddaabbbbbaadd', 'daaabbbbbaaad', '.ddd.....ddd.', '.bbb.....bbb.']],
   salamandr: [['..hhhh.......', '.kcaaaaaaaaaa', '..aaaaaaaaaaa', '.bbaaaaaaaaab', 'bb.aaaaaaaabb', 'bb.b.bbb.b.bb', '.dd.dddd.dd.d'],
     ['..hhhhh.c....', '.kcaaaaaaaaaa', '..aaaaaaaaaaa', '.bbaaaaaaaaab', 'bb.aaaaaaaabb', 'b.bb.b.bbb.bb', '.dd.dddd.dd.d']],
+  // wave E, batch 2: a mostní troll (a hulking green brute, the club swings on frame 2), a vichřice (a whirl of leaves and snow with two faces, the leaves turn), a dráček (a little dragon, the wings flap)
+  troll_most: [['....hhhhhh....', '...haaaaaah...', '..haaaaaaaaah.', '..haccaaaccah.', '..aakaaaakaa..', '.baaaaaaaaaab.', '.baaaaaaaaaab.', 'bbaaaaaaaaaabb', 'bbaaddddddaabb', '.baaaaaaaaaab.', '..bbaaaaaabb..', '..bb.bbbb.bb..', '..bb.bbbb.bb..', '.kkk.kkkk.kkk.'],
+    ['....hhhhhh....', '...haaaaaah...', '..haaaaaaaaah.', '..haccaaaccah.', '..aakaaaakaa..', '.baaaaaaaaaab.', '.baaaaaaaaaab.', 'bbaaaaaaaaaabb', 'bbaaddddddaabb', '.baaaaaaaaaab.', '..bbaaaaaabb..', '.bbb.bbbb.bbb.', '.kk..bbbb..kk.', 'kkk.........kk']],
+  vichrice: [['....hhhhh....', '..hhaaaaahh..', '.caawkaaakwa.', '.cbaaaaaaabc.', '..cbwkaabc...', '...baaaaab...', '..hahhhhhah..', '.ca.baaab.ac.', 'cc.baaaaab.cc', '.c.bb...bb.c.'],
+    ['.....hhhhh...', '...hhaaaaahh.', '.cwkaaaakawac', '.cbaaaaaaabc.', '...cbaawkbc..', '....baaaab...', '..ha.hhhh.ha.', 'c..bbaaaaab.c', '.cc.baaaab.cc', '..c..bb.bb..c']],
+  drak_maly: [['.........hh...', '...hhh..hhhh..', '..haaaahhaaca.', '.haaaaaaaaaaah', '.wkaaaaaaaaaaa', '.baaaaaaaaaaab', '..bbbaaaaabb..', '.dbbbbbbbbbd..', '..ddbcbcbdd...', '..b.b...b.b...'],
+    ['.........hh...', '...hhh..hhhh..', '..haaaahhaaca.', '.haaaaaaaaaaah', '.wkaaaaaaaaaaa', '.baaaaaaaaaaab', '..bbbaaaaabb..', '.dbbbbbbbbbd..', '..ddbcbcbdd...', '..bb.....bb...']],
 };
 const enemyCache = new Map();
 export function enemySprite(arch, pal) {

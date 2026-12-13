@@ -1314,6 +1314,35 @@ impl Sim {
                         }
                     }
                 }
+                "club" => {          // a mountain troll walks at the hero slowly; within 70 px every 3 s it winds up 0.6 s, then swings its club: an aoe of 40 px, 30 px in front of it (1.2x its damage)
+                    if dist < 70.0 {
+                        sp = 0.0;
+                        self.enemies[i].st -= dt;
+                        if self.enemies[i].st <= 0.0 {
+                            self.enemies[i].st = 3.0;
+                            let (cx, cy, dmg) = { let e = &self.enemies[i]; (e.x + ux * 30.0, e.y + uy * 30.0, e.dmg * 1.2) };
+                            self.hazard(cx, cy, 40.0, 0.6, dmg, AOE, HazardExtra { ..Default::default() });
+                        }
+                    }
+                }
+                "whirl" => {         // a whirlwind keeps 110 px; every 2.5 s its gust pushes each hero within 150 px 36 px straight away from it
+                    if dist < 110.0 { sp = 0.0; }
+                    if self.enemies[i].t % 2.5 < dt {
+                        let (ex, ey) = { let e = &self.enemies[i]; (e.x, e.y) };
+                        for &p in alive {
+                            let (dx, dy) = (self.players[p].x - ex, self.players[p].y - ey);
+                            let d = (dx * dx + dy * dy).sqrt();
+                            if d < 150.0 && d > 0.0 { self.players[p].x += dx / d * 36.0; self.players[p].y += dy / d * 36.0; }
+                        }
+                    }
+                }
+                "breath" => {        // a baby dragon within 220 px breathes a straight line of flame for 1 s every 4 s: a fire bolt every step on its aim (90 units/s, 0.15x its damage, col 1)
+                    if dist < 220.0 && self.enemies[i].t % 4.0 < 1.0 {
+                        sp = 0.0;
+                        let (ex, ey, dmg) = { let e = &self.enemies[i]; (e.x, e.y, e.dmg * 0.15) };
+                        self.eb(ex, ey, uy.datan2(ux), 90.0, dmg, 1);
+                    }
+                }
                 "boss" => {
                     self.boss_ai(i, t, tp, dist);
                     let e = &self.enemies[i];
@@ -4257,6 +4286,27 @@ mod tests {
         wave_e1_run(&mut h, "s7", "kamenny_obr", 12, 20, 0.0);
         wave_e1_run(&mut h, "s18", "salamandr", 12, 20, 150.0);
         assert_eq!(h, 146_427_588);   // the same number as WAVE_E1_CHECKSUM in test/monsters-per-map.test.js
+    }
+
+    // the wave-E2 scene (as waveE2Run in test/monsters-per-map.test.js): a mostní troll in s12 (walks in, swings), a vichřice in s7 (120 px, gusts), a dráček in s3 (150 px, breathes); seed 7
+    fn wave_e2_run(h: &mut i64, dun: &str, arch: &str, secs: i64, every: i64, near: f64) {
+        let mut sim = Sim::new(7, dun, vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let id = sim.spawn(&[0], roster_idx(dun, arch));
+        if near != 0.0 { if let Some(ei) = sim.enemies.iter().position(|e| e.id == id) { sim.enemies[ei].x = sim.players[0].x + near; sim.enemies[ei].y = sim.players[0].y; } }
+        for i in 1..=(20 * secs) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            if i % every == 0 { fp_snapshot(h, &sim.snapshot(1, None)); }
+        }
+    }
+
+    #[test]
+    fn the_same_wave_e2_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        wave_e2_run(&mut h, "s12", "troll_most", 12, 20, 0.0);
+        wave_e2_run(&mut h, "s7", "vichrice", 12, 20, 120.0);
+        wave_e2_run(&mut h, "s3", "drak_maly", 12, 20, 150.0);
+        assert_eq!(h, 447_202_487);   // the same number as WAVE_E2_CHECKSUM in test/monsters-per-map.test.js
     }
 
     #[test]

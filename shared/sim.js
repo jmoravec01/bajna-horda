@@ -743,6 +743,16 @@ export class Sim {
           sp *= 0.6;
           if (dist < 200) { if ((e.st -= DT) <= 0) { e.st = 2.5; this.hazard(tp.x, tp.y, 20, 0.9, e.dmg * 0.8, 'aoe', {}); } }
           break;
+        case 'club':           // a mountain troll walks at the hero slowly; within 70 px every 3 s it winds up 0.6 s, then swings its club: an aoe of 40 px, 30 px in front of it (1.2x its damage)
+          if (dist < 70) { sp = 0; if ((e.st -= DT) <= 0) { e.st = 3.0; this.hazard(e.x + ux * 30, e.y + uy * 30, 40, 0.6, e.dmg * 1.2, 'aoe', {}); } }
+          break;
+        case 'whirl':          // a whirlwind keeps 110 px; every 2.5 s its gust pushes each hero within 150 px 36 px straight away from it
+          if (dist < 110) sp = 0;
+          if (e.t % 2.5 < DT) for (const p of alive) { const dx = p.x - e.x, dy = p.y - e.y, d = Math.sqrt(dx * dx + dy * dy); if (d < 150 && d > 0) { p.x += dx / d * 36; p.y += dy / d * 36; } }
+          break;
+        case 'breath':         // a baby dragon within 220 px breathes a straight line of flame for 1 s every 4 s: a fire bolt every step on its aim (90 units/s, 0.15x its damage, col 1)
+          if (dist < 220 && e.t % 4 < 1) { sp = 0; this.eb(e.x, e.y, datan2(uy, ux), 90, e.dmg * 0.15, 1); }
+          break;
         case 'boss': this.bossAI(e, T, tp, ux, uy, dist); sp = e.spd * (e.slowUntil > T ? 1 - e.slowF * 0.4 : 1); break;
       }
       if (e.mv && e.mv.drive) { mx = e.mv.dx; my = e.mv.dy; }   // charge / leap / vortex / blink steer the boss themselves

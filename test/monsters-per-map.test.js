@@ -1345,3 +1345,129 @@ const WAVE_E1_CHECKSUM = 146427588;   // measured on the JS sim, then matched by
 test('the wave-E1 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveE1Checksum(), WAVE_E1_CHECKSUM);
 });
+
+
+// ---- wave E, batch 2: a mostní troll (club swing, big body), a vichřice (gust pushes the heroes away), a dráček (1 s flame breath)
+const WAVE_E2 = ['troll_most', 'vichrice', 'drak_maly'];
+const spyHazards = (sim) => { const orig = sim.hazard.bind(sim), calls = []; sim.hazard = (...a) => { calls.push(a); return orig(...a); }; return calls; };
+
+test('wave E2: three archetypes with their own behaviours, a bestiary entry (cs + en), two sprite frames each', () => {
+  assert.deepEqual(WAVE_E2.map((a) => ARCH[a].beh), ['club', 'whirl', 'breath']);
+  for (const a of WAVE_E2) {
+    assert.ok(BESTIARY[a].cs && BESTIARY[a].en && BESTIARY[a].lore.cs && BESTIARY[a].lore.en, a);
+    const frames = enemySprite(a, ['#888888', '#444444', '#ff3333']);
+    assert.equal(frames.length, 2, `${a} has two frames`);
+    assert.ok(frames[0].width > 0 && frames[0].height > 0 && frames[1].width > 0, `${a} frames are drawn`);
+  }
+  assert.equal(BESTIARY.troll_most.cs, 'Mostní troll');
+  assert.equal(BESTIARY.vichrice.cs, 'Vichřice');
+  assert.equal(BESTIARY.drak_maly.cs, 'Dráček');
+  assert.ok(ARCH.vichrice.dmg < ARCH.troll_most.dmg, 'the whirl hits softly');
+  assert.ok(ARCH.troll_most.r >= 8, 'a big body: it blocks a narrow lane');
+});
+
+test('wave E2: s12 gets the troll (the bat slot), s7 the vichřice (the bat slot), s3 the dragon (the boar slot); time and weight kept, five slots', () => {
+  const want = [['s12', 'troll_most', 30, 3], ['s7', 'vichrice', 30, 4], ['s3', 'drak_maly', 170, 2]];
+  for (const [id, arch, at, w] of want) {
+    const d = DUNGEONS.single.find((x) => x.id === id);
+    const news = d.roster.filter((r) => WAVE_E2.includes(r[0]));
+    assert.deepEqual(news.map((r) => r[0]), [arch], `${id} has ${arch}`);
+    assert.equal(news[0][2], at, `${id} keeps the slot time`);
+    assert.equal(news[0][3], w, `${id} keeps the slot weight`);
+    assert.equal(d.roster.length, 5, `${id} keeps five roster slots`);
+  }
+});
+
+test('a mountain troll walks slowly, and within 70 px swings its club every 3 s: an aoe of 40 px 30 px in front of it, 1.2x its damage', () => {
+  const sim = new Sim({ seed: 4, dungeonId: 's12', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  const t = sim.spawn([p], rosterIdxAny('s12', 'troll_most'), false);
+  t.x = p.x + 200; t.y = p.y;
+  const calls = spyHazards(sim);
+  const d0 = Math.hypot(t.x - p.x, t.y - p.y);
+  sim.step();
+  assert.ok(Math.hypot(t.x - p.x, t.y - p.y) < d0, 'it walks at the hero');
+  assert.equal(calls.filter((c) => c[2] === 40).length, 0, 'no swing from 200 px');
+  t.x = p.x + 50; t.y = p.y; t.st = 0;
+  const hp = p.hp, tx = t.x, ty = t.y;
+  sim.step();
+  const swings = calls.filter((c) => c[2] === 40);
+  assert.equal(swings.length, 1, 'one swing within 70 px');
+  const [x, y, r, fuse, dmg, kind] = swings[0];
+  assert.equal(r, 40); assert.equal(kind, 'aoe');
+  const d = Math.hypot(p.x - tx, p.y - ty);                  // the hero may be moved by the wind of s12 this step; the swing aims at where he stands
+  assert.ok(Math.abs(x - (tx + (p.x - tx) / d * 30)) < 1e-9 && Math.abs(y - (ty + (p.y - ty) / d * 30)) < 1e-9, '30 px in front of it, toward the hero');
+  assert.ok(Math.abs(dmg - t.dmg * 1.2) < 1e-9, '1.2x its damage');
+  assert.ok(fuse > 0, 'a telegraph first');
+  assert.equal(t.x, tx, 'it stands while it swings');
+  assert.equal(p.hp, hp, 'the swing lands later, not at once');
+  for (let i = 0; i < 20 * 2.5; i++) { p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); }
+  assert.equal(calls.filter((c) => c[2] === 40).length, 1, 'no second swing within 2.5 s');
+});
+
+test('a whirlwind keeps 110 px and every 2.5 s its gust pushes each hero within 150 px 36 px straight away', () => {
+  const sim = new Sim({ seed: 6, dungeonId: 's7', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  const v = sim.spawn([p], rosterIdxAny('s7', 'vichrice'), false);
+  v.x = p.x + 100; v.y = p.y; v.t = 1.0;
+  sim.setInput(1, 0, 0); sim.step();
+  assert.ok(Math.abs(Math.hypot(p.x - v.x, p.y - v.y) - 100) < 1e-6, 'no push at t = 1 s');
+  v.t = 4.99;
+  sim.setInput(1, 0, 0); sim.step();
+  assert.ok(Math.abs(Math.hypot(p.x - v.x, p.y - v.y) - 136) < 1e-6, 'pushed 36 px away on the beat');
+  assert.ok(Math.abs(v.x - (p.x + 136)) < 1e-6 && Math.abs(v.y - p.y) < 1e-6, 'the whirl stays put inside 110 px');
+});
+
+test('a baby dragon stands and breathes a straight flame line for 1 s every 4 s: a bolt every step on its aim, then no more', () => {
+  const sim = new Sim({ seed: 8, dungeonId: 's3', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  const dr = sim.spawn([p], rosterIdxAny('s3', 'drak_maly'), false);
+  dr.x = p.x + 150; dr.y = p.y; dr.t = 3.99;
+  const x0 = dr.x;
+  const bolts = [];
+  const orig = sim.eb.bind(sim);
+  sim.eb = (x, y, a, spd, dmg, col) => { bolts.push({ x, y, a, spd, dmg, col }); return orig(x, y, a, spd, dmg, col); };
+  for (let i = 0; i < 20; i++) {
+    p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step();
+    if (i === 0) assert.equal(bolts.length, 1, 'the first bolt at once');
+    assert.equal(dr.x, x0, 'it stands still while it breathes');
+  }
+  assert.ok(bolts.length >= 19 && bolts.length <= 21, `about 20 bolts in one second (${bolts.length})`);
+  for (const b of bolts) {
+    assert.equal(b.col, 1);
+    assert.equal(b.spd, 90);
+    assert.ok(Math.abs(b.dmg - dr.dmg * 0.15) < 1e-9, '0.15x its damage');
+    assert.ok(Math.abs(b.a - Math.atan2(p.y - dr.y, p.x - dr.x)) < 1e-9, 'aimed straight at the hero');
+  }
+  const n = bolts.length;
+  for (let i = 0; i < 20; i++) { p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); }
+  assert.equal(bolts.length, n, 'no more bolts after the breath (until the next 4 s)');
+});
+
+// the wave-E2 scene: a troll in s9 (walks in, swings), a vichřice in s7 (120 px, gusts), a dragon in s3 (150 px, breathes); seed 7
+function waveE2Run(h, dun, arch, secs, every, near) {
+  const sim = new Sim({ seed: 7, dungeonId: dun, players: [scene()] });
+  sim.enemies = [];
+  const m = sim.spawn([hero(sim)], rosterIdxAny(dun, arch), false);
+  if (near) { m.x = hero(sim).x + near; m.y = hero(sim).y; }
+  for (let i = 1; i <= 20 * secs; i++) {
+    hero(sim).hp = hero(sim).maxHp; sim.setInput(1, 0, 0); sim.step();
+    if (i % every === 0) h = fold(h, sim.snapshot(1));
+  }
+  return h;
+}
+function waveE2Checksum() {
+  let h = 0;
+  h = waveE2Run(h, 's12', 'troll_most', 12, 20, 0);           // walks in, swings
+  h = waveE2Run(h, 's7', 'vichrice', 12, 20, 120);            // stands at 120 px, gusts
+  h = waveE2Run(h, 's3', 'drak_maly', 12, 20, 150);           // stands at 150 px, breathes
+  return h;
+}
+const WAVE_E2_CHECKSUM = 447202487;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_e2_checksum_as_the_js_sim
+
+test('the wave-E2 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(waveE2Checksum(), WAVE_E2_CHECKSUM);
+});
