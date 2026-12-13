@@ -5,7 +5,7 @@ import { runMods, curseBonus, mutatorOf } from '../shared/meta.js';
 import { Scene, render } from './render.js';
 import { objSprite, passiveSprite, text } from './sprites.js';
 import { bossSprite } from './bosses.js';
-import { setTempo, sfx, music, roar, setMuted, isMuted } from './audio.js';
+import { setTempo, sfx, music, roar, setMuted, isMuted, ambient } from './audio.js';
 import { view } from './render.js';
 import { introFx, killFx, bossDeathFx, banner, shake, flash, prefs } from './fx.js';
 import { fxPool, fxEvents, fxSnapshot, loadPixelFx } from './pixelfx.js';
@@ -197,6 +197,7 @@ export class Run {
   togglePause() {
     if (this.ended) return;
     this.paused = !this.paused;
+    ambient(this.paused ? null : this.dunData.id);   // the loop stops with the pause menu
     if (this.mode === 'multi' && this.net) this.net.send({ t: 'pause' });
     const b = this.q('.pausebox');
     b.hidden = !this.paused;
@@ -429,7 +430,7 @@ export class Run {
 
   finishRun(over) {
     if (this.ended) return;
-    this.ended = true; cancelAnimationFrame(this.raf);
+    this.ended = true; cancelAnimationFrame(this.raf); ambient(null);
     for (const off of this.offs || []) off();
     const c = this.scene.cur, m = c?.me;
     const mp = this.sim?.players.find((p) => p.id === this.meId);     // the bestiary counts also a run that was quit

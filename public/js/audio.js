@@ -1,4 +1,5 @@
 import { SCORES, compile, freq } from './score.js';
+import { ambientOf } from './biome.js';
 // Tiny Web Audio synth: sound effects and a looping chiptune. Unlocks on every gesture until the context runs (iOS needs that).
 let ctx = null, master = null, musicGain = null, muted = false, want = null, timer = null;
 const last = {};
@@ -9,7 +10,7 @@ function ensure() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return null;
   ctx = new AC();
-  ctx.onstatechange = () => { if (ctx.state === 'running' && want && !song) startMusic(); };   // the first tap resumes the context: start the music then
+  ctx.onstatechange = () => { ambSync(); if (ctx.state === 'running' && want && !song) startMusic(); };   // the first tap resumes the context: start the music then
   master = ctx.createGain(); master.gain.value = muted ? 0 : 0.8; master.connect(ctx.destination);
   musicGain = ctx.createGain(); musicGain.gain.value = 0.16; musicGain.connect(master);
   return ctx;
@@ -104,9 +105,52 @@ function pump() {
 }
 function startMusic() { clearInterval(timer); song = compile(SCORES[want] || SCORES.menu); pos = 0; nextT = ctx.currentTime + 0.08; pump(); timer = setInterval(pump, 80); }
 export function setTempo(x) { tempo = x; }   // 1 = written speed; the game speeds the tune up with every boss
-export function music(name) { if (name === want) return; want = name; tempo = 1; clearInterval(timer); song = null; if (ctx && ctx.state === 'running' && name) startMusic(); }
-export function setMuted(m) { muted = m; if (master) master.gain.value = m ? 0 : 0.8; }
+export function music(name) { ambient(name); if (name === want) return; want = name; tempo = 1; clearInterval(timer); song = null; if (ctx && ctx.state === 'running' && name) startMusic(); }
+export function setMuted(m) { muted = m; if (master) master.gain.value = m ? 0 : 0.8; ambSync(); }
 export const isMuted = () => muted;
+
+// ambient loop of the biome (biome.js AMBIENT_OF): noise, drones and random blips, built only while running, unmuted and wanted
+let ambWant = null, ambNow = null, ambStop = null;
+export function ambient(dunId) { ambWant = ambientOf(dunId); ambSync(); }   // null stops it (menu, pause)
+function ambSync() {
+  const on = ambWant && !muted && ctx && ctx.state === 'running';
+  if (ambStop && (!on || ambNow !== ambWant)) { ambStop(); ambStop = null; }
+  if (on && !ambStop) { ambNow = ambWant; ambStop = ambientLoop(ctx, ambNow); }
+}
+function ambientLoop(c, p) {
+  const bus = c.createGain(), nodes = [];
+  bus.connect(master);
+  if (p.wind) {
+    const s = c.createBufferSource(), b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0), f = c.createBiquadFilter(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain();
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    s.buffer = b; s.loop = true; f.type = 'bandpass'; f.frequency.value = p.wind.f; f.Q.value = p.wind.q; g.gain.value = p.wind.g;
+    l.frequency.value = 0.07; lg.gain.value = p.wind.g * 0.6; l.connect(lg); lg.connect(g.gain);   // the gusts: a slow swell
+    s.connect(f); f.connect(g); g.connect(bus); s.start(); l.start(); nodes.push(s, l);
+  }
+  if (p.drone) for (const det of [-4, 4]) {
+    const o = c.createOscillator(), g = c.createGain(); o.frequency.value = p.drone.f; o.detune.value = det; g.gain.value = p.drone.g / 2;
+    o.connect(g); g.connect(bus); o.start(); nodes.push(o);
+  }
+  let next = 0;
+  const b = p.blip, cr = p.crackle, nb = c.createBuffer(1, c.sampleRate * 0.1, c.sampleRate), nd = nb.getChannelData(0);   // one shared noise buffer for the crackle
+  for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  const fire = () => {
+    const t = c.currentTime + 0.01;
+    if (b) {
+      const o = c.createOscillator(), g = c.createGain(), f0 = b.lo + Math.random() * (b.hi - b.lo);
+      o.frequency.setValueAtTime(f0, t); if (b.drop) o.frequency.exponentialRampToValueAtTime(f0 * 0.6, t + b.dur);
+      g.gain.setValueAtTime(b.g, t); g.gain.exponentialRampToValueAtTime(0.0001, t + b.dur);
+      o.connect(g); g.connect(bus); o.start(t); o.stop(t + b.dur + 0.02);
+    }
+    if (cr) {
+      const s = c.createBufferSource(), g = c.createGain();
+      s.buffer = nb; g.gain.value = cr.g; s.connect(g); g.connect(bus); s.start(t, Math.random() * 0.05, cr.dur);
+    }
+    next = setTimeout(fire, (1000 / (b || cr).rate) * (0.5 + Math.random()));
+  };
+  next = setTimeout(fire, 200 + Math.random() * 800);
+  return () => { clearTimeout(next); for (const n of nodes) n.stop(); bus.disconnect(); };
+}
 
 // every boss has its own voice: [oscillator steps [freq, dur, wave, vol, slide, delay]..., noise [dur, vol, highpass, delay]]. Small (mid-run) bosses sound higher and lighter than the last one.
 const VOICE = {

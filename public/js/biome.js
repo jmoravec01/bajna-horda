@@ -26,7 +26,25 @@ export const BIOME_SPECK = {
 // biome -> the ambient particle layer (a weather.js kind); biomes not listed have none
 export const PARTICLE_OF = { forest: 'fireflies', volcanic: 'ash', swamp: 'spores', cave: 'spores', frozen: 'snow' };
 
+// biome -> ambient loop (audio.js builds it from noise, drones and random blips). wind: filtered noise swelling slowly;
+// drone: two detuned sines; blip: random tones (drop = falling pitch, e.g. drips) at `rate` per second; crackle: noise bursts.
+export const AMBIENT_OF = {
+  meadow: { wind: { f: 900, q: 0.5, g: 0.05 }, blip: { lo: 3200, hi: 4200, rate: 0.8, dur: 0.05, g: 0.02 } },
+  forest: { wind: { f: 500, q: 0.5, g: 0.06 }, blip: { lo: 4200, hi: 5200, rate: 5, dur: 0.04, g: 0.012 } },
+  crypt: { drone: { f: 55, g: 0.06 }, blip: { lo: 1200, hi: 2000, rate: 0.25, dur: 0.3, g: 0.05, drop: true } },
+  cave: { drone: { f: 40, g: 0.05 }, blip: { lo: 900, hi: 1800, rate: 0.4, dur: 0.25, g: 0.04, drop: true } },
+  stone: { wind: { f: 250, q: 0.5, g: 0.05 }, drone: { f: 70, g: 0.03 } },
+  volcanic: { drone: { f: 60, g: 0.03 }, crackle: { rate: 8, dur: 0.02, g: 0.05 } },
+  peak: { wind: { f: 700, q: 4, g: 0.05 } },
+  frozen: { wind: { f: 1200, q: 6, g: 0.04 } },
+  swamp: { drone: { f: 90, g: 0.03 }, blip: { lo: 300, hi: 500, rate: 0.3, dur: 0.2, g: 0.03, drop: true } },
+  lake: { wind: { f: 400, q: 0.5, g: 0.03 }, blip: { lo: 1500, hi: 2500, rate: 0.3, dur: 0.2, g: 0.04, drop: true } },
+  night: { wind: { f: 300, q: 0.5, g: 0.03 }, blip: { lo: 4000, hi: 5000, rate: 2, dur: 0.05, g: 0.012 } },
+};
+
 export const biomeOf = (dunId) => BIOME_OF[dunId] || null;
+// the ambient preset for a dungeon id (or null: no loop; the menu and dungeons outside the biome table have none)
+export const ambientOf = (dunId) => AMBIENT_OF[BIOME_OF[dunId]] || null;
 export const specksOf = (dunId) => BIOME_SPECK[BIOME_OF[dunId]] || null;
 // the particle kind for a dungeon id, or null (a dungeon with weather already keeps its weather; see render.js)
 export const particleKindOf = (dunId) => PARTICLE_OF[BIOME_OF[dunId]] || null;
