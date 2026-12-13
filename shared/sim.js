@@ -727,6 +727,22 @@ export class Sim {
           }
           break;
         }
+        case 'swoop':          // a cave bat swoops: every 4 s it appears 300 px from the hero on its own side and dives straight through him for 2 s at 150 units/s (the line is fixed when it appears)
+          if (e.st > 0) { e.st -= DT; mx = e.dashX; my = e.dashY; sp = 150; }
+          else if (e.t % 4 < DT) { e.x = tp.x - ux * 300; e.y = tp.y - uy * 300; e.dashX = ux; e.dashY = uy; e.st = 2.0; mx = ux; my = uy; sp = 150; }
+          break;
+        case 'dig':            // a dwarf digs: every 5 s it stands 0.9 s, sinks under the ground for 0.8 s (untargetable, no bite), then pops up under the hero
+          if (e.under) { sp = 0; if ((e.st -= DT) <= 0) { e.under = false; e.st = 0; e.x = tp.x; e.y = tp.y; } }
+          else if (e.st > 0) { sp = 0; if ((e.st -= DT) <= 0) { e.under = true; e.st = 0.8; } }
+          else if (e.t % 5 < DT) { e.st = 0.9; sp = 0; }
+          break;
+        case 'golem':          // a rock golem walks at the hero very slowly; every 7 s it throws a boulder at him (34 units/s, 0.9x its damage, col 2)
+          if (e.t % 7 < DT) this.eb(e.x, e.y, datan2(uy, ux), 34, e.dmg * 0.9, 2);
+          break;
+        case 'spit':           // a salamander walks at 60 % speed; within 200 px every 2.5 s it spits a fireball arc: an aoe of 20 px on the hero's spot after 0.9 s (0.8x its damage)
+          sp *= 0.6;
+          if (dist < 200) { if ((e.st -= DT) <= 0) { e.st = 2.5; this.hazard(tp.x, tp.y, 20, 0.9, e.dmg * 0.8, 'aoe', {}); } }
+          break;
         case 'boss': this.bossAI(e, T, tp, ux, uy, dist); sp = e.spd * (e.slowUntil > T ? 1 - e.slowF * 0.4 : 1); break;
       }
       if (e.mv && e.mv.drive) { mx = e.mv.dx; my = e.mv.dy; }   // charge / leap / vortex / blink steer the boss themselves

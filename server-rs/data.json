@@ -1188,6 +1188,38 @@
    "r": 6,
    "xp": 3,
    "beh": "fanner"
+  },
+  "jeskynni_netopyr": {
+   "hp": 9,
+   "dmg": 6,
+   "spd": 30,
+   "r": 5,
+   "xp": 2,
+   "beh": "swoop"
+  },
+  "trpaslik_zly": {
+   "hp": 20,
+   "dmg": 9,
+   "spd": 18,
+   "r": 6,
+   "xp": 3,
+   "beh": "dig"
+  },
+  "kamenny_obr": {
+   "hp": 220,
+   "dmg": 14,
+   "spd": 5,
+   "r": 10,
+   "xp": 9,
+   "beh": "golem"
+  },
+  "salamandr": {
+   "hp": 16,
+   "dmg": 8,
+   "spd": 20,
+   "r": 6,
+   "xp": 3,
+   "beh": "spit"
   }
  },
  "dungeons": [
@@ -1849,7 +1881,7 @@
      "weight": 4
     },
     {
-     "arch": "wolf",
+     "arch": "kamenny_obr",
      "at": 80,
      "weight": 3
     },
@@ -2916,12 +2948,12 @@
      "weight": 5
     },
     {
-     "arch": "bat",
+     "arch": "jeskynni_netopyr",
      "at": 30,
      "weight": 4
     },
     {
-     "arch": "ghost",
+     "arch": "trpaslik_zly",
      "at": 70,
      "weight": 3
     },
@@ -3166,7 +3198,7 @@
      "weight": 4
     },
     {
-     "arch": "boar",
+     "arch": "salamandr",
      "at": 140,
      "weight": 2.5
     },

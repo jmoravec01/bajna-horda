@@ -1233,3 +1233,115 @@ const WAVE_D3_CHECKSUM = 745309648;   // measured on the JS sim, then matched by
 test('the wave-D3 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveD3Checksum(), WAVE_D3_CHECKSUM);
 });
+
+
+// ---- wave E, batch 1: a jeskynní netopýr (swoops in a straight line), a zlý trpaslík (digs under the hero), a kamenný obr (slow, boulder every 7 s), a salamandr (fireball arc)
+const WAVE_E1 = ['jeskynni_netopyr', 'trpaslik_zly', 'kamenny_obr', 'salamandr'];
+
+test('wave E1: four archetypes with their own behaviours, a bestiary entry (cs + en), two sprite frames each', () => {
+  assert.deepEqual(WAVE_E1.map((a) => ARCH[a].beh), ['swoop', 'dig', 'golem', 'spit']);
+  for (const a of WAVE_E1) {
+    assert.ok(BESTIARY[a].cs && BESTIARY[a].en && BESTIARY[a].lore.cs && BESTIARY[a].lore.en, a);
+    const frames = enemySprite(a, ['#888888', '#444444', '#ff3333']);
+    assert.equal(frames.length, 2, `${a} has two frames`);
+    assert.ok(frames[0].width > 0 && frames[0].height > 0 && frames[1].width > 0, `${a} frames are drawn`);
+  }
+  assert.equal(BESTIARY.jeskynni_netopyr.cs, 'Skalní netopýr');
+  assert.equal(BESTIARY.trpaslik_zly.cs, 'Zlý trpaslík');
+  assert.equal(BESTIARY.kamenny_obr.cs, 'Kamenný obr');
+  assert.equal(BESTIARY.salamandr.cs, 'Salamandr');
+});
+
+test('wave E1: the glass mountain gets a cave bat and a dwarf, the storm mountain a golem, the lava cracks a salamander; time and weight kept, five slots', () => {
+  const want = [['s16', ['jeskynni_netopyr', 'trpaslik_zly']], ['s7', ['kamenny_obr']], ['s18', ['salamandr']]];
+  const kept = { jeskynni_netopyr: [30, 4], trpaslik_zly: [70, 3], kamenny_obr: [80, 3], salamandr: [140, 2.5] };   // [time, weight] as in the bank
+  for (const [id, archs] of want) {
+    const d = [...DUNGEONS.single, ...DUNGEONS.multi].find((x) => x.id === id);
+    const news = d.roster.filter((r) => WAVE_E1.includes(r[0]));
+    assert.deepEqual(news.map((r) => r[0]), archs, `${id} has ${archs}`);
+    for (const r of news) { assert.equal(r[2], kept[r[0]][0], `${r[0]} keeps the slot time`); assert.equal(r[3], kept[r[0]][1], `${r[0]} keeps the slot weight`); }
+    assert.equal(d.roster.length, 5, `${id} keeps five roster slots`);
+  }
+});
+
+test('a cave bat swoops: it appears 300 px from the hero and dives in a straight line through him', () => {
+  const sim = new Sim({ seed: 3, dungeonId: 's16', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  const b = sim.spawn([p], rosterIdxAny('s16', 'jeskynni_netopyr'), false);
+  b.x = p.x + 100; b.y = p.y; b.t = 3.99;
+  const pts = [];
+  for (let i = 0; i < 50; i++) { p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); pts.push([b.x, b.y]); }
+  const [x0, y0] = pts[0];
+  const d0 = Math.hypot(x0 - p.x, y0 - p.y);
+  assert.ok(d0 > 290 && d0 < 310, `it appears 300 px away (${d0})`);
+  const [x1, y1] = pts[10];
+  const ax = x1 - x0, ay = y1 - y0;
+  for (const [x, y] of pts.slice(0, 35)) assert.ok(Math.abs(ax * (y - y0) - ay * (x - x0)) < 1e-6 * Math.max(1, Math.hypot(ax, ay)) + 1e-6, 'straight line');
+  assert.ok(Math.min(...pts.map(([x, y]) => Math.hypot(x - p.x, y - p.y))) < 20, 'it passes the hero');
+});
+
+test('a dwarf digs: it stands, sinks for 0.8 s (untargetable), then pops up exactly under the hero', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's16', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  const t = sim.spawn([p], rosterIdxAny('s16', 'trpaslik_zly'), false);
+  t.x = p.x + 200; t.y = p.y; t.t = 4.99;
+  const flags = [];
+  for (let i = 0; i < 60; i++) { p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); flags.push(t.under); if (t.under && t.st <= 0 && flags.length) { /* popped */ } }
+  const first = flags.indexOf(true), back = flags.indexOf(false, first);
+  assert.ok(first > 0 && back > first, 'it sinks, then comes up');
+  assert.ok(back - first >= 15 && back - first <= 18, `underground ~0.8 s (${back - first} ticks)`);
+  assert.ok(Math.hypot(t.x - p.x, t.y - p.y) < 1e-6, 'it pops up under the hero');
+  const hp = t.hp; t.under = true; t.st = 0.5; sim.hurtEnemy(t, 5, null, true); assert.equal(t.hp, hp, 'untargetable under the ground');
+});
+
+test('a rock golem throws a boulder every 7 s (34 units/s, col 2)', () => {
+  const sim = new Sim({ seed: 9, dungeonId: 's7', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  const g = sim.spawn([p], rosterIdxAny('s7', 'kamenny_obr'), false);
+  g.x = p.x + 250; g.y = p.y; g.t = 6.99;
+  sim.setInput(1, 0, 0); sim.step();
+  assert.equal(sim.ebul.length, 1, 'one boulder');
+  assert.equal(sim.ebul[0].col, 2);
+  assert.ok(Math.abs(Math.hypot(sim.ebul[0].vx, sim.ebul[0].vy) - 34) < 0.5, 'at 34 units/s');
+});
+
+test('a salamander spits a fireball arc: a 20 px aoe on the hero spot, within 200 px', () => {
+  const sim = new Sim({ seed: 11, dungeonId: 's18', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  const s = sim.spawn([p], rosterIdxAny('s18', 'salamandr'), false);
+  s.x = p.x + 150; s.y = p.y;
+  sim.setInput(1, 0, 0); sim.step();
+  const aoe = sim.hazards.find((h) => h.kind === 'aoe' && h.r === 20);
+  assert.ok(aoe, 'a fireball aoe');
+  assert.equal(aoe.x, p.x, 'it lands where the hero stands');
+});
+
+// the wave-E1 scene: a jeskynni netopýr in s16 (swoops), a zlý trpaslík in s16 (digs), a kamenný obr in s7 (boulders), a salamandr in s18 (150 px, spits); seed 7
+function waveE1Run(h, dun, arch, secs, every, near) {
+  const sim = new Sim({ seed: 7, dungeonId: dun, players: [scene()] });
+  sim.enemies = [];
+  const m = sim.spawn([hero(sim)], rosterIdxAny(dun, arch), false);
+  if (near) { m.x = hero(sim).x + near; m.y = hero(sim).y; }
+  for (let i = 1; i <= 20 * secs; i++) {
+    hero(sim).hp = hero(sim).maxHp; sim.setInput(1, 0, 0); sim.step();
+    if (i % every === 0) h = fold(h, sim.snapshot(1));
+  }
+  return h;
+}
+function waveE1Checksum() {
+  let h = 0;
+  h = waveE1Run(h, 's16', 'jeskynni_netopyr', 12, 20, 0);      // swoops every 4 s
+  h = waveE1Run(h, 's16', 'trpaslik_zly', 12, 20, 0);          // digs every 5 s
+  h = waveE1Run(h, 's7', 'kamenny_obr', 12, 20, 0);           // boulder every 7 s
+  h = waveE1Run(h, 's18', 'salamandr', 12, 20, 150);          // spits from 150 px
+  return h;
+}
+const WAVE_E1_CHECKSUM = 146427588;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_e1_checksum_as_the_js_sim
+
+test('the wave-E1 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(waveE1Checksum(), WAVE_E1_CHECKSUM);
+});

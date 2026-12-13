@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-13
+- Wave E, batch 1: four more monsters in the caves and mountains (one swapped slot each, time and weight kept): a Skalní netopýr (in the Skleněná hora s16: swoops from 300 px in a straight line through the hero every 4 s), a Zlý trpaslík (in the Skleněná hora s16: every 5 s sinks under the ground and pops up under the hero), a Kamenný obr (in the Bouřná hora s7: very slow with a huge hp, a boulder every 7 s), a Salamandr (in the Lávové praskliny s18: spits a fireball arc every 2.5 s within 200 px). Bestiary in cs and en.
 - Wave D, batch 3: four more monsters in the rosters (one swapped slot each, weight kept): Bílá paní (a white lady in the Trnová stezka s19: drifts slowly and passes the thorn bushes that stop the others), Sněžný muž (a white yeti in the Krakonošova vánice s12: every 4 s stands a second, then slams with a shockwave ring of eight bullets), Mrazík (a little icy old man in the Šumava Peaks s9: each hit on him leaves a 40 px slowing frost zone, at most one a second), Ledová panna (a glassy maiden in the Skleněná hora s16: backs off inside 90 px, from 90 to 170 px fires a fan of three shards every 3 s). Bestiary in cs and en, two-frame sprites, JS and Rust sims in parity, new wave-D3 scene checksum in both.
 
 ## 2026-12-12

@@ -1275,6 +1275,45 @@ impl Sim {
                         }
                     }
                 }
+                "swoop" => {         // a cave bat swoops: every 4 s it appears 300 px from the hero on its own side and dives straight through him for 2 s at 150 units/s (the line is fixed when it appears)
+                    if self.enemies[i].st > 0.0 {
+                        let e = &mut self.enemies[i]; e.st -= dt; mx = e.dash_x; my = e.dash_y; sp = 150.0;
+                    } else if self.enemies[i].t % 4.0 < dt {
+                        let e = &mut self.enemies[i];
+                        e.x = tpx - ux * 300.0; e.y = tpy - uy * 300.0; e.dash_x = ux; e.dash_y = uy; e.st = 2.0;
+                        mx = ux; my = uy; sp = 150.0;
+                    }
+                }
+                "dig" => {           // a dwarf digs: every 5 s it stands 0.9 s, sinks under the ground for 0.8 s (untargetable, no bite), then pops up under the hero
+                    if self.enemies[i].under {
+                        sp = 0.0;
+                        self.enemies[i].st -= dt;
+                        if self.enemies[i].st <= 0.0 { let e = &mut self.enemies[i]; e.under = false; e.st = 0.0; e.x = tpx; e.y = tpy; }
+                    } else if self.enemies[i].st > 0.0 {
+                        sp = 0.0;
+                        self.enemies[i].st -= dt;
+                        if self.enemies[i].st <= 0.0 { let e = &mut self.enemies[i]; e.under = true; e.st = 0.8; }
+                    } else if self.enemies[i].t % 5.0 < dt {
+                        self.enemies[i].st = 0.9; sp = 0.0;
+                    }
+                }
+                "golem" => {         // a rock golem walks at the hero very slowly; every 7 s it throws a boulder at him (34 units/s, 0.9x its damage, col 2)
+                    if self.enemies[i].t % 7.0 < dt {
+                        let (ex, ey, dmg) = { let e = &self.enemies[i]; (e.x, e.y, e.dmg * 0.9) };
+                        self.eb(ex, ey, uy.datan2(ux), 34.0, dmg, 2);
+                    }
+                }
+                "spit" => {          // a salamander walks at 60 % speed; within 200 px every 2.5 s it spits a fireball arc: an aoe of 20 px on the hero's spot after 0.9 s (0.8x its damage)
+                    sp *= 0.6;
+                    if dist < 200.0 {
+                        self.enemies[i].st -= dt;
+                        if self.enemies[i].st <= 0.0 {
+                            self.enemies[i].st = 2.5;
+                            let dmg = self.enemies[i].dmg * 0.8;
+                            self.hazard(tpx, tpy, 20.0, 0.9, dmg, AOE, HazardExtra { ..Default::default() });
+                        }
+                    }
+                }
                 "boss" => {
                     self.boss_ai(i, t, tp, dist);
                     let e = &self.enemies[i];
@@ -4196,6 +4235,28 @@ mod tests {
         wave_d3_run(&mut h, "s9", "mrazik", 12, 20, 0.0, 30);
         wave_d3_run(&mut h, "s16", "ledova_panna", 12, 20, 120.0, 0);
         assert_eq!(h, 745_309_648);   // the same number as WAVE_D3_CHECKSUM in test/monsters-per-map.test.js
+    }
+
+    // the wave-E1 scene (as waveE1Run in test/monsters-per-map.test.js): a jeskynni netopyr in s16 (swoops), a zlý trpaslík in s16 (digs), a kamenný obr in s7 (boulders), a salamandr in s18 (150 px, spits); seed 7
+    fn wave_e1_run(h: &mut i64, dun: &str, arch: &str, secs: i64, every: i64, near: f64) {
+        let mut sim = Sim::new(7, dun, vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let id = sim.spawn(&[0], roster_idx(dun, arch));
+        if near != 0.0 { if let Some(ei) = sim.enemies.iter().position(|e| e.id == id) { sim.enemies[ei].x = sim.players[0].x + near; sim.enemies[ei].y = sim.players[0].y; } }
+        for i in 1..=(20 * secs) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            if i % every == 0 { fp_snapshot(h, &sim.snapshot(1, None)); }
+        }
+    }
+
+    #[test]
+    fn the_same_wave_e1_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        wave_e1_run(&mut h, "s16", "jeskynni_netopyr", 12, 20, 0.0);
+        wave_e1_run(&mut h, "s16", "trpaslik_zly", 12, 20, 0.0);
+        wave_e1_run(&mut h, "s7", "kamenny_obr", 12, 20, 0.0);
+        wave_e1_run(&mut h, "s18", "salamandr", 12, 20, 150.0);
+        assert_eq!(h, 146_427_588);   // the same number as WAVE_E1_CHECKSUM in test/monsters-per-map.test.js
     }
 
     #[test]

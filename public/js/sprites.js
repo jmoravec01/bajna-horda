@@ -172,6 +172,15 @@ const ART = {
     ['...ccc...', '..ccccc..', '..aaaaa..', '..akaka..', '..awwwa..', '..wwwww..', '.bbbbbbb.', '.bbbbbbb.', '.bbbbbbb.', '.bbbbbbb.', 'b.......b']],
   ledova_panna: [['c..aaa..c', '...aaa...', '..aaaaa..', '..akaka..', '...aaa...', '..bbbbb..', '.bbbbbbb.', '.bbbbbbb.', 'bbbbbbbbb', 'bbbbbbbbb', '.wbbbbbw.'],
     ['.c.aaa.c.', '...aaa...', '..aaaaa..', '..akaka..', '...aaa...', '..bbbbb..', '.bbbbbbb.', '.bbbbbbb.', 'bbbbbbbbb', 'bbbbbbbbb', 'w.w.w.w.w']],
+  // wave E, batch 1: a jeskynní netopýr (the wings flap, the ears twitch), a zlý trpaslík (the pick swings on frame 2), a kamenný obr (the cracks shift), a salamandr (its mouth opens and spits)
+  jeskynni_netopyr: [['bb.a.....a.bb', 'bbbaaaaaaabbb', 'bbaakaaakaabb', 'bbaaaaaaaaabb', '.bbaaaaaaabb.', '..bbaaaaabb..', '...bbaaabb...', '....bb.bb....'],
+    ['b.a.......a.b', 'bbbaaaaaaabbb', 'bbaakaaakaabb', 'bbaaaaaaaaabb', 'bbbaaaaaaabbb', '.bb.aaaaa.bb.', '..bb.aaa.bb..', '.....b.b.....']],
+  trpaslik_zly: [['...hhhhh...', '..haaaaah..', '..akkaakk..', '..aaaaaaa..', '.aaaaaaaaa.', '.aabbbbbaa.', 'ddbbbbbbbdd', '..bbbbbbb..', '..bb...bb..', '..bb...bb..', '..aaaaaaac.'],
+    ['...hhhhh...', '..haaaaah..', '..akkaakk..', '..aaaaaaa..', '.aaaaaaaaa.', '.aabbbbbaa.', 'ddbbbbbbbdd', '..bbbbbbb..', '.bbb...bbb.', '.bb.....bb.', 'c.aaaaaaa..']],
+  kamenny_obr: [['....ddddd....', '..ddhhhhhdd..', '.ddhaaaaahdd.', '.daccaaaccad.', '.dakkaaakkad.', '..daaaaaaad..', '.ddbbbbbbbdd.', 'ddaabbbbbaadd', 'daaabbbbbaaad', '.dddd...dddd.', '.bbbb...bbbb.'],
+    ['....ddddd....', '..ddhhhhhdd..', '.ddhaaaaahdd.', '.daccaaaccad.', '.dakkaaakkad.', '..daaaaaaad..', '.ddbbbbbbbdd.', 'ddaabbbbbaadd', 'daaabbbbbaaad', '.ddd.....ddd.', '.bbb.....bbb.']],
+  salamandr: [['..hhhh.......', '.kcaaaaaaaaaa', '..aaaaaaaaaaa', '.bbaaaaaaaaab', 'bb.aaaaaaaabb', 'bb.b.bbb.b.bb', '.dd.dddd.dd.d'],
+    ['..hhhhh.c....', '.kcaaaaaaaaaa', '..aaaaaaaaaaa', '.bbaaaaaaaaab', 'bb.aaaaaaaabb', 'b.bb.b.bbb.bb', '.dd.dddd.dd.d']],
 };
 const enemyCache = new Map();
 export function enemySprite(arch, pal) {
