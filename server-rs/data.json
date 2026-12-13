@@ -5217,6 +5217,27 @@
    "need": {
     "companion": 1
    }
+  },
+  {
+   "id": "mon_first",
+   "coins": 150,
+   "need": {
+    "types": 1
+   }
+  },
+  {
+   "id": "mon_10",
+   "coins": 500,
+   "need": {
+    "types": 10
+   }
+  },
+  {
+   "id": "biome_all",
+   "coins": 400,
+   "need": {
+    "biome": 1
+   }
   }
  ],
  "arms": [

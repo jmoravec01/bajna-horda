@@ -272,7 +272,8 @@ pub fn unlocked(p: &Profile, d: &data::Dungeon) -> bool {
 pub fn apply_run(p: &mut Profile, char_id: i64, r: &RunResult) -> Option<Reward> {
     let d = dungeon(r.dungeon_id)?;
     let idx = p.chars.iter().position(|c| c.id == char_id)?;
-    let rew = run_reward(r);
+    let mut rew = run_reward(r);
+    rew.coins = (rew.coins as f64 * mon_coin_mul(p)).floor() as i64;   // bestiary bonus
     add_xp(&mut p.chars[idx], rew.xp);
     p.coins += rew.coins;
     if r.cleared {
@@ -290,13 +291,20 @@ pub fn record_kills(p: &mut Profile, kinds: &BTreeMap<String, u32>) {
     for (k, n) in kinds { *p.kills.entry(k.clone()).or_insert(0) += *n as u64; }
 }
 
+/// Bestiary reward (JS shared/achievements.js MON_GOAL/MON_STEP/MON_CAP): a monster type with 100 kills is completed.
+pub fn mon_done(p: &Profile, k: &str) -> bool { p.kills.get(k).copied().unwrap_or(0) >= 100 }
+pub fn mon_types(p: &Profile) -> u64 { data().arch.keys().filter(|k| mon_done(p, k)).count() as u64 }
+pub fn mon_coin_mul(p: &Profile) -> f64 { 1.0 + 0.01 * mon_types(p).min(10) as f64 }
+
 /// The numbers an achievement's `need` is checked against (JS achStats); `evo` is the run that just ended.
 pub fn ach_stats(p: &Profile, evo: u32) -> BTreeMap<&'static str, u64> {
     let bosses = data().dungeons.iter().filter(|d| p.kills.get(&format!("b:{}", d.id)).is_some_and(|n| *n > 0)).count() as u64;
+    let biome = data().dungeons.iter().any(|d| d.mode == "single" && d.roster.iter().all(|r| mon_done(p, &r.arch)));
     BTreeMap::from([
         ("kills", p.kills.values().sum()), ("bosses", bosses), ("boss_all", (bosses == data().dungeons.len() as u64) as u64),
         ("clears", p.best.len() as u64), ("level", p.chars.iter().map(|c| c.level as u64).max().unwrap_or(0)),
         ("evo", (evo > 0) as u64), ("talent", p.talents.values().any(|l| *l > 0) as u64), ("companion", (!p.companion.is_empty()) as u64),
+        ("types", mon_types(p)), ("biome", biome as u64),
     ])
 }
 
@@ -598,8 +606,8 @@ mod achievement_tests {
         assert_eq!(check_achievements(&mut p, 0), vec!["kills_100".to_string()]);
         assert_eq!(p.coins, 150);
         record_kills(&mut p, &BTreeMap::from([("ogre".to_string(), 900)]));
-        assert_eq!(check_achievements(&mut p, 0), vec!["kills_1000".to_string()]);
-        assert_eq!(p.coins, 450);
+        assert_eq!(check_achievements(&mut p, 0), vec!["kills_1000".to_string(), "mon_first".to_string()]);
+        assert_eq!(p.coins, 600, "an ogre with 900 kills is a completed type too");
         // bosses: one is "first boss"; all of them is "boss hunter"
         record_kills(&mut p, &BTreeMap::from([("b:s1".to_string(), 1)]));
         assert_eq!(check_achievements(&mut p, 0), vec!["boss_first".to_string()]);
@@ -620,7 +628,36 @@ mod achievement_tests {
         assert_eq!(check_achievements(&mut p, 0), vec!["talent".to_string()]);
         p.companion = "domovoj".to_string();
         assert_eq!(check_achievements(&mut p, 0), vec!["companion".to_string()]);
-        assert_eq!(p.ach.len(), 11, "kills_10000 is out of reach here");
+        assert_eq!(p.ach.len(), 12, "kills_10000 is out of reach here");
+    }
+    #[test]
+    fn bestiary_types_pay_a_capped_coin_bonus_and_unlock_achievements() {
+        // the same numbers as test/bestiary.test.js (parity)
+        let mut p = new_profile(); p.chars.push(new_char(1, "Kuba", "perun"));
+        let r = RunResult { dungeon_id: "s1", kills: 50.0, coins_picked: 200.0, time_sec: 300.0, cleared: true, reward_mul: 1.0, curses: &[], mutator: "" };
+        let base = run_reward(&r).coins;
+        record_kills(&mut p, &BTreeMap::from([("slime".to_string(), 99)]));
+        assert_eq!(mon_types(&p), 0, "99 is not completed");
+        record_kills(&mut p, &BTreeMap::from([("slime".to_string(), 1), ("bat".to_string(), 100), ("skel".to_string(), 100)]));
+        assert_eq!(check_achievements(&mut p, 0), vec!["first_kill".to_string(), "kills_100".to_string(), "mon_first".to_string()]);
+        let before = p.coins;
+        let got = apply_run(&mut p, 1, &r).unwrap().coins;
+        assert_eq!(got, (base as f64 * 1.03).floor() as i64, "three types: +3 %");
+        assert_eq!(p.coins - before, got, "the account gets the reward it reports");
+        let many: BTreeMap<String, u32> = data().arch.keys().map(|k| (k.clone(), 100)).collect();
+        record_kills(&mut p, &many);
+        assert!(mon_types(&p) >= 12);
+        assert!((mon_coin_mul(&p) - 1.10).abs() < 1e-9, "capped at +10 %");
+    }
+    #[test]
+    fn bestiary_biome_needs_every_monster_of_one_single_dungeon() {
+        let roster: Vec<String> = data().dungeons.iter().find(|d| d.id == "s1").unwrap().roster.iter().map(|r| r.arch.clone()).collect();
+        let mut p = new_profile();
+        record_kills(&mut p, &roster[..roster.len() - 1].iter().map(|k| (k.clone(), 100)).collect());
+        assert_eq!(ach_stats(&p, 0)["biome"], 0, "one monster short");
+        record_kills(&mut p, &BTreeMap::from([(roster[roster.len() - 1].clone(), 100)]));
+        assert_eq!(ach_stats(&p, 0)["biome"], 1);
+        assert!(check_achievements(&mut p, 0).contains(&"biome_all".to_string()));
     }
     #[test]
     fn kills_add_up_per_key_across_runs() {

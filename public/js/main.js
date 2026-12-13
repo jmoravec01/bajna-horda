@@ -2,6 +2,7 @@
 import { CURSES, MAX_CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf, WEAPONS, PASSIVE, TALENTS, COMPANIONS, BESTIARY, BOSS_LORE, ACHIEVEMENTS } from '../shared/data.js';
 import { dailySeed, weeklyMutator, curseBonus, charStats, power, xpNeed, upgradeCost, unlocked, classUnlocked, validName, armOf, armDmg, armUpCost, armSell, talentCost } from '../shared/meta.js';
 import { t, nm, ds, setLang, getLang, detectLang, errText } from './i18n.js';
+import { MON_GOAL, MON_CAP, monTypes, monCoinMul } from '../shared/achievements.js';
 import { store, profile, Net, OFFLINE } from './net.js';
 import { Run, buildOf } from './game.js';
 import { initHud, updateHud, initMenus, screenTransition, setDungeonGrade, clearDungeonGrade } from './ui-polish.js';
@@ -381,16 +382,18 @@ const SCREENS = {
   bestiary(tab = 'mon') {                       // kill counters and lore (monsters and bosses), and the achievements in the same screen
     S.args = [tab]; const p = profile.p, kills = p.kills || {}, got = new Set(p.ach || []);
     const tabs = [['mon', 'bes_tab_mon'], ['ach', 'bes_tab_ach']].map(([k, l]) => `<button class="btn small ${tab === k ? '' : 'ghost'}" data-tab="${k}">${t(l)}</button>`).join('');
+    const monBar = (n) => { const k = Math.min(n, MON_GOAL), done = n >= MON_GOAL; return `<div class="bp"><i style="width:${k}%"></i></div><small class="${done ? 'done' : ''}">${done ? t('bes_done') : `${k}/${MON_GOAL}`} · ${t('bes_rew')}</small>`; };
+    const bonus = `<p class="note">${t('bes_bonus')}: +${Math.round((monCoinMul(p) - 1) * 100)} % · ${monTypes(kills)}/${MON_CAP}</p>`;
     const mons = Object.entries(BESTIARY).map(([id, b]) => {
       const n = kills[id] || 0;
-      return `<div class="talnode bes ${n ? 'on' : 'locked'}"><canvas data-mon="${id}"></canvas><b>${n ? nm(b) : '???'}</b>${n ? `<small>${t('bes_kills')}: ${n}</small><small>${nm(b.lore)}</small>` : `<small>${t('bes_unknown')}</small>`}</div>`;
+      return `<div class="talnode bes ${n ? 'on' : 'locked'}"><canvas data-mon="${id}"></canvas><b>${n ? nm(b) : '???'}</b>${n ? `<small>${t('bes_kills')}: ${n}</small><small>${nm(b.lore)}</small>` : `<small>${t('bes_unknown')}</small>`}${monBar(n)}</div>`;
     }).join('');
     const bosses = [...DUNGEONS.single, ...DUNGEONS.multi].map((d) => {
       const n = kills['b:' + d.id] || 0;
       return `<div class="talnode bes ${n ? 'on' : 'locked'}"><canvas data-boss="${d.id}"></canvas><b>${n ? d.boss.names.join(' · ') : '???'}</b>${n ? `<small>${nm(d)} · ${t('bes_kills')}: ${n}</small><small>${nm(BOSS_LORE[d.id])}</small>` : `<small>${t('bes_unknown')}</small>`}</div>`;
     }).join('');
     const achs = ACHIEVEMENTS.map((a) => `<div class="talnode ${got.has(a.id) ? 'on' : ''}"><b>${nm(a)}</b><small>${nm({ cs: a.cs_d, en: a.en_d })}</small><small>${got.has(a.id) ? t('ach_done') : t('ach_todo')} · +${a.coins} <i class="coinic"></i></small></div>`).join('');
-    const body = tab === 'ach' ? `<div class="talgrid">${achs}</div>` : `<h3>${t('bes_mon')}</h3><div class="talgrid">${mons}</div><h3>${t('bes_boss')}</h3><div class="talgrid">${bosses}</div>`;
+    const body = tab === 'ach' ? `<div class="talgrid">${achs}</div>` : `${bonus}<h3>${t('bes_mon')}</h3><div class="talgrid">${mons}</div><h3>${t('bes_boss')}</h3><div class="talgrid">${bosses}</div>`;
     view(`<div class="screen talents fit bestiary">${topbar('home')}<h2>${t('bes_title')}</h2><div class="row">${tabs}</div><div class="grow">${body}</div></div>`, (root) => {
       for (const c of root.querySelectorAll('canvas[data-mon]')) drawSprite(c, enemySprite(c.dataset.mon, monPal(c.dataset.mon))[0], 3, (kills[c.dataset.mon] || 0) > 0);
       for (const c of root.querySelectorAll('canvas[data-boss]')) { const d = DUNGEON[c.dataset.boss]; drawSprite(c, bossSprite(d.boss.designs.at(-1))[0], 2, (kills['b:' + d.id] || 0) > 0); }

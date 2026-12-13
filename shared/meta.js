@@ -1,5 +1,6 @@
 // Meta progression: character stats, levels, equipment, run rewards. Pure functions shared by the server and the offline (guest) store.
 import { CURSES, MAX_CURSES, CLASS, DUNGEON, DUNGEONS, MAX_CHARS, MAX_LEVEL, MAX_EQUIP, SLOTS, ARM, starterOf, MAX_PLUS, TALENTS, TALENT, TALENT_COST, COMPANION, MUTATORS } from './data.js';
+import { monCoinMul } from './achievements.js';
 
 export const newChar = (id, name, cls) => ({ id, name, cls, level: 1, xp: 0, equip: { armor: 1, ring: 1, boots: 1 }, arms: { [starterOf(cls)]: 0 }, held: starterOf(cls) });
 export const newProfile = () => ({ coins: 0, chars: [], progress: { single: 1, multi: 1 }, best: {}, talents: {}, companion: '', kills: {}, ach: [] });
@@ -153,6 +154,7 @@ export function applyRun(profile, charId, r) {
   if (!c) return null;
   const d = DUNGEON[r.dungeonId], rew = runReward(r);
   addXp(c, rew.xp);
+  rew.coins = Math.floor(rew.coins * monCoinMul(profile));   // bestiary bonus (1 when no type is completed)
   profile.coins += rew.coins;
   if (r.cleared) {
     const i = DUNGEONS[d.mode].indexOf(d);

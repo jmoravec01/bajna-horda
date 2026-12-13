@@ -664,4 +664,7 @@ export const ACHIEVEMENTS = [
   { id: 'evolve',      coins: 200,  need: { evo: 1 },       cs: 'Vývoj', en: 'Evolution', cs_d: 'Vyvinul jsi zbraň do druhé formy.', en_d: 'Evolve a weapon into its second form.' },
   { id: 'talent',      coins: 100,  need: { talent: 1 },    cs: 'Vyvolený', en: 'Chosen', cs_d: 'Kup si první trvalé vylepšení ve svatyni.', en_d: 'Buy your first permanent upgrade in the shrine.' },
   { id: 'companion',   coins: 100,  need: { companion: 1 }, cs: 'Přítel', en: 'Companion', cs_d: 'Vyber si společníka.', en_d: 'Adopt a companion.' },
+  { id: 'mon_first',   coins: 150,  need: { types: 1 },    cs: 'První stovka', en: 'First century', cs_d: 'Zabij 100krát jeden typ příšery.', en_d: 'Kill one monster type 100 times.' },
+  { id: 'mon_10',      coins: 500,  need: { types: 10 },   cs: 'Deset typů', en: 'Ten kinds', cs_d: 'Zabij 100krát deset různých typů příšer.', en_d: 'Kill 10 different monster types 100 times each.' },
+  { id: 'biome_all',   coins: 400,  need: { biome: 1 },    cs: 'Pán kraje', en: 'Lord of the land', cs_d: 'Zabij 100krát každou příšeru jednoho dungeonu.', en_d: 'Kill every monster of one dungeon 100 times each.' },
 ];

@@ -1,7 +1,13 @@
 // Bestiary kill counters and achievements. Pure functions shared by the browser (guests) and the Rust server (accounts, meta.rs).
-import { ACHIEVEMENTS, DUNGEONS } from './data.js';
+import { ACHIEVEMENTS, ARCH, DUNGEONS } from './data.js';
 
 const BOSS_KEYS = [...DUNGEONS.single, ...DUNGEONS.multi].map((d) => 'b:' + d.id);
+
+// bestiary reward: a monster type killed MON_GOAL times is completed; each completed type adds MON_STEP to coins, up to MON_CAP types (+10 %). Rust mirrors these in meta.rs.
+export const MON_GOAL = 100, MON_STEP = 0.01, MON_CAP = 10;
+export const monDone = (kills, k) => (kills[k] || 0) >= MON_GOAL;
+export const monTypes = (kills = {}) => Object.keys(ARCH).filter((k) => monDone(kills, k)).length;
+export const monCoinMul = (profile) => 1 + MON_STEP * Math.min(MON_CAP, monTypes(profile.kills));
 
 // the run's kinds ({ archetype or 'b:<dungeon>': n }) add to the account's counters
 export function recordKills(profile, kinds = {}) {
@@ -17,6 +23,7 @@ export function achStats(profile, evo = 0) {
     kills: Object.values(kills).reduce((a, b) => a + b, 0), bosses, boss_all: bosses === BOSS_KEYS.length ? 1 : 0,
     clears: Object.keys(profile.best || {}).length, level: Math.max(0, ...(profile.chars || []).map((c) => c.level)),
     evo: evo > 0 ? 1 : 0, talent: talents ? 1 : 0, companion: profile.companion ? 1 : 0,
+    types: monTypes(kills), biome: DUNGEONS.single.some((d) => d.roster.every((r) => monDone(kills, r[0]))) ? 1 : 0,
   };
 }
 
