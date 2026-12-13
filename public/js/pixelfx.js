@@ -137,7 +137,7 @@ async function fetchPixelFx(base) {
 }
 
 // ---------- events (snap.v) ----------
-const WEAPON_RING = { kyj: 'club', pest: 'club', poledne: 'noon-ring', zvon: 'frost-ring' };   // pulse weapons that ring the ground
+const WEAPON_RING = { kyj: 'club', pest: 'club', zvon: 'frost-ring' };   // pulse weapons that ring the ground
 const MELEE_SWING = { kyj: 1, pest: 1 };                                                       // the club and the stone fist also get a swing flash
 const ME_EVENTS = { L: 'level-up', g: 'gem', $: 'coin', M: 'magnet', v: 'revive' };
 const LIFE = { shield: 0.6, heart: 0.9, magnet: 1.6, legend: 1.6, 'cast-proj': 0.35, 'cast-orbit': 0.35, 'cast-homing': 0.4, 'cast-turret': 0.3, 'cast-boomerang': 0.4, 'cast-melee': 0.45, 'cast-sweep': 0.5 };

@@ -34,7 +34,7 @@ export class Scene {
     if (k === 'h') this.fx.push({ k, x: v[1], y: v[2], t: now, d: 110 });
     else if (k === 'k') this.fx.push({ k, x: v[1], y: v[2], t: now, d: 260 });
     else if (k === 'd') this.fx.push({ k, x: v[1], y: v[2], t: now, d: v[3] ? 600 : 300, big: v[3] });
-    else if (k === 'r') { const arc = v.length > 5; const e = { k, x: v[1], y: v[2], r: v[3], w: v[4], t: now, d: arc ? 200 : 260 }; if (arc) e.ang = v[5]; this.fx.push(e); }
+    else if (k === 'r') { const arc = v.length > 5; const e = { k, x: v[1], y: v[2], r: v[3], w: v[4], t: now, d: arc ? 200 : v[4] === 7 ? 480 : 260 }; if (arc) e.ang = v[5]; this.fx.push(e); }
     else if (k === 'b') this.fx.push({ k, x: v[1], y: v[2], r: v[3], t: now, d: 320 });
     else if (k === 'c') this.fx.push({ k, pts: v[1], t: now, d: 160 });
     else if (k === 'a') this.atk.set(v[3], { t: now, w: v[4] });
@@ -427,6 +427,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
         if (t < 0) break;                          // a delayed ring (boss shockwave) has not started yet
         const rr = Math.round(f.r * Math.min(1, t * 2.2)), col = f.col || RING_COL[f.w] || '#fff';
         if (f.ang !== undefined) crescent(ctx, sx(f.x), sy(f.y), rr, col, 0.85 * (1 - t), f.ang - SWEEP_ARC / 2, f.ang + SWEEP_ARC / 2, 2);   // the kosa sweep: an arc, not a full ring
+        else if (f.w === 7) { const r1 = Math.round(f.r * t), r2 = Math.round(f.r * Math.max(0, t - 0.2)); ring(ctx, sx(f.x), sy(f.y), r1, col, 1 - t * t); if (r2 > 1) ring(ctx, sx(f.x), sy(f.y), r2, '#ff8a2a', 0.6 * (1 - t)); }   // noon ring: runs out from the hero and fades, a trailing inner ring behind it; no sunburst left on the ground
         else ring(ctx, sx(f.x), sy(f.y), rr, col, 1 - t);
         break;
       }
