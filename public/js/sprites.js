@@ -198,6 +198,13 @@ const ART = {
   // wave G, batch 1: baba jaga's hut on two chicken legs (the windows glow, the legs step on frame 2)
   baba_jaga_hut: [['......ddd......', '.....ddhdd.....', '....ddhhhdd....', '...ddddddddd...', '..ddddddddddd..', '.aaaaaaaaaaaaa.', '.aaccaaaaaccaa.', '.aaaaaakaaaaaa.', '.aaaaakkkaaaaa.', '.bbbbbbbbbbbbb.', '..b.b...b.b....', '..b..b.b...b...'],
     ['......ddd......', '.....ddhdd.....', '....ddhhhdd....', '...ddddddddd...', '..ddddddddddd..', '.aaaaaaaaaaaaa.', '.aaccaaaaaccaa.', '.aaaaaakaaaaaa.', '.aaaaakkkaaaaa.', '.bbbbbbbbbbbbb.', '...b.b...b.b...', '.b...b.b...b...']],
+  // wave G, batch 2: a green giant (the bolts crackle on frame 2), a bandaged mummy (the wrap trails on frame 2), a shambler (its arm falls off on frame 2)
+  frankenstein: [['..ddddddddd..', '..daaaaaaad..', '..dwkaaakwd..', '..daawwwaad..', '..daaaaaaad..', '.cdbbaaabbdc.', '..dbaaaaabd..', '.bbbaaaaabbb.', '.bbbbaaabbbb.', '..kk.....kk..', '..kk.....kk..', '.kkk.....kkk.'],
+    ['..ddddddddd..', '..daaaaaaad..', '..dwkaaakwd..', '..daawwwaad..', '..daaaaaaad..', '.wdbbaaabbdw.', '..dbaaaaabd..', '.bbbaaaaabbb.', '.bbbbaaabbbb.', '.kk.......kk.', '.kk.......kk.', 'kkk.......kkk']],
+  mumie: [['...ddddddd...', '..daaaaaaad..', '..dwkaaakwd..', '..daabbbaad..', '..daaaaaaad..', '.waabbbbbaaw.', '.waaaaaaaaaw.', '..aabaaabaa..', '..aaa...aaa..', '.a.aa.....aa.', '.a.aa.....aa.', '..a..........'],
+    ['...ddddddd...', '..daaaaaaad..', '..dwkaaakwd..', '..daabbbaad..', '..daaaaaaad..', '.waabbbbbaaw.', '.waaaaaaaaaw.', '..aabaaabaa..', '...aaa.aaa...', '..aa.....aa..', '..a.......a..', '.............']],
+  zombie_horda: [['....ddddd....', '...daaaaad...', '..dwkaaakwd..', '..dbaaaaabd..', '.aabbaaabbaa.', '.aabbaaabbaa.', '...dbbbbbd...', '...abb.bba...', '...bb...bb...', '..kk.....kk..', '..kk.....kk..', '.............'],
+    ['....ddddd....', '...daaaaad...', '..dwkaaakwd..', '..dbaaaaabd..', '.aabbaaabbaa.', '..dbbbbbd....', '...dbbbbbd...', '...abb.bba...', '...bb...bb...', '..kk.....kk..', '.kk.......kk.', '.............']],
 };
 const enemyCache = new Map();
 export function enemySprite(arch, pal) {

@@ -1690,3 +1690,132 @@ const WAVE_G1_CHECKSUM = 515748979;   // measured on the JS sim, then matched by
 test('the wave-G1 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveG1Checksum(), WAVE_G1_CHECKSUM);
 });
+
+// ---- wave G, batch 2: frankenstein (a lightning pulse that stuns), mumie (cursed sand that slows), zombie_horda (a horde of eight)
+const WAVE_G2 = ['frankenstein', 'mumie', 'zombie_horda'];
+
+test('wave G2: three archetypes with their own behaviours, a bestiary entry (cs + en), two sprite frames each', () => {
+  assert.deepEqual(WAVE_G2.map((a) => ARCH[a].beh), ['bolt', 'sand', 'horde']);
+  for (const a of WAVE_G2) {
+    assert.ok(BESTIARY[a].cs && BESTIARY[a].en && BESTIARY[a].lore.cs && BESTIARY[a].lore.en, a);
+    const frames = enemySprite(a, ['#888888', '#444444', '#ff3333']);
+    assert.equal(frames.length, 2, `${a} has two frames`);
+    assert.ok(frames[0].width > 0 && frames[0].height > 0 && frames[1].width > 0, `${a} frames are drawn`);
+  }
+  assert.equal(BESTIARY.frankenstein.cs, 'Frankenstein');
+  assert.equal(BESTIARY.mumie.cs, 'Mumie');
+  assert.equal(BESTIARY.zombie_horda.cs, 'Zombie');
+});
+
+test('wave G2: s15 gets the frankenstein as its elite (the ogre elite), s2 the mumie as the miniboss (the ogre slot), s20 the zombie horde (the werewolf slot); time and weight kept', () => {
+  const dun = (id) => DUNGEONS.single.find((d) => d.id === id);
+  assert.equal(dun('s15').elite[0], 'frankenstein');
+  assert.deepEqual([dun('s2').roster[4][0], dun('s2').roster[4][2], dun('s2').roster[4][3]], ['mumie', 270, 1]);
+  assert.equal(dun('s2').roster.at(-1)[0], 'mumie', 'the last roster monster is the miniboss');
+  assert.deepEqual([dun('s20').roster[3][0], dun('s20').roster[3][2], dun('s20').roster[3][3]], ['zombie_horda', 140, 2.5]);
+  for (const id of ['s2', 's15', 's20']) assert.equal(dun(id).roster.length, 5, id);
+});
+
+test('a frankenstein pulses every 6 s within 200 px: an aoe of 70 px, 0.4 s fuse, 0.8x its damage; a hero inside is stopped for 0.5 s', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's15', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  const f = sim.spawn([p], 5, true);   // the elite
+  f.x = p.x + 40; f.y = p.y; f.t = 5.99;
+  const calls = spyHazards(sim);
+  p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); loneKeep(sim, f);
+  const pulse = calls.find((c) => c[2] === 70);
+  assert.ok(pulse, 'a pulse at the first step (t = 6 s)');
+  assert.equal(pulse[3], 0.4, '0.4 s fuse');
+  assert.equal(pulse[5], 'aoe');
+  assert.ok(Math.abs(pulse[4] - f.dmg * 0.8) < 1e-9, '0.8x its damage');
+  assert.equal(pulse[6].stun, 0.5, 'a 0.5 s stun');
+  // the pulse lands 0.4 s later: the hero stands still for 0.5 s after it, then walks again
+  const xs = [];
+  for (let i = 0; i < 20 * 1.2; i++) { p.hp = p.maxHp; sim.setInput(1, 1, 0); const x0 = p.x; sim.step(); loneKeep(sim, f); xs.push(p.x - x0); }
+  const still = xs.filter((d) => Math.abs(d) < 1e-9).length;
+  assert.ok(still >= 9 && still <= 11, `about 0.5 s still (${still} steps)`);
+  assert.ok(xs.at(-1) > 0, 'walking again after the stun');
+  const far = new Sim({ seed: 5, dungeonId: 's15', players: [ch('bohatyr')] });
+  far.enemies = [];
+  const q = hero(far);
+  const g = far.spawn([q], 5, true);
+  g.x = q.x + 150; g.y = q.y; g.t = 5.99;
+  far.setInput(1, 0, 0); q.hp = q.maxHp; far.step(); loneKeep(far, g);
+  assert.ok(far.hazards.some((h) => h.kind === 'aoe' && h.stun === 0.5), 'the pulse is on the field');
+  for (let i = 0; i < 20 * 1.0; i++) { q.hp = q.maxHp; far.setInput(1, 1, 0); far.step(); loneKeep(far, g); }
+  assert.ok(q.stunUntil === undefined || q.stunUntil <= far.tick * DT + 1e-9, 'a hero 150 px away is not stunned');
+});
+
+test('a mumie leaves a cursed sand puddle every 1.6 s: it slows the hero inside 50 %, the monsters are not slowed', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's2', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  const m = sim.spawn([p], rosterIdx('s2', 'mumie'), false);
+  m.x = p.x + 200; m.y = p.y; m.t = 1.59;
+  sim.setInput(1, 0, 0); p.hp = p.maxHp; sim.step(); loneKeep(sim, m);
+  const sand = sim.hazards.filter((h) => h.sand);
+  assert.equal(sand.length, 1, 'one puddle at the first step (t = 1.6 s)');
+  const h = sand[0];
+  assert.equal(h.kind, 'zone');
+  assert.equal(h.slow, 0.5);
+  assert.equal(h.r, 16);
+  assert.ok(Math.hypot(h.x - m.x, h.y - m.y) < 20, 'under her feet');
+  // a hero on the puddle walks at half the step
+  sim.hazards = [h];
+  p.x = h.x; p.y = h.y; p.hp = p.maxHp; sim.setInput(1, 1, 0); const a0 = p.x; sim.step(); loneKeep(sim, m);
+  const inside = p.x - a0;
+  sim.hazards = []; p.x = h.x; p.y = h.y; p.hp = p.maxHp; sim.setInput(1, 1, 0); const b0 = p.x; sim.step(); loneKeep(sim, m);
+  const free = p.x - b0;
+  assert.ok(free > 0 && Math.abs(inside / free - 0.5) < 0.02, `0.5x inside the sand (${inside} vs ${free})`);
+  // a monster on the puddle is not slowed by it
+  const e = sim.spawn([p], 0, false);
+  sim.hazards = [{ ...h, x: e.x, y: e.y, life: 5, tc: 0.5, tick: 0.5 }];
+  e.slowUntil = 0; sim.step();
+  assert.equal(e.slowUntil > sim.tick * DT, false, 'no slow on the monsters');
+  // the puddles live five seconds, and at most eight are on the field
+  const walk = new Sim({ seed: 5, dungeonId: 's2', players: [ch('bohatyr')] });
+  walk.enemies = [];
+  const w = walk.spawn([hero(walk)], rosterIdx('s2', 'mumie'), false);
+  w.x = hero(walk).x + 200; w.y = hero(walk).y;
+  let most = 0;
+  for (let i = 0; i < 20 * 12; i++) { hero(walk).hp = hero(walk).maxHp; walk.setInput(1, 0, 0); walk.step(); loneKeep(walk, w); most = Math.max(most, walk.hazards.filter((q) => q.sand).length); }   // she walks in and dies to the hero's staff after ~18 s, so 12 s here
+  assert.ok(!w.dead, 'she is still walking after 12 s');
+  assert.ok(most >= 2 && most <= 8, `a few puddles alive at once (${most})`);
+});
+
+test('a zombie horda: eight shamblers, the seven round the lead 16 px off it; the zombie is slower than a skeleton', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's20', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  sim.hordeSpawn([p], rosterIdx('s20', 'zombie_horda'));
+  const zs = sim.enemies.filter((e) => e.kid === 'zombie_horda' && !e.dead);
+  assert.equal(zs.length, 8, 'eight zombies');
+  const lead = zs[0];
+  for (const z of zs.slice(1)) assert.ok(Math.abs(Math.hypot(z.x - lead.x, z.y - lead.y) - 16) < 0.1, '16 px off the lead');
+  assert.ok(ARCH.zombie_horda.spd < ARCH.skel.spd, 'slower than a skeleton');
+});
+
+function waveG2Run(h, dun, spawnFn, secs, every, near) {
+  const sim = new Sim({ seed: 7, dungeonId: dun, players: [scene()] });
+  sim.enemies = [];
+  const m = spawnFn(sim);
+  if (near) { m.x = hero(sim).x + near; m.y = hero(sim).y; }
+  for (let i = 1; i <= 20 * secs; i++) {
+    hero(sim).hp = hero(sim).maxHp; sim.setInput(1, 0, 0); sim.step();
+    if (i % every === 0) h = fold(h, sim.snapshot(1));
+  }
+  return h;
+}
+function waveG2Checksum() {
+  let h = 0;
+  h = waveG2Run(h, 's15', (s) => s.spawn([hero(s)], 5, true), 12, 20, 40);                             // the elite: the pulses and the stun
+  h = waveG2Run(h, 's2', (s) => s.spawn([hero(s)], rosterIdx('s2', 'mumie'), false), 12, 20, 120);   // the sand puddles
+  h = waveG2Run(h, 's20', (s) => { s.hordeSpawn([hero(s)], rosterIdx('s20', 'zombie_horda')); return s.enemies.find((e) => e.kid === 'zombie_horda'); }, 12, 20, 200);   // the horde walks in
+  return h;
+}
+const WAVE_G2_CHECKSUM = 97945977;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_g2_checksum_as_the_js_sim
+
+test('the wave-G2 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(waveG2Checksum(), WAVE_G2_CHECKSUM);
+});

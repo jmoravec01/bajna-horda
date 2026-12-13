@@ -1269,6 +1269,30 @@
    "xp": 3,
    "beh": "flash"
   },
+  "frankenstein": {
+   "hp": 80,
+   "dmg": 14,
+   "spd": 6,
+   "r": 12,
+   "xp": 8,
+   "beh": "bolt"
+  },
+  "mumie": {
+   "hp": 30,
+   "dmg": 8,
+   "spd": 9,
+   "r": 8,
+   "xp": 4,
+   "beh": "sand"
+  },
+  "zombie_horda": {
+   "hp": 12,
+   "dmg": 6,
+   "spd": 10,
+   "r": 5,
+   "xp": 1,
+   "beh": "horde"
+  },
   "baba_jaga_hut": {
    "hp": 44,
    "dmg": 10,
@@ -1435,7 +1459,7 @@
      "weight": 2
     },
     {
-     "arch": "ogre",
+     "arch": "mumie",
      "at": 270,
      "weight": 1
     }
@@ -2929,7 +2953,7 @@
      "weight": 2
     }
    ],
-   "elite": "ogre",
+   "elite": "frankenstein",
    "boss": {
     "arch": "ogre",
     "hp": 11500,
@@ -3528,7 +3552,7 @@
      "weight": 4
     },
     {
-     "arch": "werewolf",
+     "arch": "zombie_horda",
      "at": 140,
      "weight": 2.5
     },

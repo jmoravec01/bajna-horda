@@ -415,6 +415,7 @@ export class Sim {
       for (const h of this.hazards) if (h.slow > 0 && (p.x - h.x) ** 2 + (p.y - h.y) ** 2 < h.r * h.r) sp *= 1 - h.slow;   // inside a peat pool: slower, no damage
       if (this.aura && (p.x - this.aura.x) ** 2 + (p.y - this.aura.y) ** 2 < this.aura.r * this.aura.r) sp *= 1 - this.aura.f;   // morena's cold
       if (this.dun.mech === 'thorns' && THORNS.some(([x, y]) => (p.x - x) ** 2 + (p.y - y) ** 2 < THORN_HURT * THORN_HURT)) sp *= 1 - THORN_SLOW;
+      if (p.stunUntil > this.tick * DT) sp = 0;   // a lightning pulse stuns: no walking until it passes (0.5 s)
       p.x += p.dx * sp * DT; p.y += p.dy * sp * DT;
       if (this.dun.mech === 'gates') {          // s13: a gate sends the player to the other one, then 2.5 s of rest
         p.gateCd = Math.max(0, p.gateCd - DT);
@@ -527,9 +528,16 @@ export class Sim {
       for (const i of avail) { x -= d.roster[i][3]; if (x <= 0) { idx = i; break; } }
       if (ARCH[d.roster[idx][0]].beh === 'coffin' && this.enemies.filter((e) => e.beh === 'coffin' && !e.dead).length >= 2) continue;   // rakevs never walk in, so at most two stand on the field
       if (ARCH[d.roster[idx][0]].beh === 'pack') { this.packSpawn(alive, idx); continue; }   // a vlčí mládě comes in a pack of five
+      if (ARCH[d.roster[idx][0]].beh === 'horde') { this.hordeSpawn(alive, idx); continue; }   // a zombie comes in a horde of eight
       const group = ARCH[d.roster[idx][0]].beh === 'zig' ? 3 + Math.floor(this.rnd() * 3) : 1;
       for (let g = 0; g < group; g++) this.spawn(alive, idx, false);
     }
+  }
+
+  // a zombie horde: eight shamblers, the seven round the lead 16 px off it
+  hordeSpawn(alive, idx) {
+    const L = this.spawn(alive, idx, false);
+    for (let g = 1; g < 8; g++) { const m = this.spawn(alive, idx, false); m.x = L.x + dcos(g * 0.785) * 16; m.y = L.y + dsin(g * 0.785) * 16; }
   }
 
   // a vlčí mládě pack: five pups; the four beside the lead sit 14 px off it and share its dash
@@ -780,6 +788,12 @@ export class Sim {
           if (dist < 60) sp = 0;
           if (dist < 240 && e.t % 4 < DT) { this.hazard(e.x, e.y, 36, 0.8, e.dmg, 'aoe', {}); this.hutImps(e, alive); }
           break;
+        case 'bolt':           // frankenstein: a slow giant; within 200 px, every 6 s, a lightning pulse: an aoe of 70 px round him (0.4 s fuse, 0.8x its damage) that stuns each hero inside for 0.5 s
+          if (dist < 200 && e.t % 6 < DT) this.hazard(e.x, e.y, 70, 0.4, e.dmg * 0.8, 'aoe', { stun: 0.5 });
+          break;
+        case 'sand':           // a mumie leaves a cursed sand puddle under her feet every 1.6 s (no damage; the heroes inside are slowed 50 %, the monsters are not; at most 8 puddles)
+          if (e.t % 1.6 < DT && this.hazards.filter((h) => h.sand).length < 8) this.hazard(e.x, e.y, 16, 0, 0, 'zone', { life: 5, every: 0.5, slow: 0.5, sand: true });
+          break;
         case 'boss': this.bossAI(e, T, tp, ux, uy, dist); sp = e.spd * (e.slowUntil > T ? 1 - e.slowF * 0.4 : 1); break;
       }
       if (e.mv && e.mv.drive) { mx = e.mv.dx; my = e.mv.dy; }   // charge / leap / vortex / blink steer the boss themselves
@@ -1023,7 +1037,7 @@ export class Sim {
     for (const h of this.hazards) {
       if (h.kind === 'aoe') {
         if ((h.fuse -= DT) > 0) { keep.push(h); continue; }
-        if (h.dmg) for (const p of alive) { const d2 = (p.x - h.x) ** 2 + (p.y - h.y) ** 2; if (d2 < h.r * h.r && d2 >= (h.inner || 0) ** 2) this.hurtPlayer(p, h.dmg, h.x, h.y); }   // dmg 0 = a telegraph circle only; inner: only the band between inner and r (the bell)
+        if (h.dmg || h.stun) for (const p of alive) { const d2 = (p.x - h.x) ** 2 + (p.y - h.y) ** 2; if (d2 < h.r * h.r && d2 >= (h.inner || 0) ** 2) { if (h.dmg) this.hurtPlayer(p, h.dmg, h.x, h.y); if (h.stun) p.stunUntil = this.tick * DT + h.stun; } }   // stun: the heroes inside stop walking for h.stun s   // dmg 0 = a telegraph circle only; inner: only the band between inner and r (the bell)
         if (h.ring) { const off = this.rnd() * 6.283; for (let i = 0; i < h.ring; i++) this.eb(h.bx, h.by, off + i / h.ring * 6.283, 45, h.bdmg, h.bcol); }
         if (h.grave) { const m = this.spawn(alive, 0, false); m.x = h.x; m.y = h.y; }   // a grave opens: the dungeon's first monster (a skel in s8) climbs out
         continue;
