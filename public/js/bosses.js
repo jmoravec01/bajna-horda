@@ -335,6 +335,17 @@ const ART = {
   liska: [['#d8782a', '#6a3010', '#ffffff', '#f8e8d0', '#1a0a02'], (x, a, b, c, d, e) => {
     E(x, 13, 15, 9, 5, a); E(x, 22, 11, 5, 4, a); R(x, 25, 11, 3, 2, e); eye(x, 23, 9, c); R(x, 2, 11, 7, 3, d); legs(x, [8, 12, 17, 21], 19, 5, 2, b); R(x, 20, 4, 2, 3, a);
   }],
+  // wave G: the snow boss of s12, a pale queen in black robes with a scythe (the robe's white stripe, red eyes,)
+  morena: [['#e8f4ff', '#14141e', '#ff3040', '#ffffff', '#aab4c8'], (x, a, b, c, d, e) => {
+    T(x, 4, 8, 16, 18, b); R(x, 12, 14, 2, 12, d); E(x, 12, 6, 3, 3, a); T(x, 9, 1, 7, 5, b); eye(x, 10, 5, c);
+    R(x, 4, 24, 16, 2, b); R(x, 20, 12, 3, 2, b); R(x, 22, 0, 1, 26, e); T(x, 17, 0, 6, 5, d); R(x, 17, 3, 6, 1, e);
+  }],
+  // wave G: the mountain boss of s7, a green three-headed serpent-dragon (three heads on three necks, the coils; the bob of the two frames moves the heads)
+  zmej: [['#3fae4a', '#1a5a26', '#ffff33', '#c8f0a0', '#e83030'], (x, a, b, c, d, e) => {
+    E(x, 9, 19, 6, 4, a); E(x, 17, 21, 6, 4, a); E(x, 24, 17, 5, 4, a); R(x, 5, 22, 20, 2, b);
+    R(x, 20, 8, 3, 12, a); R(x, 22, 4, 3, 6, a); E(x, 22, 3, 4, 3, a); E(x, 27, 9, 4, 3, a); E(x, 16, 4, 4, 3, a);
+    eye(x, 21, 2, c); eye(x, 26, 8, c); eye(x, 15, 3, c); R(x, 29, 10, 3, 1, e); R(x, 30, 11, 2, 1, e); R(x, 24, 0, 2, 1, d);
+  }],
 };
 export const BOSS_DESIGNS = Object.keys(ART);
 

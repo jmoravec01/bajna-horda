@@ -195,6 +195,9 @@ const ART = {
     ['..d.......d..', '.dd.hhhhh.dd.', '..daaaaaaad..', '..dwkaakwad..', '..daaaaaaad..', '..dakkkkkad..', '.dbbaaaaabbd.', 'bbbaaaaaaabbb', '.bbcccccccbb.', '..bbbbbbbbb..', '..bbb...bbb..', '..kkk...kkk..']],
   svatojansky_brouk: [['.d.........d.', '..hhh...hhh..', '.hhhhhhhhhhh.', '..bwkaaakwb..', '...bbaaabb...', '....ccccc....', '.....ccc.....', '......c......'],
     ['.d.........d.', '.hhh.....hhh.', 'hhhhhhhhhhhhh', '..bwkaaakwb..', '...bbaaabb...', '...ccccccc...', '....ccccc....', '.....ccc.....']],
+  // wave G, batch 1: baba jaga's hut on two chicken legs (the windows glow, the legs step on frame 2)
+  baba_jaga_hut: [['......ddd......', '.....ddhdd.....', '....ddhhhdd....', '...ddddddddd...', '..ddddddddddd..', '.aaaaaaaaaaaaa.', '.aaccaaaaaccaa.', '.aaaaaakaaaaaa.', '.aaaaakkkaaaaa.', '.bbbbbbbbbbbbb.', '..b.b...b.b....', '..b..b.b...b...'],
+    ['......ddd......', '.....ddhdd.....', '....ddhhhdd....', '...ddddddddd...', '..ddddddddddd..', '.aaaaaaaaaaaaa.', '.aaccaaaaaccaa.', '.aaaaaakaaaaaa.', '.aaaaakkkaaaaa.', '.bbbbbbbbbbbbb.', '...b.b...b.b...', '.b...b.b...b...']],
 };
 const enemyCache = new Map();
 export function enemySprite(arch, pal) {
@@ -210,13 +213,16 @@ export function enemySprite(arch, pal) {
 }
 // radius of an enemy of this dungeon type, as the sim computes it
 export function enemyRadius(d, type) {
+  if (type === HUT_IMP) return ARCH.imp.r;                                    // a hut's imp (wave G)
   if (type >= 10) return ARCH[helperArch(d, type)].r * 1.5;                 // a boss helper (type 10 + stage)
   if (type >= 6) return ARCH[d.boss.arch].r * (d.boss.scale || 2.6) * d.stages[type - 6].size;
   if (type === 5) return ARCH[d.elite[0]].r * 1.5;
   return ARCH[d.roster[type][0]].r;
 }
+const HUT_IMP = 13;   // = shared/sim.js HUT_IMP: a baba jaga hut's imp
 const helperArch = (d, type) => d.roster[Math.min(d.roster.length - 1, 2 + type - 10)][0];
 export function enemyFor(d, type) {
+  if (type === HUT_IMP) return ['imp', ['#e8502a', '#7a1a0a', '#ff0']];      // a hut's imp (wave G): the imp's own palette
   if (type >= 10) return [helperArch(d, type), d.boss.pal];
   if (type >= 6) return [d.boss.arch, d.boss.pal];
   if (type === 5) return [d.elite[0], d.elite[1]];

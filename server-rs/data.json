@@ -1268,6 +1268,30 @@
    "r": 6,
    "xp": 3,
    "beh": "flash"
+  },
+  "baba_jaga_hut": {
+   "hp": 44,
+   "dmg": 10,
+   "spd": 11,
+   "r": 8,
+   "xp": 6,
+   "beh": "hut"
+  },
+  "morena": {
+   "hp": 60,
+   "dmg": 16,
+   "spd": 17,
+   "r": 9,
+   "xp": 8,
+   "beh": "boss"
+  },
+  "zmej": {
+   "hp": 60,
+   "dmg": 16,
+   "spd": 17,
+   "r": 9,
+   "xp": 8,
+   "beh": "boss"
   }
  },
  "dungeons": [
@@ -1609,7 +1633,7 @@
      "weight": 2
     },
     {
-     "arch": "ogre",
+     "arch": "baba_jaga_hut",
      "at": 260,
      "weight": 1.5
     }
@@ -1946,15 +1970,14 @@
    ],
    "elite": "ogre",
    "boss": {
-    "arch": "ogre",
+    "arch": "zmej",
     "hp": 6800,
     "scale": 3.2,
     "moves": [
      [
       [
-       "fan",
+       "heads",
        {
-        "n": 10,
         "cd": 4,
         "speed": 60,
         "col": 0
@@ -2551,18 +2574,15 @@
    ],
    "elite": "ogre",
    "boss": {
-    "arch": "ogre",
+    "arch": "morena",
     "hp": 9800,
     "scale": 3.2,
     "moves": [
      [
       [
-       "charge",
+       "sweep",
        {
-        "dist": 120,
-        "spd": 3.4,
-        "cd": 6,
-        "col": 2
+        "cd": 5
        }
       ],
       [
@@ -2576,6 +2596,12 @@
       ]
      ],
      [
+      [
+       "sweep",
+       {
+        "cd": 5
+       }
+      ],
       [
        "slam",
        {
@@ -2595,6 +2621,12 @@
       ]
      ],
      [
+      [
+       "sweep",
+       {
+        "cd": 4
+       }
+      ],
       [
        "gapring",
        {
@@ -4672,6 +4704,21 @@
    "cd": 6,
    "f": 0.6,
    "col": 4
+  },
+  "heads": {
+   "n": 3,
+   "arc": 0.5,
+   "speed": 58,
+   "cd": 4,
+   "f": 0.6,
+   "col": 1
+  },
+  "sweep": {
+   "r": 46,
+   "off": 50,
+   "fuse": 0.9,
+   "cd": 6,
+   "f": 1
   }
  },
  "boss_phase": {

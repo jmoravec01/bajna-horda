@@ -38,6 +38,9 @@ const THORN_DMG: f64 = 3.0;
 const THORN_SLOW: f64 = 0.4;
 const NIGHT_HP: f64 = 1.4;        // s20: every monster spawned at night (not a boss): 40 % more hp, 20 % more damage
 const NIGHT_DMG: f64 = 1.2;
+const HUT_IMP: usize = 13;        // wave G: a baba jaga hut's imp (its own type, not a roster slot; = shared/sim.js HUT_IMP)
+const AURA_R: f64 = 150.0;        // wave G: morena's cold, heroes within 150 px walk 30 % slower (= shared/sim.js AURA)
+const AURA_F: f64 = 0.3;
 static THORNS_CELL: std::sync::OnceLock<Vec<(f64, f64)>> = std::sync::OnceLock::new();
 /// s19: two walls of bushes at y = +-200, x = +-60..300 every 40 px (the same order as THORNS in shared/sim.js)
 fn thorns() -> &'static [(f64, f64)] {
@@ -280,6 +283,7 @@ pub struct Sim {
     gust: Option<Gust>,
     mark: Option<(u32, f64)>,   // r2: the horn's mark: (player id, until)
     boss_arena: Option<BossArena>,   // the arena of the stage boss alive (None otherwise)
+    aura: Option<(f64, f64, f64, f64)>,   // morena's cold (x, y, r, f) while she lives (set every tick in boss_ai)
 }
 
 struct Shrine { x: f64, y: f64, prog: f64, held: bool }
@@ -299,7 +303,7 @@ impl Sim {
         let dun = dungeon(dungeon_id).expect("dungeon");
         let mut sim = Sim {
             rnd: Rng::new(seed), dun, tick: 0, nid: 1, players: vec![], enemies: vec![], objs: vec![], ebul: vec![], hazards: vec![], picks: vec![], ev: vec![], over: None,
-            spawn_acc: 0.0, elite_done: 0, mini_done: 0, mini_killed: false, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, endless: false, endless_t: 0.0, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, fx_at: HashMap::new(), mods: mods.fixed(), piles: vec![], gust: None, mark: None, boss_arena: None, cw: None,
+            spawn_acc: 0.0, elite_done: 0, mini_done: 0, mini_killed: false, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, endless: false, endless_t: 0.0, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, fx_at: HashMap::new(), mods: mods.fixed(), piles: vec![], gust: None, mark: None, boss_arena: None, aura: None, cw: None,
         };
         for (i, c) in players.into_iter().enumerate() { let p = sim.make_player(i as u32 + 1, c); sim.players.push(p); }
         let k = dun.shrines;                                   // team dungeons: shrines on a ring; no RNG is used when there are none
@@ -534,6 +538,7 @@ impl Sim {
         if let Some(pi) = owner { self.players[pi].kills += 1; *self.players[pi].kinds.entry(kid).or_insert(0) += 1; }
         if boss {
             let eid = self.enemies[ei].id;
+            self.aura = None;
             if self.boss_arena.is_some_and(|b| b.owner == eid) { self.boss_arena = None; }   // the arena closes with its boss
             for h in self.enemies.iter_mut() { if h.typ >= 10 { h.dead = true; } }     // the helpers leave with their boss
             if stage + 1 == self.dun.stages().len() {                                       // the last boss clears the dungeon
@@ -695,6 +700,7 @@ impl Sim {
             {
                 let (px0, py0) = (self.players[pi].x, self.players[pi].y);
                 for h in &self.hazards { if h.slow > 0.0 && dist2(px0, py0, h.x, h.y) < h.r * h.r { sp *= 1.0 - h.slow; } }   // inside a peat pool: slower, no damage
+                if let Some((ax, ay, ar, af)) = self.aura { if dist2(px0, py0, ax, ay) < ar * ar { sp *= 1.0 - af; } }   // morena's cold
             }
             if self.dun.mech == "thorns" && thorns().iter().any(|&(tx, ty)| dist2(self.players[pi].x, self.players[pi].y, tx, ty) < THORN_HURT * THORN_HURT) { sp *= 1.0 - THORN_SLOW; }   // s19: the thorns slow
             {
@@ -934,7 +940,8 @@ impl Sim {
         let gr = if self.dun.mech == "gates" { self.rnd.next() } else { 1.0 };   // s13: one rnd per spawn; below 0.5 the spawn comes out of the nearer gate
         let (arch, hp_base, scale, elite, boss);
         let bst = self.dun.stages().get(idx.wrapping_sub(6));
-        if idx >= 10 { arch = &data().arch[&d.roster[(2 + idx - 10).min(d.roster.len() - 1)].arch]; hp_base = arch.hp * 10.0; scale = 1.5; elite = false; boss = false; }      // a boss helper: a half-boss of the stage's own kind
+        if idx == HUT_IMP { arch = &data().arch["imp"]; hp_base = arch.hp; scale = 1.0; elite = false; boss = false; }   // a hut's imp: a plain imp
+        else if idx >= 10 { arch = &data().arch[&d.roster[(2 + idx - 10).min(d.roster.len() - 1)].arch]; hp_base = arch.hp * 10.0; scale = 1.5; elite = false; boss = false; }      // a boss helper: a half-boss of the stage's own kind
         else if let Some(b) = bst { arch = &data().arch[&d.boss.arch]; hp_base = d.boss.hp * b.hp; scale = d.boss.scale * b.size; boss = true; elite = false; }
         else if idx == 5 { arch = &data().arch[&d.elite]; hp_base = arch.hp * 8.0; scale = 1.5; elite = true; boss = false; }
         else if mini { arch = &data().arch[&d.roster[idx].arch]; hp_base = arch.hp * 4.0; scale = 1.5; elite = false; boss = false; }
@@ -950,11 +957,11 @@ impl Sim {
         if self.dun.mech == "tide" { let rr = self.arena_r(t) - 20.0; let dd = (spx * spx + spy * spy).sqrt(); if dd > rr { spx *= rr / dd; spy *= rr / dd; } }   // m5: no spawns in the water
         if gr < 0.5 { let g = GATES.iter().fold(GATES[0], |b, q| if dist2(q.0, q.1, tx, ty) < dist2(b.0, b.1, tx, ty) { *q } else { b }); spx = g.0 + a.dcos() * 12.0; spy = g.1 + a.dsin() * 12.0; }
         // the bestiary key: the archetype, or the dungeon's boss
-        let kid = if boss { format!("b:{}", d.id) } else if idx >= 10 { d.roster[(2 + idx - 10).min(d.roster.len() - 1)].arch.clone() } else if idx == 5 { d.elite.clone() } else { d.roster[idx].arch.clone() };
+        let kid = if boss { format!("b:{}", d.id) } else if idx == HUT_IMP { "imp".to_string() } else if idx >= 10 { d.roster[(2 + idx - 10).min(d.roster.len() - 1)].arch.clone() } else if idx == 5 { d.elite.clone() } else { d.roster[idx].arch.clone() };
         let id = self.nid; self.nid += 1;
         let spd = arch.spd * if boss { 0.8 } else { 1.0 } * (1.0 + self.rnd.next() * 0.12) * self.mods.spd;
         let mut e = Enemy { id, typ: idx, kid, beh: arch.beh.clone(), x: spx, y: spy, hp, max_hp: hp,
-            dmg: arch.dmg * if boss { 1.3 * bst.map_or(1.0, |b| b.dmg) } else if idx >= 10 { 1.4 } else if mini { 1.2 } else { 1.0 } * ts_dmg * self.d_mul * (d.diff * self.mods.hp).sqrt() * d.hit * self.mods.dmg * em * nd, spd, r: arch.r * scale, xp: arch.xp * if elite || mini { 6.0 } else if idx >= 10 { 4.0 } else { 1.0 },
+            dmg: arch.dmg * if boss { 1.3 * bst.map_or(1.0, |b| b.dmg) } else if idx >= 10 && idx != HUT_IMP { 1.4 } else if mini { 1.2 } else { 1.0 } * ts_dmg * self.d_mul * (d.diff * self.mods.hp).sqrt() * d.hit * self.mods.dmg * em * nd, spd, r: arch.r * scale, xp: arch.xp * if elite || mini { 6.0 } else if idx >= 10 && idx != HUT_IMP { 4.0 } else { 1.0 },
             t: self.rnd.next() * 3.0, boss, elite, mini, big: arch.r * scale >= 8.0, arch_spd: arch.spd,
             hunt: self.mark.is_some_and(|(_, until)| t < until) && idx < d.roster.len() && d.roster[idx].arch == "wolf", em: if elite { d.em.clone() } else { String::new() }, shield: if elite && d.em == "shield" { hp * 0.25 } else { 0.0 }, ..Default::default() };   // a hound that comes during the mark hunts the marked player
         if arch.beh == "pack" { e.st = 0.7; e.dash_x = -a.dcos(); e.dash_y = -a.dsin(); }   // a vlčí mládě dashes at the hero from its spawn spot for 0.7 s
@@ -972,6 +979,18 @@ impl Sim {
         } else if let Some(ba) = self.boss_arena { (e.x, e.y) = in_arena(ba, e.x, e.y, e.r); }   // nothing spawns outside the arena
         self.enemies.push(e);
         id
+    }
+
+    // baba jaga's hut: two imps jump out beside it, at most four hut imps alive at once (the spawns' own rnd only)
+    fn hut_imps(&mut self, ei: usize, alive: &[usize]) {
+        let mut n = self.enemies.iter().filter(|h| !h.dead && h.typ == HUT_IMP).count();
+        for k in 0..2 {
+            if n >= 4 { break; }
+            let (ex, ey) = (self.enemies[ei].x, self.enemies[ei].y);
+            let _ = self.spawn(alive, HUT_IMP);
+            let m = self.enemies.last_mut().unwrap(); m.x = ex + if k == 1 { 14.0 } else { -14.0 }; m.y = ey;
+            n += 1;
+        }
     }
 
     fn summon(&mut self, ei: usize, alive: &[usize]) {   // summoner adds: two small monsters either side of the elite; at most six summoned alive at once
@@ -1376,6 +1395,14 @@ impl Sim {
                         }
                     }
                 }
+                "hut" => {            // baba jaga's hut walks at the hero and stops at 60 px; every 4 s, when the nearest hero is within 240 px, it stomps: an aoe of 36 px on its feet (0.8 s fuse, 1.0x its damage), and two imps jump out beside it (four hut imps alive at most)
+                    if dist < 60.0 { sp = 0.0; }
+                    if dist < 240.0 && self.enemies[i].t % 4.0 < dt {
+                        let (x, y, dmg) = { let e = &self.enemies[i]; (e.x, e.y, e.dmg) };
+                        self.hazard(x, y, 36.0, 0.8, dmg, AOE, HazardExtra::default());
+                        self.hut_imps(i, alive);
+                    }
+                }
                 "boss" => {
                     self.boss_ai(i, t, tp, dist);
                     let e = &self.enemies[i];
@@ -1462,6 +1489,7 @@ impl Sim {
 
     fn boss_ai(&mut self, i: usize, t: f64, tp: usize, dist: f64) {
         let dt = data().consts.dt;
+        if self.dun.boss.arch == "morena" { let e = &self.enemies[i]; self.aura = Some((e.x, e.y, AURA_R, AURA_F)); }   // morena's cold: set every tick while she lives
         let stages = self.dun.stages();
         let st = &stages[self.enemies[i].stage];
         let enrage = if self.enemies[i].stage + 1 == stages.len() && t > st.at + 60.0 { 1.5 } else { 1.0 };   // the last boss gets angry after a minute
@@ -1534,7 +1562,11 @@ impl Sim {
         let col = m.col as i64;
         let (tpx, tpy) = (self.players[tp].x, self.players[tp].y);
         match id {
-            "fan" => {                                                    // aimed volley at the nearest player
+            "sweep" => {                                                 // morena's scythe: an aoe 50 px in front of her, toward the nearest hero (0.9 s fuse)
+                let a = (tpy - by).datan2(tpx - bx);
+                self.hazard(bx + a.dcos() * m.off, by + a.dsin() * m.off, m.r, m.fuse, f, AOE, HazardExtra::default());
+            }
+            "fan" | "heads" => {                                          // aimed volley at the nearest player (zmej's heads: the same volley, n = 3)
                 let n = m.n as usize;
                 let base = (tpy - by).datan2(tpx - bx);
                 for k in 0..n { let a = base + if n > 1 { k as f64 / (n - 1) as f64 - 0.5 } else { 0.0 } * m.arc; self.eb(bx, by, a, m.speed, f, col); }
@@ -2861,7 +2893,7 @@ mod tests {
     fn every_boss_move_fires() {
         let none = boss_move_run(&[], 20, 7);
         let keys: Vec<String> = data().boss_moves.keys().cloned().collect();
-        assert_eq!(keys.len(), 14);
+        assert_eq!(keys.len(), 16);   // wave G adds heads (zmej) and sweep (morena)
         for id in &keys {
             let r = boss_move_run(&[(id.as_str(), json!({}))], 20, 7);
             assert!(r.hz.len() > none.hz.len() || r.bul.len() > none.bul.len(), "{id} produced nothing");
@@ -4361,6 +4393,27 @@ mod tests {
         wave_f1_run(&mut h, "s13", "cert_pekelnik", 12, 20, 150.0);
         wave_f1_run(&mut h, "s6", "svatojansky_brouk", 12, 20, 100.0);
         assert_eq!(h, 947_646_959);   // the same number as WAVE_F1_CHECKSUM in test/monsters-per-map.test.js
+    }
+
+    // the wave-G1 scene (as waveG1Run in test/monsters-per-map.test.js): a hut in s4 (150 px, stomps, imps), morena's stage boss in s12 (100 px, the cold, the sweep), zmej's stage boss in s7 (150 px, the heads); seed 7
+    fn wave_g1_run(h: &mut i64, dun: &str, idx: usize, secs: i64, every: i64, near: f64) {
+        let mut sim = Sim::new(7, dun, vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let id = sim.spawn(&[0], idx);
+        if near != 0.0 { if let Some(ei) = sim.enemies.iter().position(|e| e.id == id) { sim.enemies[ei].x = sim.players[0].x + near; sim.enemies[ei].y = sim.players[0].y; } }
+        for i in 1..=(20 * secs) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            if i % every == 0 { fp_snapshot(h, &sim.snapshot(1, None)); }
+        }
+    }
+
+    #[test]
+    fn the_same_wave_g1_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        wave_g1_run(&mut h, "s4", roster_idx("s4", "baba_jaga_hut"), 12, 20, 150.0);
+        wave_g1_run(&mut h, "s12", 6, 12, 20, 100.0);
+        wave_g1_run(&mut h, "s7", 6, 12, 20, 150.0);
+        assert_eq!(h, 515_748_979);   // the same number as WAVE_G1_CHECKSUM in test/monsters-per-map.test.js
     }
 
     #[test]

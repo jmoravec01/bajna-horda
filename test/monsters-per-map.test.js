@@ -4,9 +4,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installCanvasStub } from '../tools/canvas-stub.mjs';
-import { Sim, ROOT_LIFE, ROOT_CD, ROOT_MAX, THORNS, THORN_R } from '../shared/sim.js';
+import { Sim, ROOT_LIFE, ROOT_CD, ROOT_MAX, THORNS, THORN_R, HUT_IMP } from '../shared/sim.js';
 import { newChar } from '../shared/meta.js';
-import { DUNGEONS, ARCH, BESTIARY, DT } from '../shared/data.js';
+import { DUNGEONS, ARCH, BESTIARY, BOSS_MOVES, DT } from '../shared/data.js';
 
 installCanvasStub();
 const { enemySprite, enemyFor } = await import('../public/js/sprites.js');
@@ -1581,4 +1581,112 @@ const WAVE_F1_CHECKSUM = 947646959;   // measured on the JS sim, then matched by
 
 test('the wave-F1 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveF1Checksum(), WAVE_F1_CHECKSUM);
+});
+
+// ---- wave G, batch 1: baba jaga's hut on chicken legs (stomps, two imps), morena (her cold slows the heroes, a scythe sweep), zmej (three heads fire at once)
+const loneKeep = (sim, m) => { for (const e of sim.enemies) if (e !== m && e.type !== HUT_IMP) e.dead = true; };   // the dungeon's own spawns die at once; the hut's imps are the point of the check
+
+test('wave G1: three archetypes with their own behaviours, a bestiary entry (cs + en), two sprite frames for the hut', () => {
+  assert.deepEqual([ARCH.baba_jaga_hut.beh, ARCH.morena.beh, ARCH.zmej.beh], ['hut', 'boss', 'boss']);
+  for (const a of ['baba_jaga_hut', 'morena', 'zmej']) assert.ok(BESTIARY[a].cs && BESTIARY[a].en && BESTIARY[a].lore.cs && BESTIARY[a].lore.en, a);
+  assert.equal(BESTIARY.baba_jaga_hut.cs, 'Chaloupka na kuřích nohách');
+  const frames = enemySprite('baba_jaga_hut', ['#888888', '#444444', '#ff3333']);
+  assert.equal(frames.length, 2, 'the hut has two frames');
+  assert.ok(frames[0].width > 0 && frames[0].height > 0 && frames[1].width > 0, 'frames are drawn');
+});
+
+test('wave G1: s4 gets the hut as its miniboss slot (the ogre slot, time and weight kept); s12 morena and s7 zmej are the stage bosses; five slots each', () => {
+  const dun = (id) => DUNGEONS.single.find((d) => d.id === id);
+  const s4 = dun('s4');
+  assert.deepEqual([s4.roster[4][0], s4.roster[4][2], s4.roster[4][3]], ['baba_jaga_hut', 260, 1.5]);
+  assert.equal(s4.roster.at(-1)[0], 'baba_jaga_hut', 'the last roster monster is the miniboss');
+  assert.equal(dun('s12').boss.arch, 'morena');
+  assert.equal(dun('s7').boss.arch, 'zmej');
+  for (const st of dun('s12').boss.moves) assert.ok(st.some(([id]) => id === 'sweep'), 'morena sweeps in every stage');
+  assert.ok(dun('s7').boss.moves[0].some(([id]) => id === 'heads'), 'zmej fires its heads in stage 1');
+  for (const id of ['s4', 's7', 's12']) assert.equal(dun(id).roster.length, 5, id);
+});
+
+test('baba jaga\'s hut keeps 60 px; every 4 s, when a hero is within 240 px, it stomps (an aoe of 36 px on its feet, 0.8 s fuse) and two imps jump out; four hut imps at most', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's4', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  const h = sim.spawn([p], rosterIdxAny('s4', 'baba_jaga_hut'), false);
+  h.x = p.x + 200; h.y = p.y; h.t = 3.99;
+  const calls = spyHazards(sim);
+  sim.setInput(1, 0, 0); p.hp = p.maxHp; sim.step(); loneKeep(sim, h);
+  const hz = calls.find((c) => c[2] === 36);
+  assert.ok(hz, 'a stomp at the first step');
+  assert.equal(hz[3], 0.8, 'a 0.8 s fuse');
+  assert.equal(hz[5], 'aoe');
+  assert.ok(Math.abs(hz[4] - h.dmg) < 1e-9, '1.0x its damage');
+  assert.ok(Math.hypot(hz[0] - h.x, hz[1] - h.y) < 5, 'on its feet (the hut has moved a step since its aim)');
+  const imps = () => sim.enemies.filter((e) => e.type === HUT_IMP && !e.dead);
+  assert.equal(imps().length, 2, 'two imps jump out');
+  assert.ok(imps().every((e) => e.kid === 'imp'), 'they are imps');
+  for (let i = 0; i < 20 * 14; i++) { p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); loneKeep(sim, h); }   // it walks slowly: 200 px to 60 px takes about 13 s
+  const d = Math.hypot(p.x - h.x, p.y - h.y);
+  assert.ok(d > 52 && d < 68, `it stops about 60 px off (${d})`);
+  for (let i = 0; i < 20 * 6; i++) { p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); loneKeep(sim, h); }
+  assert.equal(imps().length, 4, 'a second stomp, and no more than four hut imps alive');
+});
+
+test('morena: her cold slows the heroes within 150 px to 0.7x their step; her scythe sweeps an aoe 50 px in front of her toward the hero', () => {
+  const sim = new Sim({ seed: 6, dungeonId: 's12', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  const m = sim.spawn([p], 6, true);   // the stage boss (idx 6 = stage 1)
+  m.x = p.x + 100; m.y = p.y;
+  for (let i = 0; i < 3; i++) { p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); }
+  assert.ok(sim.aura && sim.aura.r === 150, 'the cold is on while she lives');
+  p.hp = p.maxHp; sim.setInput(1, 1, 0); const x0 = p.x; sim.step(); const cold = p.x - x0;   // the cold of the last step's boss ai
+  sim.aura = null; p.hp = p.maxHp; sim.setInput(1, 1, 0); const x1 = p.x; sim.step(); const free = p.x - x1;
+  assert.ok(free > 0 && Math.abs(cold / free - 0.7) < 0.02, `0.7x inside the cold (${cold} vs ${free})`);
+  const calls = spyHazards(sim);
+  sim.startMove(m, 'sweep', { ...BOSS_MOVES.sweep }, 0, p);
+  const sw = calls.find((c) => c[2] === 46);
+  assert.ok(sw, 'a sweep of 46 px');
+  assert.equal(sw[3], 0.9, '0.9 s fuse');
+  assert.equal(sw[5], 'aoe');
+  assert.ok(Math.abs(sw[0] - (m.x - 50)) < 1e-6 && Math.abs(sw[1] - m.y) < 1e-6, '50 px in front of her, toward the hero (on the left of her here)');
+});
+
+test('zmej: three heads fire at once, three bullets at the same speed, fanned about 0.5 rad', () => {
+  const sim = new Sim({ seed: 7, dungeonId: 's7', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  const z = sim.spawn([p], 6, true);
+  z.x = p.x + 150; z.y = p.y;
+  const before = sim.ebul.length;
+  sim.startMove(z, 'heads', { ...BOSS_MOVES.heads }, 0, p);
+  const bs = sim.ebul.slice(before);
+  assert.equal(bs.length, 3, 'three bullets at once');
+  for (const b of bs) assert.ok(Math.abs(Math.hypot(b.vx, b.vy) - 58) < 1e-6, 'speed 58');
+  const angs = bs.map((b) => Math.atan2(b.vy, b.vx));
+  const gap = Math.abs(Math.atan2(Math.sin(angs[2] - angs[0]), Math.cos(angs[2] - angs[0])));   // the angles wrap at pi, so compare the signed gap
+  assert.ok(Math.abs(gap - 0.5) < 1e-6, `fanned 0.5 rad end to end (${gap})`);
+});
+
+function waveG1Run(h, dun, idx, secs, every, near) {
+  const sim = new Sim({ seed: 7, dungeonId: dun, players: [scene()] });
+  sim.enemies = [];
+  const m = sim.spawn([hero(sim)], idx, false);
+  if (near) { m.x = hero(sim).x + near; m.y = hero(sim).y; }
+  for (let i = 1; i <= 20 * secs; i++) {
+    hero(sim).hp = hero(sim).maxHp; sim.setInput(1, 0, 0); sim.step();
+    if (i % every === 0) h = fold(h, sim.snapshot(1));
+  }
+  return h;
+}
+function waveG1Checksum() {
+  let h = 0;
+  h = waveG1Run(h, 's4', rosterIdxAny('s4', 'baba_jaga_hut'), 12, 20, 150);   // walks in, stomps, imps
+  h = waveG1Run(h, 's12', 6, 12, 20, 100);                                     // morena: the cold, the sweep
+  h = waveG1Run(h, 's7', 6, 12, 20, 150);                                      // zmej: the heads
+  return h;
+}
+const WAVE_G1_CHECKSUM = 515748979;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_g1_checksum_as_the_js_sim
+
+test('the wave-G1 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(waveG1Checksum(), WAVE_G1_CHECKSUM);
 });

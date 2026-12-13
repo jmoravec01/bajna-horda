@@ -22,6 +22,8 @@ export const LAVA_DMG = 5;                  // s18: a crack hurts 5 every 0.5 s 
 // s8 leshy roots: a root zone lasts ROOT_LIFE s, one hero is rooted at most once per ROOT_CD s, and at most ROOT_MAX root zones are alive at once
 export const ROOT_LIFE = 1.0, ROOT_CD = 4, ROOT_MAX = 2;
 export const THORN_R = 18, THORN_HURT = 40, THORN_DMG = 3, THORN_SLOW = 0.4;   // s19: a bush blocks (radius 18); within 40 px of one a hero is slowed 40 % and hurt 3 every 0.5 s
+export const HUT_IMP = 13;   // wave G: an imp out of baba jaga's hut (its own type, not a roster slot; the client draws it as an imp)
+export const AURA = { r: 150, f: 0.3 };   // wave G: morena's cold, heroes within 150 px walk 30 % slower (while she lives)
 export const NIGHT_HP = 1.4, NIGHT_DMG = 1.2;   // s20: every monster spawned at night (not a boss) has 40 % more hp and 20 % more damage
 // s19: two walls of bushes at y = +-200, x = +-60..300 every 40 px; the gap in the middle (|x| < 60) is the way through
 export const THORNS = (() => { const out = []; for (const y of [-200, 200]) for (let x = -300; x <= 300; x += 40) if (Math.abs(x) >= 60) out.push([x, y]); return out; })();
@@ -81,6 +83,7 @@ export class Sim {
     this.tick = 0; this.nid = 1;
     this.players = []; this.enemies = []; this.objs = []; this.ebul = []; this.picks = []; this.hazards = [];
     this.cw = -1; this.ev = []; this.over = null; this.spawnAcc = 0; this.eliteDone = 0; this.miniDone = 0; this.miniKilled = false; this.bossN = 0; this.piles = []; this.gust = null; this.mark = null;   // r2: the horn's mark { pid, until }
+    this.aura = null;   // morena's cold { x, y, r, f } while she lives (set every tick in bossAI, cleared when a boss dies)
     this.bossArena = null;   // the boss arena { x, y, R, t0, owner }: set when a stage boss spawns, cleared when that boss dies
     this.fxAt = new Map();   // weapon slot -> tick of its last 'f' event (output only, never read by the game)
     this.grid = new Map();
@@ -250,6 +253,7 @@ export class Sim {
     this.emit('d', r1(e.x), r1(e.y), e.boss ? 2 : e.elite || e.mini ? 1 : 0);
     if (p) { p.kills++; p.kinds[e.kid] = (p.kinds[e.kid] || 0) + 1; }
     if (e.boss) {
+      this.aura = null;
       if (this.bossArena && this.bossArena.owner === e.id) this.bossArena = null;   // the arena closes with its boss
       for (const h of this.enemies) if (h.type >= 10) h.dead = true;                  // the helpers leave with their boss
       if (e.stage === BOSS_STAGES.length - 1) {                                       // the last boss clears the dungeon and starts endless (no end)
@@ -409,6 +413,7 @@ export class Sim {
       const wet = !!(p.cl.swim || p.cl.bless) && this.objs.some((o) => o.kind === 'z' && o.owner === p && o.wid === 'louze' && (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < o.r * o.r);
       if (wet && p.cl.swim) sp *= p.cl.swim;
       for (const h of this.hazards) if (h.slow > 0 && (p.x - h.x) ** 2 + (p.y - h.y) ** 2 < h.r * h.r) sp *= 1 - h.slow;   // inside a peat pool: slower, no damage
+      if (this.aura && (p.x - this.aura.x) ** 2 + (p.y - this.aura.y) ** 2 < this.aura.r * this.aura.r) sp *= 1 - this.aura.f;   // morena's cold
       if (this.dun.mech === 'thorns' && THORNS.some(([x, y]) => (p.x - x) ** 2 + (p.y - y) ** 2 < THORN_HURT * THORN_HURT)) sp *= 1 - THORN_SLOW;
       p.x += p.dx * sp * DT; p.y += p.dy * sp * DT;
       if (this.dun.mech === 'gates') {          // s13: a gate sends the player to the other one, then 2.5 s of rest
@@ -543,7 +548,8 @@ export class Sim {
     if (gr < 0.5) { const g = GATES.reduce((b, q) => ((q[0] - target.x) ** 2 + (q[1] - target.y) ** 2 < (b[0] - target.x) ** 2 + (b[1] - target.y) ** 2 ? q : b)); spx = g[0] + dcos(a) * 12; spy = g[1] + dsin(a) * 12; }
     let arch, pal, hpBase, scale = 1, elite = false, boss = false;
     const bst = BOSS_STAGES[idx - 6];   // undefined for ordinary monsters, elites and helpers
-    if (idx >= 10) { arch = ARCH[d.roster[Math.min(d.roster.length - 1, 2 + idx - 10)][0]]; hpBase = arch.hp * 10; scale = 1.5; }      // a boss helper: a half-boss of the stage's own kind
+    if (idx === HUT_IMP) { arch = ARCH.imp; hpBase = arch.hp; }   // a hut's imp: a plain imp
+    else if (idx >= 10) { arch = ARCH[d.roster[Math.min(d.roster.length - 1, 2 + idx - 10)][0]]; hpBase = arch.hp * 10; scale = 1.5; }      // a boss helper: a half-boss of the stage's own kind
     else if (idx >= 6) { arch = ARCH[d.boss.arch]; pal = d.boss.pal; hpBase = d.boss.hp * bst.hp; scale = (d.boss.scale || 2.6) * bst.size; boss = true; }
     else if (idx === 5) { arch = ARCH[d.elite[0]]; pal = d.elite[1]; hpBase = arch.hp * 8; scale = 1.5; elite = true; }
     else if (mini) { arch = ARCH[d.roster[idx][0]]; hpBase = arch.hp * 4; scale = 1.5; }
@@ -552,9 +558,9 @@ export class Sim {
     const nt = d.mech === 'night' && !boss ? NIGHT_HP : 1, nd = d.mech === 'night' && !boss ? NIGHT_DMG : 1;   // s20: tougher monsters at night
     const em = this.endless ? endlessMul(T - this.endlessT) : 1;   // endless: hp and damage grow each minute after the last boss (1 before, exact)
     const hp = hpBase * (boss ? 1 : tsHp) * this.eMul * d.diff * em * nt;
-    const kid = boss ? 'b:' + d.id : idx >= 10 ? d.roster[Math.min(d.roster.length - 1, 2 + idx - 10)][0] : idx === 5 ? d.elite[0] : d.roster[idx][0];   // the bestiary key: the archetype, or the dungeon's boss
+    const kid = boss ? 'b:' + d.id : idx === HUT_IMP ? 'imp' : idx >= 10 ? d.roster[Math.min(d.roster.length - 1, 2 + idx - 10)][0] : idx === 5 ? d.elite[0] : d.roster[idx][0];   // the bestiary key: the archetype, or the dungeon's boss
     const e = { id: this.nid++, type: idx, kid, arch, beh: arch.beh, x: spx, y: spy,
-      hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : idx >= 10 ? 1.4 : mini ? 1.2 : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit * em * nd, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12) * this.spdMod, r: arch.r * scale, xp: arch.xp * (elite || mini ? 6 : idx >= 10 ? 4 : 1),
+      hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : idx >= 10 && idx !== HUT_IMP ? 1.4 : mini ? 1.2 : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit * em * nd, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12) * this.spdMod, r: arch.r * scale, xp: arch.xp * (elite || mini ? 6 : idx >= 10 && idx !== HUT_IMP ? 4 : 1),
       kx: 0, ky: 0, t: this.rnd() * 3, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss, elite, mini, big: arch.r * scale >= 8,
       em: elite ? d.em : '', shield: elite && d.em === 'shield' ? hp * 0.25 : 0, enraged: false, summoned: false, st: 0, dashX: 0, dashY: 0, under: false, child: false, risen: false, fx: 0, fy: 0,
       hunt: !!(this.mark && T < this.mark.until && idx < d.roster.length && d.roster[idx][0] === 'wolf') };   // a hound that comes during the mark hunts the marked player
@@ -770,6 +776,10 @@ export class Sim {
           if (dist < 120 && e.st === 0) e.st = 3;
           if (e.st > 0 && (e.st -= DT) <= 0) { this.hazard(e.x, e.y, 50, 0.3, e.dmg * 1.3, 'aoe', {}); e.dead = true; this.emit('d', r1(e.x), r1(e.y), 0); continue; }
           break;
+        case 'hut':            // baba jaga's hut walks at the hero and stops at 60 px; every 4 s, when the nearest hero is within 240 px, it stomps: an aoe of 36 px on its feet (0.8 s fuse, 1.0x its damage), and two imps jump out beside it (four hut imps alive at most)
+          if (dist < 60) sp = 0;
+          if (dist < 240 && e.t % 4 < DT) { this.hazard(e.x, e.y, 36, 0.8, e.dmg, 'aoe', {}); this.hutImps(e, alive); }
+          break;
         case 'boss': this.bossAI(e, T, tp, ux, uy, dist); sp = e.spd * (e.slowUntil > T ? 1 - e.slowF * 0.4 : 1); break;
       }
       if (e.mv && e.mv.drive) { mx = e.mv.dx; my = e.mv.dy; }   // charge / leap / vortex / blink steer the boss themselves
@@ -809,7 +819,17 @@ export class Sim {
     this.ebul = this.ebul.filter((b) => b.life > 0);
   }
 
+  // baba jaga's hut: two imps jump out beside it, at most four hut imps alive at once (the spawns' own rnd only)
+  hutImps(e, alive) {
+    let n = this.enemies.filter((h) => !h.dead && h.type === HUT_IMP).length;
+    for (let i = 0; i < 2; i++) {
+      if (n >= 4) break;
+      const m = this.spawn(alive, HUT_IMP, false); m.x = e.x + (i ? 14 : -14); m.y = e.y; n++;
+    }
+  }
+
   bossAI(e, T, tp, ux, uy, dist) {
+    if (this.dun.boss.arch === 'morena') this.aura = { x: e.x, y: e.y, r: AURA.r, f: AURA.f };   // morena's cold: set every tick while she lives
     const st = BOSS_STAGES[e.stage], enrage = e.stage === BOSS_STAGES.length - 1 && T > st.at + 60 ? 1.5 : 1;   // the last boss gets angry after a minute
     if (!e.ph2 && e.hp <= e.maxHp * BOSS_PHASE.at) this.bossPhase(e);   // half hp: phase 2 (once)
     this.bossMoves(e, T, tp, enrage);
@@ -872,6 +892,12 @@ export class Sim {
   startMove(e, id, m, T, tp) {
     const f = e.dmg * (m.f || 0);
     switch (id) {
+      case 'sweep': {        // morena's scythe: an aoe 50 px in front of her, toward the nearest hero (0.9 s fuse)
+        const a = datan2(tp.y - e.y, tp.x - e.x);
+        this.hazard(e.x + dcos(a) * m.off, e.y + dsin(a) * m.off, m.r, m.fuse, f, 'aoe');
+        break;
+      }
+      case 'heads':          // zmej: three heads fire at once, a fan of three (the same volley as fan, n = 3)
       case 'fan': {          // aimed volley at the nearest player
         const n = m.n | 0, base = datan2(tp.y - e.y, tp.x - e.x);
         for (let i = 0; i < n; i++) this.eb(e.x, e.y, base + (n > 1 ? i / (n - 1) - 0.5 : 0) * m.arc, m.speed, f, m.col);
