@@ -155,6 +155,7 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
 .dl { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
 .badge { font-style: normal; font-size: 13px; padding: 1px 7px; color: #fff; background: #3a78b0; } .badge.easy { background: #3c8a3c; } .badge.hard { background: #c07a1a; } .badge.deadly { background: #b02a2a; } .badge.cust { background: #6a3d9a; }
 .dl .armcv { margin: -2px; }
+.mods { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 4px; } .mod { font-style: normal; font-size: 12px; padding: 1px 6px; color: var(--text); background: #00000066; }
 .help .card p { color: var(--dim); font-size: 15px; margin-top: 4px; line-height: 1.35; }
 .faces-join { background: var(--panel); padding: 8px 10px; } .faces-join summary { cursor: pointer; color: var(--dim); } .faces-join[open] summary { margin-bottom: 6px; }
 #jcode { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 9px 10px; background: #0b0814; color: var(--text); border: 0; }
@@ -174,7 +175,10 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
 .bossintro small { font-size: 14px; color: var(--gold); }
 .bossintro b { font-size: 26px; color: var(--gold); }
 .bossintro.dead b { color: #ffd23f; }
-@media (prefers-reduced-motion: reduce) { .bossintro { animation: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .bossintro { animation: none; opacity: 1; } .bossintro.dunintro { animation: none; } }
+.bossintro.dunintro { animation: dunfade 2s linear forwards; }   // dungeon name at run start: fades in, holds, fades out over 2 s
+.bossintro.dunintro.still { animation: none; opacity: 1; }
+@keyframes dunfade { 0% { opacity: 0; } 25%, 75% { opacity: 1; } 100% { opacity: 0; } }
 
 .lvrr { all: unset; align-self: center; cursor: pointer; padding: 8px 18px; background: var(--panel); color: var(--fg, #fff); font-size: 16px; box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge); } .lvrr:active { background: #3d2f5c; }
 .lvlup .ban { position: absolute; bottom: -6px; right: -6px; width: 26px; height: 26px; line-height: 26px; text-align: center; background: #5a1a1a; color: #fff; font-size: 14px; box-shadow: 0 0 0 2px #000; } .lvlup .ban:active { background: #a02020; }

@@ -120,6 +120,7 @@ export class Run {
     this.bind(); this.resize();
     initHud(this.root);
     music(this.dunData.id);
+    banner([[nm(this.dunData), true]], 2000, prefs.reduce ? 'dunintro still' : 'dunintro');   // 2 s name banner; reduced motion: shown still, no fade
     if (this.mode === 'single') {
       this.sim = new Sim({ seed: this.seed ?? ((Math.random() * 2 ** 31) | 0), dungeonId: this.dun, players: [this.char], mods: this.mods || runMods(this.curses, this.mutator) });
       this.push(this.sim.snapshot(1));

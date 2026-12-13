@@ -9,6 +9,7 @@ import { heroSprite, armSprite, armGlow, ground, enemySprite } from './sprites.j
 import { bossSprite } from './bosses.js';
 import { drawHeld, generateResultImage } from './render.js';
 import { prefs, loadPrefs } from './fx.js';
+import { dunModifiers, modIcon } from './dunmods.js';
 import { resultFx } from './resultfx.js';
 import { sfx, music, setMuted, isMuted } from './audio.js';
 import './snow.js';
@@ -84,7 +85,7 @@ const mmss = (n) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart
 function dunCard(d, open, pw, lockText) {
   const m = Math.floor(d.secs / 60), s = String(d.secs % 60).padStart(2, '0'), r = pw / REC[d.id];
   const lv = r >= 1.15 ? 'easy' : r >= 0.85 ? 'even' : r >= 0.6 ? 'hard' : 'deadly', lg = ARM[LEGEND_OF[d.id]];
-  return `<button class="dun ${open ? '' : 'lock'} ${d.raid ? 'raid' : ''}" data-d="${d.id}" ${open ? '' : 'disabled'}><b>${esc(nm(d))}${d.raid ? ` · ${t('raid')}` : ''}</b>${open
+  return `<button class="dun ${open ? '' : 'lock'} ${d.raid ? 'raid' : ''}" data-d="${d.id}" ${open ? '' : 'disabled'}><b>${esc(nm(d))}${d.raid ? ` · ${t('raid')}` : ''}</b><span class="mods">${dunModifiers(d).map((m) => `<i class="mod">${modIcon(m)} ${t('mod_' + m)}</i>`).join('')}</span>${open
     ? `<small>⏱ ${m}:${s}${profile.p.best?.[d.id] ? ` · 🏆 ${mmss(profile.p.best[d.id])}` : ''} · ☠ ${d.stages.length} ${t('bosses')} · ${t('recommended')}: ${REC[d.id]}</small><span class="dl"><i class="badge ${lv}">${t('diff_' + lv)}</i>${lg ? `${armCv(lg.id, 0, 2)}<small>${esc(nm(lg))}</small>` : ''}</span>`
     : `<small>${lockText}</small>`}<span class="bg bg-${d.deco}"></span></button>`;
 }
