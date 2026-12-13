@@ -1,6 +1,6 @@
 // Scene: interpolates between two snapshots. Renderer: draws one frame onto the small pixel canvas.
 import { DUNGEON, ARCH, CLASS, ARM, WEAPONS } from '../shared/data.js';
-import { SWEEP_ARC, applyEvolution, THORNS, THORN_R, THORN_HURT, FOG_R } from '../shared/sim.js';
+import { SWEEP_ARC, weaponStats, applyEvolution, THORNS, THORN_R, THORN_HURT, FOG_R } from '../shared/sim.js';
 import { bossSprite } from './bosses.js';
 import { companionSprite, armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth, contrasted } from './sprites.js';
 import { shakeOffset, drawParticle, drawCrack, prefs } from './fx.js';
@@ -26,7 +26,22 @@ export class Scene {
       this.pm.e = new Map(this.cur.e.map((a) => [a[0], a])); this.pm.o = new Map(this.cur.o.map((a) => [a[0], a])); this.pm.p = new Map(this.cur.p.map((a) => [a[0], a])); this.pm.g = new Map(this.cur.g.map((a) => [a[0], a]));
     }
     this.prev = this.cur; this.cur = snap; this.tCur = now;
-    for (const v of snap.v) this.addFx(v, now);
+    for (const v of snap.v) { this.addFx(v, now); if (v[0] === 'r' && v.length < 6) (this.ringAt ||= new Map()).set(v[4], now); }
+    this.idleRings(snap, now);
+  }
+  // the sim only fires a pulse weapon (noon ring, bell) while something is in reach; draw the ring on its cooldown anyway so it never looks dead (visual only: with nothing near it hurts nothing)
+  idleRings(snap, now) {
+    const me = snap.p.find((p) => p[0] === this.meId) || snap.p[0];
+    if (!me || !snap.me?.w || me[5]) return;
+    for (const [wix, lvl] of snap.me.w) {
+      const d = WEAPONS[wix];
+      if (d?.kind !== 'pulse') continue;
+      const st = weaponStats(d.id, lvl), last = (this.ringAt ||= new Map()).get(wix);
+      if (last === undefined) { this.ringAt.set(wix, now); continue; }
+      if (now - last < st.cd * 1000) continue;
+      this.ringAt.set(wix, now);
+      this.addFx(['r', me[1], me[2], st.area, wix], now);
+    }
   }
   alpha(now) { return this.fa ?? Math.min(1.1, Math.max(0, (now - this.tCur) / this.interval)); }   // fa: offline run, progress inside the current sim step (not wall-clock, which beats against the display refresh rate)
   addFx(v, now) {
