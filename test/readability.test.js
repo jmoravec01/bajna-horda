@@ -15,12 +15,12 @@ import { installCanvasStub } from '../tools/canvas-stub.mjs';
 import { contrast as wcag, groundAvg } from '../tools/contrast.mjs';
 const mk = installCanvasStub();
 const { ground, bulletSprite, PICK_COLS, enemyFor, enemySprite, enemyRadius, contrasted } = await import('../public/js/sprites.js');
-const { BULLET_COL, Scene, render } = await import('../public/js/render.js');
+const { BULLET_COL, HAZARD_COL, Scene, render } = await import('../public/js/render.js');
 const { DUNGEONS, DUNGEON, ARCH } = await import('../shared/data.js');
 
 const ALL = [...DUNGEONS.single, ...DUNGEONS.multi];
 assert.equal(ALL.length, 28, 'twenty-eight dungeons');
-const HAZARD_RED = '#ff3030';                            // render.js: the aoe hazard disc + ring
+const HAZARD_RED = HAZARD_COL;                          // render.js: the aoe hazard disc + ring (colour pass: warm orange-red)
 const COLS = [...BULLET_COL, '#fff', ...PICK_COLS, HAZARD_RED];   // bullets + their hot core + gems + hazard
 
 // the stub keeps the ground tile canvas on the pattern it hands back

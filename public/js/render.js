@@ -183,7 +183,10 @@ function atkFx(x, kind, wix, hx, hy, ang, t, skin, sleeve, held, now, weaponLeve
 const ARM_IN_HAND = new Set(['pulse', 'chain', 'zone', 'turret', 'orbit', 'sweep', 'homing']);   // attacks where the hand (and the weapon in it) moves
 const RING_COL = { 4: '#f5a142', 7: '#ffe060', 8: '#cfcfcf', 5: '#f0a', 6: '#aee', 12: '#b8c4d0', 16: '#ffd23f' };   // 12 kosa, 16 zvon
 // bullet colours: 0 normal, 1 fire orange, 2 ice cyan, 3 poison green, 4 gold
-export const BULLET_COL = ['#ff5a3a', '#ff8a2a', '#4aa8e8', '#6ad04a', '#ffd23f'];
+// colour pass: enemy bullets and the aoe hazard are warm (orange-red, a light core); the hero's shots use weapon colours, never these
+export const BULLET_COL = ['#ff6a1a', '#ffa030', '#4aa8e8', '#6ad04a', '#ffd23f'];
+export const HAZARD_COL = '#ff4f1f';                      // the aoe hazard disc + ring (normal palette)
+export const HAZARD_CB = '#d55e00';                       // the same hazard in the colour-blind palette (Okabe-Ito vermillion)
 export const BULLET_CB = ['#e69f00', '#56b4e9', '#f0e442', '#cc79a7', '#ffffff'];   // Okabe-Ito based, for colour-blind players
 
 export function render(ctx, W, H, sc, now, lastDir) {
@@ -382,19 +385,20 @@ export function render(ctx, W, H, sc, now, lastDir) {
     const px = sx(h[1]), py = sy(h[2]), r = Math.round(h[3]);
     if (h[5] === 0) { // aoe
       const fuse = h[4];
+      const HZ = prefs.cb ? HAZARD_CB : HAZARD_COL;
       const seen = Math.max(fuse, sc.hzFuse.get(h[0]) || 0);    // the largest fuse seen for this hazard id
       sc.hzFuse.set(h[0], seen);
       const pulse = Math.sin(now / 200 * (1 + Math.max(0, 2 - fuse) * 3)) * 0.5 + 0.5;
       const alpha = Math.min(1, 0.3 + (1.6 - Math.min(1.6, fuse)) * 0.5) * (0.7 + pulse * 0.3);
       if (h[6]) {                                               // a bell ring (s15): only the band between inner (h[6]) and r hurts
         const inner = Math.round(h[6]);
-        ring(ctx, px, py, inner, '#ff3030', alpha); ring(ctx, px, py, inner + 1, '#ffffff', alpha);
-        ring(ctx, px, py, r + 1, '#ffffff', alpha); ring(ctx, px, py, r, '#ff3030', alpha);
+        ring(ctx, px, py, inner, HZ, alpha); ring(ctx, px, py, inner + 1, '#ffffff', alpha);
+        ring(ctx, px, py, r + 1, '#ffffff', alpha); ring(ctx, px, py, r, HZ, alpha);
       } else {
-        disc(ctx, px, py, r, '#ff3030', alpha);
+        disc(ctx, px, py, r, HZ, alpha);
         ring(ctx, px, py, r + 1, '#ffffff', alpha);             // 2px outline: white outside, red inside
-        ring(ctx, px, py, r, '#ff3030', alpha);
-        if (seen > fuse) disc(ctx, px, py, Math.round(r * (1 - fuse / seen)), '#ff3030', 0.45);   // the telegraph
+        ring(ctx, px, py, r, HZ, alpha);
+        if (seen > fuse) disc(ctx, px, py, Math.round(r * (1 - fuse / seen)), HZ, 0.45);   // the telegraph
       }
     } else if (h[5] === 4) { // lava crack (s18): a warning rim while its fuse runs, then glowing lava that hurts
       if (h[4] > 0) ring(ctx, px, py, r, '#ffb030', 0.45 + 0.4 * Math.sin(now / 120));

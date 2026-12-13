@@ -1,6 +1,6 @@
 // Procedural pixel art: heroes, enemies, items, ground and a tiny 3x5 text font. All sprites are drawn once into small canvases.
 import { CLASS, DUNGEON, ARCH, ARM_TYPES, WEAPONS } from '../shared/data.js';
-import { specksOf } from './biome.js';
+import { specksOf, tuneHex } from './biome.js';
 
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const OUT = [17, 17, 17];
@@ -488,15 +488,15 @@ export function objSprite(wix) {
 const pickCache = [];
 // base colours of the seven pickups; tiers 0..3 are the gems. The readability test
 // (test/readability.test.js) keeps every one of them in contrast with every ground.
-export const PICK_COLS = ['#4fc3f7', '#66e07a', '#c77dff', '#ffd23f', '#e33', '#bbb', '#8a5a2a'];
+export const PICK_COLS = ['#5ff0ff', '#7dff8a', '#e0a6ff', '#fff04a', '#e33', '#bbb', '#c8803a'];
 const P = [
-  () => make(3, 4, (x) => rects(x, [[1, 0, 1, 4, '#4fc3f7'], [0, 1, 3, 2, '#4fc3f7']]), false, true),
-  () => make(4, 5, (x) => rects(x, [[1, 0, 2, 5, '#66e07a'], [0, 1, 4, 3, '#66e07a'], [1, 1, 1, 1, '#d8ffe0']]), false, true),
-  () => make(5, 6, (x) => rects(x, [[2, 0, 1, 6, '#c77dff'], [1, 1, 3, 4, '#c77dff'], [0, 2, 5, 2, '#c77dff'], [1, 2, 1, 1, '#f0d8ff']]), false, true),
-  () => fromArt(['.oooo.', 'oyhyyo', 'oyyyyo', 'oyyydo', 'oyyddo', '.oooo.'], { o: '#b8860b', y: '#ffd23f', h: '#fff2a0', d: '#c98a1a' }, true),
+  () => make(3, 4, (x) => rects(x, [[1, 0, 1, 4, '#5ff0ff'], [0, 1, 3, 2, '#5ff0ff'], [1, 1, 1, 1, '#e6ffff']]), false, true),
+  () => make(4, 5, (x) => rects(x, [[1, 0, 2, 5, '#7dff8a'], [0, 1, 4, 3, '#7dff8a'], [1, 1, 1, 1, '#eaffee']]), false, true),
+  () => make(5, 6, (x) => rects(x, [[2, 0, 1, 6, '#e0a6ff'], [1, 1, 3, 4, '#e0a6ff'], [0, 2, 5, 2, '#e0a6ff'], [1, 2, 1, 1, '#f0d8ff']]), false, true),
+  () => fromArt(['.oooo.', 'oyhyyo', 'oyyyyo', 'oyyydo', 'oyyddo', '.oooo.'], { o: '#e0a010', y: '#fff04a', h: '#ffffe6', d: '#ffb820' }, true),
   () => make(7, 6, (x) => rects(x, [[0, 0, 3, 3, '#e33'], [4, 0, 3, 3, '#e33'], [1, 2, 5, 2, '#e33'], [2, 4, 3, 1, '#e33'], [3, 5, 1, 1, '#e33'], [1, 1, 1, 1, '#fcc']]), false, true),
   () => make(7, 7, (x) => rects(x, [[0, 0, 2, 5, '#bbb'], [5, 0, 2, 5, '#bbb'], [0, 5, 7, 2, '#bbb'], [0, 0, 2, 2, '#e33'], [5, 0, 2, 2, '#38f']]), false, true),
-  () => make(9, 8, (x) => rects(x, [[0, 2, 9, 6, '#8a5a2a'], [0, 0, 9, 3, '#a0702e'], [4, 3, 1, 3, '#ffd23f'], [3, 3, 3, 1, '#ffd23f']]), false, true),
+  () => make(9, 8, (x) => rects(x, [[0, 2, 9, 6, '#c8803a'], [0, 0, 9, 3, '#e09a4a'], [4, 3, 1, 3, '#fff04a'], [3, 3, 3, 1, '#fff04a']]), false, true),
 ];
 export function pickSprite(tier) { return pickCache[tier] || (pickCache[tier] = P[tier]()); }
 const bulletCache = {};
@@ -516,7 +516,7 @@ export function ground(ctx, d) {
   if (p) return p;
   const S = 128, c = mk(S, S), x = c.getContext('2d');
   let seed = 12345; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-  const [base, dark, light, deep] = d.bg;
+  const [base, dark, light, deep] = d.bg.map((c) => tuneHex(c));   // colour pass: a more saturated, slightly dimmer floor (biome.js GROUND_TUNE)
   x.fillStyle = base; x.fillRect(0, 0, S, S);
   for (let i = 0; i < 700; i++) { x.fillStyle = [dark, light, deep][Math.floor(rnd() * 3)]; x.fillRect(Math.floor(rnd() * S), Math.floor(rnd() * S), 1 + (rnd() < 0.3 ? 1 : 0), 1); }
   const sp = specksOf(d.id);                           // the biome's own speck pattern (biome.js), on a separate seed so the decorations stay where they were

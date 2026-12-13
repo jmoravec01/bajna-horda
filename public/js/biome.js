@@ -46,5 +46,26 @@ export const biomeOf = (dunId) => BIOME_OF[dunId] || null;
 // the ambient preset for a dungeon id (or null: no loop; the menu and dungeons outside the biome table have none)
 export const ambientOf = (dunId) => AMBIENT_OF[BIOME_OF[dunId]] || null;
 export const specksOf = (dunId) => BIOME_SPECK[BIOME_OF[dunId]] || null;
+
+// Colour pass: the floor is pushed to more saturation and dimmed a little, so the heroes, enemies and
+// pickups (drawn as before) stand out from it. Applied to the ground tile only (sprites.js ground()).
+export const GROUND_TUNE = Object.freeze({ sat: 1.35, light: 0.9 });
+// one #rrggbb colour through HSL: saturation x sat, lightness x light (both capped to 0..1); hue and greys kept
+export function tuneHex(hex, sat = GROUND_TUNE.sat, light = GROUND_TUNE.light) {
+  const [r, g, b] = [1, 3, 5].map((o) => parseInt(hex.substr(o, 2), 16) / 255);
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l0 = (mx + mn) / 2;
+  let h = 0, s = 0;
+  if (mx !== mn) {
+    const d = mx - mn;
+    s = l0 > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h /= 6;
+  }
+  s = Math.min(1, s * sat);
+  const L = Math.min(1, l0 * light);
+  const q = L < 0.5 ? L * (1 + s) : L + s - L * s, p = 2 * L - q;
+  const hue = (t) => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+  return '#' + [hue(h + 1 / 3), hue(h), hue(h - 1 / 3)].map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+}
 // the particle kind for a dungeon id, or null (a dungeon with weather already keeps its weather; see render.js)
 export const particleKindOf = (dunId) => PARTICLE_OF[BIOME_OF[dunId]] || null;
