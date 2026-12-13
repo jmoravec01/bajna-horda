@@ -64,6 +64,9 @@ export const CLASSES = [
   // lure: every 6 s he calls the enemies near him, and each one takes a step toward him (not bosses)
   { id: 'hejkal', cs: 'Hejkal', en: 'Hejkal', weapon: 'zvon', arm: 'gusle', hp: 1, spd: 1.05, dmg: 0.9, lure: { every: 6, r: 120, pull: 24 }, need: { dun: 's12', coins: 7000 }, col: '#2f6b4f',
     cs_d: 'Lesní strašidlo. Každých 6 s přitáhne okolní nepřátele k sobě; bossy nepřitáhne.', en_d: 'A forest spirit. Every 6 s he pulls the enemies near him toward himself; bosses are not pulled.' },
+  // song: his own song gives him +5 % damage and speed; every ally within 120 px gets +10 % (each singer adds his share; a dead singer adds nothing)
+  { id: 'sumar', cs: 'Šumař', en: 'Minstrel', weapon: 'pisen', arm: 'gusle', hp: 0.95, spd: 1.05, dmg: 0.9, song: { r: 120, f: 0.1, self: 0.05 }, need: { dun: 's16', coins: 8000 }, col: '#d9489a',
+    cs_d: 'Lidový muzikant. Vlastní píseň mu dá +5 % poškození a rychlost; spoluhráči do 120 px dostanou +10 %. Zbraň: vlna písně v půlkruhu.', en_d: 'A folk fiddler. His song gives him +5 % damage and speed; allies within 120 px get +10 %. Weapon: a wave of song in a half-circle.' },
 ];
 export const CLASS = Object.fromEntries(CLASSES.map((c) => [c.id, c]));
 
@@ -114,6 +117,8 @@ export const WEAPONS = [
   { id: 'h_pick', kind: 'sweep', held: true, cs: 'Úder perlíkem', en: 'Pick strike', dmg: 15.88, cd: 1.7, area: 22, knock: 2, vs: 'big', vsm: 1.5, procN: 4, proc: 'stun', grow: ['area'], d_cs: 'Velmi silný, ale krátký úder. Bonus: +50 % proti elitám a velkým příšerám; každý 4. zásah: omráčení.', d_en: 'A very strong but short strike. Bonus: +50 % vs elites and big monsters; every 4th hit: a stun.' },
   { id: 'h_glaive', kind: 'sweep', held: true, cs: 'Seknutí glejtem', en: 'Glaive cut', dmg: 9.34, cd: 1.1, area: 34, knock: 4, vs: 'full', vsm: 1.5, procN: 6, proc: 'bleed', grow: ['area'], d_cs: 'Vyvážený zášleh s dobrým dosahem. Bonus: +50 % proti zdravým (nad 70 % životů); každý 6. zásah: krvácení.', d_en: 'A balanced sweep with good reach. Bonus: +50 % vs healthy enemies (over 70 % HP); every 6th hit: bleeding.' },
   { id: 'h_javelin', kind: 'proj', held: true, cs: 'Oštěp', en: 'Javelin', dmg: 10.28, cd: 1.5, count: 1, speed: 170, dur: 1.0, pierce: 2, area: 3, vs: 'hurt', vsm: 1.5, procN: 4, proc: 'crit', grow: ['count', 'pierce'], d_cs: 'Vržený oštěp s velkým dosahem a průrazem. Bonus: +50 % proti raněným (pod 40 % životů); každý 4. zásah: kritický zásah (×2,5).', d_en: 'A thrown javelin with long range and pierce. Bonus: +50 % vs wounded enemies (under 40 % HP); every 4th hit: a heavy crit (x2.5).' },
+  // index 40: the Šumař's song, a wave in a half-circle in front of him (appended, so every older index holds)
+  { id: 'pisen', kind: 'sweep', cs: 'Píseň', en: 'Song', dmg: 9, cd: 1.3, area: 42, knock: 2, grow: ['area'], d_cs: 'Zvuková vlna v půlkruhu před tebou, lehce odhodí nepřátele.', d_en: 'A wave of song in a half-circle in front of you that pushes enemies back a little.' },
 ];
 export const WEAPON = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
 export const heldAttack = (armId) => 'h_' + armId.replace(/\d+$/, '');   // armory id 'bow3' -> in-run main-hand attack 'h_bow'

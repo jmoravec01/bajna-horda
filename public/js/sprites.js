@@ -315,6 +315,8 @@ const HERO = {
   strzyga: { skin: '#e0e0e0', hat: [], extra: [[3, 11, 6, 1, '#a0a0a0']] },
   utopenec: { skin: '#9fb7bd', hat: [[3, 1, 6, 2, '#2c3e4a'], [2, 3, 1, 3, '#2c3e4a'], [9, 3, 1, 3, '#2c3e4a']], extra: [[3, 11, 6, 1, '#5a6f86'], [4, 6, 1, 2, '#7fd0e0'], [8, 9, 1, 2, '#7fd0e0']] },
   hejkal: { skin: '#c8b48a', hat: [[3, 1, 6, 2, '#2f6b4f'], [4, 0, 4, 1, '#8a5a2a'], [2, 2, 1, 2, '#3c6e47'], [9, 2, 1, 2, '#3c6e47']], extra: [[4, 5, 1, 1, '#ffd23f'], [7, 5, 1, 1, '#ffd23f'], [3, 11, 6, 1, '#3c6e47']] },
+  // the Šumař is drawn without the dark outline (plain: true, see heroSprite): a red folk cap with a feather, a fiddle under his right arm
+  sumar: { skin: '#e3b98a', plain: true, hat: [[3, 1, 6, 2, '#8b1e3f'], [4, 0, 4, 1, '#8b1e3f'], [8, -1, 1, 3, '#f2c230']], extra: [[3, 11, 6, 1, '#3a1a0a'], [10, 7, 2, 6, '#9a5a2a'], [10, 9, 2, 1, '#c9a05a'], [11, 5, 1, 3, '#5a3a1a']] },
 };
 const shade = (hex, k) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k))).toString(16).padStart(2, '0')).join('');
 export const heroSkin = (cls) => HERO[cls].skin || SKIN;
@@ -335,7 +337,7 @@ export function heroSprite(cls, frame) {
       [3, 12, 2, 4 - (frame ? 1 : 0), '#3a2a20'], [7, 12, 2, 4 - (frame ? 0 : 1), '#3a2a20']]);
     rects(x, h.hat.map(([a, b, c, d, e]) => [a, b + bob, c, d, e]));
     rects(x, h.extra.map(([a, b, c, d, e]) => [a, b + bob, c, d, e]));
-  });
+  }, !!h.plain);   // plain heroes (the Šumař) skip the outline and the bevel
   heroCache.set(key, s);
   return s;
 }
@@ -472,6 +474,8 @@ const O = {
   17: () => fromArt(['.www.', 'wwwwg', 'wwwwg', 'gwwgg', '.ggg.'], { w: '#a8a89c', g: '#7a7a72' }),                                                        // prak: a small stone
   18: () => fromArt(['.bbbbb.', '.bwwwbb', 'bwwbbbb', 'bbbbbbb', 'bbababb', 'bbbbbbb', '.bbbbb.', '..bbb..'], { b: '#4aa8d8', w: '#cfeeff', a: '#eaf8ff' }), // boure: a water orb with a foam fleck
   19: () => fromArt(['..rr...', '.rrrr..', 'rrrrr..', '.rrrrr.', '..rrrr.', '...rr..', '..gg...', '.ggg...', 'ggg....'], { r: '#a01818', g: '#4a7a2a' }), // krvavylist: a blood leaf on a stem
+  // index 40: the Šumař's song, a folded eighth note
+  40: () => fromArt(['...nn', '...nn', '...n.', '...n.', '...n.', 'nnnn.', 'nnnnn'], { n: '#e8b84a' }),   // pisen: a music note
 };
 // main-hand attacks (held weapons): thrown ones reuse a flying sprite, the rest show the armory weapon itself
 const HELD_FLIES = { bow: 13, javelin: 15, spear: 15, trident: 15, staff: 14, wand: 14 };

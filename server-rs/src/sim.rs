@@ -371,6 +371,17 @@ impl Sim {
             let s = self.tick as f64 * data().consts.dt;
             m *= if s < 120.0 { 0.7 } else { 0.7 + 0.9 * ((s - 120.0) / 360.0).min(1.0) };
         }
+        m * self.song_mul(pi)
+    }
+    /// Šumař's song (shared/sim.js songMul, same order): a singer's own share, and his share for every other living hero within the song radius; no singer gives exactly 1.
+    fn song_mul(&self, pi: usize) -> f64 {
+        let p = &self.players[pi];
+        let mut m = 1.0;
+        for (qi, q) in self.players.iter().enumerate() {
+            let Some(s) = q.cl.song else { continue };
+            if q.dead { continue; }
+            if qi == pi { m += s.own; } else if dist2(q.x, q.y, p.x, p.y) < s.r * s.r { m += s.f; }
+        }
         m
     }
     fn cd_mul(&self, pi: usize) -> f64 {
@@ -704,7 +715,7 @@ impl Sim {
             let (px, py) = (self.players[pi].x, self.players[pi].y);
             let wet = (self.players[pi].cl.swim != 0.0 || self.players[pi].cl.bless != 0.0)
                 && self.objs.iter().any(|o| o.kind == OK::Z && o.louze && o.owner == pi && dist2(o.x, o.y, px, py) < o.r * o.r);
-            let mut sp = self.players[pi].spd;
+            let mut sp = self.players[pi].spd * self.song_mul(pi);   // the song speeds the singers and their allies
             let swim = self.players[pi].cl.swim;
             if wet && swim != 0.0 { sp *= swim; }
             {
@@ -2425,8 +2436,9 @@ mod tests {
     #[test]
     fn the_new_weapons_are_appended_to_the_weapon_table() {
         let w = &data().weapons;
-        assert_eq!(w.len(), 40);                              // 20 offered weapons + 20 main-hand attacks
+        assert_eq!(w.len(), 41);                              // 21 offered weapons (the Šumař's pisen is the last) + 20 main-hand attacks
         assert_eq!(w.iter().filter(|x| x.held).count(), 20);
+        assert_eq!(w[40].id, "pisen"); assert_eq!(w[40].kind, "sweep");   // the Šumař's song, appended
         assert_eq!(w[12].id, "kosa"); assert_eq!(w[12].kind, "sweep");
         assert_eq!(w[13].id, "luk"); assert_eq!(w[13].kind, "proj");
         assert_eq!(w[14].id, "duch"); assert_eq!(w[14].kind, "homing");
@@ -3160,6 +3172,41 @@ mod tests {
         }
         assert!(seen > 300, "the minion stood in view for {seen} of 600 ticks");
         assert_eq!(h, 253_620_664);   // the same number as MINION_CHECKSUM in test/classes-18-19.test.js
+    }
+
+
+    /// The same scene as test/class-sumar.test.js `the song scene`: seed 9, s1, a sumar and a bohatyr 60 px apart, both standing still for 600 ticks; the fold is every 100 ticks and at the end.
+    #[test]
+    fn the_same_song_checksum_as_the_js_sim() {
+        const SONG_CHECKSUM: i64 = 971_550_528;   // the same number as test/class-sumar.test.js
+        let mut sim = Sim::new(9, "s1", vec![input("sumar", 1), input("bohatyr", 1)], Mods::default());
+        sim.players[0].x = 0.0; sim.players[0].y = 0.0; sim.players[1].x = 60.0; sim.players[1].y = 0.0;
+        let mut h = 0i64;
+        for i in 1..=600 {
+            sim.set_input(1, 0.0, 0.0); sim.set_input(2, 0.0, 0.0);
+            for p in sim.players.iter_mut() { p.hp = p.max_hp; }
+            sim.step();
+            if i % 100 == 0 {
+                for p in &sim.players { fp_num(&mut h, p.x); fp_num(&mut h, p.y); fp_num(&mut h, p.dmg_done); fp_push(&mut h, (p.hp + 0.5).floor() as i64); }
+                fp_push(&mut h, sim.enemies.iter().filter(|e| !e.dead).count() as i64);
+            }
+        }
+        assert!(sim.players[0].dmg_done > 0.0 && sim.players[1].dmg_done > 0.0, "both heroes fought");
+        assert_eq!(h, SONG_CHECKSUM);   // the same number as test/class-sumar.test.js
+    }
+
+    /// The song numbers of test/class-sumar.test.js: a singer hears his own 5 %, an ally in reach 10 %, two singers add up, a fallen singer adds nothing.
+    #[test]
+    fn the_song_adds_up_for_the_singers_and_their_allies() {
+        let mut sim = Sim::new(3, "s1", vec![input("sumar", 5), input("bohatyr", 5)], Mods::default());
+        sim.players[0].x = 0.0; sim.players[0].y = 0.0; sim.players[1].x = 100.0; sim.players[1].y = 0.0;
+        assert!((sim.song_mul(0) - 1.05).abs() < 1e-12);
+        assert!((sim.song_mul(1) - 1.1).abs() < 1e-12);
+        sim.players[1].x = 121.0; assert_eq!(sim.song_mul(1), 1.0);
+        sim.players[1].x = 100.0; sim.players[1].cl = class("sumar").unwrap();
+        assert!((sim.song_mul(0) - 1.15).abs() < 1e-12, "two singers: 5 % own and 10 % from the other");
+        sim.players[1].dead = true;
+        assert!((sim.song_mul(0) - 1.05).abs() < 1e-12, "a fallen singer adds nothing");
     }
 
     /// The same numbers as test/classes-18-19.test.js: the two new classes' traits, and the hejkal call (24 px for a foe 80 px away, 5 px for one 15 px away).

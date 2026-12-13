@@ -78,7 +78,12 @@ pub struct Class {
     pub need: Option<Need>,
     pub minion: Option<MinionCfg>,   // Utopenec: a summoned drowned kid (see Sim::update_minions)
     pub lure: Option<LureCfg>,       // Hejkal: calls the foes near him toward him every `every` s
+    pub song: Option<SongCfg>,       // Šumař: his song (own share, and the share of the allies within r), see Sim::song_mul
 }
+
+#[derive(Deserialize, Debug, Clone, Copy, Default)]
+#[serde(default)]
+pub struct SongCfg { pub r: f64, pub f: f64, #[serde(rename = "self")] pub own: f64 }
 
 #[derive(Deserialize, Debug, Default)]
 pub struct Need {

@@ -130,6 +130,16 @@ export class Sim {
   dmgMul(p) {
     let m = p.st.dmg * p.cl.dmg * (1 + 0.1 * this.pl(p, 'sila')) * this.pdmg * (this.rel(p, 'ember') ? 1.08 : 1);
     if (p.cl.ramp) { const s = this.tick * DT; m *= s < 120 ? 0.7 : 0.7 + 0.9 * Math.min(1, (s - 120) / 360); }
+    return m * this.songMul(p);
+  }
+  // Šumař's song: a singer's own +self, and +f for every other hero within his song radius (the singers add up; a dead singer adds nothing; no singer, exactly 1)
+  songMul(p) {
+    let m = 1;
+    for (const q of this.players) {
+      if (!q.cl.song || q.dead) continue;
+      if (q === p) m += q.cl.song.self;
+      else if ((q.x - p.x) ** 2 + (q.y - p.y) ** 2 < q.cl.song.r * q.cl.song.r) m += q.cl.song.f;
+    }
     return m;
   }
   cdMul(p) { return Math.max(0.4, p.st.cd * (1 - 0.06 * this.pl(p, 'spech')) * (this.rel(p, 'quick') ? 0.92 : 1)); }
@@ -410,7 +420,7 @@ export class Sim {
         }
         continue;
       }
-      let sp = p.spd;
+      let sp = p.spd * this.songMul(p);   // the song speeds the singers and their allies
       // the player's own water zones: faster inside for swimmers, healing for the blessed
       const wet = !!(p.cl.swim || p.cl.bless) && this.objs.some((o) => o.kind === 'z' && o.owner === p && o.wid === 'louze' && (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < o.r * o.r);
       if (wet && p.cl.swim) sp *= p.cl.swim;

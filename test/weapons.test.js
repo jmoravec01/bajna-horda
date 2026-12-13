@@ -32,13 +32,13 @@ const ringR = (r, d, now) => Math.round(r * Math.min(1, now / d * 2.2));    // h
 const IDLE = () => painted(frame([]));
 const fakeEl = () => { const e = { hidden: false, html: '', classList: { toggle() {} }, querySelectorAll: () => [] }; Object.defineProperty(e, 'innerHTML', { get: () => e.html, set: (v) => { e.html = v; } }); return e; };
 
-test('all 40 in-run weapons (20 offered + 20 main-hand) have an icon that paints pixels', () => {
+test('all 41 in-run weapons (21 offered + 20 main-hand) have an icon that paints pixels', () => {
   for (const w of WEAPONS) {
     const s = objSprite(WEAPON_IDX[w.id]);
     assert.ok(s, `objSprite(${WEAPON_IDX[w.id]}) missing for ${w.id}`);
     assert.ok(painted(s) >= 8, `${w.id} icon paints only ${painted(s)} px`);
   }
-  assert.equal(WEAPONS.filter((w) => !w.held).length, 20); assert.equal(WEAPONS.filter((w) => w.held).length, 20);
+  assert.equal(WEAPONS.filter((w) => !w.held).length, 21); assert.equal(WEAPONS.filter((w) => w.held).length, 20);   // the Šumař's pisen is the 21st offered weapon
 });
 
 test('the new icons are 5..12 px art and are cached', () => {
