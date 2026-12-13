@@ -1343,6 +1343,39 @@ impl Sim {
                         self.eb(ex, ey, uy.datan2(ux), 90.0, dmg, 1);
                     }
                 }
+                "orbs" => {         // a dark mage keeps 40 px; three orbs circle him at 50 px (2.2 rad/s, 2.094 rad apart); an orb that comes within 12 px of a hero hurts him for 0.6x its damage (the usual 0.5 s invulnerability applies)
+                    if dist < 40.0 { sp = 0.0; }
+                    let (ex, ey, dmg, et) = { let e = &self.enemies[i]; (e.x, e.y, e.dmg * 0.6, e.t) };
+                    for k in 0..3 {
+                        let a = et * 2.2 + k as f64 * 2.0944;
+                        let (ox, oy) = (ex + a.dcos() * 50.0, ey + a.dsin() * 50.0);
+                        for &p in alive {
+                            let (dx, dy) = (self.players[p].x - ox, self.players[p].y - oy);
+                            if dx * dx + dy * dy < 144.0 { self.hurt_player(p, dmg, ox, oy); }
+                        }
+                    }
+                }
+                "grab" => {         // a čert walks at the hero and stops at 40 px; every 4 s, when the nearest hero is within 200 px, his chain drags that hero 60 px toward him, stopping 24 px short of him
+                    if dist < 40.0 { sp = 0.0; }
+                    if dist < 200.0 && dist > 24.0 && self.enemies[i].t % 4.0 < dt {
+                        let k = 60f64.min(dist - 24.0);
+                        self.players[tp].x -= ux * k; self.players[tp].y -= uy * k;
+                    }
+                }
+                "flash" => {        // a svatojánský brouk drifts at the hero and stops at 40 px; within 120 px it lights up, and 3 s later it bursts: an aoe of 50 px on its spot (0.3 s fuse, 1.3x its damage), then it is gone (no kill, no drop)
+                    if dist < 40.0 { sp = 0.0; }
+                    if dist < 120.0 && self.enemies[i].st == 0.0 { self.enemies[i].st = 3.0; }
+                    if self.enemies[i].st > 0.0 {
+                        self.enemies[i].st -= dt;
+                        if self.enemies[i].st <= 0.0 {
+                            let (x, y, dmg) = { let e = &self.enemies[i]; (e.x, e.y, e.dmg) };
+                            self.hazard(x, y, 50.0, 0.3, dmg * 1.3, AOE, HazardExtra::default());
+                            self.enemies[i].dead = true;
+                            self.emit(Ev::Die(r1(x), r1(y), 0));
+                            continue;
+                        }
+                    }
+                }
                 "boss" => {
                     self.boss_ai(i, t, tp, dist);
                     let e = &self.enemies[i];
@@ -4307,6 +4340,27 @@ mod tests {
         wave_e2_run(&mut h, "s7", "vichrice", 12, 20, 120.0);
         wave_e2_run(&mut h, "s3", "drak_maly", 12, 20, 150.0);
         assert_eq!(h, 447_202_487);   // the same number as WAVE_E2_CHECKSUM in test/monsters-per-map.test.js
+    }
+
+    // the wave-F1 scene (as waveF1Run in test/monsters-per-map.test.js): a mage in s15 (60 px, the orbs circle), a čert in s13 (150 px, drags), a firefly in s6 (100 px, lights and bursts); seed 7
+    fn wave_f1_run(h: &mut i64, dun: &str, arch: &str, secs: i64, every: i64, near: f64) {
+        let mut sim = Sim::new(7, dun, vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let id = sim.spawn(&[0], roster_idx(dun, arch));
+        if near != 0.0 { if let Some(ei) = sim.enemies.iter().position(|e| e.id == id) { sim.enemies[ei].x = sim.players[0].x + near; sim.enemies[ei].y = sim.players[0].y; } }
+        for i in 1..=(20 * secs) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            if i % every == 0 { fp_snapshot(h, &sim.snapshot(1, None)); }
+        }
+    }
+
+    #[test]
+    fn the_same_wave_f1_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        wave_f1_run(&mut h, "s15", "cernoknaznik", 12, 20, 60.0);
+        wave_f1_run(&mut h, "s13", "cert_pekelnik", 12, 20, 150.0);
+        wave_f1_run(&mut h, "s6", "svatojansky_brouk", 12, 20, 100.0);
+        assert_eq!(h, 947_646_959);   // the same number as WAVE_F1_CHECKSUM in test/monsters-per-map.test.js
     }
 
     #[test]

@@ -1471,3 +1471,114 @@ const WAVE_E2_CHECKSUM = 447202487;   // measured on the JS sim, then matched by
 test('the wave-E2 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveE2Checksum(), WAVE_E2_CHECKSUM);
 });
+
+// ---- wave F, batch 1: a dark mage (three orbs circle him and hit a hero who comes near), a čert (his chain drags the nearest hero toward him), a firefly (lights up, bursts after 3 s)
+const WAVE_F1 = ['cernoknaznik', 'cert_pekelnik', 'svatojansky_brouk'];
+const lone = (sim, m) => { for (const e of sim.enemies) if (e !== m) e.dead = true; };   // the dungeon's own spawns die at once (dead ones are skipped by the separation)
+
+test('wave F1: three archetypes with their own behaviours, a bestiary entry (cs + en), two sprite frames each', () => {
+  assert.deepEqual(WAVE_F1.map((a) => ARCH[a].beh), ['orbs', 'grab', 'flash']);
+  for (const a of WAVE_F1) {
+    assert.ok(BESTIARY[a].cs && BESTIARY[a].en && BESTIARY[a].lore.cs && BESTIARY[a].lore.en, a);
+    const frames = enemySprite(a, ['#888888', '#444444', '#ff3333']);
+    assert.equal(frames.length, 2, `${a} has two frames`);
+    assert.ok(frames[0].width > 0 && frames[0].height > 0 && frames[1].width > 0, `${a} frames are drawn`);
+  }
+  assert.equal(BESTIARY.cernoknaznik.cs, 'Černokněžník');
+  assert.equal(BESTIARY.cert_pekelnik.cs, 'Čert');
+  assert.equal(BESTIARY.svatojansky_brouk.cs, 'Světluška');
+});
+
+test('wave F1: s15 gets the mage (the imp slot), s13 the čert (the spider slot), s6 the firefly (the bat slot); time and weight kept, five slots', () => {
+  const want = [['s15', 'cernoknaznik', 140, 2.5], ['s13', 'cert_pekelnik', 160, 2.5], ['s6', 'svatojansky_brouk', 30, 4]];
+  for (const [id, arch, at, w] of want) {
+    const d = DUNGEONS.single.find((x) => x.id === id);
+    const news = d.roster.filter((r) => WAVE_F1.includes(r[0]));
+    assert.deepEqual(news.map((r) => r[0]), [arch], `${id} has ${arch}`);
+    assert.equal(news[0][2], at, `${id} keeps the slot time`);
+    assert.equal(news[0][3], w, `${id} keeps the slot weight`);
+    assert.equal(d.roster.length, 5, `${id} keeps five roster slots`);
+  }
+});
+
+test('an orb-mage keeps 40 px, and an orb that comes within 12 px of a hero hurts him for 0.6x its damage', () => {
+  const sim = new Sim({ seed: 4, dungeonId: 's15', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  const m = sim.spawn([p], rosterIdxAny('s15', 'cernoknaznik'), false);
+  m.x = p.x + 60; m.y = p.y;
+  const hits = [];
+  const orig = sim.hurtPlayer.bind(sim);
+  sim.hurtPlayer = (pp, dmg, fx, fy) => { hits.push([dmg, fx, fy]); return orig(pp, dmg, fx, fy); };
+  for (let i = 0; i < 20 * 6; i++) { p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); lone(sim, m); }   // the dungeon's own spawns are not part of this check
+  const d = Math.hypot(m.x - p.x, m.y - p.y);
+  assert.ok(d > 36 && d < 50, `it stands about 40 px off (${d}; a spawn that comes in beside it pushes it a little)`);
+  const mine = hits.filter(([, fx, fy]) => Math.abs(Math.hypot(fx - m.x, fy - m.y) - 50) < 3);   // an orb is 50 px from him
+  assert.ok(mine.length >= 1, 'an orb hit the hero while it orbited');
+  for (const [dmg] of mine) assert.ok(Math.abs(dmg - m.dmg * 0.6) < 1e-9, '0.6x its damage');
+});
+
+test('a čert drags the nearest hero 60 px toward him every 4 s, and only then', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's13', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  const c = sim.spawn([p], rosterIdxAny('s13', 'cert_pekelnik'), false);
+  c.x = p.x + 150; c.y = p.y; c.t = 3.99;
+  sim.setInput(1, 0, 0); sim.step();
+  const d = Math.hypot(p.x - c.x, p.y - c.y);
+  assert.ok(Math.abs(d - 90) < 2, `dragged 60 px toward him (${d})`);
+  let pulls = 0;
+  for (let i = 0; i < 20 * 3.5; i++) {
+    const x0 = p.x, y0 = p.y;
+    sim.setInput(1, 0, 0); sim.step(); lone(sim, c);
+    if (Math.hypot(p.x - x0, p.y - y0) > 5) pulls++;
+  }
+  assert.equal(pulls, 0, 'no second pull within 4 s');
+});
+
+test('a firefly lights up within 120 px and bursts 3 s later: an aoe of 50 px, 1.3x its damage; no kill, no drop', () => {
+  const sim = new Sim({ seed: 6, dungeonId: 's6', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  const f = sim.spawn([p], rosterIdxAny('s6', 'svatojansky_brouk'), false);
+  f.x = p.x + 100; f.y = p.y;
+  const calls = spyHazards(sim);
+  const kills = p.kills, picks = sim.picks.length;
+  let burstStep = -1;
+  for (let i = 1; i <= 20 * 4 && burstStep < 0; i++) {
+    p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); lone(sim, f);
+    if (calls.some((c) => c[2] === 50)) burstStep = i;
+  }
+  assert.ok(burstStep >= 59 && burstStep <= 62, `about 3 s after it lit up (step ${burstStep})`);
+  assert.equal(f.dead, true, 'it is gone');
+  const hz = calls.find((c) => c[2] === 50);
+  assert.equal(hz[5], 'aoe');
+  assert.ok(Math.abs(hz[4] - f.dmg * 1.3) < 1e-9, '1.3x its damage');
+  assert.equal(p.kills, kills, 'no kill');
+  assert.equal(sim.picks.length, picks, 'no drop');
+});
+
+// the wave-F1 scene: a mage in s15 (stands at 60 px, the orbs circle), a čert in s13 (150 px, drags), a firefly in s6 (100 px, lights and bursts); seed 7
+function waveF1Run(h, dun, arch, secs, every, near) {
+  const sim = new Sim({ seed: 7, dungeonId: dun, players: [scene()] });
+  sim.enemies = [];
+  const m = sim.spawn([hero(sim)], rosterIdxAny(dun, arch), false);
+  if (near) { m.x = hero(sim).x + near; m.y = hero(sim).y; }
+  for (let i = 1; i <= 20 * secs; i++) {
+    hero(sim).hp = hero(sim).maxHp; sim.setInput(1, 0, 0); sim.step();
+    if (i % every === 0) h = fold(h, sim.snapshot(1));
+  }
+  return h;
+}
+function waveF1Checksum() {
+  let h = 0;
+  h = waveF1Run(h, 's15', 'cernoknaznik', 12, 20, 60);
+  h = waveF1Run(h, 's13', 'cert_pekelnik', 12, 20, 150);
+  h = waveF1Run(h, 's6', 'svatojansky_brouk', 12, 20, 100);
+  return h;
+}
+const WAVE_F1_CHECKSUM = 947646959;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_f1_checksum_as_the_js_sim
+
+test('the wave-F1 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(waveF1Checksum(), WAVE_F1_CHECKSUM);
+});

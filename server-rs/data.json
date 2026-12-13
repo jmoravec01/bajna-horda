@@ -1244,6 +1244,30 @@
    "r": 8,
    "xp": 5,
    "beh": "breath"
+  },
+  "cernoknaznik": {
+   "hp": 46,
+   "dmg": 10,
+   "spd": 12,
+   "r": 7,
+   "xp": 5,
+   "beh": "orbs"
+  },
+  "cert_pekelnik": {
+   "hp": 70,
+   "dmg": 12,
+   "spd": 18,
+   "r": 8,
+   "xp": 5,
+   "beh": "grab"
+  },
+  "svatojansky_brouk": {
+   "hp": 14,
+   "dmg": 12,
+   "spd": 20,
+   "r": 6,
+   "xp": 3,
+   "beh": "flash"
   }
  },
  "dungeons": [
@@ -1778,7 +1802,7 @@
      "weight": 5
     },
     {
-     "arch": "bat",
+     "arch": "svatojansky_brouk",
      "at": 30,
      "weight": 4
     },
@@ -2635,7 +2659,7 @@
      "weight": 3
     },
     {
-     "arch": "spider",
+     "arch": "cert_pekelnik",
      "at": 160,
      "weight": 2.5
     },
@@ -2863,7 +2887,7 @@
      "weight": 3
     },
     {
-     "arch": "imp",
+     "arch": "cernoknaznik",
      "at": 140,
      "weight": 2.5
     },

@@ -753,6 +753,23 @@ export class Sim {
         case 'breath':         // a baby dragon within 220 px breathes a straight line of flame for 1 s every 4 s: a fire bolt every step on its aim (90 units/s, 0.15x its damage, col 1)
           if (dist < 220 && e.t % 4 < 1) { sp = 0; this.eb(e.x, e.y, datan2(uy, ux), 90, e.dmg * 0.15, 1); }
           break;
+        case 'orbs': {         // a dark mage keeps 40 px; three orbs circle him at 50 px (2.2 rad/s, 2.094 rad apart); an orb that comes within 12 px of a hero hurts him for 0.6x its damage (the usual 0.5 s invulnerability applies)
+          if (dist < 40) sp = 0;
+          for (let k = 0; k < 3; k++) {
+            const a = e.t * 2.2 + k * 2.0944, ox = e.x + dcos(a) * 50, oy = e.y + dsin(a) * 50;
+            for (const p of alive) { const dx = p.x - ox, dy = p.y - oy; if (dx * dx + dy * dy < 144) this.hurtPlayer(p, e.dmg * 0.6, ox, oy); }
+          }
+          break;
+        }
+        case 'grab':           // a čert walks at the hero and stops at 40 px; every 4 s, when the nearest hero is within 200 px, his chain drags that hero 60 px toward him, stopping 24 px short of him
+          if (dist < 40) sp = 0;
+          if (dist < 200 && dist > 24 && e.t % 4 < DT) { const k = Math.min(60, dist - 24); tp.x -= ux * k; tp.y -= uy * k; }
+          break;
+        case 'flash':          // a svatojánský brouk drifts at the hero and stops at 40 px; within 120 px it lights up, and 3 s later it bursts: an aoe of 50 px on its spot (0.3 s fuse, 1.3x its damage), then it is gone (no kill, no drop)
+          if (dist < 40) sp = 0;
+          if (dist < 120 && e.st === 0) e.st = 3;
+          if (e.st > 0 && (e.st -= DT) <= 0) { this.hazard(e.x, e.y, 50, 0.3, e.dmg * 1.3, 'aoe', {}); e.dead = true; this.emit('d', r1(e.x), r1(e.y), 0); continue; }
+          break;
         case 'boss': this.bossAI(e, T, tp, ux, uy, dist); sp = e.spd * (e.slowUntil > T ? 1 - e.slowF * 0.4 : 1); break;
       }
       if (e.mv && e.mv.drive) { mx = e.mv.dx; my = e.mv.dy; }   // charge / leap / vortex / blink steer the boss themselves

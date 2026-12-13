@@ -188,6 +188,13 @@ const ART = {
     ['.....hhhhh...', '...hhaaaaahh.', '.cwkaaaakawac', '.cbaaaaaaabc.', '...cbaawkbc..', '....baaaab...', '..ha.hhhh.ha.', 'c..bbaaaaab.c', '.cc.baaaab.cc', '..c..bb.bb..c']],
   drak_maly: [['.........hh...', '...hhh..hhhh..', '..haaaahhaaca.', '.haaaaaaaaaaah', '.wkaaaaaaaaaaa', '.baaaaaaaaaaab', '..bbbaaaaabb..', '.dbbbbbbbbbd..', '..ddbcbcbdd...', '..b.b...b.b...'],
     ['.........hh...', '...hhh..hhhh..', '..haaaahhaaca.', '.haaaaaaaaaaah', '.wkaaaaaaaaaaa', '.baaaaaaaaaaab', '..bbbaaaaabb..', '.dbbbbbbbbbd..', '..ddbcbcbdd...', '..bb.....bb...']],
+  // wave F, batch 1: a dark mage (a book, the orbs swap sides on frame 2), a čert (horns, sack-belt, the legs step), a firefly (the wings open on frame 2, the glow pulses)
+  cernoknaznik: [['....ddddd....', '...daaaaad...', '..daaaaaaad..', '..dwkadkwad..', '..daaaaaaad..', '.dbbaaaaabbd.', '.dbaaaaaaabd.', '.dbbaccaabbd.', '.dbbaaaaabbd.', '..bbaaaaabb..', '...bbb.bbb...', '...kk...kk...'],
+    ['....ddddd....', '...daaaaad...', '..daaaaaaad..', '..dwkadkwad..', '..daaaaaaad..', '.cbbaaaaabbc.', '.dbaaaaaaabd.', '.dbbaccaabbd.', '.dbbaaaaabbd.', '..bbaaaaabb..', '..bbb...bbb..', '..kk.....kk..']],
+  cert_pekelnik: [['..d.......d..', '.dd.hhhhh.dd.', '..daaaaaaad..', '..dwkaakwad..', '..daaaaaaad..', '..dakwwwkad..', '.dbbaaaaabbd.', 'bbbaaaaaaabbb', '.bbcccccccbb.', '..bbbbbbbbb..', '..bb.bbb.bb..', '..kk.....kk..'],
+    ['..d.......d..', '.dd.hhhhh.dd.', '..daaaaaaad..', '..dwkaakwad..', '..daaaaaaad..', '..dakkkkkad..', '.dbbaaaaabbd.', 'bbbaaaaaaabbb', '.bbcccccccbb.', '..bbbbbbbbb..', '..bbb...bbb..', '..kkk...kkk..']],
+  svatojansky_brouk: [['.d.........d.', '..hhh...hhh..', '.hhhhhhhhhhh.', '..bwkaaakwb..', '...bbaaabb...', '....ccccc....', '.....ccc.....', '......c......'],
+    ['.d.........d.', '.hhh.....hhh.', 'hhhhhhhhhhhhh', '..bwkaaakwb..', '...bbaaabb...', '...ccccccc...', '....ccccc....', '.....ccc.....']],
 };
 const enemyCache = new Map();
 export function enemySprite(arch, pal) {
