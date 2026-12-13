@@ -570,7 +570,7 @@ export class Sim {
     const e = { id: this.nid++, type: idx, kid, arch, beh: arch.beh, x: spx, y: spy,
       hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : idx >= 10 && idx !== HUT_IMP ? 1.4 : mini ? 1.2 : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit * em * nd, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12) * this.spdMod, r: arch.r * scale, xp: arch.xp * (elite || mini ? 6 : idx >= 10 && idx !== HUT_IMP ? 4 : 1),
       kx: 0, ky: 0, t: this.rnd() * 3, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss, elite, mini, big: arch.r * scale >= 8,
-      em: elite ? d.em : '', shield: elite && d.em === 'shield' ? hp * 0.25 : 0, enraged: false, summoned: false, st: 0, dashX: 0, dashY: 0, under: false, child: false, risen: false, fx: 0, fy: 0,
+      em: elite ? d.em : '', shield: elite && d.em === 'shield' ? hp * 0.25 : 0, enraged: false, summoned: false, st: 0, dashX: 0, dashY: 0, under: false, child: false, risen: false, fx: 0, fy: 0, faded: false, sum: 0,
       hunt: !!(this.mark && T < this.mark.until && idx < d.roster.length && d.roster[idx][0] === 'wolf') };   // a hound that comes during the mark hunts the marked player
     if (arch.beh === 'pack') { e.st = 0.7; e.dashX = -dcos(a); e.dashY = -dsin(a); }   // a vlčí mládě dashes at the hero from its spawn spot for 0.7 s
     if (boss) {
@@ -586,6 +586,16 @@ export class Sim {
     this.enemies.push(e);
     return e;
   }
+
+  // kostlivy kral: four skeletons rise round him at 70 % and at 40 % hp, once each (e.sum counts the thresholds passed, one a tick); only the spawns' own rnd
+  kralRise(e, tp) {
+    const cut = [0.7, 0.4], k = e.sum || 0;
+    if (k >= 2 || e.hp > e.maxHp * cut[k]) return;
+    e.sum = k + 1;
+    for (let i = 0; i < 4; i++) { const m = this.spawn([tp], 0, false); m.x = e.x + dcos(i * 1.5708) * 40; m.y = e.y + dsin(i * 1.5708) * 40; m.child = true; if (this.bossArena) [m.x, m.y] = this.inArena(m.x, m.y, m.r); }
+  }
+  // is the point inside a fire patch (an ohnivý muž's, or dracula's own fire aura)
+  inFire(e) { return this.hazards.some((h) => h.fire && (e.x - h.x) ** 2 + (e.y - h.y) ** 2 < h.r * h.r); }
 
   // summoner adds: two small monsters either side of the elite (no rnd beyond the spawn's own); at most six summoned alive at once
   summon(e, alive) {
@@ -794,7 +804,10 @@ export class Sim {
         case 'sand':           // a mumie leaves a cursed sand puddle under her feet every 1.6 s (no damage; the heroes inside are slowed 50 %, the monsters are not; at most 8 puddles)
           if (e.t % 1.6 < DT && this.hazards.filter((h) => h.sand).length < 8) this.hazard(e.x, e.y, 16, 0, 0, 'zone', { life: 5, every: 0.5, slow: 0.5, sand: true });
           break;
-        case 'boss': this.bossAI(e, T, tp, ux, uy, dist); sp = e.spd * (e.slowUntil > T ? 1 - e.slowF * 0.4 : 1); break;
+        case 'fade':           // bubak: a 4 s cycle, visible for 2.5 s, faded for 1.5 s; faded it sneaks at 1.6x (it bites only while visible, see the contact damage)
+          e.faded = e.t % 4 >= 2.5; if (e.faded) sp *= 1.6;
+          break;
+        case 'boss': this.bossAI(e, T, tp, ux, uy, dist); sp = e.spd * (e.slowUntil > T ? 1 - e.slowF * 0.4 : 1); if (this.dun.boss.arch === 'dracula' && this.inFire(e)) sp *= 0.5; break;   // dracula is slowed to half inside a fire aura
       }
       if (e.mv && e.mv.drive) { mx = e.mv.dx; my = e.mv.dy; }   // charge / leap / vortex / blink steer the boss themselves
       e.x += mx * sp * DT; e.y += my * sp * DT;
@@ -807,12 +820,13 @@ export class Sim {
       if (this.dun.mech === 'thorns' && !e.boss && e.beh !== 'wraith') [e.x, e.y] = this.blockThorns(e.x, e.y, e.r);   // s19: the bushes block the monsters too (a white lady passes through them)
       if (this.bossArena) [e.x, e.y] = this.inArena(e.x, e.y, e.r);   // the boss arena's wall holds every enemy, the boss and its helpers included
       // contact damage
-      if (!e.under) for (const p of alive) {      // a mole under the ground does not bite
+      if (!e.under && !e.faded) for (const p of alive) {      // a mole under the ground does not bite; bubak bites only while it is visible
         const rr = e.r + 4;
         if ((p.x - e.x) ** 2 + (p.y - e.y) ** 2 < rr * rr) {
           const hp0 = p.hp;
           this.hurtPlayer(p, e.dmg, e.x, e.y);
           if (e.beh === 'flit') e.hp = Math.min(e.maxHp, e.hp + e.dmg * 0.25 * DT);   // a strzyga heals a quarter of its bite
+          if (e.boss && this.dun.boss.arch === 'dracula' && p.hp < hp0) e.hp = Math.min(e.maxHp, e.hp + (hp0 - p.hp) * 0.5);   // dracula: every bite heals him half of what it took
           if (e.beh === 'drain' && p.hp < hp0) {   // a vampyr drains half of what the bite took, then dives back for 0.6 s
             e.hp = Math.min(e.maxHp, e.hp + (hp0 - p.hp) * 0.5);
             if (e.st <= 0) { const dd = Math.sqrt((e.x - p.x) * (e.x - p.x) + (e.y - p.y) * (e.y - p.y)) || 1; e.st = 0.6; e.dashX = (e.x - p.x) / dd; e.dashY = (e.y - p.y) / dd; }
@@ -846,6 +860,7 @@ export class Sim {
     if (this.dun.boss.arch === 'morena') this.aura = { x: e.x, y: e.y, r: AURA.r, f: AURA.f };   // morena's cold: set every tick while she lives
     const st = BOSS_STAGES[e.stage], enrage = e.stage === BOSS_STAGES.length - 1 && T > st.at + 60 ? 1.5 : 1;   // the last boss gets angry after a minute
     if (!e.ph2 && e.hp <= e.maxHp * BOSS_PHASE.at) this.bossPhase(e);   // half hp: phase 2 (once)
+    if (this.dun.boss.arch === 'kostlivy_kral') this.kralRise(e, tp);   // the crowned king: skeletons rise at 70 % and 40 % hp
     this.bossMoves(e, T, tp, enrage);
     if ((e.bt -= DT) <= 0) {            // ring of bullets
       e.bt = 3 / enrage; const n = st.ring, off = this.rnd() * 6.283;
@@ -912,11 +927,13 @@ export class Sim {
         break;
       }
       case 'heads':          // zmej: three heads fire at once, a fan of three (the same volley as fan, n = 3)
+      case 'bats':           // dracula turns into five bats: the same fan as fan, n = 5
       case 'fan': {          // aimed volley at the nearest player
         const n = m.n | 0, base = datan2(tp.y - e.y, tp.x - e.x);
         for (let i = 0; i < n; i++) this.eb(e.x, e.y, base + (n > 1 ? i / (n - 1) - 0.5 : 0) * m.arc, m.speed, f, m.col);
         break;
       }
+      case 'flame': this.hazard(e.x, e.y, m.r, 0, f, 'zone', { life: m.life, every: 0.5, fire: true }); break;   // dracula's fire aura under him: heroes inside hurt every 0.5 s, and he is slowed inside it
       case 'spiral': e.mv = { id, m, left: m.dur, acc: 0, ang: this.rnd() * 6.283 }; break;   // arms fire every 0.08 s, the base angle turns 0.35 rad per shot
       case 'gapring': {      // full ring with one gap, the gap points somewhere random
         const n = m.n | 0, off = this.rnd() * 6.283, span = 6.283 - m.gap;
@@ -1344,7 +1361,7 @@ export class Sim {
       e: [], o: [], b: [], g: [], hz: [], pl: [], v: evs.filter((v) => PERSONAL.has(v[0]) ? v[1] === pid : v[0] === 'B' ? true : v[0] === 'c' ? near(v[1][0], v[1][1]) : near(v[1], v[2])),
     };
     const fog = this.dun.mech === 'fog', T = this.tick * DT;
-    for (const e of this.enemies) if (!e.dead && near(e.x, e.y) && !(fog && !e.boss && fogHides(e.x, e.y, me, T))) s.e.push([e.id, e.type, r1(e.x), r1(e.y), e.maxHp ? Math.max(1, Math.round(e.hp / e.maxHp * 100)) : 100, (e.flash ? 1 : 0) | (e.freezeUntil > this.tick * DT ? 2 : 0) | (e.burnUntil > this.tick * DT ? 4 : 0) | (e.slowUntil > this.tick * DT ? 8 : 0) | (e.under ? 32 : 0) | (e.child ? 64 : 0) | (e.shield > 0 ? 128 : 0) | (e.mini ? 256 : 0) | (e.open ? 512 : 0)]);
+    for (const e of this.enemies) if (!e.dead && near(e.x, e.y) && !(fog && !e.boss && fogHides(e.x, e.y, me, T))) s.e.push([e.id, e.type, r1(e.x), r1(e.y), e.maxHp ? Math.max(1, Math.round(e.hp / e.maxHp * 100)) : 100, (e.flash ? 1 : 0) | (e.freezeUntil > this.tick * DT ? 2 : 0) | (e.burnUntil > this.tick * DT ? 4 : 0) | (e.slowUntil > this.tick * DT ? 8 : 0) | (e.under ? 32 : 0) | (e.child ? 64 : 0) | (e.shield > 0 ? 128 : 0) | (e.mini ? 256 : 0) | (e.open ? 512 : 0) | (e.faded ? 1024 : 0)]);
     for (const o of this.objs) if (near(o.x, o.y)) s.o.push([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang || 0), r1(o.r), o.kind === 'z' ? Math.round(o.life * 10) / 10 : 0]);
     for (const b of this.ebul) if (near(b.x, b.y)) s.b.push([b.id, r1(b.x), r1(b.y), b.col || 0]);
     for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.kind === 'aoe' ? 0 : h.mud ? 3 : h.lava ? 4 : h.glow ? 5 : h.fire ? 6 : h.poison ? 7 : h.slow > 0 ? 2 : 1, ...(h.inner ? [r1(h.inner)] : [])]);

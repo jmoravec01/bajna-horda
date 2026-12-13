@@ -1293,6 +1293,30 @@
    "xp": 1,
    "beh": "horde"
   },
+  "dracula": {
+   "hp": 60,
+   "dmg": 16,
+   "spd": 17,
+   "r": 9,
+   "xp": 8,
+   "beh": "boss"
+  },
+  "kostlivy_kral": {
+   "hp": 60,
+   "dmg": 16,
+   "spd": 17,
+   "r": 9,
+   "xp": 8,
+   "beh": "boss"
+  },
+  "bubak": {
+   "hp": 22,
+   "dmg": 9,
+   "spd": 15,
+   "r": 7,
+   "xp": 4,
+   "beh": "fade"
+  },
   "baba_jaga_hut": {
    "hp": 44,
    "dmg": 10,
@@ -1466,7 +1490,7 @@
    ],
    "elite": "ogre",
    "boss": {
-    "arch": "skel",
+    "arch": "kostlivy_kral",
     "hp": 2300,
     "scale": 3,
     "moves": [
@@ -2727,64 +2751,57 @@
    ],
    "elite": "ogre",
    "boss": {
-    "arch": "ogre",
+    "arch": "dracula",
     "hp": 10500,
     "scale": 3.4,
     "moves": [
      [
       [
-       "leap",
+       "bats",
+       {}
+      ],
+      [
+       "flame",
+       {}
+      ]
+     ],
+     [
+      [
+       "bats",
        {
-        "r": 24,
-        "cd": 8,
-        "col": 1
+        "n": 7,
+        "cd": 4
        }
       ],
       [
-       "spiral",
+       "flame",
        {
-        "arms": 2,
-        "dur": 3,
-        "col": 1
+        "cd": 7
        }
       ]
      ],
      [
       [
-       "trail",
+       "bats",
        {
-        "dur": 6,
-        "r": 10,
-        "cd": 10,
-        "col": 3
+        "n": 7,
+        "cd": 3
        }
       ],
       [
-       "blink",
+       "flame",
        {
-        "dist": 70,
-        "cd": 7,
-        "col": 2
-       }
-      ]
-     ],
-     [
-      [
-       "slam",
-       {
-        "r": 50,
-        "fuse": 1.2,
-        "cd": 5,
-        "col": 1
+        "cd": 5
        }
       ],
       [
-       "mines",
+       "gapring",
        {
-        "n": 8,
-        "r": 10,
-        "cd": 9,
-        "col": 4
+        "n": 16,
+        "gap": 0.5,
+        "speed": 44,
+        "cd": 6,
+        "col": 0
        }
       ]
      ]
@@ -3184,7 +3201,7 @@
      "weight": 2.5
     },
     {
-     "arch": "ogre",
+     "arch": "bubak",
      "at": 240,
      "weight": 2
     }
@@ -4743,6 +4760,20 @@
    "fuse": 0.9,
    "cd": 6,
    "f": 1
+  },
+  "bats": {
+   "n": 5,
+   "arc": 1.2,
+   "speed": 52,
+   "cd": 5,
+   "f": 0.6,
+   "col": 0
+  },
+  "flame": {
+   "r": 40,
+   "life": 4,
+   "cd": 9,
+   "f": 0.25
   }
  },
  "boss_phase": {

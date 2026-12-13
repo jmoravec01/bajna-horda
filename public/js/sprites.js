@@ -203,6 +203,9 @@ const ART = {
     ['..ddddddddd..', '..daaaaaaad..', '..dwkaaakwd..', '..daawwwaad..', '..daaaaaaad..', '.wdbbaaabbdw.', '..dbaaaaabd..', '.bbbaaaaabbb.', '.bbbbaaabbbb.', '.kk.......kk.', '.kk.......kk.', 'kkk.......kkk']],
   mumie: [['...ddddddd...', '..daaaaaaad..', '..dwkaaakwd..', '..daabbbaad..', '..daaaaaaad..', '.waabbbbbaaw.', '.waaaaaaaaaw.', '..aabaaabaa..', '..aaa...aaa..', '.a.aa.....aa.', '.a.aa.....aa.', '..a..........'],
     ['...ddddddd...', '..daaaaaaad..', '..dwkaaakwd..', '..daabbbaad..', '..daaaaaaad..', '.waabbbbbaaw.', '.waaaaaaaaaw.', '..aabaaabaa..', '...aaa.aaa...', '..aa.....aa..', '..a.......a..', '.............']],
+  // wave G, batch 3: a bubák, a long dark sack-man with glowing eyes (the glow stays, the legs step on frame 2)
+  bubak: [['.....ddd.....', '....daaad....', '...daaaaad...', '..dacaaacad..', '..daaaaaaad..', '.daaaaaaaaad.', '.daaaaaaaaad.', '.daaaaaaaaad.', '..daaaaaaad..', '...dbbbbbd...', '...bb...bb...', '..b.......b..'],
+    ['.....ddd.....', '....daaad....', '...daaaaad...', '..dacaaacad..', '..daaaaaaad..', '.daaaaaaaaad.', '.daaaaaaaaad.', '.daaaaaaaaad.', '..daaaaaaad..', '...dbbbbbd...', '..bb.....bb..', '.b.........b.']],
   zombie_horda: [['....ddddd....', '...daaaaad...', '..dwkaaakwd..', '..dbaaaaabd..', '.aabbaaabbaa.', '.aabbaaabbaa.', '...dbbbbbd...', '...abb.bba...', '...bb...bb...', '..kk.....kk..', '..kk.....kk..', '.............'],
     ['....ddddd....', '...daaaaad...', '..dwkaaakwd..', '..dbaaaaabd..', '.aabbaaabbaa.', '..dbbbbbd....', '...dbbbbbd...', '...abb.bba...', '...bb...bb...', '..kk.....kk..', '.kk.......kk.', '.............']],
 };

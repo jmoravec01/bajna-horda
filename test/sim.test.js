@@ -389,10 +389,10 @@ test('every boss has its own Czech first name, three per dungeon (28 dungeons)',
   assert.equal(all.length, 84); assert.equal(new Set(all).size, 84); assert.ok(all.every((n) => /^\p{Lu}\p{L}+$/u.test(n)));
 });
 
-test('every boss has an animal design from the art; the s17-s20 bosses reuse the older designs (68 designs in use, 84 bosses)', async () => {
+test('every boss has an animal design from the art; the s17-s20 bosses reuse the older designs (64 designs in use, 84 bosses)', async () => {
   const { BOSS_DESIGNS } = { BOSS_DESIGNS: [...(await import('node:fs')).readFileSync(new URL('../public/js/bosses.js', import.meta.url), 'utf8').matchAll(/^  (\w+): \[\[/gm)].map((m) => m[1]) };
   const all = Object.values(DUNGEON).flatMap((d) => d.boss.designs);
-  assert.equal(all.length, 84); assert.equal(new Set(all).size, 68);   // s17-s20 reuse designs; wave G put zmej and morena on s7 and s12 (their six old designs stay in the art, unused by bosses); every design is still in the art
+  assert.equal(all.length, 84); assert.equal(new Set(all).size, 64);   // s17-s20 reuse designs; wave G put zmej and morena on s7 and s12, wave G batch 3 puts dracula on s13 and the kostlivy kral on s2 (their six old designs stay in the art, unused by bosses); every design is still in the art
   // Original 21 designs have sprite implementations; the 9 new ones (A2) are string IDs only, art in A4
   const newDesigns = ['jelen', 'rosomak', 'zubr', 'orel', 'pes', 'bazilisek', 'jezevec', 'krysa', 'krtek'];
   for (const id of all) {
@@ -462,7 +462,7 @@ test('every dungeon boss has a move table for its three stages', () => {
 
 test('every boss move fires, and nothing goes NaN', () => {
   const none = bossMoveRun([]);
-  assert.equal(ALL_MOVES.length, 16);   // wave G adds heads (zmej) and sweep (morena)
+  assert.equal(ALL_MOVES.length, 18);   // wave G adds heads (zmej) and sweep (morena); batch 3 adds bats (dracula) and flame (dracula's fire aura)
   for (const id of ALL_MOVES) {
     const r = bossMoveRun(moveSet(id));
     assert.ok(r.hz.size > none.hz.size || r.bul.size > none.bul.size, id + ' produced neither a hazard nor a bullet batch');

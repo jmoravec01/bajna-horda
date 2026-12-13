@@ -346,15 +346,30 @@ const ART = {
     R(x, 20, 8, 3, 12, a); R(x, 22, 4, 3, 6, a); E(x, 22, 3, 4, 3, a); E(x, 27, 9, 4, 3, a); E(x, 16, 4, 4, 3, a);
     eye(x, 21, 2, c); eye(x, 26, 8, c); eye(x, 15, 3, c); R(x, 29, 10, 3, 1, e); R(x, 30, 11, 2, 1, e); R(x, 24, 0, 2, 1, d);
   }],
+  // wave G, batch 3: the castle boss of s13, a pale count in a high collar and a cape with a red lining, red eyes; the cape flares on frame 2 (the bob)
+  dracula: [['#2a2230', '#0c0810', '#ff3030', '#efe6d8', '#8a1a2a'], (x, a, b, c, d, e) => {
+    T(x, 2, 4, 16, 20, a); R(x, 3, 22, 14, 2, b); R(x, 4, 6, 3, 16, e); R(x, 12, 9, 8, 14, e);
+    T(x, 11, 1, 10, 9, b); E(x, 16, 9, 4, 4, d); T(x, 13, 2, 8, 4, b); eye(x, 17, 8, c);
+    R(x, 12, 17, 3, 5, b); R(x, 17, 17, 3, 5, b); R(x, 22, 12, 4, 2, e); R(x, 24, 13, 3, 2, a);
+  }],
+  // wave G, batch 3: the crypt boss of s2, a big crowned skeleton (the gold crown, red eyes, ribs and a spine)
+  kostlivy_kral: [['#e8e0c8', '#5a5040', '#ff3030', '#ffd23f', '#2a2620'], (x, a, b, c, d, e) => {
+    T(x, 11, 0, 3, 4, d); T(x, 16, 0, 3, 4, d); T(x, 21, 0, 3, 4, d); R(x, 11, 4, 13, 2, d);
+    E(x, 17, 11, 6, 6, a); eye(x, 14, 10, c); eye(x, 20, 10, c); R(x, 17, 14, 2, 2, e);
+    R(x, 14, 17, 7, 2, b); R(x, 11, 19, 12, 1, b); R(x, 11, 21, 12, 1, b); R(x, 16, 19, 2, 6, a);
+    R(x, 8, 19, 2, 6, a); R(x, 24, 19, 2, 6, a); legs(x, [12, 19, 23], 24, 2, 2, a);
+  }],
 };
 export const BOSS_DESIGNS = Object.keys(ART);
 
 const cache = new Map();
 // two frames, the second one a pixel lower (a cheap walk bob), like the other enemies
+// wave G batch 3: the two new boss designs are drawn without the dark outline (the bevel stays)
+const NO_OUTLINE = new Set(['dracula', 'kostlivy_kral']);
 export function bossSprite(id) {
   let s = cache.get(id);
   if (!s) {
-    const [pal, fn] = ART[id], f0 = make(32, 26, (x) => fn(x, ...pal)), f1 = document.createElement('canvas');
+    const [pal, fn] = ART[id], f0 = make(32, 26, (x) => fn(x, ...pal), false, NO_OUTLINE.has(id)), f1 = document.createElement('canvas');
     f1.width = f0.width; f1.height = f0.height + 1; f1.getContext('2d').drawImage(f0, 0, 1);
     f1.lw = f0.lw; f1.lh = f0.lh + 1;
     s = [f0, f1]; cache.set(id, s);

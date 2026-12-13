@@ -36,5 +36,5 @@ for (const page of ['bosses', 'dungeons', 'weapons', 'juice']) {
 test('the dev pages cover the sprite families the plan names', () => {
   installCanvasStub();
   assert.equal(modules['../shared/data.js'].CLASSES.length, 17, '17 heroes in the data');
-  assert.equal(modules['../js/bosses.js'].BOSS_DESIGNS.length, 74, '74 bosses (wave G: morena, zmej)');
+  assert.equal(modules['../js/bosses.js'].BOSS_DESIGNS.length, 76, '76 bosses (wave G: morena, zmej; batch 3: dracula, kostlivy kral)');
 });

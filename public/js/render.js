@@ -279,7 +279,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
       ctx.save();
       ctx.translate(px, py - (boss ? 0 : h >> 1));          // a boss is drawn around its hit circle, the small ones stand on it
       if (dxm < -0.05) ctx.scale(-1, 1);
-      if (hf) ctx.globalAlpha = hf.a; else if (arch === 'ghost') ctx.globalAlpha = 0.75; else if (fl & 32) ctx.globalAlpha = 0.35;
+      if (hf) ctx.globalAlpha = hf.a; else if (arch === 'ghost') ctx.globalAlpha = 0.75; else if (fl & 32) ctx.globalAlpha = 0.35; else if (fl & 1024) ctx.globalAlpha = 0.3;   // bubak faded: a ghost of itself
       ctx.drawImage(img, -(w >> 1), -(h >> 1), w, h);
       ctx.restore();
       if (hf && hf.kind > 1) drawHitSparks(ctx, px, py - (boss ? 0 : h >> 1), w, h, hf.kind, hf.age, hf.a);

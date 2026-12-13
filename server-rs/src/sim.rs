@@ -197,7 +197,9 @@ pub struct Enemy {
     under: bool, child: bool,   // a mole under the ground (untargetable, no bite); a swarmling from a brood (60 % size, no split)
     risen: bool, fx: f64, fy: f64,   // a revenant has risen once (wave A); a knight's facing (unit vector)
     fr_cd: f64,   // wave D3: a mrazík's next frost zone is not before this time (one a second)
-    em: String, shield: f64, enraged: bool, summoned: bool, mini: bool, open: bool,   // a rakev's lid is up (wave C); an elite's modifier (shield, summon, enrage), its shield left, whether it has enraged, a summoner's add
+    em: String, shield: f64, enraged: bool, summoned: bool, mini: bool, open: bool,
+    faded: bool, sum: u8,   // wave G batch 3: bubak is faded this tick (no bite); a king's skeleton thresholds passed (0, 1 or 2)
+    // a rakev's lid is up (wave C); an elite's modifier (shield, summon, enrage), its shield left, whether it has enraged, a summoner's add
 }
 
 /// The state of a move that keeps running after it started (spiral arms turning, charge run, ...).
@@ -1008,6 +1010,22 @@ impl Sim {
         }
     }
 
+    // kostlivy kral: four skeletons rise round him at 70 % and at 40 % hp, once each (sum counts the thresholds passed, one a tick); only the spawns' own rnd
+    fn kral_rise(&mut self, i: usize, tp: usize) {
+        let (hp, max, x, y, k) = { let e = &self.enemies[i]; (e.hp, e.max_hp, e.x, e.y, e.sum) };
+        let cut = if k == 0 { 0.7 } else { 0.4 };
+        if k >= 2 || hp > max * cut { return; }
+        self.enemies[i].sum = k + 1;
+        for m in 0..4 {
+            let _ = self.spawn(&[tp], 0);
+            let n = self.enemies.len() - 1;
+            let a = m as f64 * 1.5708;
+            self.enemies[n].x = x + a.dcos() * 40.0; self.enemies[n].y = y + a.dsin() * 40.0; self.enemies[n].child = true;
+            if let Some(ba) = self.boss_arena { let (ax, ay) = in_arena(ba, self.enemies[n].x, self.enemies[n].y, self.enemies[n].r); self.enemies[n].x = ax; self.enemies[n].y = ay; }
+        }
+    }
+    // is the point inside a fire patch of this sim (an ohnivý muž's, or dracula's own fire aura)
+    fn in_fire(&self, x: f64, y: f64) -> bool { self.hazards.iter().any(|h| h.fire && dist2(x, y, h.x, h.y) < h.r * h.r) }
     fn summon(&mut self, ei: usize, alive: &[usize]) {   // summoner adds: two small monsters either side of the elite; at most six summoned alive at once
         if self.enemies.iter().filter(|x| x.summoned && !x.dead).count() >= 6 { return; }
         let (ex, ey) = (self.enemies[ei].x, self.enemies[ei].y);
@@ -1434,6 +1452,13 @@ impl Sim {
                     self.boss_ai(i, t, tp, dist);
                     let e = &self.enemies[i];
                     sp = e.spd * if e.slow_until > t { 1.0 - e.slow_f * 0.4 } else { 1.0 };
+                    let (ex, ey) = (e.x, e.y);
+                    if self.dun.boss.arch == "dracula" && self.in_fire(ex, ey) { sp *= 0.5; }   // dracula is slowed to half inside a fire aura
+                }
+                "fade" => {           // bubak: a 4 s cycle, visible for 2.5 s, faded for 1.5 s; faded it sneaks at 1.6x (it bites only while visible)
+                    let f = self.enemies[i].t % 4.0 >= 2.5;
+                    self.enemies[i].faded = f;
+                    if f { sp *= 1.6; }
                 }
                 _ => {}
             }
@@ -1456,12 +1481,13 @@ impl Sim {
             if let Some(ba) = self.boss_arena { let (x, y) = in_arena(ba, self.enemies[i].x, self.enemies[i].y, self.enemies[i].r); self.enemies[i].x = x; self.enemies[i].y = y; }   // the arena's wall holds every enemy
             // contact damage
             let (ex, ey, er, edmg) = { let e = &self.enemies[i]; (e.x, e.y, e.r, e.dmg) };
-            if !self.enemies[i].under {            // a mole under the ground does not bite
+            if !self.enemies[i].under && !self.enemies[i].faded {            // a mole under the ground does not bite; bubak bites only while it is visible
                 for &p in alive {
                     let rr = er + 4.0;
                     if dist2(self.players[p].x, self.players[p].y, ex, ey) < rr * rr {
                         let hp0 = self.players[p].hp;
                         self.hurt_player(p, edmg, ex, ey);
+                        if self.enemies[i].boss && self.dun.boss.arch == "dracula" && self.players[p].hp < hp0 { let got = hp0 - self.players[p].hp; let e = &mut self.enemies[i]; e.hp = (e.hp + got * 0.5).min(e.max_hp); }   // dracula: every bite heals him half of what it took
                         if self.enemies[i].beh == "flit" { let e = &mut self.enemies[i]; e.hp = (e.hp + edmg * 0.25 * dt).min(e.max_hp); }   // a strzyga heals a quarter of its bite
                         if self.enemies[i].beh == "drain" && self.players[p].hp < hp0 {   // a vampyr drains half of what the bite took, then dives back for 0.6 s
                             let got = hp0 - self.players[p].hp;
@@ -1521,6 +1547,7 @@ impl Sim {
         let st = &stages[self.enemies[i].stage];
         let enrage = if self.enemies[i].stage + 1 == stages.len() && t > st.at + 60.0 { 1.5 } else { 1.0 };   // the last boss gets angry after a minute
         if !self.enemies[i].ph2 && self.enemies[i].hp <= self.enemies[i].max_hp * data().boss_phase.at { self.boss_phase(i); }   // half hp: phase 2 (once)
+        if self.dun.boss.arch == "kostlivy_kral" { self.kral_rise(i, tp); }   // the crowned king: skeletons rise at 70 % and 40 % hp
         self.boss_moves(i, t, tp, enrage);
         self.enemies[i].bt -= dt;
         if self.enemies[i].bt <= 0.0 {
@@ -1593,7 +1620,8 @@ impl Sim {
                 let a = (tpy - by).datan2(tpx - bx);
                 self.hazard(bx + a.dcos() * m.off, by + a.dsin() * m.off, m.r, m.fuse, f, AOE, HazardExtra::default());
             }
-            "fan" | "heads" => {                                          // aimed volley at the nearest player (zmej's heads: the same volley, n = 3)
+            "flame" => self.hazard(bx, by, m.r, 0.0, f, ZONE, HazardExtra { life: m.life, every: 0.5, fire: true, ..Default::default() }),   // dracula's fire aura under him: heroes inside hurt every 0.5 s, and he is slowed inside it
+            "fan" | "heads" | "bats" => {           // aimed volley; dracula's five bats are the same fan (n = 5)                                          // aimed volley at the nearest player (zmej's heads: the same volley, n = 3)
                 let n = m.n as usize;
                 let base = (tpy - by).datan2(tpx - bx);
                 for k in 0..n { let a = base + if n > 1 { k as f64 / (n - 1) as f64 - 0.5 } else { 0.0 } * m.arc; self.eb(bx, by, a, m.speed, f, col); }
@@ -2251,7 +2279,7 @@ impl Sim {
         for e in &self.enemies {
             if e.dead || !near(e.x, e.y) || (fog && !e.boss && fog_hides(e.x, e.y, me.x, me.y, now)) { continue; }
             let hpq = if e.max_hp != 0.0 { js_round(e.hp / e.max_hp * 100.0).max(1.0) } else { 100.0 };
-            let flags = (if e.flash != 0 { 1 } else { 0 }) | (if e.freeze_until > now { 2 } else { 0 }) | (if e.burn_until > now { 4 } else { 0 }) | (if e.slow_until > now { 8 } else { 0 }) | (if e.boss && self.shielded(e.stage) { 16 } else { 0 }) | (if e.under { 32 } else { 0 }) | (if e.child { 64 } else { 0 }) | (if e.shield > 0.0 { 128 } else { 0 }) | (if e.mini { 256 } else { 0 }) | (if e.open { 512 } else { 0 });
+            let flags = (if e.flash != 0 { 1 } else { 0 }) | (if e.freeze_until > now { 2 } else { 0 }) | (if e.burn_until > now { 4 } else { 0 }) | (if e.slow_until > now { 8 } else { 0 }) | (if e.boss && self.shielded(e.stage) { 16 } else { 0 }) | (if e.under { 32 } else { 0 }) | (if e.child { 64 } else { 0 }) | (if e.shield > 0.0 { 128 } else { 0 }) | (if e.mini { 256 } else { 0 }) | (if e.open { 512 } else { 0 }) | (if e.faded { 1024 } else { 0 });
             es.push(json!([e.id, e.typ, r1(e.x), r1(e.y), hpq, flags]));
         }
         let os: Vec<Value> = self.objs.iter().filter(|o| near(o.x, o.y)).map(|o| json!([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang), r1(o.r), if o.kind == OK::Z { js_round(o.life * 10.0) / 10.0 } else { 0.0 }])).collect();
@@ -2920,7 +2948,7 @@ mod tests {
     fn every_boss_move_fires() {
         let none = boss_move_run(&[], 20, 7);
         let keys: Vec<String> = data().boss_moves.keys().cloned().collect();
-        assert_eq!(keys.len(), 16);   // wave G adds heads (zmej) and sweep (morena)
+        assert_eq!(keys.len(), 18);   // wave G adds heads (zmej) and sweep (morena); batch 3 adds bats (dracula) and flame (dracula's fire aura)
         for id in &keys {
             let r = boss_move_run(&[(id.as_str(), json!({}))], 20, 7);
             assert!(r.hz.len() > none.hz.len() || r.bul.len() > none.bul.len(), "{id} produced nothing");
@@ -4462,6 +4490,29 @@ mod tests {
         wave_g2_run(&mut h, "s2", roster_idx("s2", "mumie"), 12, 20, 120.0, false);
         wave_g2_run(&mut h, "s20", roster_idx("s20", "zombie_horda"), 12, 20, 200.0, true);
         assert_eq!(h, 97_945_977);   // the same number as WAVE_G2_CHECKSUM in test/monsters-per-map.test.js
+    }
+
+    // the wave-G3 scene (as waveG3Run in test/monsters-per-map.test.js): dracula in s13 (100 px: the bats, the fire aura, the bites), the kral in s2 at 69 % hp (120 px: four skeletons), bubak in s17's miniboss slot (120 px: the fades); seed 7
+    fn wave_g3_run(h: &mut i64, dun: &str, idx: usize, secs: i64, every: i64, near: f64, hp_frac: f64) {
+        let mut sim = Sim::new(7, dun, vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let id = sim.spawn(&[0], idx);
+        let lead = sim.enemies.iter().position(|e| e.id == id).unwrap();
+        if hp_frac > 0.0 { sim.enemies[lead].hp = sim.enemies[lead].max_hp * hp_frac; }
+        if near != 0.0 { sim.enemies[lead].x = sim.players[0].x + near; sim.enemies[lead].y = sim.players[0].y; }
+        for i in 1..=(20 * secs) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            if i % every == 0 { fp_snapshot(h, &sim.snapshot(1, None)); }
+        }
+    }
+
+    #[test]
+    fn the_same_wave_g3_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        wave_g3_run(&mut h, "s13", 6, 12, 20, 100.0, 0.0);
+        wave_g3_run(&mut h, "s2", 6, 12, 20, 120.0, 0.69);
+        wave_g3_run(&mut h, "s17", roster_idx("s17", "bubak"), 12, 20, 120.0, 0.0);
+        assert_eq!(h, 974_054_820);   // the same number as WAVE_G3_CHECKSUM in test/monsters-per-map.test.js
     }
 
     #[test]

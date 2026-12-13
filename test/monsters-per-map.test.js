@@ -1819,3 +1819,131 @@ const WAVE_G2_CHECKSUM = 97945977;   // measured on the JS sim, then matched by 
 test('the wave-G2 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveG2Checksum(), WAVE_G2_CHECKSUM);
 });
+
+// ---- wave G, batch 3: dracula (five bats, a bite that heals him, a fire aura that slows him), kostlivy kral (skeletons at 70 % and 40 %), bubak (fades in and out, bites while visible)
+const WAVE_G3 = ['dracula', 'kostlivy_kral', 'bubak'];
+
+test('wave G3: three archetypes: two bosses and an ambusher, a bestiary entry (cs + en), two sprite frames for bubak', () => {
+  assert.deepEqual(WAVE_G3.map((a) => ARCH[a].beh), ['boss', 'boss', 'fade']);
+  for (const a of WAVE_G3) assert.ok(BESTIARY[a].cs && BESTIARY[a].en && BESTIARY[a].lore.cs && BESTIARY[a].lore.en, a);
+  assert.equal(BESTIARY.dracula.cs, 'Drákula');
+  assert.equal(BESTIARY.kostlivy_kral.en, 'Bone King');
+  assert.equal(BESTIARY.bubak.cs, 'Bubák');
+  const frames = enemySprite('bubak', ['#5a6a5a', '#1e2820', '#ffd23f']);
+  assert.equal(frames.length, 2, 'bubak has two frames');
+  assert.ok(frames[0].width > 0 && frames[0].height > 0 && frames[1].width > 0, 'frames are drawn');
+});
+
+test('wave G3: s13 gets dracula as its boss (the ogre boss replaced), s2 the kostlivy kral (the skel boss replaced), s17 bubak in the miniboss slot (the ogre slot, time and weight kept)', () => {
+  const dun = (id) => DUNGEONS.single.find((d) => d.id === id);
+  assert.equal(dun('s13').boss.arch, 'dracula');
+  assert.equal(dun('s2').boss.arch, 'kostlivy_kral');
+  assert.deepEqual([dun('s17').roster[4][0], dun('s17').roster[4][2], dun('s17').roster[4][3]], ['bubak', 240, 2]);
+  assert.equal(dun('s17').roster.at(-1)[0], 'bubak', 'the last roster monster is the miniboss');
+  assert.equal(dun('s17').roster.length, 5);
+  assert.equal(dun('s13').boss.moves[0][0][0], 'bats', 'dracula turns into bats in stage 1');
+});
+
+test('dracula: five bats (a fan of five at 52 units/s), a fire aura under him for 4 s, and every bite heals him half of what it took', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's13', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  p.weapons = [];   // no hero hits: the hp below is the bite's alone
+  const d = sim.spawn([p], 6, true);   // the stage 1 boss
+  d.x = p.x + 150; d.y = p.y;
+  const before = sim.ebul.length;
+  sim.startMove(d, 'bats', { ...BOSS_MOVES.bats }, 0, p);
+  const bs = sim.ebul.slice(before);
+  assert.equal(bs.length, 5, 'five bats');
+  for (const b of bs) assert.ok(Math.abs(Math.hypot(b.vx, b.vy) - 52) < 1e-6, 'speed 52');
+  const calls = spyHazards(sim);
+  sim.startMove(d, 'flame', { ...BOSS_MOVES.flame }, 0, p);
+  const fl = calls.find((c) => c[5] === 'zone');
+  assert.ok(fl, 'a zone under him');
+  assert.equal(fl[2], 40, '40 px');
+  assert.ok(Math.hypot(fl[0] - d.x, fl[1] - d.y) < 1e-9, 'under him');
+  assert.equal(fl[6].fire, true);
+  assert.equal(fl[6].life, 4, 'four seconds');
+  assert.ok(sim.hazards.some((h) => h.fire && h.kind === 'zone'), 'the fire aura is on the field');
+  // a bite heals him: half of what it took (the staff is off, so only the bite changes his hp)
+  sim.hazards = []; sim.ebul = [];
+  d.x = p.x; d.y = p.y; d.hp = d.maxHp * 0.5; p.hp = p.maxHp; p.inv = 0;
+  const h0 = d.hp;
+  sim.setInput(1, 0, 0); sim.step(); loneKeep(sim, d);
+  const took = p.maxHp - p.hp;
+  assert.ok(took > 0, 'the bite landed');
+  assert.ok(Math.abs(d.hp - (h0 + took * 0.5)) < 1e-6, `healed half of the bite (${d.hp - h0} vs ${took / 2})`);
+});
+
+test('dracula is slowed to half its step inside a fire patch', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's13', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  p.weapons = [];
+  const d = sim.spawn([p], 6, true);
+  d.x = p.x + 100; d.y = p.y;   // inside the boss arena (its wall would hold a boss placed further out)
+  sim.setInput(1, 0, 0); p.hp = p.maxHp; const x0 = d.x; sim.step(); loneKeep(sim, d);
+  const free = Math.abs(d.x - x0);
+  sim.hazard(d.x, d.y, 60, 0, 0, 'zone', { life: 9, every: 0.5, fire: true });
+  d.x = p.x + 100; d.y = p.y; const x1 = d.x; sim.setInput(1, 0, 0); p.hp = p.maxHp; sim.step(); loneKeep(sim, d);
+  const inside = Math.abs(d.x - x1);
+  assert.ok(free > 0 && Math.abs(inside / free - 0.5) < 0.02, `half inside the fire (${inside} vs ${free})`);
+});
+
+test('kostlivy kral: four skeletons rise round him at 70 % and again at 40 % hp, once each', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's2', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  p.weapons = [];
+  const k = sim.spawn([p], 6, true);
+  k.x = p.x + 120; k.y = p.y;
+  const risen = () => sim.enemies.filter((e) => e.kid === 'skel' && e.child && !e.dead).length;
+  k.hp = k.maxHp * 0.71; sim.setInput(1, 0, 0); sim.step();
+  assert.equal(risen(), 0, 'nothing above 70 %');
+  k.hp = k.maxHp * 0.69; sim.setInput(1, 0, 0); sim.step();
+  assert.equal(risen(), 4, 'four skeletons at 70 %');
+  for (let i = 0; i < 20; i++) { k.hp = k.maxHp * 0.6; sim.setInput(1, 0, 0); sim.step(); }
+  assert.equal(risen(), 4, 'not again at 60 %');
+  k.hp = k.maxHp * 0.39; sim.setInput(1, 0, 0); sim.step();
+  assert.equal(risen(), 8, 'four more at 40 %');
+  for (let i = 0; i < 20; i++) { k.hp = k.maxHp * 0.1; sim.setInput(1, 0, 0); sim.step(); }
+  assert.equal(risen(), 8, 'no third wave');
+});
+
+test('bubak: visible for 2.5 s and faded for 1.5 s of each 4 s; faded it sneaks at 1.6x, bites only while visible, and the snapshot marks it faded', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's17', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  p.weapons = [];
+  const b = sim.spawn([p], rosterIdx('s17', 'bubak'), false);
+  const flags = () => sim.snapshot(1).e.find((r) => r[0] === b.id)[5];
+  b.x = p.x; b.y = p.y; b.t = 2.6;   // faded (t = 2.65 after the step)
+  p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); loneKeep(sim, b);
+  assert.equal(b.faded, true);
+  assert.equal(p.hp, p.maxHp, 'no bite while faded');
+  assert.ok(flags() & 1024, 'the snapshot marks it faded');
+  b.t = 1.0; b.x = p.x; b.y = p.y; p.hp = p.maxHp; sim.step(); loneKeep(sim, b);
+  assert.equal(b.faded, false);
+  assert.ok(p.hp < p.maxHp, 'it bites while visible');
+  assert.equal(flags() & 1024, 0);
+  // the sneak: 1.6x its step while faded
+  b.x = p.x + 200; b.y = p.y; b.t = 1.0; let x0 = b.x; sim.setInput(1, 0, 0); sim.step(); loneKeep(sim, b);
+  const vis = Math.abs(b.x - x0);
+  b.x = p.x + 200; b.y = p.y; b.t = 2.6; x0 = b.x; p.hp = p.maxHp; sim.step(); loneKeep(sim, b);
+  const fad = Math.abs(b.x - x0);
+  assert.ok(vis > 0 && Math.abs(fad / vis - 1.6) < 0.01, `1.6x while faded (${fad} vs ${vis})`);
+});
+
+const waveG3Run = (h, dun, spawnFn, secs, every, near) => waveG2Run(h, dun, spawnFn, secs, every, near);
+function waveG3Checksum() {
+  let h = 0;
+  h = waveG3Run(h, 's13', (s) => s.spawn([hero(s)], 6, true), 12, 20, 100);                                       // dracula: the bats, the fire aura, the bites
+  h = waveG3Run(h, 's2', (s) => { const k = s.spawn([hero(s)], 6, true); k.hp = k.maxHp * 0.69; return k; }, 12, 20, 120);   // the kral: four skeletons at 70 %
+  h = waveG3Run(h, 's17', (s) => s.spawn([hero(s)], rosterIdx('s17', 'bubak'), false), 12, 20, 120);             // bubak: the fades, the bites
+  return h;
+}
+const WAVE_G3_CHECKSUM = 974054820;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_g3_checksum_as_the_js_sim
+
+test('the wave-G3 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(waveG3Checksum(), WAVE_G3_CHECKSUM);
+});
