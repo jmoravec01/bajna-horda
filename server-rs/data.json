@@ -1317,6 +1317,38 @@
    "xp": 4,
    "beh": "fade"
   },
+  "golem": {
+   "hp": 110,
+   "dmg": 16,
+   "spd": 6,
+   "r": 11,
+   "xp": 9,
+   "beh": "word"
+  },
+  "cernokneznik_faust": {
+   "hp": 40,
+   "dmg": 9,
+   "spd": 12,
+   "r": 7,
+   "xp": 5,
+   "beh": "contract"
+  },
+  "strasak": {
+   "hp": 24,
+   "dmg": 8,
+   "spd": 0,
+   "r": 7,
+   "xp": 3,
+   "beh": "scarecrow"
+  },
+  "medved_kouzelny": {
+   "hp": 120,
+   "dmg": 14,
+   "spd": 13,
+   "r": 10,
+   "xp": 6,
+   "beh": "bear"
+  },
   "baba_jaga_hut": {
    "hp": 44,
    "dmg": 10,
@@ -2749,7 +2781,7 @@
      "weight": 2
     }
    ],
-   "elite": "ogre",
+   "elite": "golem",
    "boss": {
     "arch": "dracula",
     "hp": 10500,
@@ -2965,7 +2997,7 @@
      "weight": 2.5
     },
     {
-     "arch": "ogre",
+     "arch": "cernokneznik_faust",
      "at": 240,
      "weight": 2
     }
@@ -3186,7 +3218,7 @@
      "weight": 5
     },
     {
-     "arch": "spider",
+     "arch": "medved_kouzelny",
      "at": 30,
      "weight": 4
     },
@@ -3446,7 +3478,7 @@
      "weight": 4
     },
     {
-     "arch": "slime",
+     "arch": "strasak",
      "at": 140,
      "weight": 2.5
     },

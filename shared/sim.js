@@ -102,7 +102,7 @@ export class Sim {
   makePlayer(id, c) {
     const cl = CLASS[c.cls], st = charStats(c, c.talents, c.companion);
     const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0, gateCd: 0,
-      rootAt: -1e9, inv: 0, thAcc: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, mn: null, relics: [], relShield: 0, relCd: 0 };   // relics: the held ids (MAX_RELICS); relShield: a bulwark charge (1 = up), relCd: ticks toward the next one   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
+      rootAt: -1e9, inv: 0, thAcc: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, mn: null, relics: [], relShield: 0, relCd: 0, mk: false };   // relics: the held ids (MAX_RELICS); relShield: a bulwark charge (1 = up), relCd: ticks toward the next one   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
     p.weapons.push({ id: cl.weapon, lvl: 1, cd: 0.4, ang: 0 });
     p.weapons.push({ id: heldAttack(armOf(c)[0].id), lvl: 1, cd: 0.7, ang: 0 });   // the main-hand attack of the weapon in the hero's hand
     this.recalc(p); p.hp = p.maxHp;
@@ -195,7 +195,7 @@ export class Sim {
       if (over <= 0) continue;
       p.hp -= p.maxHp * Math.min(A.cap, A.base + A.slope * over) * DT;
       if (this.tick % 10 === 0) this.emit('u', p.id);
-      if (p.hp <= 0) { p.hp = 0; p.dead = true; p.rev = 0; this.emit('x', p.id); }
+      if (p.hp <= 0) { p.hp = 0; p.dead = true; p.rev = 0; p.mk = false; this.emit('x', p.id); }
     }
   }
   // main-hand weapons: a damage bonus against one kind of enemy, and every Nth hit a special effect (no rnd: the counter decides)
@@ -231,6 +231,7 @@ export class Sim {
     }
     if (p && e.beh === 'shield' && (p.x - e.x) * e.fx + (p.y - e.y) * e.fy > 0) dmg *= 0.3;   // a knight's shield takes 70 % off a hit from the side it faces
     if (p && e.beh === 'helma') { if ((p.x - e.x) * e.fx + (p.y - e.y) * e.fy > 0) dmg *= 0.3; else dmg *= 1.3; }   // a strasidlo's armour takes 70 % off from the front and adds 30 % from behind
+    if (p && e.beh === 'word' && (p.x - e.x) * e.fx + (p.y - e.y) * e.fy < 0) dmg *= 1.5;   // a golem's word on its back: a hit from behind its facing takes 1.5x
     const sh = Math.min(e.shield || 0, dmg); e.shield = (e.shield || 0) - sh;   // an elite's shield takes the first hits (its ring stays up while it holds)
     e.hp -= dmg - sh; e.flash = 2;
     if (e.beh === 'frost' && dmg > 0) this.frost(e);   // a mrazík chills the ground round him on every hit
@@ -381,11 +382,12 @@ export class Sim {
       this.emit('r', r1(p.x), r1(p.y), 14, 5); return;
     }
     if (this.mark && this.mark.pid === p.id && this.tick * DT < this.mark.until) dmg *= 1.3;   // r2: the marked player takes 30 % more
+    if (p.mk) dmg *= 1.3;   // doktor faust's contract: the marked hero takes 30 % more until he dies
     dmg *= (p.cl.armor || 1);
     dmg *= this.tankSynergy(p);
     p.dmgTaken += dmg; p.hp -= dmg; p.inv = 0.5; p.lastHurt = this.tick * DT;
     this.emit('u', p.id);
-    if (p.hp <= 0) { p.hp = 0; p.dead = true; p.rev = 0; this.emit('x', p.id); }
+    if (p.hp <= 0) { p.hp = 0; p.dead = true; p.rev = 0; p.mk = false; this.emit('x', p.id); }
   }
 
   // ---------- main step ----------
@@ -570,7 +572,7 @@ export class Sim {
     const e = { id: this.nid++, type: idx, kid, arch, beh: arch.beh, x: spx, y: spy,
       hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : idx >= 10 && idx !== HUT_IMP ? 1.4 : mini ? 1.2 : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit * em * nd, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12) * this.spdMod, r: arch.r * scale, xp: arch.xp * (elite || mini ? 6 : idx >= 10 && idx !== HUT_IMP ? 4 : 1),
       kx: 0, ky: 0, t: this.rnd() * 3, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss, elite, mini, big: arch.r * scale >= 8,
-      em: elite ? d.em : '', shield: elite && d.em === 'shield' ? hp * 0.25 : 0, enraged: false, summoned: false, st: 0, dashX: 0, dashY: 0, under: false, child: false, risen: false, fx: 0, fy: 0, faded: false, sum: 0,
+      em: elite ? d.em : '', shield: elite && d.em === 'shield' ? hp * 0.25 : 0, enraged: false, summoned: false, st: 0, dashX: 0, dashY: 0, under: false, child: false, risen: false, fx: 0, fy: 0, faded: false, sum: 0, woke: false,
       hunt: !!(this.mark && T < this.mark.until && idx < d.roster.length && d.roster[idx][0] === 'wolf') };   // a hound that comes during the mark hunts the marked player
     if (arch.beh === 'pack') { e.st = 0.7; e.dashX = -dcos(a); e.dashY = -dsin(a); }   // a vlčí mládě dashes at the hero from its spawn spot for 0.7 s
     if (boss) {
@@ -807,6 +809,28 @@ export class Sim {
         case 'fade':           // bubak: a 4 s cycle, visible for 2.5 s, faded for 1.5 s; faded it sneaks at 1.6x (it bites only while visible, see the contact damage)
           e.faded = e.t % 4 >= 2.5; if (e.faded) sp *= 1.6;
           break;
+        case 'word': {         // a golem walks at the hero slowly and stops at 30 px; its facing turns 0.05 of the way toward him each tick (no trig), so a hero who gets behind it hits the word on its back
+          if (dist < 30) sp = 0;
+          e.fx += (ux - e.fx) * 0.05; e.fy += (uy - e.fy) * 0.05; { const fl = Math.sqrt(e.fx * e.fx + e.fy * e.fy) || 1; e.fx /= fl; e.fy /= fl; }
+          break;
+        }
+        case 'contract':       // doktor faust stops at 110 px; every 6 s, when the nearest hero is within 260 px and has no contract, he signs him: that hero takes 30 % more until he dies
+          if (dist < 110) sp = 0;
+          if (e.t % 6 < DT && dist < 260 && !tp.mk) tp.mk = true;
+          break;
+        case 'scarecrow':      // a strasak stands on its pole until a hero comes within 180 px; then it stays awake and every 2.5 s fires three crows (a fan of three, 0.3 rad apart, 40 units/s, 0.6x its damage; each crow homes on the nearest hero for 4 s)
+          sp = 0;
+          if (!e.woke && dist < 180) e.woke = true;
+          if (e.woke && (e.st -= DT) <= 0) {
+            e.st = 2.5;
+            const c = 0.9553364891, s = 0.2955202067;   // cos and sin of 0.3 rad (the same literals as the fanner and the Rust sim)
+            for (const [vx, vy] of [[ux * c - uy * s, ux * s + uy * c], [ux, uy], [ux * c + uy * s, -ux * s + uy * c]]) this.ebul.push({ id: this.nid++, x: e.x, y: e.y, vx: vx * 40, vy: vy * 40, dmg: e.dmg * 0.6, life: 4, col: 0, home: 0.05 });
+          }
+          break;
+        case 'bear':           // zakletý medvěd walks at the hero; every 4 s, within 260 px, it winds up for 1 s (it stands, the run is fixed), then charges at 3.5x for 0.6 s
+          if (e.st > 0) { e.st -= DT; if (e.st > 0.6) sp = 0; else { mx = e.dashX; my = e.dashY; sp *= 3.5; } }
+          else if (dist < 260 && e.t % 4 < DT) { e.st = 1.6; e.dashX = ux; e.dashY = uy; }
+          break;
         case 'boss': this.bossAI(e, T, tp, ux, uy, dist); sp = e.spd * (e.slowUntil > T ? 1 - e.slowF * 0.4 : 1); if (this.dun.boss.arch === 'dracula' && this.inFire(e)) sp *= 0.5; break;   // dracula is slowed to half inside a fire aura
       }
       if (e.mv && e.mv.drive) { mx = e.mv.dx; my = e.mv.dy; }   // charge / leap / vortex / blink steer the boss themselves
@@ -837,6 +861,15 @@ export class Sim {
     // enemy bullets
     for (const b of this.ebul) {
       if (this.gust) { b.x += this.gust.dx * DT; b.y += this.gust.dy * DT; }   // the gust carries the bullets too
+      if (b.home) {          // a crow homes: its direction turns `home` of the way to the nearest hero each tick (a lerp, no trig); its speed stays
+        let hp = null, hd = Infinity;
+        for (const p of alive) { const dx = p.x - b.x, dy = p.y - b.y, d = dx * dx + dy * dy; if (d < hd) { hd = d; hp = p; } }
+        if (hp) {
+          const dx = hp.x - b.x, dy = hp.y - b.y, dl = Math.sqrt(dx * dx + dy * dy) || 1, sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy) || 1, cx = b.vx / sp, cy = b.vy / sp;
+          const nx = cx + (dx / dl - cx) * b.home, ny = cy + (dy / dl - cy) * b.home, nl = Math.sqrt(nx * nx + ny * ny) || 1;
+          b.vx = nx / nl * sp; b.vy = ny / nl * sp;
+        }
+      }
       b.x += b.vx * DT; b.y += b.vy * DT; b.life -= DT;
       if (b.bounce && this.bossArena) {       // s16 mirror bolt: one bounce off the arena wall (sqrt, not hypot: the Rust sim does the same sum)
         const A = this.bossArena, dx = b.x - A.x, dy = b.y - A.y, d = Math.sqrt(dx * dx + dy * dy), dot = b.vx * dx / d + b.vy * dy / d;

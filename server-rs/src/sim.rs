@@ -164,6 +164,7 @@ pub struct Player {
     pub id: u32,
     pub cl: &'static Class,
     root_at: f64,   // the time of the last root on this hero (ROOT_CD)
+    pub mk: bool,   // wave G batch 4: doktor faust's contract, +30 % damage until this hero dies
     stun_until: f64,   // wave G: a lightning pulse stops this hero walking until then (0.5 s)
     st: Stats,
     pub power: i64,
@@ -199,6 +200,7 @@ pub struct Enemy {
     fr_cd: f64,   // wave D3: a mrazík's next frost zone is not before this time (one a second)
     em: String, shield: f64, enraged: bool, summoned: bool, mini: bool, open: bool,
     faded: bool, sum: u8,   // wave G batch 3: bubak is faded this tick (no bite); a king's skeleton thresholds passed (0, 1 or 2)
+    woke: bool,   // wave G batch 4: a strasak has woken (a hero came within 180 px) and stays awake
     // a rakev's lid is up (wave C); an elite's modifier (shield, summon, enrage), its shield left, whether it has enraged, a summoner's add
 }
 
@@ -226,7 +228,7 @@ struct Obj {
     tick: f64, every: f64, cd: f64, rate: f64, speed: f64, louze: bool, dummy: bool,
 }
 
-struct EBul { id: i64, x: f64, y: f64, vx: f64, vy: f64, dmg: f64, life: f64, col: i64, bounce: bool }
+struct EBul { id: i64, x: f64, y: f64, vx: f64, vy: f64, dmg: f64, life: f64, col: i64, bounce: bool, home: f64 }   // home: wave G batch 4, a crow's turn toward the nearest hero per tick (0 = flies straight)
 struct Pick { id: i64, tier: u8, x: f64, y: f64, v: f64, mag: bool }
 /// s11 bone pile: a player within 20 clears it, after `t` seconds it raises a skel with half hp
 struct Pile { x: f64, y: f64, t: f64 }
@@ -330,7 +332,7 @@ impl Sim {
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
         let rerolls = 2 + talent_fx(&c.talents).reroll as u32;
         let mut p = Player { id, cl, st: char_stats(&ch, &c.talents, &c.companion), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
-            root_at: -1e9, stun_until: 0.0, inv: 0.0, th_acc: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0 };
+            root_at: -1e9, mk: false, stun_until: 0.0, inv: 0.0, th_acc: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         let held_id = arm_of(&ch).0.id.trim_end_matches(|c: char| c.is_ascii_digit()).to_string();   // the main-hand attack of the weapon in the hero's hand
         p.weapons.push(PWeapon { wix: weapon_idx(&format!("h_{}", held_id)), lvl: 1, cd: 0.7, ang: 0.0 });
@@ -445,7 +447,7 @@ impl Sim {
             p.hp -= p.max_hp * (a.base + a.slope * over).min(a.cap) * dt;
             let id = p.id;
             if self.tick % 10 == 0 { self.emit(Ev::Personal('u', id)); }
-            if self.players[pi].hp <= 0.0 { let p = &mut self.players[pi]; p.hp = 0.0; p.dead = true; p.rev = 0.0; self.emit(Ev::Personal('x', id)); }
+            if self.players[pi].hp <= 0.0 { let p = &mut self.players[pi]; p.hp = 0.0; p.dead = true; p.rev = 0.0; p.mk = false; self.emit(Ev::Personal('x', id)); }
         }
     }
     /// A landing or a pull: inside the boss arena when there is one, else the old ring of radius r (the JS bound()).
@@ -493,6 +495,10 @@ impl Sim {
                 let (px, py) = (self.players[pi].x, self.players[pi].y);
                 if (px - e.x) * e.fx + (py - e.y) * e.fy > 0.0 { dmg *= 0.3; } else if e.beh == "helma" { dmg *= 1.3; }
             }
+        }
+        if let Some(pi) = owner {      // a golem's word on its back: a hit from behind its facing takes 1.5x (as in shared/sim.js)
+            let e = &self.enemies[ei];
+            if e.beh == "word" { let (px, py) = (self.players[pi].x, self.players[pi].y); if (px - e.x) * e.fx + (py - e.y) * e.fy < 0.0 { dmg *= 1.5; } }
         }
         let e = &mut self.enemies[ei];
         let sh = e.shield.min(dmg); e.shield -= sh;   // an elite's shield takes the first hits (as in shared/sim.js)
@@ -659,12 +665,13 @@ impl Sim {
             return;
         }
         let dmg = match self.mark { Some((pid, until)) if pid == self.players[pi].id && self.now() < until => dmg * 1.3, _ => dmg };   // r2: the marked player takes 30 % more
+        let dmg = if self.players[pi].mk { dmg * 1.3 } else { dmg };   // doktor faust's contract: 30 % more until this hero dies
         let dmg = dmg * or1(self.players[pi].cl.armor) * self.tank_synergy(pi);   // armor first, then the co-op synergy (same order as shared/sim.js)
         let p = &mut self.players[pi];
         p.dmg_taken += dmg; p.hp -= dmg; p.inv = 0.5;
         let id = p.id;
         let died = p.hp <= 0.0;
-        if died { p.hp = 0.0; p.dead = true; p.rev = 0.0; }
+        if died { p.hp = 0.0; p.dead = true; p.rev = 0.0; p.mk = false; }
         self.emit(Ev::Personal('u', id));
         if died { self.emit(Ev::Personal('x', id)); }
     }
@@ -1076,7 +1083,7 @@ impl Sim {
                             self.enemies[i].st = 2.2;
                             let id = self.nid; self.nid += 1;
                             let (x, y, dmg) = { let e = &self.enemies[i]; (e.x, e.y, e.dmg) };
-                            self.ebul.push(EBul { id, x, y, vx: ux * 52.0, vy: uy * 52.0, dmg, life: 4.0, col: 0, bounce: false });
+                            self.ebul.push(EBul { id, x, y, vx: ux * 52.0, vy: uy * 52.0, dmg, life: 4.0, col: 0, bounce: false, home: 0.0 });
                         }
                     }
                 }
@@ -1141,7 +1148,7 @@ impl Sim {
                             let (px, py) = (-uy, ux);
                             for s in [-12.0f64, 0.0, 12.0] {
                                 let id = self.nid; self.nid += 1;
-                                self.ebul.push(EBul { id, x: ex, y: ey, vx: ux * 48.0 + px * s, vy: uy * 48.0 + py * s, dmg, life: 4.0, col: 2, bounce: false });
+                                self.ebul.push(EBul { id, x: ex, y: ey, vx: ux * 48.0 + px * s, vy: uy * 48.0 + py * s, dmg, life: 4.0, col: 2, bounce: false, home: 0.0 });
                             }
                         }
                     }
@@ -1322,7 +1329,7 @@ impl Sim {
                             let c = 0.9553364891f64; let s = 0.2955202067f64;   // cos and sin of 0.3 rad (the same literals as shared/sim.js)
                             for (vx, vy) in [(ux * c - uy * s, ux * s + uy * c), (ux, uy), (ux * c + uy * s, -ux * s + uy * c)] {
                                 let id = self.nid; self.nid += 1;
-                                self.ebul.push(EBul { id, x: ex, y: ey, vx: vx * 52.0, vy: vy * 52.0, dmg, life: 4.0, col: 3, bounce: false });
+                                self.ebul.push(EBul { id, x: ex, y: ey, vx: vx * 52.0, vy: vy * 52.0, dmg, life: 4.0, col: 3, bounce: false, home: 0.0 });
                             }
                         }
                     }
@@ -1455,6 +1462,40 @@ impl Sim {
                     let (ex, ey) = (e.x, e.y);
                     if self.dun.boss.arch == "dracula" && self.in_fire(ex, ey) { sp *= 0.5; }   // dracula is slowed to half inside a fire aura
                 }
+                "word" => {          // a golem walks at the hero slowly and stops at 30 px; its facing turns 0.05 of the way toward him each tick (no trig), so a hero who gets behind it hits the word on its back
+                    if dist < 30.0 { sp = 0.0; }
+                    let e = &mut self.enemies[i];
+                    e.fx += (ux - e.fx) * 0.05; e.fy += (uy - e.fy) * 0.05;
+                    let fl = (e.fx * e.fx + e.fy * e.fy).sqrt(); let fl = if fl == 0.0 { 1.0 } else { fl };
+                    e.fx /= fl; e.fy /= fl;
+                }
+                "contract" => {      // doktor faust stops at 110 px; every 6 s, when the nearest hero is within 260 px and has no contract, he signs him: that hero takes 30 % more until he dies
+                    if dist < 110.0 { sp = 0.0; }
+                    if self.enemies[i].t % 6.0 < dt && dist < 260.0 && !self.players[tp].mk { self.players[tp].mk = true; }
+                }
+                "scarecrow" => {     // a strasak stands on its pole until a hero comes within 180 px; then it stays awake and every 2.5 s fires three crows (a fan of three, 0.3 rad apart, 40 units/s, 0.6x its damage; each crow homes on the nearest hero for 4 s)
+                    sp = 0.0;
+                    if !self.enemies[i].woke && dist < 180.0 { self.enemies[i].woke = true; }
+                    if self.enemies[i].woke {
+                        self.enemies[i].st -= dt;
+                        if self.enemies[i].st <= 0.0 {
+                            self.enemies[i].st = 2.5;
+                            let c = 0.9553364891f64; let s = 0.2955202067f64;   // cos and sin of 0.3 rad (the same literals as the fanner and shared/sim.js)
+                            let (x, y, dmg) = { let e = &self.enemies[i]; (e.x, e.y, e.dmg) };
+                            for (vx, vy) in [(ux * c - uy * s, ux * s + uy * c), (ux, uy), (ux * c + uy * s, -ux * s + uy * c)] {
+                                let id = self.nid; self.nid += 1;
+                                self.ebul.push(EBul { id, x, y, vx: vx * 40.0, vy: vy * 40.0, dmg: dmg * 0.6, life: 4.0, col: 0, bounce: false, home: 0.05 });
+                            }
+                        }
+                    }
+                }
+                "bear" => {          // zakletý medvěd walks at the hero; every 4 s, within 260 px, it winds up for 1 s (it stands, the run is fixed), then charges at 3.5x for 0.6 s
+                    let e = &mut self.enemies[i];
+                    if e.st > 0.0 {
+                        e.st -= dt;
+                        if e.st > 0.6 { sp = 0.0; } else { mx = e.dash_x; my = e.dash_y; sp *= 3.5; }
+                    } else if dist < 260.0 && e.t % 4.0 < dt { e.st = 1.6; e.dash_x = ux; e.dash_y = uy; }
+                }
                 "fade" => {           // bubak: a 4 s cycle, visible for 2.5 s, faded for 1.5 s; faded it sneaks at 1.6x (it bites only while visible)
                     let f = self.enemies[i].t % 4.0 >= 2.5;
                     self.enemies[i].faded = f;
@@ -1507,6 +1548,19 @@ impl Sim {
         let gust = self.gust;
         for b in bullets.iter_mut() {
             if let Some(g) = gust { b.x += g.dx * dt; b.y += g.dy * dt; }   // the gust carries the bullets too
+            if b.home > 0.0 {      // a crow homes: its direction turns `home` of the way to the nearest hero each tick (a lerp, no trig); its speed stays
+                let mut hp: Option<usize> = None; let mut hd = f64::INFINITY;
+                for &p in alive { let (dx, dy) = (self.players[p].x - b.x, self.players[p].y - b.y); let d = dx * dx + dy * dy; if d < hd { hd = d; hp = Some(p); } }
+                if let Some(p) = hp {
+                    let (dx, dy) = (self.players[p].x - b.x, self.players[p].y - b.y);
+                    let dl0 = (dx * dx + dy * dy).sqrt(); let dl = if dl0 == 0.0 { 1.0 } else { dl0 };
+                    let sp0 = (b.vx * b.vx + b.vy * b.vy).sqrt(); let sp = if sp0 == 0.0 { 1.0 } else { sp0 };
+                    let (cx, cy) = (b.vx / sp, b.vy / sp);
+                    let nx = cx + (dx / dl - cx) * b.home; let ny = cy + (dy / dl - cy) * b.home;
+                    let nl0 = (nx * nx + ny * ny).sqrt(); let nl = if nl0 == 0.0 { 1.0 } else { nl0 };
+                    b.vx = nx / nl * sp; b.vy = ny / nl * sp;
+                }
+            }
             b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
             if b.bounce {                           // s16 mirror bolt: one bounce off the arena wall (same sum as shared/sim.js)
                 if let Some(ba) = self.boss_arena {
@@ -1557,7 +1611,7 @@ impl Sim {
             for k in 0..n {
                 let a = off + k as f64 / n as f64 * 6.283;
                 let id = self.nid; self.nid += 1;
-                self.ebul.push(EBul { id, x, y, vx: a.dcos() * 45.0, vy: a.dsin() * 45.0, dmg: dmg * 0.6, life: 5.0, col: 0, bounce: false });
+                self.ebul.push(EBul { id, x, y, vx: a.dcos() * 45.0, vy: a.dsin() * 45.0, dmg: dmg * 0.6, life: 5.0, col: 0, bounce: false, home: 0.0 });
             }
         }
         self.enemies[i].bs -= dt;
@@ -1580,7 +1634,7 @@ impl Sim {
     // ---------- boss moves ----------
     fn eb(&mut self, x: f64, y: f64, a: f64, spd: f64, dmg: f64, col: i64) {
         let id = self.nid; self.nid += 1;
-        self.ebul.push(EBul { id, x, y, vx: a.dcos() * spd, vy: a.dsin() * spd, dmg, life: 5.0, col, bounce: false });
+        self.ebul.push(EBul { id, x, y, vx: a.dcos() * spd, vy: a.dsin() * spd, dmg, life: 5.0, col, bounce: false, home: 0.0 });
     }
     // a mrazík's frost: a 40 px slowing zone where it stands (no damage), at most one a second (as frost in shared/sim.js)
     fn frost(&mut self, ei: usize) {
@@ -3453,7 +3507,7 @@ mod tests {
         let mut sim = Sim::new(3, "s16", vec![input("bohatyr", 1)], Mods::default());
         sim.players[0].x = -300.0; sim.players[0].y = -300.0;
         sim.boss_arena = Some(BossArena { x: 0.0, y: 0.0, r: 180.0, t0: 0, owner: -1 });
-        sim.ebul.push(EBul { id: 900001, x: 170.0, y: 0.0, vx: 60.0, vy: 0.0, dmg: 1.0, life: 5.0, col: 2, bounce: true });
+        sim.ebul.push(EBul { id: 900001, x: 170.0, y: 0.0, vx: 60.0, vy: 0.0, dmg: 1.0, life: 5.0, col: 2, bounce: true, home: 0.0 });
         for _ in 0..4 { sim.step(); }
         let b = sim.ebul.iter().find(|q| q.id == 900001).expect("the bolt is still flying");
         assert!(b.vx < 0.0 && (b.vx + 60.0).abs() < 1e-9, "it turned back: vx {}", b.vx);
@@ -3515,7 +3569,7 @@ mod tests {
         let (x, y) = (sim.players[0].x, sim.players[0].y);
         assert_eq!(((x * 100.0).round() as i64, (y * 100.0).round() as i64), (-10666, -8756), "the wind stops after 3 s");
         assert!(sim.gust.is_none());
-        sim.ebul.push(EBul { id: 999999, x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, dmg: 0.0, life: 5.0, col: 0, bounce: false });
+        sim.ebul.push(EBul { id: 999999, x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, dmg: 0.0, life: 5.0, col: 0, bounce: false, home: 0.0 });
         sim.gust = Some(Gust { dx: 46.0, dy: 0.0, left: 1.0 });
         hold(&mut sim);
         let b = sim.ebul.iter().find(|b| b.id == 999999).expect("the bullet");
@@ -4513,6 +4567,46 @@ mod tests {
         wave_g3_run(&mut h, "s2", 6, 12, 20, 120.0, 0.69);
         wave_g3_run(&mut h, "s17", roster_idx("s17", "bubak"), 12, 20, 120.0, 0.0);
         assert_eq!(h, 974_054_820);   // the same number as WAVE_G3_CHECKSUM in test/monsters-per-map.test.js
+    }
+
+    // the wave-G4 scene (as waveG4Checksum in test/monsters-per-map.test.js): the golem as s13's elite (40 px: the walk, the turn), doktor faust in s15's miniboss slot (120 px: the contract), the strasak in s19's slime slot (150 px: it wakes, the crows home), the medved in s17's spider slot (200 px: the wind-up, the charge); seed 7
+    #[test]
+    fn the_same_wave_g4_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        wave_g2_run(&mut h, "s13", 5, 12, 20, 40.0, false);
+        wave_g2_run(&mut h, "s15", roster_idx("s15", "cernokneznik_faust"), 12, 20, 120.0, false);
+        wave_g2_run(&mut h, "s19", roster_idx("s19", "strasak"), 12, 20, 150.0, false);
+        wave_g2_run(&mut h, "s17", roster_idx("s17", "medved_kouzelny"), 12, 20, 200.0, false);
+        assert_eq!(h, 745_991_781);   // the same number as WAVE_G4_CHECKSUM in test/monsters-per-map.test.js
+    }
+
+    #[test]
+    fn wave_g4_golem_word_and_faust_contract_as_in_js() {
+        let mut sim = Sim::new(5, "s13", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let id = sim.spawn(&[0], 5);
+        let gi = sim.enemies.iter().position(|e| e.id == id).unwrap();
+        sim.enemies[gi].shield = 0.0;   // the elite's shield takes the first hits; none here
+        sim.enemies[gi].x = 0.0; sim.enemies[gi].y = 0.0; sim.enemies[gi].fx = 1.0; sim.enemies[gi].fy = 0.0;
+        sim.players[0].x = 40.0; sim.players[0].y = 0.0;
+        let h0 = sim.enemies[gi].hp; sim.hurt_enemy(gi, 10.0, Some(0), true); let front = h0 - sim.enemies[gi].hp;
+        sim.enemies[gi].hp = sim.enemies[gi].max_hp; sim.players[0].x = -40.0;
+        let h1 = sim.enemies[gi].hp; sim.hurt_enemy(gi, 10.0, Some(0), true); let back = h1 - sim.enemies[gi].hp;
+        assert!(front > 0.0 && ((back / front) - 1.5).abs() < 1e-9, "1.5x from behind: {back} vs {front}");
+
+        let mut s = Sim::new(5, "s15", vec![input("bohatyr", 1)], Mods::default());
+        s.enemies.clear();
+        let fid = s.spawn(&[0], roster_idx("s15", "cernokneznik_faust"));
+        let fi = s.enemies.iter().position(|e| e.id == fid).unwrap();
+        s.enemies[fi].x = s.players[0].x + 200.0; s.enemies[fi].y = s.players[0].y; s.enemies[fi].t = 5.99;
+        s.players[0].inv = 0.0;
+        s.set_input(1, 0.0, 0.0); s.step();
+        assert!(s.players[0].mk, "the hero is marked");
+        s.players[0].mk = false; s.players[0].inv = 0.0; s.players[0].hp = s.players[0].max_hp; s.hurt_player(0, 10.0, 0.0, 0.0); let plain = s.players[0].max_hp - s.players[0].hp;
+        s.players[0].mk = true; s.players[0].inv = 0.0; s.players[0].hp = s.players[0].max_hp; s.hurt_player(0, 10.0, 0.0, 0.0); let marked = s.players[0].max_hp - s.players[0].hp;
+        assert!(((marked / plain) - 1.3).abs() < 1e-9, "30 % more: {marked} vs {plain}");
+        s.players[0].mk = true; s.players[0].inv = 0.0; s.players[0].hp = 1.0; s.hurt_player(0, 50.0, 0.0, 0.0);
+        assert!(s.players[0].dead && !s.players[0].mk, "the mark ends with the death");
     }
 
     #[test]

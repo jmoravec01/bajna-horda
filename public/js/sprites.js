@@ -206,6 +206,18 @@ const ART = {
   // wave G, batch 3: a bubák, a long dark sack-man with glowing eyes (the glow stays, the legs step on frame 2)
   bubak: [['.....ddd.....', '....daaad....', '...daaaaad...', '..dacaaacad..', '..daaaaaaad..', '.daaaaaaaaad.', '.daaaaaaaaad.', '.daaaaaaaaad.', '..daaaaaaad..', '...dbbbbbd...', '...bb...bb...', '..b.......b..'],
     ['.....ddd.....', '....daaad....', '...daaaaad...', '..dacaaacad..', '..daaaaaaad..', '.daaaaaaaaad.', '.daaaaaaaaad.', '.daaaaaaaaad.', '..daaaaaaad..', '...dbbbbbd...', '..bb.....bb..', '.b.........b.']],
+  // wave G, batch 4: a clay giant, a glowing word on its forehead (the legs step on frame 2)
+  golem: [['....ddddd....', '...daaaaad...', '..dacccaaad..', '..daaaaaaad..', '.daakaaakaad.', '.dbaaaaaaabd.', 'daaaaaaaaaaad', 'daaaaaaaaaaad', '.daaaaaaaaad.', '..dbbbbbbbd..', '..kk.....kk..', '.kkk.....kkk.'],
+    ['....ddddd....', '...daaaaad...', '..dacccaaad..', '..daaaaaaad..', '.daakaaakaad.', '.dbaaaaaaabd.', 'daaaaaaaaaaad', 'daaaaaaaaaaad', '.daaaaaaaaad.', '..dbbbbbbbd..', '.kk.......kk.', 'kkk.......kkk']],
+  // wave G, batch 4: doktor faust, a thin man in a black coat with a red scroll (the legs step on frame 2)
+  cernokneznik_faust: [['...ddddd...', '..dhhhhhd..', '..dhkhkhd..', '...dhhhd...', '..daaaaad..', '.daaaaaacd.', '.daaaaaacd.', '.daaaaaacd.', '..daaaaad..', '..bb...bb..', '..kk...kk..'],
+    ['...ddddd...', '..dhhhhhd..', '..dhkhkhd..', '...dhhhd...', '..daaaaad..', '.daaaaaacd.', '.daaaaaacd.', '.daaaaaacd.', '..daaaaad..', '.bb.....bb.', '.kk.....kk.']],
+  // wave G, batch 4: a scarecrow on its pole, the straw on its arms (the hem and the straw change on frame 2)
+  strasak: [['...ddddddd...', '.ddddddddddd.', '..dakaaakd...', '..dbaaaaabd..', '..dkaakaad...', '.aaaaaaaaaaa.', '..dbbbbbbbd..', '..bbbbbbbbb..', '......b......', '......b......', '......b......', '.....bbb.....'],
+    ['...ddddddd...', '.ddddddddddd.', '..dakaaakd...', '..dbaaaaabd..', '..dkaakaad...', '.aaaaaaaaaaa.', '..dbbbbbbbd..', '..bbbbbbbbb..', '......b......', '......b......', '......b......', '.....bbb.....']],
+  // wave G, batch 4: a bear with a golden collar (the legs spread on frame 2)
+  medved_kouzelny: [['.dd........dd.', 'dbbd......dbbd', '.daaaaaaaaaad.', '.daakaaaakaad.', '.daaaaaakaaad.', 'dccccccccccccd', 'daaaaaaaaaaad.', 'daaaaaaaaaaaad', 'daaaaaaaaaaad.', '.daaaaaaaaaad.', '..dbb....bbd..', '..bbb....bbb..'],
+    ['.dd........dd.', 'dbbd......dbbd', '.daaaaaaaaaad.', '.daakaaaakaad.', '.daaaaaakaaad.', 'dccccccccccccd', 'daaaaaaaaaaad.', 'daaaaaaaaaaaad', 'daaaaaaaaaaaad', '.daaaaaaaaaad.', '.dbb....bbbd..', '..bbb...bbb...']],
   zombie_horda: [['....ddddd....', '...daaaaad...', '..dwkaaakwd..', '..dbaaaaabd..', '.aabbaaabbaa.', '.aabbaaabbaa.', '...dbbbbbd...', '...abb.bba...', '...bb...bb...', '..kk.....kk..', '..kk.....kk..', '.............'],
     ['....ddddd....', '...daaaaad...', '..dwkaaakwd..', '..dbaaaaabd..', '.aabbaaabbaa.', '..dbbbbbd....', '...dbbbbbd...', '...abb.bba...', '...bb...bb...', '..kk.....kk..', '.kk.......kk.', '.............']],
 };

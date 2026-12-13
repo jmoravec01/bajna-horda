@@ -1947,3 +1947,126 @@ const WAVE_G3_CHECKSUM = 974054820;   // measured on the JS sim, then matched by
 test('the wave-G3 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveG3Checksum(), WAVE_G3_CHECKSUM);
 });
+
+// ---- wave G, batch 4: golem (a hit from behind takes 1.5x), doktor faust (a contract: 30 % more until he dies), strasak (a turret of crows that home), medved (winds up, then charges)
+const WAVE_G4 = ['golem', 'cernokneznik_faust', 'strasak', 'medved_kouzelny'];
+
+test('wave G4: four archetypes, a bestiary entry (cs + en), two sprite frames each', () => {
+  assert.deepEqual(WAVE_G4.map((a) => ARCH[a].beh), ['word', 'contract', 'scarecrow', 'bear']);
+  for (const a of WAVE_G4) {
+    assert.ok(BESTIARY[a].cs && BESTIARY[a].en && BESTIARY[a].lore.cs && BESTIARY[a].lore.en, a);
+    const frames = enemySprite(a, ['#888888', '#444444', '#ff3333']);
+    assert.equal(frames.length, 2, a + ' has two frames');
+    assert.ok(frames[0].width > 0 && frames[0].height > 0 && frames[1].width > 0, a + ' frames are drawn');
+  }
+  assert.equal(BESTIARY.golem.cs, 'Golem');
+  assert.equal(BESTIARY.cernokneznik_faust.cs, 'Doktor Faust');
+  assert.equal(BESTIARY.strasak.cs, 'Strašák');
+  assert.equal(BESTIARY.medved_kouzelny.cs, 'Zakletý medvěd');
+});
+
+test('wave G4: the golem is the castle elite of s13, faust the castle miniboss of s15, the strasak the grass slot of s19 and the medved the forest slot of s17 (each swapped slot keeps its time and weight)', () => {
+  const dun = (id) => DUNGEONS.single.find((d) => d.id === id);
+  assert.equal(dun('s13').elite[0], 'golem');
+  assert.equal(dun('s13').boss.arch, 'dracula', 'the boss is unchanged');
+  assert.equal(dun('s13').deco, 'castle');
+  assert.deepEqual(dun('s15').roster.at(-1).slice(0, 4), ['cernokneznik_faust', dun('s15').roster.at(-1)[1], 240, 2]);
+  assert.equal(dun('s15').deco, 'castle');
+  const st = dun('s19').roster.find((r) => r[0] === 'strasak');
+  assert.deepEqual([st[2], st[3]], [140, 2.5]);
+  assert.equal(dun('s19').deco, 'grass');
+  const md = dun('s17').roster.find((r) => r[0] === 'medved_kouzelny');
+  assert.deepEqual([md[2], md[3]], [30, 4]);
+  assert.equal(dun('s17').deco, 'forest');
+  for (const id of ['s13', 's15', 's17', 's19']) assert.equal(dun(id).roster.length, 5, id + ' keeps five roster slots');
+});
+
+test('golem: a hit from behind its facing takes 1.5x, a hit from the front takes 1x', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's13', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  p.weapons = [];
+  const g = sim.spawn([p], 5, true);   // the elite golem (its shield modifier takes the first hits: none here)
+  g.shield = 0;
+  g.x = 0; g.y = 0; g.fx = 1; g.fy = 0;   // it faces +x
+  p.x = 40; p.y = 0; const h0 = g.hp; sim.hurtEnemy(g, 10, p, true); const front = h0 - g.hp;
+  g.hp = g.maxHp; p.x = -40; const h1 = g.hp; sim.hurtEnemy(g, 10, p, true); const back = h1 - g.hp;
+  assert.ok(front > 0, 'the front hit lands');
+  assert.ok(Math.abs(back / front - 1.5) < 1e-9, `1.5x from behind (${back} vs ${front})`);
+});
+
+test('doktor faust: a contract marks the nearest hero within 260 px every 6 s, the mark takes 30 % more, and a death clears it', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's15', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  p.weapons = [];
+  const f = sim.spawn([p], rosterIdx('s15', 'cernokneznik_faust'), false);
+  f.x = p.x + 200; f.y = p.y; f.t = 5.99;   // the contract falls on the next tick
+  p.inv = 0; sim.setInput(1, 0, 0); sim.step(); loneKeep(sim, f);
+  assert.equal(p.mk, true, 'the hero is marked');
+  p.mk = false; p.inv = 0; p.hp = p.maxHp; sim.hurtPlayer(p, 10, p.x, p.y); const plain = p.maxHp - p.hp;
+  p.mk = true; p.inv = 0; p.hp = p.maxHp; sim.hurtPlayer(p, 10, p.x, p.y); const marked = p.maxHp - p.hp;
+  assert.ok(Math.abs(marked / plain - 1.3) < 1e-9, `30 % more (${marked} vs ${plain})`);
+  p.mk = true; p.inv = 0; p.hp = 1; sim.hurtPlayer(p, 50, p.x, p.y);
+  assert.equal(p.dead, true);
+  assert.equal(p.mk, false, 'the mark ends with the death');
+});
+
+test('strasak: stands still until a hero comes within 180 px; then it fires a fan of three homing crows at once and every 2.5 s', () => {
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's19', players: [ch('bohatyr')] }));
+  sim.enemies = [];
+  const p = hero(sim);
+  p.weapons = [];
+  const s = sim.spawn([p], rosterIdx('s19', 'strasak'), false);
+  s.x = p.x + 250; s.y = p.y;
+  p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step();   // the thorn bushes may push it once, before it is counted
+  const x0 = s.x;
+  for (let i = 0; i < 40; i++) { p.hp = p.maxHp; p.inv = 0; sim.setInput(1, 0, 0); sim.step(); }
+  assert.equal(s.x, x0, 'it does not move');
+  assert.equal(s.woke, false, 'asleep out of reach');
+  assert.equal(sim.ebul.length, 0);
+  s.x = p.x + 150; s.y = p.y; p.hp = p.maxHp; p.inv = 0; sim.setInput(1, 0, 0); sim.step();
+  assert.equal(s.woke, true, 'awake within 180 px');
+  const crows = sim.ebul.filter((b) => b.home === 0.05);
+  assert.equal(crows.length, 3, 'a fan of three');
+  for (const b of crows) assert.ok(Math.abs(Math.hypot(b.vx, b.vy) - 40) < 1e-9, 'speed 40');
+  // homing: the middle crow turns toward a hero that moves sideways
+  const c = crows[1], cosTo = () => { const dx = p.x - c.x, dy = p.y - c.y; return (c.vx * dx + c.vy * dy) / (Math.hypot(c.vx, c.vy) * Math.hypot(dx, dy)); };
+  p.y += 100; const before = cosTo();
+  for (let i = 0; i < 20; i++) { p.hp = p.maxHp; p.inv = 0; sim.setInput(1, 0, 0); sim.step(); }
+  assert.ok(sim.ebul.includes(c), 'the crow is still flying');
+  assert.ok(cosTo() > before + 0.02, `the crow turns toward the hero (${cosTo()} vs ${before})`);
+  assert.ok(Math.abs(Math.hypot(c.vx, c.vy) - 40) < 1e-9, 'speed kept while homing');
+});
+
+test('zakletý medvěd: within 260 px it winds up for a second (it stands), then charges at 3.5x for 0.6 s along the fixed line', () => {
+  const sim = isolate(new Sim({ seed: 5, dungeonId: 's17', players: [ch('bohatyr')] }));
+  sim.enemies = [];
+  const p = hero(sim);
+  p.weapons = [];
+  const m = sim.spawn([p], rosterIdx('s17', 'medved_kouzelny'), false);
+  m.x = p.x + 200; m.y = p.y; m.t = 3.99;   // the wind-up starts on the next tick
+  const step = () => { p.hp = p.maxHp; p.inv = 0; sim.setInput(1, 0, 0); sim.step(); };
+  step();
+  const x0 = m.x;
+  for (let i = 0; i < 10; i++) step();
+  assert.equal(m.x, x0, 'it stands during the wind-up');
+  for (let i = 0; i < 11; i++) step();
+  const xa = m.x;
+  step();
+  assert.ok(Math.abs((xa - m.x) - m.spd * 3.5 * DT) < 1e-9, `the charge: 3.5x its step (${xa - m.x} vs ${m.spd * 3.5 * DT})`);
+});
+
+function waveG4Checksum() {
+  let h = 0;
+  h = waveG2Run(h, 's13', (s) => s.spawn([hero(s)], 5, true), 12, 20, 40);                                                       // the golem: the elite walks in and turns
+  h = waveG2Run(h, 's15', (s) => s.spawn([hero(s)], rosterIdx('s15', 'cernokneznik_faust'), false), 12, 20, 120);                 // doktor faust: the contract, the keeping of 110 px
+  h = waveG2Run(h, 's19', (s) => s.spawn([hero(s)], rosterIdx('s19', 'strasak'), false), 12, 20, 150);                              // the strasak wakes: the crows home
+  h = waveG2Run(h, 's17', (s) => s.spawn([hero(s)], rosterIdx('s17', 'medved_kouzelny'), false), 12, 20, 200);                      // the bear: the wind-up and the charge
+  return h;
+}
+const WAVE_G4_CHECKSUM = 745991781;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_g4_checksum_as_the_js_sim
+
+test('the wave-G4 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(waveG4Checksum(), WAVE_G4_CHECKSUM);
+});
