@@ -108,7 +108,7 @@ function popup(title, text) {
   $app.append(el); sfx('click');
 }
 const applyUi = () => document.documentElement.style.setProperty('--ui', prefs.ui);
-const note = (s) => { const el = $app.querySelector('.msg'); if (el) el.textContent = s; };
+const note = (s, html) => { const el = $app.querySelector('.msg'); if (el) el[html ? 'innerHTML' : 'textContent'] = s; };
 
 const SCREENS = {
   title() {
@@ -272,7 +272,7 @@ const SCREENS = {
       <p class="msg"></p><button class="btn big ${cOpen ? '' : 'locked'}" data-act="make">${t('create')}</button></div>`, (root) => wire(root, async (e) => {
       S.cname = root.querySelector('#cname').value;
       const tile = e.target.closest('[data-cls]'); if (tile) { S.pick = tile.dataset.cls; sfx('click'); return SCREENS.create(); }
-      if (e.target.closest('[data-act=make]') && !classUnlocked(profile.p, S.pick)) return note(t('class_lock'));
+      if (e.target.closest('[data-act=make]') && !classUnlocked(profile.p, S.pick)) return note(t('class_lock'), true);
       if (e.target.closest('[data-act=make]')) {
         if (!validName(S.cname)) return note(t('err_name'));
         try { await profile.create(S.cname.trim(), S.pick); const ch = profile.p.chars[profile.p.chars.length - 1]; store.d.active = ch.id; store.save(); S.cname = ''; const h = location.hash.match(/^#\/room\/([A-Za-z0-9]+)/); if (h && !OFFLINE) joinRoom(h[1].toUpperCase()); else go('chars'); } catch (er) { note(errText(er)); }
