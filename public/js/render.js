@@ -5,7 +5,7 @@ import { bossSprite } from './bosses.js';
 import { companionSprite, armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth, contrasted } from './sprites.js';
 import { shakeOffset, drawParticle, drawCrack, prefs } from './fx.js';
 import { fxPool } from './pixelfx.js';
-import { fireOn, drawFire, drawBurnFlame, trailAngle, FIRE_BULLET_COL, FIRE_WEAPON_IDS } from './fire.js';
+import { fireOn, drawFire, drawBurnFlame, drawTorches, trailAngle, FIRE_BULLET_COL, FIRE_WEAPON_IDS } from './fire.js';
 import { drawDecals, drawJuice, pruneJuice, getWhiteSilhouette, hitFlashState, drawHitSparks, drawHitFeedback, drawBossIntro } from './juice.js';
 import { weatherFor, drawWeather } from './weather.js';
 import { particleKindOf } from './biome.js';
@@ -208,6 +208,8 @@ export function render(ctx, W, H, sc, now, lastDir) {
   drawDecals(ctx, camX, camY, W, H, d?.deco, now);
   const sx = (x) => Math.round((x - camX) * R) / R, sy = (y) => Math.round((y - camY) * R) / R;
   const vis = (x, y, m = 20) => x > camX - m && x < camX + W + m && y > camY - m && y < camY + H + m;
+  // torches and braziers on the floor of the dark biomes (fire.js): under the sprites, off on graphics low
+  drawTorches(ctx, d?.id, camX, camY, W, H, sx, sy, now, prefs.gfx === 'hd');
 
   // m5 tide: the water outside the shore is a flat blue wash, the shore a pale ring (tr = shore radius)
   if (c.tr) {

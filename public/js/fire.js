@@ -45,3 +45,60 @@ export function drawFire(ctx, key, x, y, ang, sc, now) {
 
 // the small flame over a burning enemy: (x, y) is where its base sits (the top of the enemy sprite), drawn at twice the sheet size
 export const drawBurnFlame = (ctx, x, y, now) => drawFire(ctx, 'burn-flame', x, y, 0, 2, now);
+
+// ---------- torches and braziers in the dark biomes ----------
+// The dungeons that get wall-free torches on the floor: Krypta (s2), Hradiště (s5), Houska (s13). Client only; the sim has no part in them.
+export const TORCH_DUNGEONS = new Set(['s2', 's5', 's13']);
+const TORCH_CELL = 160;       // world px per placement cell; a cell holds at most one torch
+const TORCH_CHANCE = 0.4;     // share of cells that get a torch
+// a 32-bit hash of (cell x, cell y, dungeon id): the same torch on every frame and in every run
+function cellHash(cx, cy, salt) {
+  let h = Math.imul(cx | 0, 0x27d4eb2d) ^ Math.imul(cy | 0, 0x165667b1) ^ salt;
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+}
+const saltOf = (dunId) => [...String(dunId)].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619), 2166136261) | 0;
+
+// the torches whose cell touches the rectangle [x0, x1] x [y0, y1] (world px): [[wx, wy, phase ms], ...]; phase staggers the flicker
+export function torchesIn(dunId, x0, y0, x1, y1) {
+  if (!TORCH_DUNGEONS.has(dunId)) return [];
+  const salt = saltOf(dunId), out = [];
+  for (let cy = Math.floor(y0 / TORCH_CELL); cy <= Math.floor(y1 / TORCH_CELL); cy++) {
+    for (let cx = Math.floor(x0 / TORCH_CELL); cx <= Math.floor(x1 / TORCH_CELL); cx++) {
+      if (cellHash(cx, cy, salt) >= TORCH_CHANCE) continue;
+      const wx = cx * TORCH_CELL + Math.floor(cellHash(cx, cy, salt ^ 0x5bd1e995) * (TORCH_CELL - 16)) + 8;
+      const wy = cy * TORCH_CELL + Math.floor(cellHash(cx, cy, salt ^ 0x9e3779b9) * (TORCH_CELL - 16)) + 8;
+      out.push([wx, wy, Math.floor(cellHash(cx, cy, salt ^ 0x85ebca6b) * 4000)]);
+    }
+  }
+  return out;
+}
+
+// a warm halo under the flame, in blocky rings (no smoothing, pixel-crisp), hd only
+function glow(ctx, px, py) {
+  const rings = [[15, 0.07], [9, 0.1]];
+  for (const [r, a] of rings) {
+    ctx.globalAlpha = a; ctx.fillStyle = '#ff9a3a';
+    for (let dy = -r; dy <= r; dy++) { const w = Math.floor(Math.sqrt(r * r - dy * dy)); ctx.fillRect(px - w, py + dy, 2 * w + 1, 1); }
+  }
+  ctx.globalAlpha = 1;
+}
+
+// one torch standing on the floor at (px, py) (canvas px, the base): a dark pole, an iron bowl, the burn-flame sheet on the bowl
+function drawTorch(ctx, px, py, now, phase, hd) {
+  if (hd) glow(ctx, px, py - 12);
+  ctx.fillStyle = '#3a2614'; ctx.fillRect(px - 1, py - 9, 2, 9);             // the pole
+  ctx.fillStyle = '#1a1a20'; ctx.fillRect(px - 3, py - 11, 7, 3);             // the bowl
+  ctx.fillStyle = '#5a5a66'; ctx.fillRect(px - 3, py - 11, 7, 1);             // its rim catches the light
+  drawFire(ctx, 'burn-flame', px, py - 11, 0, 1, now + phase);
+}
+
+// draws the torches of a dungeon for the view (camX, camY, W, H in world px; sx/sy: world -> canvas px, as in render.js).
+// Off when the graphics setting is low or the sheet did not load (fireOn); reduced motion holds the flame on frame 0. Returns the count drawn.
+export function drawTorches(ctx, dunId, camX, camY, W, H, sx, sy, now, hd = false) {
+  if (!TORCH_DUNGEONS.has(dunId) || !fireOn()) return 0;
+  const list = torchesIn(dunId, camX - 16, camY - 32, camX + W + 16, camY + H + 16);
+  for (const [wx, wy, phase] of list) drawTorch(ctx, Math.round(sx(wx)), Math.round(sy(wy)), now, phase, hd);
+  return list.length;
+}
