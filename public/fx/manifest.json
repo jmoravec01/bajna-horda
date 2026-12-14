@@ -1,7 +1,7 @@
 {
  "source": "pixelfx",
  "license": "MIT",
- "note": "Sprite sheets baked from pixelfx (MIT, Patch / Hugo Duprez) at half its native scale, one frame per 1/15 s.",
+ "note": "Sprite sheets baked from pixelfx (MIT, Patch / Hugo Duprez) at half its native scale, one frame per 1/15 s. Entries with src itch/... are CC0 from itch.io (see CREDITS.txt).",
  "fps": 15,
  "effects": {
   "hit": {
@@ -896,6 +896,44 @@
    "duration": 3.4,
    "colors": 256,
    "bytes": 24828
+  },
+  "fireball": {
+   "src": "itch/animated-fires",
+   "file": "fireball.png",
+   "frame": [
+    34,
+    5
+   ],
+   "frames": 10,
+   "cols": 10,
+   "fps": 15,
+   "anchor": [
+    17,
+    2
+   ],
+   "loop": true,
+   "duration": 0.6666666666666666,
+   "colors": 8,
+   "bytes": 435
+  },
+  "burn-flame": {
+   "src": "itch/animated-fires",
+   "file": "burn-flame.png",
+   "frame": [
+    5,
+    13
+   ],
+   "frames": 60,
+   "cols": 10,
+   "fps": 15,
+   "anchor": [
+    2,
+    12
+   ],
+   "loop": true,
+   "duration": 4,
+   "colors": 8,
+   "bytes": 882
   }
  }
 }

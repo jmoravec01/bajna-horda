@@ -5,6 +5,7 @@ import { bossSprite } from './bosses.js';
 import { companionSprite, armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth, contrasted } from './sprites.js';
 import { shakeOffset, drawParticle, drawCrack, prefs } from './fx.js';
 import { fxPool } from './pixelfx.js';
+import { fireOn, drawFire, drawBurnFlame, trailAngle, FIRE_BULLET_COL, FIRE_WEAPON_IDS } from './fire.js';
 import { drawDecals, drawJuice, pruneJuice, getWhiteSilhouette, hitFlashState, drawHitSparks, drawHitFeedback, drawBossIntro } from './juice.js';
 import { weatherFor, drawWeather } from './weather.js';
 import { particleKindOf } from './biome.js';
@@ -292,7 +293,8 @@ export function render(ctx, W, H, sc, now, lastDir) {
       // a low-contrast enemy gets the readability outline; bosses keep their red aura instead
       let img = boss ? spr : contrasted(spr, groundAvg(d, gp)); const fl = e[5];
       const hf = hitFlashState(e[0], fl & 1, boss ? 3 : e[1] === 5 ? 2 : 1, now, prefs.reduce);   // white hit-flash for 80 ms, stronger sparks on elite and boss
-      if (hf) img = getWhiteSilhouette(spr); else if (fl & 2) img = tinted(spr, '#9fe8ff'); else if ((fl & 4) && (now / 120 | 0) % 2) img = tinted(spr, '#ff8a30');
+      const fire = fireOn();                       // graphics low keeps the old orange blink; std/hd show the flame sheet instead
+      if (hf) img = getWhiteSilhouette(spr); else if (fl & 2) img = tinted(spr, '#9fe8ff'); else if (!fire && (fl & 4) && (now / 120 | 0) % 2) img = tinted(spr, '#ff8a30');
       if (fl & 32) disc(ctx, px, py + (h >> 1) - 1, Math.max(3, (w >> 1) + 2), '#5a3a1e', 0.85);   // a mole under the ground: a heap of earth, the sprite dimmed below it
       ctx.save();
       ctx.translate(px, py - (boss ? 0 : h >> 1));          // a boss is drawn around its hit circle, the small ones stand on it
@@ -301,6 +303,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
       ctx.drawImage(img, -(w >> 1), -(h >> 1), w, h);
       ctx.restore();
       if (hf && hf.kind > 1) drawHitSparks(ctx, px, py - (boss ? 0 : h >> 1), w, h, hf.kind, hf.age, hf.a);
+      if ((fl & 4) && fire) drawBurnFlame(ctx, px, py - (boss ? 0 : h >> 1) - (h >> 1) + 2, now);   // burning: a small flame stands on the sprite's top edge (drawn from the sheet, reduced motion: frame 0)
       if (fl & 16) { const rr = (Math.max(w, h) >> 1) + 3, cy = py - (boss ? 0 : h >> 1); disc(ctx, px, cy, rr, '#7ad8ff', 0.18); ring(ctx, px, cy, rr, '#bfeaff', 0.5 + 0.3 * Math.sin(now / 200)); }       // a shielded boss
       if (fl & 128) { const rr = (Math.max(w, h) >> 1) + 5, cy = py - (h >> 1); ring(ctx, px, cy, rr, '#7ad8ff', 0.7); }   // an elite with its shield up
       if (e[1] >= 5 || (e[5] & 256)) { const bw = Math.max(14, w), hb = boss ? (h >> 1) + 3 : h; ctx.fillStyle = '#000'; ctx.fillRect(px - (bw >> 1) - 1, py - hb - 4, bw + 2, 4); ctx.fillStyle = boss ? '#e33' : '#f90'; ctx.fillRect(px - (bw >> 1), py - hb - 3, Math.round(bw * e[4] / 100), 2); }
@@ -363,6 +366,8 @@ export function render(ctx, W, H, sc, now, lastDir) {
     const s = objSprite(o[1]);
     if (!s) continue;
     const px = sx(x), py = sy(y);
+    // a fire-class shot (the homing fire souls) flies as a fireball streak along its heading (sheet on; low keeps the sprite)
+    if (FIRE_WEAPON_IDS.has(WEAPONS[o[1]]?.id) && fireOn()) { drawFire(ctx, 'fireball', px, py, o[4], 0.5, now); continue; }
     // check if this weapon is evolved (tint overlay)
     const wix = o[1];
     const meWeapon = c.me?.w?.find(([wi]) => wi === wix);
@@ -377,6 +382,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
   // enemy bullets: the cached cross with a hot centre in a white ring
   for (const b of c.b) if (vis(b[1], b[2])) {
     const col = (prefs.cb ? BULLET_CB : BULLET_COL)[b[3] || 0], px = sx(b[1]), py = sy(b[2]);
+    if ((b[3] || 0) === FIRE_BULLET_COL && fireOn()) { drawFire(ctx, 'fireball', px, py, trailAngle(b[0], b[1], b[2]), 1, now); continue; }   // fire shots (salamander, imp, dragon heads) are fireball streaks along their flight
     const s = bulletSprite(col); ctx.drawImage(s, px - (s.width >> 1), py - (s.height >> 1));
   }
   // hazards (hz): aoe (kind 0) = red disc + white/red outline rings + a telegraph that fills the

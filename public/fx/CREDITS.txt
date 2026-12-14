@@ -1,0 +1,4 @@
+Animated Fires (fireball and small flame sheets: fireball.png, burn-flame.png)
+Author: Stealthix
+Licence: CC0 1.0 (public domain dedication), from the itch.io free asset page: https://itch.io/game-assets/free/tag-fire
+Baked by tools/bake-itch-fx.mjs (half scale, hard-edged, fire palette). The raw pack is not in this repository.
