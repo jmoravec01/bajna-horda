@@ -1,4 +1,4 @@
-Animated Fires (fireball and small flame sheets: fireball.png, burn-flame.png; the flame also lights the torches and braziers of Krypta, Hradiště and Houska)
+Animated Fires (fireball and small flame sheets: fireball.png, burn-flame.png; the flame also lights the torches and braziers of Krypta, Hradiště and Houska; ice-ball.png and poison-ball.png are the fireball streak palette-swapped to cyan and green for frost and poison shots)
 Author: Stealthix
 Licence: CC0 1.0 (public domain dedication), from the itch.io free asset page: https://itch.io/game-assets/free/tag-fire
 Baked by tools/bake-itch-fx.mjs (half scale, hard-edged, fire palette). The raw pack is not in this repository.

@@ -1,16 +1,27 @@
-// Fire-class effects from the CC0 Animated Fires pack (public/fx/fireball.png and burn-flame.png, baked by tools/bake-itch-fx.mjs,
-// credit in public/fx/CREDITS.txt): a fireball streak on fire-class shots and enemy fire bullets, a small flame on burning enemies.
+// Fire-class effects from the CC0 Animated Fires pack (public/fx/fireball.png, burn-flame.png, ice-ball.png, poison-ball.png, baked by
+// tools/bake-itch-fx.mjs, credit in public/fx/CREDITS.txt): a fireball streak on fire-class shots and enemy fire bullets, a small flame
+// on burning enemies, and the same streak palette-swapped to cyan (frost) and green (poison) for frost and poison shots.
 // The sheets come from the pixelfx manifest loader (fxPool). Low graphics keep the old look (no sheet); reduced motion shows frame 0.
 import { prefs } from './fx.js';
 import { fxPool, frameAt } from './pixelfx.js';
 
 const RM = '(prefers-reduced-motion: reduce)';
 export const FIRE_BULLET_COL = 1;                  // the sim's bullet colour id for fire (shared/data.js: 1 = fire)
+export const ICE_BULLET_COL = 2;                   // 2 = ice (shared/data.js bullet colours, the sim's enemy bullets)
+export const POISON_BULLET_COL = 3;                // 3 = poison
 export const FIRE_WEAPON_IDS = new Set(['duch']);  // hero weapons drawn as fireballs: the homing fire souls
+export const ICE_WEAPON_IDS = new Set(['led']);    // hero weapons drawn as ice balls: the ice shards (a slowing proj)
+export const POISON_WEAPON_IDS = new Set();        // no hero projectile is poison yet (jed is a poison cloud, a zone, not a shot)
 
 const still = () => prefs.reduce || globalThis.matchMedia?.(RM).matches === true;
-// the fire sheets are on when the graphics setting is not low and the manifest loaded them
-export const fireOn = () => prefs.gfx !== 'low' && !!fxPool.sheets.fireball && !!fxPool.sheets['burn-flame'];
+// a sheet is on when the graphics setting is not low and the manifest loaded it
+export const fxOn = (key) => prefs.gfx !== 'low' && !!fxPool.sheets[key];
+// the fire sheets (the fireball streak and the burning flame) are on together
+export const fireOn = () => fxOn('fireball') && fxOn('burn-flame');
+// the sheet an enemy bullet of this colour id flies as, or null for the old sprite
+export const bulletSheet = (col) => col === FIRE_BULLET_COL ? 'fireball' : col === ICE_BULLET_COL ? 'ice-ball' : col === POISON_BULLET_COL ? 'poison-ball' : null;
+// the sheet a hero weapon's shot flies as (by weapon id), or null for the old sprite
+export const shotSheet = (weaponId) => FIRE_WEAPON_IDS.has(weaponId) ? 'fireball' : ICE_WEAPON_IDS.has(weaponId) ? 'ice-ball' : POISON_WEAPON_IDS.has(weaponId) ? 'poison-ball' : null;
 
 // the frame of a fire sheet at `now` (ms): it runs with the clock; reduced motion holds frame 0
 export function fireFrame(key, now) {

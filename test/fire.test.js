@@ -91,5 +91,5 @@ test('the render hooks: fire-class shots and enemy fire bullets are the only one
   const src = readFileSync(new URL('../public/js/render.js', import.meta.url), 'utf8');
   assert.match(src, /from '\.\/fire\.js'/);
   assert.match(src, /drawBurnFlame\(/);
-  assert.match(src, /FIRE_WEAPON_IDS\.has\(/);
+  assert.match(src, /shotSheet\(WEAPONS/);
 });

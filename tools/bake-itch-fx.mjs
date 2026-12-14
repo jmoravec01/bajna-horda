@@ -1,7 +1,9 @@
 // Usage: node tools/bake-itch-fx.mjs [outdir]   (default outdir: public/fx; reads ITCH or ~/work/autopilot/assets/itch/animated-fires)
 // Bake the CC0 "Animated Fires" pack (Stealthix, itch.io) into half-scale indexed PNG sheets for the client: a fireball
 // streak for fire-class projectiles and a small flame for burning enemies. Only the frames used are baked; the raw pack
-// is read, never copied into the repo. Run after tools/bake-fx.mjs (that one rewrites manifest.json from scratch).
+// is read, never copied into the repo. The ice and poison balls are the same streak with a palette swap (the fire ramp's
+// steps re-coloured to cyan/white and green), so the enemy and player frost and poison shots match the fireball's shape.
+// Run after tools/bake-fx.mjs (that one rewrites manifest.json from scratch).
 import { writeFileSync, readFileSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { homedir } from "node:os";
@@ -14,10 +16,16 @@ const OUT = process.argv[2] || join(dirname(fileURLToPath(import.meta.url)), "..
 const FPS = 15;
 const SRC_NOTE = "itch/animated-fires";
 
+// palette swaps of the fire ramp (same nine steps, dark to light; a pixel keeps its step): frost is cyan to white, poison is green
+const ICE = [[0x12, 0x2a, 0x4a], [0x1b, 0x4f, 0x7a], [0x1f, 0x7f, 0xa8], [0x2a, 0xb0, 0xd8], [0x5a, 0xd8, 0xf0], [0x8f, 0xe8, 0xff], [0xb8, 0xf4, 0xff], [0xdf, 0xfb, 0xff], [0xff, 0xff, 0xff]];
+const POISON = [[0x0e, 0x2a, 0x0a], [0x17, 0x4a, 0x14], [0x22, 0x72, 0x1c], [0x33, 0x9a, 0x26], [0x4f, 0xc0, 0x32], [0x7a, 0xe0, 0x4a], [0xa6, 0xf0, 0x6a], [0xd2, 0xff, 0x9a], [0xff, 0xff, 0xff]];
+
 // one sheet = a grid of source frames (fw x fh each, cols x rows, row-major), halved to ow x oh
 const SPEC = [
   { key: "fireball", file: "Fireball_68x9.png", fw: 68, fh: 9, cols: 10, rows: 1, ow: 34, oh: 5, anchor: [17, 2], loop: true },
   { key: "burn-flame", file: "Small_Fireball_10x26.png", fw: 10, fh: 26, cols: 10, rows: 6, ow: 5, oh: 13, anchor: [2, 12], loop: true },
+  { key: "ice-ball", file: "Fireball_68x9.png", fw: 68, fh: 9, cols: 10, rows: 1, ow: 34, oh: 5, anchor: [17, 2], loop: true, ramp: ICE },
+  { key: "poison-ball", file: "Fireball_68x9.png", fw: 68, fh: 9, cols: 10, rows: 1, ow: 34, oh: 5, anchor: [17, 2], loop: true, ramp: POISON },
 ];
 
 // ---------- PNG decode via ffmpeg (raw RGBA out) ----------
@@ -51,7 +59,8 @@ function shrink(frame, fw, fh, ow, oh) {
 
 // ---------- palette: a fixed fire ramp (the same one as bake-fx.mjs), every opaque pixel snaps to its nearest step ----------
 const FIRE = [[0x4a, 0x17, 0x12], [0x8a, 0x1f, 0x17], [0xc9, 0x28, 0x1f], [0xf2, 0x56, 0x1d], [0xff, 0x8a, 0x2a], [0xff, 0xc2, 0x3d], [0xff, 0xe2, 0x6b], [0xff, 0xf3, 0xa6], [0xff, 0xff, 0xff]];
-function quantize(frames) {
+// ramp: the palette the steps are drawn in (FIRE by default; ICE and POISON swap the colours, not the steps)
+function quantize(frames, ramp = FIRE) {
   const used = new Set(), indexed = frames.map((f) => {
     const out = new Uint8Array(f.length / 4);
     for (let i = 0, p = 0; i < f.length; i += 4, p++) {
@@ -66,7 +75,7 @@ function quantize(frames) {
   const steps = [...used].sort((a, b) => a - b);
   const remap = new Map(steps.map((s, i) => [s, i + 1]));
   for (const out of indexed) for (let p = 0; p < out.length; p++) if (out[p]) out[p] = remap.get(out[p] - 1);
-  return { pal: [[0, 0, 0, 0], ...steps.map((s) => [...FIRE[s], 255])], indexed };
+  return { pal: [[0, 0, 0, 0], ...steps.map((s) => [...ramp[s], 255])], indexed };
 }
 
 // ---------- indexed PNG, 8 bit with tRNS for alpha ----------
@@ -104,7 +113,7 @@ for (const s of SPEC) {
     }
     frames.push(shrink(crop, s.fw, s.fh, s.ow, s.oh));
   }
-  const q = quantize(frames);
+  const q = quantize(frames, s.ramp || FIRE);
   const n = frames.length, cols = s.cols, rows = Math.ceil(n / cols);
   const SW = cols * s.ow, SH = rows * s.oh, sheet = new Uint8Array(SW * SH);
   q.indexed.forEach((f, i) => {

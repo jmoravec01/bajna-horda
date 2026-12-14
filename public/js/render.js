@@ -5,7 +5,7 @@ import { bossSprite } from './bosses.js';
 import { companionSprite, armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth, contrasted } from './sprites.js';
 import { shakeOffset, drawParticle, drawCrack, prefs } from './fx.js';
 import { fxPool } from './pixelfx.js';
-import { fireOn, drawFire, drawBurnFlame, drawTorches, trailAngle, FIRE_BULLET_COL, FIRE_WEAPON_IDS } from './fire.js';
+import { fireOn, fxOn, drawFire, drawBurnFlame, drawTorches, trailAngle, bulletSheet, shotSheet } from './fire.js';
 import { drawDecals, drawJuice, pruneJuice, getWhiteSilhouette, hitFlashState, drawHitSparks, drawHitFeedback, drawBossIntro } from './juice.js';
 import { weatherFor, drawWeather } from './weather.js';
 import { particleKindOf } from './biome.js';
@@ -368,8 +368,9 @@ export function render(ctx, W, H, sc, now, lastDir) {
     const s = objSprite(o[1]);
     if (!s) continue;
     const px = sx(x), py = sy(y);
-    // a fire-class shot (the homing fire souls) flies as a fireball streak along its heading (sheet on; low keeps the sprite)
-    if (FIRE_WEAPON_IDS.has(WEAPONS[o[1]]?.id) && fireOn()) { drawFire(ctx, 'fireball', px, py, o[4], 0.5, now); continue; }
+    // a fire-class shot (the homing fire souls) flies as a fireball streak, the ice shards as an ice ball, along its heading (sheet on; low keeps the sprite)
+    const shot = shotSheet(WEAPONS[o[1]]?.id);
+    if (shot && fxOn(shot)) { drawFire(ctx, shot, px, py, o[4], 0.5, now); continue; }
     // check if this weapon is evolved (tint overlay)
     const wix = o[1];
     const meWeapon = c.me?.w?.find(([wi]) => wi === wix);
@@ -384,7 +385,8 @@ export function render(ctx, W, H, sc, now, lastDir) {
   // enemy bullets: the cached cross with a hot centre in a white ring
   for (const b of c.b) if (vis(b[1], b[2])) {
     const col = (prefs.cb ? BULLET_CB : BULLET_COL)[b[3] || 0], px = sx(b[1]), py = sy(b[2]);
-    if ((b[3] || 0) === FIRE_BULLET_COL && fireOn()) { drawFire(ctx, 'fireball', px, py, trailAngle(b[0], b[1], b[2]), 1, now); continue; }   // fire shots (salamander, imp, dragon heads) are fireball streaks along their flight
+    const bs = bulletSheet(b[3] || 0);   // fire shots (salamander, imp, dragon heads) are fireball streaks, ice and poison ones ice and poison balls, along their flight
+    if (bs && fxOn(bs)) { drawFire(ctx, bs, px, py, trailAngle(b[0], b[1], b[2]), 1, now); continue; }
     const s = bulletSprite(col); ctx.drawImage(s, px - (s.width >> 1), py - (s.height >> 1));
   }
   // hazards (hz): aoe (kind 0) = red disc + white/red outline rings + a telegraph that fills the
