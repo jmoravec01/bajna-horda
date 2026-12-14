@@ -6,6 +6,7 @@ import { companionSprite, armSprite, armGlow, heroSkin, heroSprite, enemySprite,
 import { shakeOffset, drawParticle, drawCrack, prefs } from './fx.js';
 import { fxPool } from './pixelfx.js';
 import { fireOn, fxOn, drawFire, drawBurnFlame, drawTorches, trailAngle, bulletSheet, shotSheet } from './fire.js';
+import { bossTrailStep, drawBossTrail } from './boss-trail.js';
 import { drawDecals, drawJuice, pruneJuice, getWhiteSilhouette, hitFlashState, drawHitSparks, drawHitFeedback, drawBossIntro } from './juice.js';
 import { weatherFor, drawWeather } from './weather.js';
 import { particleKindOf } from './biome.js';
@@ -270,6 +271,8 @@ export function render(ctx, W, H, sc, now, lastDir) {
   }
   // boss and elite auras (pixelfx) lie under the enemies they belong to
   fxPool.draw(ctx, now, sx, sy, vis, true);
+  // boss fire trails: small flames behind a dashing boss and its shots (client only, gfx low off, reduced motion frame 0 and fewer)
+  bossTrailStep(c, now); drawBossTrail(ctx, now, sx, sy);
   // sortable things: enemies + players
   const list = [];
   for (const e of c.e) {
