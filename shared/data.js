@@ -206,7 +206,7 @@ export const ARCH = {
   kamenny_obr:         { hp: 220, dmg: 14, spd: 5, r: 10, xp: 9, beh: 'golem' },
   salamandr:           { hp: 16, dmg: 8, spd: 20, r: 6, xp: 3, beh: 'spit' },
   // wave E, batch 2
-  troll_most:          { hp: 110, dmg: 16, spd: 10, r: 12, xp: 7, beh: 'club' },
+  troll_most:          { hp: 30, dmg: 6, spd: 10, r: 12, xp: 7, beh: 'club' },
   vichrice:            { hp: 16, dmg: 4, spd: 18, r: 7, xp: 3, beh: 'whirl' },
   drak_maly:           { hp: 40, dmg: 10, spd: 16, r: 8, xp: 5, beh: 'breath' },
   // wave F, batch 1
