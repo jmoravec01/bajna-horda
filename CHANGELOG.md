@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-15
+- Můra (mara, night graves s20): her 60 px drain circle is drawn on the ground, a faint pulsing ring at the same radius the sim drains in. Client only; no sim or data change, no checksum moved.
+
 ## 2026-12-13
 - Class 18, Šumař (a folk fiddler, unlocks by clearing Glass Mountain or for 8000 coins): his song is a wave in a half-circle in front of him (the new in-run weapon Píseň, index 40), and the song gives him +5 % damage and speed, and every ally within 120 px +10 % (two singers add up; alone he still gets his 5 %). Own sprite, two frames, drawn without the dark outline. Both sims, data.json regenerated, tests in test/class-sumar.test.js with a parity checksum mirrored by a Rust test; class count pins 17 -> 18.
 - Wave G, batch 1: three monsters, two of them bosses (a Chaloupka na kuřích nohách in the Černý les s4 replaces the ogre miniboss slot: it walks slowly and every 4 s, when the hero is within 240 px, stomps an aoe of 36 px and two imps jump out, four hut imps at most; a Morana is the snow boss of the Krakonošova vánice s12, replacing its ogre boss: her cold slows the heroes within 150 px by 30 %, and her scythe sweeps an aoe 50 px in front of her; a Zmej is the mountain boss of the Bouřná hora s7, replacing its ogre boss: in stage 1 his three heads fire at once). Bestiary in cs and en, two-frame sprites (the bosses bob), JS and Rust sims in parity, new wave-G1 scene checksum in both (515748979). Both bosses keep the ogre's size and speed numbers; the boss design set in use is 68 (the six designs of the old bosses stay in the art).

@@ -293,6 +293,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
       if (boss && e[1] === 5 + d.stages.length) { const cy = sy(y), rr = Math.round(r * 1.15); disc(ctx, sx(x), cy, rr, '#ff3030', 0.14 + 0.06 * Math.sin(now / 250)); ring(ctx, sx(x), cy, rr, '#ff6a4a', 0.8); }       // the last boss of a dungeon wears an aura
       const px = sx(x), py = sy(y);
       ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(px - (w >> 1) + 1, py + (h >> 1) - 1, w - 2, 2);
+      if (arch === 'mara') { disc(ctx, px, py, 60, '#9aa0c8', 0.08); ring(ctx, px, py, 60, '#9aa0c8', 0.35 + 0.15 * Math.sin(now / 300)); }   // mara: her 60 px drain circle is visible on the ground (the sim drains heroes within 60 px)
       if (e[1] === 5) { const rr = (Math.max(w, h) >> 1) + 3, cy = py - (h >> 1); disc(ctx, px, cy, rr, '#ffd23f', 0.12); ring(ctx, px, cy, rr, '#ffd23f', 0.5 + 0.4 * Math.sin(now / 220)); }   // an elite wears a pulsing golden ring, under the sprite
       if (e[5] & 256) { const rr = (Math.max(w, h) >> 1) + 3, cy = py - (h >> 1); disc(ctx, px, cy, rr, '#ff9f40', 0.14); ring(ctx, px, cy, rr, '#ff9f40', 0.5 + 0.3 * Math.sin(now / 220)); }   // a mini-boss: an orange ring
       // a low-contrast enemy gets the readability outline; bosses keep their red aura instead
