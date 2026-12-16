@@ -137,10 +137,12 @@ const SCREENS = {
     const chs = profile.p?.chars || [], COPIES = chs.length ? Math.ceil(5 / chs.length) : 0, ci = Math.max(0, chs.findIndex((x) => c && x.id === c.id));
     const tile = (x, k) => { const cl = CLASS[x.cls], st = charStats(x), aw = armOf(x); return `<div class="cs" data-i="${k % chs.length}">${heroCv(x.cls, 4, armOf(x))}<div class="csi"><b>${esc(x.name)}</b><small>${esc(nm(cl))} · ${t('level')} ${x.level}</small><div class="csst"><span>HP <b>${Math.round(100 * cl.hp * st.hp)}</b></span><span>DMG <b>${Math.round(cl.dmg * st.dmg * 100)} %</b></span><span>${t('power')} <b>${power(x)}</b></span></div><small>${esc(nm(aw[0]))} +${aw[1]}</small></div></div>`; };
     const card = c ? `<div class="cscroll" id="cscroll">${Array.from({ length: COPIES }, () => chs.map((x, k) => tile(x, k)).join('')).join('')}</div><button class="btn small ghost" data-go="chars">${t('chars')}</button>` : `<div class="card empty">${t('no_char')}</div>`;   // tap the hero card: character details
-    view(`<div class="screen home">${topbar()}<div class="homegrid"><div class="homecol">${card}</div><div class="homecol">
+    const tab = (go, ic, label, on, extra = '') => `<button data-go="${go}" ${on ? '' : 'disabled'}><i class="ti ${ic}"></i><span>${label}</span>${extra}</button>`;
+    const bag = (profile.p.bag || []).length;
+    view(`<div class="screen home fit">${topbar()}<div class="grow homegrid"><div class="homecol">${card}</div><div class="homecol">
       <button class="btn big playbtn" data-act="play" ${c ? '' : 'disabled'}>▶ ${t('play')}<small>${esc(nm(ld))}</small></button>
-      <div class="row"><button class="btn alt small" data-go="talents">◆ ${t('shrine')}</button><button class="btn alt small" data-go="bestiary">✧ ${t('bes_btn')}</button><button class="btn ghost small" data-act="logout">${t('logout')}</button></div></div></div>
-      <nav class="tabbar"><button data-go="single" ${c ? '' : 'disabled'}><i>⚔</i>${t('single')}</button><button data-go="multi" ${c && !OFFLINE ? '' : 'disabled'}><i>♜</i>${t('multi')}</button><button data-go="chars"><i>☺</i>${t('chars')}</button><button data-go="inv" ${c ? '' : 'disabled'}><i>◆</i>${t('inventory')}${(profile.p.bag || []).length ? ` · ${profile.p.bag.length}` : ''}</button><button data-go="settings"><i>⚙</i>${t('settings')}</button></nav>`, (root) => wire(root, async (e) => {
+      <div class="row homerow"><button class="btn alt small" data-go="talents">◆ ${t('shrine')}</button><button class="btn alt small" data-go="bestiary">✧ ${t('bes_btn')}</button><button class="btn ghost small" data-go="settings">⚙ ${t('settings')}</button><button class="btn ghost small" data-act="logout">${t('logout')}</button></div></div></div>
+      <nav class="tabbar">${tab('single', 'ti-play', t('play'), c)}${tab('chars', 'ti-hero', t('tab_heroes'), true)}${tab('arms', 'ti-arm', t('armory'), c)}${tab('inv', 'coinic', t('tab_shop'), c, bag ? `<b class="tbadge">${bag}</b>` : '')}${tab('multi', 'ti-coop', t('tab_coop'), c && !OFFLINE)}</nav></div>`, (root) => wire(root, async (e) => {
       if (e.target.closest('[data-act=play]')) return withHelp(() => startSingle((activeChar(), ld.id)));
       if (e.target.closest('[data-act=logout]')) { await profile.logout(); go('title'); }
     }));
@@ -267,9 +269,12 @@ const SCREENS = {
       return `<button class="tile ${c.id === S.pick ? 'sel' : ''} ${open ? '' : 'lock'}" data-cls="${c.id}">${heroCv(c.id, 3)}<b>${esc(nm(c))}</b>${open ? '' : '<i class="padlock">🔒</i>'}</button>`; }).join('');
     const cl = CLASS[S.pick], cOpen = classUnlocked(profile.p, S.pick), cw = ARM[starterOf(S.pick)] || ARM[cl.weapon];
     const bar = (k, v) => `<div class="stbar"><span>${t(k)}</span><div class="mini"><i data-w="${Math.min(100, Math.round(v / 1.5 * 100))}"></i></div></div>`;
-    view(`<div class="screen create fit">${topbar('chars')}<h2>${t('newchar')}</h2><input id="cname" maxlength="16" placeholder="${t('name')}" value="${esc(S.cname || '')}">
-      <div class="card detail">${heroCv(cl.id, 6)}<div class="info"><b>${esc(nm(cl))}</b><p>${esc(ds(cl))}</p>${bar('st_hp', cl.hp)}${bar('st_spd', cl.spd)}${bar('st_dmg', cl.dmg)}${cw ? `<div class="sw">${armCv(cw.id, 0, 2)}<small>${t('start_weapon')}: ${esc(nm(cw))}</small></div>` : ''}${cOpen ? '' : `<p class="lockinfo">🔒 ${t('class_lock')}</p>`}</div></div><div class="grow"><p class="sub">${t('pick_class')}</p><div class="tiles">${tiles}</div></div>
-      <p class="msg"></p><button class="btn big ${cOpen ? '' : 'locked'}" data-act="make">${t('create')}</button></div>`, (root) => wire(root, async (e) => {
+    const hint = !cl.need ? '' : cOpen ? `<p class="lockinfo ok">✓ ${t('unlock_open')}</p>` : `<p class="lockinfo">🔒 ${t('unlock_hint').replace('{d}', nm(DUNGEONS.single.find((d) => d.id === cl.need.dun) || { cs: cl.need.dun, en: cl.need.dun })).replace('{c}', `${cl.need.coins} <i class="coinic"></i>`)}</p>`;
+    view(`<div class="screen create fit">${topbar('chars')}<div class="grow cbody">
+      <h2>${t('newchar')}</h2><input id="cname" maxlength="16" placeholder="${t('name')}" value="${esc(S.cname || '')}">
+      <div class="card detail">${heroCv(cl.id, 6)}<div class="info"><b>${esc(nm(cl))}</b><p>${esc(ds(cl))}</p>${bar('st_hp', cl.hp)}${bar('st_spd', cl.spd)}${bar('st_dmg', cl.dmg)}${cw ? `<div class="sw">${armCv(cw.id, 0, 2)}<small>${t('start_weapon')}: ${esc(nm(cw))}</small></div>` : ''}${hint}</div></div>
+      <div class="cpick"><p class="sub">${t('pick_class')}</p><div class="tiles">${tiles}</div></div>
+      <p class="msg"></p><button class="btn big ${cOpen ? '' : 'locked'}" data-act="make">${t('create')}</button></div></div>`, (root) => wire(root, async (e) => {
       S.cname = root.querySelector('#cname').value;
       const tile = e.target.closest('[data-cls]'); if (tile) { S.pick = tile.dataset.cls; sfx('click'); return SCREENS.create(); }
       if (e.target.closest('[data-act=make]') && !classUnlocked(profile.p, S.pick)) return note(t('class_lock'), true);
