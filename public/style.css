@@ -470,3 +470,7 @@ img, canvas { -webkit-user-drag: none; }
   .cbody .card.detail .hero { zoom: .5; }
   .cbody .card.detail { padding: 6px 8px; }
 }
+
+/* co-op: public room list and host toggle */
+.pubtog { display: flex; align-items: center; gap: 8px; margin-top: 8px; } .pubtog input { width: 18px; height: 18px; margin: 0; flex-shrink: 0; }
+.pubroom span { min-width: 0; flex: 1; } .pubroom b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

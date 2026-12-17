@@ -24,10 +24,14 @@ async function call(method, path, body) {
   return j;
 }
 
+export const publicRooms = () => call('GET', 'rooms');
+
 // ---- profile service: one interface for an account (server) and a guest (this browser) ----
 export const profile = {
   p: null, room: null, user: null,
   daily(dun) { return call('GET', 'daily/' + encodeURIComponent(dun)); },
+  // public lobbies for the Co-op tab: {rooms: [{code, host, dun, players, max}]}
+
   get isGuest() { return !store.d.token; },
   async load() {
     if (store.d.token) {

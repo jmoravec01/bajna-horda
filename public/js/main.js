@@ -3,7 +3,8 @@ import { CURSES, MAX_CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP
 import { dailySeed, weeklyMutator, curseBonus, charStats, power, xpNeed, upgradeCost, unlocked, classUnlocked, validName, armOf, armDmg, armUpCost, armSell, talentCost } from '../shared/meta.js';
 import { t, nm, ds, setLang, getLang, detectLang, errText } from './i18n.js';
 import { MON_GOAL, MON_CAP, monTypes, monCoinMul } from '../shared/achievements.js';
-import { store, profile, Net, OFFLINE } from './net.js';
+import { store, profile, Net, OFFLINE, publicRooms } from './net.js';
+import { inviteCode, inviteLink } from './invite.js';
 import { Run, buildOf } from './game.js';
 import { initHud, updateHud, initMenus, screenTransition, setDungeonGrade, clearDungeonGrade } from './ui-polish.js';
 import { heroSprite, armSprite, armGlow, ground, enemySprite } from './sprites.js';
@@ -280,7 +281,7 @@ const SCREENS = {
       if (e.target.closest('[data-act=make]') && !classUnlocked(profile.p, S.pick)) return note(t('class_lock'), true);
       if (e.target.closest('[data-act=make]')) {
         if (!validName(S.cname)) return note(t('err_name'));
-        try { await profile.create(S.cname.trim(), S.pick); const ch = profile.p.chars[profile.p.chars.length - 1]; store.d.active = ch.id; store.save(); S.cname = ''; const h = location.hash.match(/^#\/room\/([A-Za-z0-9]+)/); if (h && !OFFLINE) joinRoom(h[1].toUpperCase()); else go('chars'); } catch (er) { note(errText(er)); }
+        try { await profile.create(S.cname.trim(), S.pick); const ch = profile.p.chars[profile.p.chars.length - 1]; store.d.active = ch.id; store.save(); S.cname = ''; const h = inviteCode(location.href); if (h && !OFFLINE) joinRoom(h); else go('chars'); } catch (er) { note(errText(er)); }
       }
     }));
   },
@@ -330,16 +331,18 @@ const SCREENS = {
     view(`<div class="screen multi fit">${topbar('home')}<h2>${t('multi')}</h2><div class="grow">${charCard(c, true)}
       <button class="btn big ${profile.room ? '' : 'locked'}" data-act="mine" ${profile.room ? '' : 'aria-disabled="true"'}>${t('mp_create')}</button>${profile.room ? '' : `<p class="note">${t('guest_mp')}</p>`}
       <h3>${t('join')}</h3><div class="row"><input id="jcode" placeholder="${t('join_ph')}" autocomplete="off" autocapitalize="off"><button class="btn small" data-act="joinlink">${t('join_go')}</button></div>
+      <h3>${t('pub_rooms')}</h3><div class="mems pubrooms" id="pubrooms"><p class="note">${t('pub_loading')}</p></div>
       <details class="faces-join" ${S.combo.length ? 'open' : ''}><summary>${t('join_faces')}</summary><p class="note">${t('faces_pick')}</p>
         <div class="slots">${[0, 1, 2].map((i) => `<button class="slot" data-slot="${i}">${S.combo[i] != null ? heroCv(CLASSES[S.combo[i]].id, 4) : '?'}</button>`).join('')}</div>
         <div class="picker">${CLASSES.map((c, i) => `<button class="face" data-face="${i}">${heroCv(c.id, 3)}</button>`).join('')}</div></details></div>
       <p class="msg">${esc(S.msg)}</p></div>`, (root) => wire(root, (e) => {
       S.msg = '';
       if (e.target.closest('[data-act=mine]')) { if (!profile.room) return popup(t('need_login'), t('need_login_d')); S.combo = []; return go('mpcreate'); }
-      if (e.target.closest('[data-act=joinlink]')) {       // a pasted invite link (…#/room/CODE) or the bare code
-        const v = root.querySelector('#jcode').value.trim(), m = v.match(/#\/room\/([A-Za-z0-9]+)/) || v.match(/^([A-Za-z0-9]{3,12})$/);
-        if (!m) return note(t('join_bad'));
-        return withHelp(() => joinRoom(m[1].toUpperCase()));
+      if (e.target.closest('[data-join]')) return withHelp(() => joinRoom(e.target.closest('[data-join]').dataset.join));   // a public room from the list
+      if (e.target.closest('[data-act=joinlink]')) {       // a pasted invite link (…?room=CODE) or the bare code
+        const v = root.querySelector('#jcode').value.trim(), code = inviteCode(v) || (/^[A-Za-z0-9]{3,12}$/.test(v) ? v.toUpperCase() : '');
+        if (!code) return note(t('join_bad'));
+        return withHelp(() => joinRoom(code));
       }
       const f = e.target.closest('[data-face]'), sl = e.target.closest('[data-slot]');
       const paint = () => { root.querySelector('.slots').innerHTML = [0, 1, 2].map((i) => `<button class="slot" data-slot="${i}">${S.combo[i] != null ? heroCv(CLASSES[S.combo[i]].id, 4) : '?'}</button>`).join(''); fillHeroes(); const mg = root.querySelector('.msg'); if (mg) mg.textContent = ''; };   // in place: no screen swap, no transition
@@ -350,6 +353,7 @@ const SCREENS = {
         paint();
       }
     }));
+    pollPublic();
   },
 
   mpcreate() {
@@ -439,9 +443,9 @@ const SCREENS = {
     const members = r.members.map((m) => `<div class="mem">${heroCv(m.cls, 3)}<span>${m.id === r.you && chars ? chars : `<b>${esc(m.name)}</b>`}${m.id === r.hostId ? ` <small>${t('host')}</small>` : ''}<small>${t('level')} ${m.level} · ${t('power')} ${m.power}</small></span>${m.id === r.hostId ? '' : `<i class="rdy ${m.ready ? 'on' : ''}" title="${t('ready')}">${m.ready ? '✓' : '…'}</i>`}${host && m.id !== r.you ? `<button class="icon-btn kick" data-kick="${m.id}" title="${t('kick')}" aria-label="${t('kick')}">✕</button>` : ''}</div>`).join('');
     const rdyN = r.members.filter((m) => m.id === r.hostId || m.ready).length;
     const duns = DUNGEONS.multi.map((d, i) => { const open = i < r.unlocked; return `<button class="dun mini ${r.dun === d.id ? 'sel' : ''} ${open ? '' : 'lock'} ${d.raid ? 'raid' : ''}" data-d="${d.id}" ${host && open ? '' : 'disabled'}><b>${esc(nm(d))}</b><small>${open ? REC[d.id] : '×'}</small></button>`; }).join('');
-    const link = location.origin + location.pathname + '#/room/' + r.code;
+    const link = inviteLink(location.origin + location.pathname, r.code);
     view(`<div class="screen lobby"><div class="top"><button class="icon-btn" data-act="leave">‹</button><span class="who">${t('room_of')} ${esc(r.hostName)}</span><span class="coins">${profile.p ? Math.floor(profile.p.coins) : 0}<i class="coinic"></i></span><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
-      <div class="card"><p class="note">${t('invite')}</p><div class="faces">${faces(r.code, 5)}</div><div class="row"><button class="btn small" data-act="copy">${t('copy')}</button>${navigator.share ? `<button class="btn small alt" data-act="share">${t('share')}</button>` : ''}</div><input class="linkbox" id="linkbox" readonly hidden value="${esc(link)}"></div>
+      <div class="card"><p class="note">${t('invite')}</p><div class="faces">${faces(r.code, 5)}</div><div class="row"><button class="btn small" data-act="copy">${t('invite_copy')}</button>${navigator.share ? `<button class="btn small alt" data-act="share">${t('share')}</button>` : ''}</div>${host ? `<label class="pubtog"><input type="checkbox" id="pubtog" ${r.public ? 'checked' : ''}> ${t('pub_toggle')}</label>` : ''}<input class="linkbox" id="linkbox" readonly hidden value="${esc(link)}"></div>
       <h3>${t('players')} ${r.members.length}/6</h3><div class="mems">${members}</div>
       <h3>${t('pick_dun')}</h3><div class="duns row3">${duns}</div><p class="note">${r.dun === 'r1' ? t('raid_rules') : t('team_rules')}</p>
       ${host ? `<button class="btn big" data-act="go">${t('start')} · ${rdyN}/${r.members.length} ${t('ready_n')}</button>` : `<button class="btn big ${me?.ready ? 'alt' : ''}" data-act="rdy">${me?.ready ? t('not_ready') : t('ready')}</button><p class="note">${t('waiting')}</p>`}${profile.isGuest ? `<p class="note">${t('guest_mp')}</p>` : ''}</div>`, (root) => wire(root, (e) => {
@@ -456,6 +460,7 @@ const SCREENS = {
         copyText(link).then((ok) => { if (ok) btn.textContent = t('copied'); else { box.hidden = false; box.focus(); box.select(); box.setSelectionRange(0, link.length); } });   // insecure origin (http on the LAN) has no clipboard API: show the link selected
       }
     }));
+    const pt = $app.querySelector('#pubtog'); if (pt) pt.onchange = () => { S.net?.send({ t: 'public', v: pt.checked }); sfx('click'); };
     const sel = $app.querySelector('#chsel'); if (sel) sel.onchange = () => { store.d.active = +sel.value; store.save(); S.net.send({ t: 'char', id: +sel.value }); };
   },
 
@@ -549,6 +554,30 @@ function charCard(c, compact) {
     ${compact ? '' : `<small>${esc(ds(cl))}</small>`}<small>${t('power')} ${pw} · HP ${Math.round(100 * cl.hp * st.hp)} · ${t('weapon')} ${Math.round(cl.dmg * st.dmg * 100)} %</small></div></div>`;
 }
 
+// ---------- co-op: public room list (Co-op tab) ----------
+let pubTimer = 0;
+// the list refreshes every 5 s while the Co-op tab is open and visible; leaving the tab stops it
+function pollPublic() {
+  clearInterval(pubTimer);
+  const tick = () => {
+    if (S.screen !== 'multi') return clearInterval(pubTimer);
+    if (!document.hidden) refreshPublic();
+  };
+  tick();
+  pubTimer = setInterval(tick, 5000);
+  document.onvisibilitychange = () => { if (!document.hidden) tick(); };
+}
+async function refreshPublic() {
+  const box = $app.querySelector('#pubrooms'); if (!box) return;
+  let rooms;
+  try { rooms = (await publicRooms()).rooms || []; } catch { box.innerHTML = `<p class="note">${t('pub_err')}</p>`; return; }
+  if (!box.isConnected) return;
+  box.innerHTML = rooms.length ? rooms.map((r) => {
+    const full = r.players >= r.max, dun = DUNGEON[r.dun] ? nm(DUNGEON[r.dun]) : r.dun;
+    return `<div class="mem pubroom"><span><b>${esc(r.host)}</b><small>${esc(dun)} · ${r.players}/${r.max}</small></span><button class="btn small" data-join="${esc(r.code)}" ${full ? 'disabled' : ''}>${full ? t('pub_full') : t('join_go')}</button></div>`;
+  }).join('') : `<p class="note">${t('pub_none')}</p>`;
+}
+
 // ---------- flows ----------
 async function copyText(s) {
   try { await navigator.clipboard.writeText(s); return true; } catch { /* no clipboard API (http) or denied: fall back to a selection */ }
@@ -558,10 +587,10 @@ async function copyText(s) {
   ta.remove(); return ok;
 }
 async function afterLogin() {
-  const hash = location.hash.match(/^#\/room\/([A-Za-z0-9]+)/);
+  const invite = inviteCode(location.href);
   if (!profile.p.chars.length) { go('create'); return; }
   if (!activeChar()) store.d.active = profile.p.chars[0].id;
-  if (hash && !OFFLINE) return withHelp(() => joinRoom(hash[1].toUpperCase()));
+  if (invite && !OFFLINE) return withHelp(() => joinRoom(invite));
   go('home');
 }
 
@@ -635,7 +664,7 @@ function leaveRoom(quiet) {
   const n = S.net; S.net = null; S.room = null; S.wantDun = null;
   if (S.run) { S.run.destroy(); S.run = null; }
   n?.close();
-  if (!quiet) { location.hash = ''; go('multi'); }
+  if (!quiet) { history.replaceState(null, '', location.pathname); go('multi'); }   // drops #/room/CODE and ?room=CODE, so a reload does not rejoin
 }
 
 function onNet(m) {
