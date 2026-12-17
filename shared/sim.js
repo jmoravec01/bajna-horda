@@ -29,6 +29,13 @@ export const NIGHT_HP = 1.4, NIGHT_DMG = 1.2;   // s20: every monster spawned at
 export const ECHO_TICKS = 60, ECHO_HP = 0.5;   // s21: a monster of roster slots 0-4 (not a mini-boss, helper or boss) comes again 3 s later on its spawn spot, at half hp and with no xp (flag 2048)
 export const FLOOD_R0 = 900, FLOOD_RATE = 2.5, FLOOD_MIN = 300, FLOOD_PUSH = 60, FLOOD_SLOW = 0.5;   // s22: the water line starts at 900 px and falls 2.5 px/s down to 300 px; outside it a hero is slowed 50 % and pushed in at 60 px/s
 export const floodR = (T) => Math.max(FLOOD_MIN, FLOOD_R0 - FLOOD_RATE * T);
+// s23-s24 (Dec 2026 plan): storm, gravity. The same numbers in server-rs/src/sim.rs.
+export const STORM_EVERY = 50, STORM_SPREAD = 200, STORM_R = 16, STORM_FUSE = 1.0, STORM_DMG = 8, STORM_STUN = 0.5;   // s23: a bolt every 2.5 s (50 ticks) marks a spot within 200 px of a random hero; it strikes after 1 s, a hero it hits is stunned 0.5 s
+export const GRAV_R = 150, GRAV_PULL = 36;   // s24: a gravity well pulls every hero and monster within 150 px in toward its centre, 36 px/s at the centre and 0 at the rim (not the boss)
+// the two wells drift on a fixed orbit (no rnd): well 1 at (170 cos(T/19), 120 sin(T/23)), well 2 opposite it
+export const gravWells = (T) => [[170 * dcos(T / 19), 120 * dsin(T / 23)], [-170 * dcos(T / 19), -120 * dsin(T / 23)]];
+// the pull of the wells on a point, one step of DT (the same arithmetic in the Rust sim)
+const gravStep = (x, y, T) => { let px = 0, py = 0; for (const [wx, wy] of gravWells(T)) { const dx = wx - x, dy = wy - y, d = Math.sqrt(dx * dx + dy * dy); if (d < GRAV_R && d > 0) { const k = GRAV_PULL * (1 - d / GRAV_R) * DT / d; px += dx * k; py += dy * k; } } return [px, py]; };
 // s19: two walls of bushes at y = +-200, x = +-60..300 every 40 px; the gap in the middle (|x| < 60) is the way through
 export const THORNS = (() => { const out = []; for (const y of [-200, 200]) for (let x = -300; x <= 300; x += 40) if (Math.abs(x) >= 60) out.push([x, y]); return out; })();
 // s17: the murk drifts round the middle (no rnd: a pure function of the time)
@@ -449,6 +456,10 @@ export class Sim {
         const R = floodR(T), dd = Math.sqrt(p.x * p.x + p.y * p.y);
         if (dd > R) { const k = Math.min(dd - R, FLOOD_PUSH * DT) / dd; p.x -= p.x * k; p.y -= p.y * k; }
       }
+      if (this.dun.mech === 'gravity') {          // s24: the wells pull a hero in (a boss arena's wall still holds him)
+        const [gx, gy] = gravStep(p.x, p.y, T); p.x += gx; p.y += gy;
+        if (this.bossArena) [p.x, p.y] = this.inArena(p.x, p.y, WALL_HOLD);
+      }
       if (p.dx) p.face = p.dx > 0 ? 1 : -1;
       if (p.cl.regen) p.hp = Math.min(p.maxHp, p.hp + p.cl.regen * DT);
       if (wet && p.cl.bless) p.hp = Math.min(p.maxHp, p.hp + p.cl.bless * DT);   // River Blessing
@@ -538,6 +549,12 @@ export class Sim {
     if (d.mech === 'shards' && this.tick % 60 === 0) {
       const tp = alive[Math.floor(this.rnd() * alive.length)];
       this.hazard(tp.x + (this.rnd() * 2 - 1) * 160, tp.y + (this.rnd() * 2 - 1) * 160, 14, 1.0, SHARD_DMG, 'aoe');
+    }
+    // s23 Lightning steppe: every 2.5 s a bolt marks a spot within 200 px of a random hero (3 rnd: the hero, then x and y); it strikes after 1 s, and a hero it hits is stunned 0.5 s
+    if (d.mech === 'storm' && this.tick % STORM_EVERY === 0) {
+      const tp = alive[Math.floor(this.rnd() * alive.length)];
+      const x = tp.x + (this.rnd() * 2 - 1) * STORM_SPREAD, y = tp.y + (this.rnd() * 2 - 1) * STORM_SPREAD;
+      this.hazard(x, y, STORM_R, STORM_FUSE, STORM_DMG, 'aoe', { bolt: true, stun: STORM_STUN });
     }
     const ramp = Math.min(Tp, this.endless ? 1200 : 480) / 60;
     let rate = (0.7 + 0.9 * ramp) * this.cMul * d.spawn * (this.enemies.some((e) => e.boss && !e.dead) ? 0 : 1)   // no ordinary monsters while a boss lives: it brings its own helpers;
@@ -875,6 +892,7 @@ export class Sim {
       }
       if (e.mv && e.mv.drive) { mx = e.mv.dx; my = e.mv.dy; }   // charge / leap / vortex / blink steer the boss themselves
       e.x += mx * sp * DT; e.y += my * sp * DT;
+      if (this.dun.mech === 'gravity' && !e.boss) { const [gx, gy] = gravStep(e.x, e.y, T); e.x += gx; e.y += gy; }   // s24: the wells pull the monsters too
       // light separation (half of the enemies each step)
       if ((e.id & 1) === odd && !e.boss) {
         let sx = 0, sy = 0;
@@ -1437,7 +1455,7 @@ export class Sim {
     for (const e of this.enemies) if (!e.dead && near(e.x, e.y) && !(fog && !e.boss && fogHides(e.x, e.y, me, T))) s.e.push([e.id, e.type, r1(e.x), r1(e.y), e.maxHp ? Math.max(1, Math.round(e.hp / e.maxHp * 100)) : 100, (e.flash ? 1 : 0) | (e.freezeUntil > this.tick * DT ? 2 : 0) | (e.burnUntil > this.tick * DT ? 4 : 0) | (e.slowUntil > this.tick * DT ? 8 : 0) | (e.under ? 32 : 0) | (e.child ? 64 : 0) | (e.shield > 0 ? 128 : 0) | (e.mini ? 256 : 0) | (e.open ? 512 : 0) | (e.faded ? 1024 : 0) | (e.echo ? 2048 : 0)]);
     for (const o of this.objs) if (near(o.x, o.y)) s.o.push([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang || 0), r1(o.r), o.kind === 'z' ? Math.round(o.life * 10) / 10 : 0]);
     for (const b of this.ebul) if (near(b.x, b.y)) s.b.push([b.id, r1(b.x), r1(b.y), b.col || 0]);
-    for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.kind === 'aoe' ? 0 : h.mud ? 3 : h.lava ? 4 : h.glow ? 5 : h.fire ? 6 : h.poison ? 7 : h.slow > 0 ? 2 : 1, ...(h.inner ? [r1(h.inner)] : [])]);
+    for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.bolt ? 8 : h.kind === 'aoe' ? 0 : h.mud ? 3 : h.lava ? 4 : h.glow ? 5 : h.fire ? 6 : h.poison ? 7 : h.slow > 0 ? 2 : 1, ...(h.inner ? [r1(h.inner)] : [])]);
     for (const g of this.picks) if (near(g.x, g.y)) s.g.push([g.id, g.tier, r1(g.x), r1(g.y)]);
     for (const pl of this.piles) if (near(pl.x, pl.y)) s.pl.push([r1(pl.x), r1(pl.y), Math.round(pl.t * 2) / 2]);
     if (this.dun.mech === 'gates') s.gt = GATES;
@@ -1449,6 +1467,7 @@ export class Sim {
     }
     if (this.dun.mech === 'tide') s.tr = Math.round(this.arenaR(this.tick * DT));
     if (this.dun.mech === 'flood') s.tr = Math.round(floodR(T));   // s22: the water line, drawn like the m5 shore
+    if (this.dun.mech === 'gravity') s.gw = gravWells(T).map(([x, y]) => [r1(x), r1(y)]);   // s24: the two wells, for the client to draw
     if (this.gust) s.wd = [r1(this.gust.dx), r1(this.gust.dy), r1(this.gust.left)];   // the wind, only while it blows
     const mns = [];                                                                   // the minions of the heroes near me (only when one stands): [owner, x, y, hp %]
     for (const p of this.players) if (p.mn && p.mn.hp > 0 && !p.dead && near(p.mn.x, p.mn.y)) mns.push([p.id, r1(p.mn.x), r1(p.mn.y), Math.ceil(p.mn.hp / p.cl.minion.hp * 100)]);

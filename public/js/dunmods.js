@@ -3,7 +3,7 @@
 export const MOD_ICON = {
   peat: '💧', piles: '💀', gust: '💨', gates: '🌀', mud: '🟤', bell: '🔔', shards: '💎',
   fog: '🌫', lava: '🔥', thorns: '🌵', night: '🌙', tide: '🌊', mark: '🎯', quad: '✚', endless: '♾',
-  echo: '🔁', flood: '💦',
+  echo: '🔁', flood: '💦', storm: '⚡', gravity: '🧲',
 };
 export function dunModifiers(d) {
   return d.mech ? [d.mech, 'endless'] : ['endless'];

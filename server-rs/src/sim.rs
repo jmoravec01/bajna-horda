@@ -60,6 +60,17 @@ fn thorns() -> &'static [(f64, f64)] {
 }
 /// s17: the murk disc's centre at time t (no rnd)
 fn flood_r(t: f64) -> f64 { (FLOOD_R0 - FLOOD_RATE * t).max(FLOOD_MIN) }   // s22: the water line at time t (= shared/sim.js floodR)
+// s23-s24 (Dec 2026 plan): storm, gravity (the same numbers as shared/sim.js)
+const STORM_EVERY: u64 = 50; const STORM_SPREAD: f64 = 200.0; const STORM_R: f64 = 16.0; const STORM_FUSE: f64 = 1.0; const STORM_DMG: f64 = 8.0; const STORM_STUN: f64 = 0.5;
+const GRAV_R: f64 = 150.0; const GRAV_PULL: f64 = 36.0;
+/// s24: the two wells at time t (no rnd; = shared/sim.js gravWells)
+fn grav_wells(t: f64) -> [(f64, f64); 2] { let (a, b) = (170.0 * (t / 19.0).dcos(), 120.0 * (t / 23.0).dsin()); [(a, b), (-a, -b)] }
+/// s24: the pull of the wells on a point for one step (= shared/sim.js gravStep, same order of the sums)
+fn grav_step(x: f64, y: f64, t: f64, dt: f64) -> (f64, f64) {
+    let (mut px, mut py) = (0.0, 0.0);
+    for (wx, wy) in grav_wells(t) { let (dx, dy) = (wx - x, wy - y); let d = (dx * dx + dy * dy).sqrt(); if d < GRAV_R && d > 0.0 { let k = GRAV_PULL * (1.0 - d / GRAV_R) * dt / d; px += dx * k; py += dy * k; } }
+    (px, py)
+}
 fn fog_at(t: f64) -> (f64, f64) { (260.0 * (t / 23.0).dcos(), 260.0 * (t / 31.0).dsin()) }
 /// s17: a monster in the murk is hidden from a hero beyond FOG_SEE px
 fn fog_hides(x: f64, y: f64, mx: f64, my: f64, t: f64) -> bool { let (fx, fy) = fog_at(t); dist2(x, y, fx, fy) < FOG_R * FOG_R && dist2(x, y, mx, my) > FOG_SEE * FOG_SEE }
@@ -223,10 +234,10 @@ struct MvState { id: String, m: MoveParams, left: f64, acc: f64, ang: f64, t: f6
 
 /// aoe: fuse counts down, then one hit and it is gone. zone: lives, hurts every tick. Neither hurts enemies.
 #[derive(Clone)]
-struct Hazard { id: i64, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, life: f64, tick: f64, tc: f64, ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, slow: f64, inner: f64, mud: bool, sand: bool, stun: f64, lava: bool, root: bool, grave: bool, glow: bool, fire: bool, poison: bool }
+struct Hazard { id: i64, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, life: f64, tick: f64, tc: f64, ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, slow: f64, inner: f64, mud: bool, sand: bool, stun: f64, bolt: bool, lava: bool, root: bool, grave: bool, glow: bool, fire: bool, poison: bool }
 
 #[derive(Default, Clone, Copy)]
-struct HazardExtra { ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, life: f64, every: f64, slow: f64, inner: f64, mud: bool, sand: bool, stun: f64, lava: bool, root: bool, grave: bool, glow: bool, fire: bool, poison: bool }
+struct HazardExtra { ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, life: f64, every: f64, slow: f64, inner: f64, mud: bool, sand: bool, stun: f64, bolt: bool, lava: bool, root: bool, grave: bool, glow: bool, fire: bool, poison: bool }
 
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
 enum OK { #[default] P, B, H, X, Z, T, O }
@@ -765,6 +776,11 @@ impl Sim {
                 let dd = (p.x * p.x + p.y * p.y).sqrt();
                 if dd > rr { let k = (dd - rr).min(FLOOD_PUSH * dt) / dd; p.x -= p.x * k; p.y -= p.y * k; }
             }
+            if self.dun.mech == "gravity" {          // s24: the wells pull a hero in (a boss arena's wall still holds him)
+                let (gx, gy) = grav_step(self.players[pi].x, self.players[pi].y, t, dt);
+                let p = &mut self.players[pi]; p.x += gx; p.y += gy;
+                if let Some(ba) = self.boss_arena { (p.x, p.y) = in_arena(ba, p.x, p.y, WALL_HOLD); }
+            }
             let heal = self.players[pi].cl.heal_aura;
             if heal != 0.0 {
                 let (px, py) = (self.players[pi].x, self.players[pi].y);
@@ -937,6 +953,13 @@ impl Sim {
             let x = self.players[tpi].x + (self.rnd.next() * 2.0 - 1.0) * 160.0;
             let y = self.players[tpi].y + (self.rnd.next() * 2.0 - 1.0) * 160.0;
             self.hazard(x, y, 14.0, 1.0, SHARD_DMG, AOE, HazardExtra::default());
+        }
+        // s23 Lightning steppe: every 2.5 s a bolt marks a spot within 200 px of a random hero (3 rnd: the hero, then x and y); it strikes after 1 s, and a hero it hits is stunned 0.5 s
+        if self.dun.mech == "storm" && self.tick % STORM_EVERY == 0 {
+            let tpi = alive[(self.rnd.next() * alive.len() as f64).floor() as usize % alive.len()];
+            let x = self.players[tpi].x + (self.rnd.next() * 2.0 - 1.0) * STORM_SPREAD;
+            let y = self.players[tpi].y + (self.rnd.next() * 2.0 - 1.0) * STORM_SPREAD;
+            self.hazard(x, y, STORM_R, STORM_FUSE, STORM_DMG, AOE, HazardExtra { bolt: true, stun: STORM_STUN, ..Default::default() });
         }
         let ramp = tp.min(if self.endless { 1200.0 } else { 480.0 }) / 60.0;
         let rate = (0.7 + 0.9 * ramp) * self.c_mul * self.dun.spawn * self.mods.spawn * if self.enemies.iter().any(|e| e.boss && !e.dead) { 0.0 } else { 1.0 };   // no ordinary monsters while a boss lives: it brings its own helpers
@@ -1557,6 +1580,7 @@ impl Sim {
             }
             if let Some(mv) = &self.enemies[i].mv { if mv.drive { mx = mv.dx; my = mv.dy; } }   // charge / leap / vortex / blink steer the boss themselves
             { let e = &mut self.enemies[i]; e.x += mx * sp * dt; e.y += my * sp * dt; }
+            if self.dun.mech == "gravity" && !self.enemies[i].boss { let (gx, gy) = grav_step(self.enemies[i].x, self.enemies[i].y, t, dt); let e = &mut self.enemies[i]; e.x += gx; e.y += gy; }   // s24: the wells pull the monsters too
             // light separation (half of the enemies each step)
             if (self.enemies[i].id & 1) == odd && !self.enemies[i].boss {
                 let (ex, ey, er) = { let e = &self.enemies[i]; (e.x, e.y, e.r) };
@@ -1698,7 +1722,7 @@ impl Sim {
     }
     fn hazard(&mut self, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, ex: HazardExtra) {
         let id = self.nid; self.nid += 1;
-        let mut h = Hazard { id, x, y, r, fuse, dmg, kind, life: 0.0, tick: 0.0, tc: 0.0, ring: 0, bx: 0.0, by: 0.0, bdmg: 0.0, bcol: 0, slow: ex.slow, inner: ex.inner, mud: ex.mud, sand: ex.sand, stun: ex.stun, lava: ex.lava, root: ex.root, grave: ex.grave, glow: ex.glow, fire: ex.fire, poison: ex.poison };
+        let mut h = Hazard { id, x, y, r, fuse, dmg, kind, life: 0.0, tick: 0.0, tc: 0.0, ring: 0, bx: 0.0, by: 0.0, bdmg: 0.0, bcol: 0, slow: ex.slow, inner: ex.inner, mud: ex.mud, sand: ex.sand, stun: ex.stun, bolt: ex.bolt, lava: ex.lava, root: ex.root, grave: ex.grave, glow: ex.glow, fire: ex.fire, poison: ex.poison };
         if kind == ZONE { h.life = ex.life; h.tick = ex.every; h.tc = ex.every; }
         if ex.ring > 0 { h.ring = ex.ring; h.bx = ex.bx; h.by = ex.by; h.bdmg = ex.bdmg; h.bcol = ex.bcol; }
         self.hazards.push(h);
@@ -2391,7 +2415,7 @@ impl Sim {
         let os: Vec<Value> = self.objs.iter().filter(|o| near(o.x, o.y)).map(|o| json!([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang), r1(o.r), if o.kind == OK::Z { js_round(o.life * 10.0) / 10.0 } else { 0.0 }])).collect();
         let bs: Vec<Value> = self.ebul.iter().filter(|b| near(b.x, b.y)).map(|b| json!([b.id, r1(b.x), r1(b.y), b.col])).collect();
         let hs: Vec<Value> = self.hazards.iter().filter(|h| near(h.x, h.y)).map(|h| {
-            let k = if h.kind == AOE { 0 } else if h.mud { 3 } else if h.lava { 4 } else if h.glow { 5 } else if h.fire { 6 } else if h.poison { 7 } else if h.slow > 0.0 { 2 } else { 1 };
+            let k = if h.bolt { 8 } else if h.kind == AOE { 0 } else if h.mud { 3 } else if h.lava { 4 } else if h.glow { 5 } else if h.fire { 6 } else if h.poison { 7 } else if h.slow > 0.0 { 2 } else { 1 };
             if h.inner > 0.0 { json!([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), k, r1(h.inner)]) } else { json!([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), k]) }
         }).collect();
         let gs: Vec<Value> = self.picks.iter().filter(|g| near(g.x, g.y)).map(|g| json!([g.id, g.tier, r1(g.x), r1(g.y)])).collect();
@@ -2421,6 +2445,7 @@ impl Sim {
         }
         if fog { let (fx, fy) = fog_at(now); s["fg"] = json!([r1(fx), r1(fy), FOG_R]); }   // s17: the murk disc (x, y, radius)
         if self.dun.mech == "gates" { s["gt"] = json!([[GATES[0].0, GATES[0].1], [GATES[1].0, GATES[1].1]]); }
+        if self.dun.mech == "gravity" { s["gw"] = json!(grav_wells(now).iter().map(|w| json!([r1(w.0), r1(w.1)])).collect::<Vec<_>>()); }   // s24: the two wells, for the client to draw
         if !self.shrines.is_empty() {
             s["sh"] = json!(self.shrines.iter().map(|h| json!([js_round(h.x) as i64, js_round(h.y) as i64, js_round(h.prog * 100.0) as i64, if h.held { 1 } else { 0 }])).collect::<Vec<_>>());
         }
@@ -3749,7 +3774,7 @@ mod tests {
                 assert!(seen.insert(key), "duplicate move set in dungeon {}", d.id);
             }
         }
-        assert_eq!(count, 90, "should have 90 boss stages");
+        assert_eq!(count, 96, "should have 96 boss stages");
     }
 
     /// The same scripted run as test/sim.test.js `weapons send a cast event per shot...`: seed 7, s1, a bohatyr and five more
@@ -5134,5 +5159,105 @@ mod s21_22 {
         assert_eq!((sim.players[0].x * 10.0).round() as i64, 223);
         assert_eq!((sim.players[0].y * 10.0).round() as i64, 806);
         assert_eq!(sim.snapshot(1, None)["tr"].as_f64(), Some(850.0));
+    }
+}
+
+/// Wave 4 PLAN B4 slice 2: s23 Lightning steppe (a bolt marked near a hero every 2.5 s, strikes after 1 s and stuns) and s24 Dizzy abyss
+/// (two gravity wells pull the heroes and the monsters in). The numbers are the JS sim's (test/dungeons-s23-24.test.js); keep both in step.
+#[cfg(test)]
+mod s23_24 {
+    use super::*;
+    use crate::meta::Equip;
+
+    fn input(cls: &str, level: u32) -> SimPlayerIn {
+        let mut e = Equip::new();
+        let k = (1 + level / 6).min(20);
+        e.armor = k; e.ring = k; e.boots = k;
+        let held = if level > 1 { format!("sword{}", (1 + level / 20).min(4)) } else { "staff1".to_string() };
+        SimPlayerIn { name: "bot".into(), cls: cls.into(), level, equip: if level > 1 { e } else { Equip::new() }, arms: std::collections::BTreeMap::from([(held.clone(), (k - 1).min(9))]), held, talents: Default::default(), companion: String::new() }
+    }
+
+    fn keep(sim: &mut Sim) { sim.set_input(1, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp; }
+
+    #[test]
+    fn s23_s24_constants_match_js() {
+        assert_eq!((STORM_EVERY, STORM_SPREAD, STORM_R, STORM_FUSE, STORM_DMG, STORM_STUN), (50, 200.0, 16.0, 1.0, 8.0, 0.5));
+        assert_eq!((GRAV_R, GRAV_PULL), (150.0, 36.0));
+    }
+
+    #[test]
+    fn s24_wells_orbit_170_px_out_and_are_opposite() {
+        assert_eq!(grav_wells(0.0), [(170.0, 0.0), (-170.0, -0.0)]);
+        for t in [0.0, 7.3, 100.0] { let w = grav_wells(t); assert!((w[0].0 + w[1].0).abs() < 1e-12 && (w[0].1 + w[1].1).abs() < 1e-12); }
+        let sim = Sim::new(3, "s24", vec![input("bohatyr", 1)], Mods::default());
+        assert_eq!(sim.snapshot(1, None)["gw"].as_array().map(|a| a.len()), Some(2));
+        assert!(Sim::new(3, "s23", vec![input("bohatyr", 1)], Mods::default()).snapshot(1, None).get("gw").is_none());
+    }
+
+    #[test]
+    fn s23_bolt_strike_hurts_and_stuns_a_hero_on_it() {
+        let mut sim = Sim::new(3, "s23", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].x = 0.0; sim.players[0].y = 0.0;
+        sim.hazard(0.0, 0.0, STORM_R, data().consts.dt, STORM_DMG, AOE, HazardExtra { bolt: true, stun: STORM_STUN, ..Default::default() });
+        let hp0 = sim.players[0].hp;
+        sim.step();
+        assert!(sim.players[0].hp < hp0, "the strike hurts");
+        assert!(sim.players[0].stun_until > sim.now(), "and stuns");
+        assert!(!sim.hazards.iter().any(|h| h.bolt), "the bolt is gone after its strike");
+    }
+
+    #[test]
+    fn s24_a_hero_inside_the_reach_is_pulled_in_and_one_outside_is_not() {
+        let mut sim = Sim::new(3, "s24", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].x = 100.0; sim.players[0].y = 0.0;
+        keep(&mut sim); sim.step();
+        let dx = sim.players[0].x - 100.0;
+        assert!(dx > 0.0 && dx <= GRAV_PULL * data().consts.dt + 1e-9, "pulled {}", dx);
+        let mut far = Sim::new(3, "s24", vec![input("bohatyr", 1)], Mods::default());
+        far.players[0].x = -100.0; far.players[0].y = 200.0;
+        keep(&mut far); far.step();
+        assert_eq!(far.players[0].x, -100.0); assert_eq!(far.players[0].y, 200.0);
+    }
+
+    #[test]
+    fn s24_the_wells_pull_a_monster_but_not_a_boss_path() {
+        let mut sim = Sim::new(3, "s24", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].x = 100.0; sim.players[0].y = 200.0;
+        let id = sim.spawn(&[0], 0);
+        for e in sim.enemies.iter_mut() { if e.id == id { e.x = 100.0; e.y = 0.0; e.beh = "none".into(); } }
+        keep(&mut sim); sim.step();
+        let e = sim.enemies.iter().find(|e| e.id == id).unwrap();
+        assert!(e.x > 100.0 && e.x - 100.0 <= GRAV_PULL * data().consts.dt + 1e-9, "pulled toward well 1: {}", e.x - 100.0);
+    }
+
+    #[test]
+    fn s23_scene_matches_js() {
+        let mut sim = Sim::new(7, "s23", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].weapons.clear();
+        for _ in 0..200 { keep(&mut sim); sim.step(); }
+        let sumx: f64 = sim.enemies.iter().map(|e| e.x).sum();
+        let sumy: f64 = sim.enemies.iter().map(|e| e.y).sum();
+        assert_eq!(sim.enemies.len(), 9);
+        assert_eq!((sumx * 10.0).round() as i64, 2668);
+        assert_eq!((sumy * 10.0).round() as i64, 4862);
+        assert_eq!(((sim.players[0].x * 10.0).round() as i64, (sim.players[0].y * 10.0).round() as i64), (4, 505));
+        let bolts: Vec<&Hazard> = sim.hazards.iter().filter(|h| h.bolt).collect();
+        assert_eq!(bolts.len(), 1);
+        assert_eq!(((bolts[0].x * 100.0).round() as i64, (bolts[0].y * 100.0).round() as i64, (bolts[0].fuse * 100.0).round() as i64), (6253, 21841, 95));
+    }
+
+    #[test]
+    fn s24_scene_matches_js() {
+        let mut sim = Sim::new(7, "s24", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].weapons.clear();
+        for _ in 0..400 { keep(&mut sim); sim.step(); }
+        let sumx: f64 = sim.enemies.iter().map(|e| e.x).sum();
+        let sumy: f64 = sim.enemies.iter().map(|e| e.y).sum();
+        assert_eq!(sim.enemies.len(), 21);
+        assert_eq!((sumx * 10.0).round() as i64, -1047);
+        assert_eq!((sumy * 10.0).round() as i64, -4352);
+        assert_eq!(((sim.players[0].x * 10.0).round() as i64, (sim.players[0].y * 10.0).round() as i64), (0, 0), "the two wells pull the centre hero evenly");
+        let gw = sim.snapshot(1, None)["gw"].clone();
+        assert_eq!(gw, json!([[84.2, 91.7], [-84.2, -91.7]]));
     }
 }

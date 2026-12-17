@@ -77,6 +77,12 @@ export const SCORES = {
   // Ozvěnná sluj / Echo Cave (single): a call and answer in D minor, every phrase repeated softly
   s21: { bpm: 92, u: 4, w: { lead: 'triangle', bass: 'sine' }, bass: 2, chords: 'Dm Gm A Dm Dm Gm A Dm',
     lead: 'd5:4 f5:4 a5:4 -:4  d5:8 a4:8  g4:4 bb4:4 d5:4 -:4  a4:8 e4:8  d5:4 f5:4 a5:4 -:4  a5:8 f5:8  g4:4 bb4:4 d5:4 -:4  d4:8 -:8' },
+  // Blesková step / Lightning Steppe (single): a fast C-and-A-minor sawtooth run, sharp like a strike
+  s23: { bpm: 116, u: 4, w: { lead: 'square', bass: 'triangle' }, bass: 2, chords: 'Am F C G Am F E Am',
+    lead: 'a4:8 c5:4 e5:4  f4:8 a4:4 c5:4  c4:8 e4:4 g4:4  g4:8 b4:4 d5:4  a4:8 c5:4 e5:4  f4:8 a4:4 c5:4  e4:8 g#4:4 b4:4  a4:8 -:8' },
+  // Závratná propast / Dizzy Abyss (single): a slow G minor that keeps tipping, a lilt that falls back to the root
+  s24: { bpm: 84, u: 4, w: { lead: 'sawtooth', bass: 'sine' }, bass: 2, chords: 'Gm Eb Bb F Gm Eb D Gm',
+    lead: 'g4:4 bb4:4 d5:8  eb4:4 g4:4 bb4:8  bb4:4 d5:4 f5:8  f4:4 a4:4 c5:8  g4:4 bb4:4 d5:8  eb4:4 g4:4 bb4:8  d4:4 f#4:4 a4:8  g4:8 -:8' },
   // Záplavy / Rising Flood (single): a rolling 6/8-like lilt in E minor, the water coming up under it
   s22: { bpm: 104, u: 4, w: { lead: 'sine', bass: 'triangle' }, bass: 2, chords: 'Em C G D Em C D Em',
     lead: 'e4:8 g4:4 b4:4  c4:8 e4:4 g4:4  g4:8 b4:4 d5:4  d4:8 f#4:4 a4:4  e4:8 g4:4 b4:4  c4:8 e4:4 g4:4  d4:8 f#4:4 a4:4  e4:8 -:8' },

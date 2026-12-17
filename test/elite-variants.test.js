@@ -13,7 +13,10 @@ const ELITE = 5;   // the elite's roster slot in the sim
 const near = (sim, e, dx) => { e.x = hero(sim).x + dx; e.y = hero(sim).y; };
 
 test('every dungeon has one elite modifier, the three in turn', () => {
-  assert.deepEqual(ALL.map((d) => d.em), ALL.map((_, i) => ELITE_MODS[i % 3]));
+  // the older 30 keep their modifiers (the in-turn order of the list before s23); s23 and s24 were added later and take their own (shared/data.js EM_LATE)
+  const OLD = ALL.filter((d) => d.id !== 's23' && d.id !== 's24');
+  assert.deepEqual(OLD.map((d) => d.em), OLD.map((_, i) => ELITE_MODS[i % 3]));
+  assert.equal(DUNGEON.s23.em, 'enrage'); assert.equal(DUNGEON.s24.em, 'shield');
   assert.deepEqual([...ELITE_MODS].sort(), ['enrage', 'shield', 'summon']);
   assert.equal(DUNGEON.s1.em, 'shield');
   assert.equal(DUNGEON.s2.em, 'summon');

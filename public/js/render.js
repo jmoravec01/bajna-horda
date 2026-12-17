@@ -259,6 +259,11 @@ export function render(ctx, W, H, sc, now, lastDir) {
     const px = sx(g[0]), py = sy(g[1]);
     disc(ctx, px, py, 14, '#1a0404', 0.9); ring(ctx, px, py, 14, '#ff7a20', 0.9); ring(ctx, px, py, 9, '#ffe040', 0.5 + 0.3 * Math.sin(now / 200));
   }
+  // s24 gravity wells (gw): two dark funnels with a violet rim; the pull reaches 150 px, drawn as a faint ring
+  for (const w of c.gw || []) if (vis(w[0], w[1], 160)) {
+    const px = sx(w[0]), py = sy(w[1]);
+    ring(ctx, px, py, 150, '#9a6aff', 0.12); disc(ctx, px, py, 16, '#1a0a2a', 0.9); ring(ctx, px, py, 16, '#b08aff', 0.9); ring(ctx, px, py, 8, '#e0d0ff', 0.4 + 0.3 * Math.sin(now / 160));
+  }
   // s12 gust: white streaks drift with the wind across the screen while it blows (wd = [vx, vy, left])
   if (c.wd) {
     const [wx, wy] = c.wd;
@@ -433,6 +438,12 @@ export function render(ctx, W, H, sc, now, lastDir) {
     } else if (h[5] === 7) { // poison puddle (bahňák, wave C4): sickly green, burns the heroes inside
       disc(ctx, px, py, r, '#7aff3a', 0.35 + 0.1 * Math.sin(now / 110));
       ring(ctx, px, py, r, '#d8ff8a', 0.8);
+    } else if (h[5] === 8) { // a lightning bolt (s23): a telegraph ring that closes on the spot while a zigzag comes down to it
+      const f = Math.min(1, Math.max(0, 1 - h[4])), alpha = 0.35 + 0.6 * f;   // f: 0 when it is marked, 1 at the strike
+      ring(ctx, px, py, r, '#ffe85a', alpha); ring(ctx, px, py, Math.max(1, Math.round(r * (1 - f))), '#ffffff', alpha * 0.8);
+      ctx.save(); ctx.strokeStyle = '#fff6a0'; ctx.globalAlpha = alpha; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, py - 140);
+      for (let i = 1; i <= 6; i++) ctx.lineTo(px + (i % 2 ? 6 : -6), py - 140 + i * (140 / 6));
+      ctx.stroke(); ctx.restore();
     } else { // zone
       disc(ctx, px, py, r, '#8a4a8a', 0.25);
       ring(ctx, px, py, r, '#e0b0ff', 0.7);

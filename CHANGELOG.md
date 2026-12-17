@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-17 (s23-s24)
+- Dungeons s23 Blesková step (storm, boss Bleskomír / Hromovít / Perunoslav): every 2.5 s a bolt is marked on a spot within 200 px of a random hero and strikes 1 s later; a hero it hits takes 8 and is stunned 0.5 s (the telegraph is a ring that closes on the spot with a zigzag coming down). s24 Závratná propast (gravity, boss Závratomír / Propadan / Tíživoj): two gravity wells drift on a fixed orbit 170 px from the centre and pull every hero and monster within 150 px in toward them (36 px/s at the centre, none at the rim); the bosses are not pulled. Legendary weapons hammer7 (Kladivo bouřkového mraku) and sword7 (Čepel závratné propasti); armory 110 -> 112.
+- Client: the bolts and the wells are drawn; music, ui-polish colours, mod icons and labels (storm, gravity) for both.
+
 ## 2026-12-17
 - Dungeons s21 Ozvěnná sluj (echo, boss Ratibor / Slavomír / Vlastibor) and s22 Záplavy (rising flood, boss Ladislav / Gorazd / Vojslav): in s21 every ordinary monster comes back 3 s later on its spawn spot at half hp, with no xp (the copy is drawn half-seen); in s22 the water line falls from 900 to 300 px, and a hero outside it is slowed 50 % and pushed in at 60 px/s. Legendary weapons gusle6 (Gusle ozvěny) and trident6 (Trojzubec záplavy); bosses reuse older designs, with their own move sets. JS and Rust sims in parity (test/dungeons-s21-22.test.js, s21_22 module in sim.rs).
 

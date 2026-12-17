@@ -326,6 +326,14 @@ export const DUNGEONS = {
     dun({ id: 's22', mode: 'single', cs: 'Záplavy', en: 'Rising Flood', diff: 8.0, xp: 9.8, hit: 2.8, spawn: 1.25, mech: 'flood', bg: ['#1a2c3a', '#15252f', '#22394a', '#0e1a24'], deco: 'lake',
       roster: [['rusalka', ['#5ad0c0', '#1a4a4a', '#fff'], 0, 5], ['slime', ['#5ad0c0', '#1a5050', '#fff'], 30, 4], ['kikimora', ['#4a6a5a', '#1a2a20', '#8ef'], 70, 4], ['ghost', ['#c8f0ff', '#4a7a8a', '#fff'], 140, 2.5], ['ogre', ['#3a6a7a', '#1a3040', '#8ef'], 240, 2]],
       elite: ['ogre', ['#2a8aa0', '#0e3040', '#fff']], boss: { arch: 'ogre', pal: ['#8ad0e8', '#1e4a60', '#fff'], names: ['Ladislav', 'Gorazd', 'Vojslav'], designs: ['vydra', 'stika', 'zaba'], hp: 15000, scale: 3.7, moves: [[['charge', { dist: 130, cd: 7, col: 3 }], ['leap', { r: 24, cd: 9, col: 3 }]], [['rain', { n: 8, cd: 6, col: 3 }], ['trail', { dur: 5, r: 11, cd: 8, col: 3 }]], [['gapring', { n: 22, gap: 0.5, speed: 40, cd: 6, col: 3 }], ['slam', { r: 46, fuse: 1.1, cd: 7, col: 3 }], ['vortex', { pull: 32, col: 3 }]]] } }),
+    // s23 (Dec 2026 plan): telegraphed lightning: every 2.5 s a bolt marks a spot near a random hero and strikes 1 s later; a hero hit is stunned 0.5 s (mech 'storm')
+    dun({ id: 's23', mode: 'single', cs: 'Blesková step', en: 'Lightning Steppe', diff: 8.3, xp: 10.2, hit: 2.9, spawn: 1.25, mech: 'storm', bg: ['#2a2e48', '#22263c', '#343a58', '#161a2a'], deco: 'storm',
+      roster: [['vichrice', ['#dfe8f4', '#5a6e88', '#fff'], 0, 5], ['imp', ['#6a9aff', '#1a2a7a', '#ff0'], 30, 4], ['strzyga', ['#5a5a7a', '#22223a', '#8ef'], 70, 4], ['drak_maly', ['#d8e8ff', '#4a5a8a', '#ffd040'], 140, 2.5], ['frankenstein', ['#5a9a4a', '#1e3a18', '#ffe84a'], 240, 2]],
+      elite: ['knight', ['#7a86a8', '#262c40', '#fff']], boss: { arch: 'ogre', pal: ['#b8d0ff', '#3a4a8a', '#fff'], names: ['Bleskomír', 'Hromovít', 'Perunoslav'], designs: ['orel', 'orlice', 'drak'], hp: 15500, scale: 3.7, moves: [[['mirror', { n: 4, cd: 5 }], ['blink', { dist: 90, cd: 8, col: 2 }]], [['spiral', { arms: 4, dur: 2.5, col: 2 }], ['fan', { n: 7, cd: 5, col: 2 }]], [['gapring', { n: 20, gap: 0.55, speed: 46, cd: 6, col: 2 }], ['rain', { n: 9, cd: 6, col: 2 }], ['vortex', { pull: 28, col: 2 }]]] } }),
+    // s24 (Dec 2026 plan): two gravity wells drift round the middle; they pull the heroes and the monsters in (not the boss) (mech 'gravity')
+    dun({ id: 's24', mode: 'single', cs: 'Závratná propast', en: 'Dizzy Abyss', diff: 8.6, xp: 10.6, hit: 3.0, spawn: 1.25, mech: 'gravity', bg: ['#1c1420', '#150f19', '#2a1e2c', '#0a060c'], deco: 'ruins',
+      roster: [['vodyanoy', ['#4a4a2a', '#1a1a0a', '#ee3'], 0, 5], ['duch_dama', ['#e8ecf4', '#7a86a0', '#8ef'], 30, 4], ['kostej_pul', ['#d8c8a0', '#4a3a1a', '#ffcc33'], 70, 4], ['kikimora', ['#5a6a3a', '#222a14', '#c8f060'], 140, 2.5], ['cernoknaznik', ['#3a2a5a', '#14101e', '#7fe0ff'], 240, 2]],
+      elite: ['golem', ['#8a7a6a', '#3a2e22', '#ffe27a']], boss: { arch: 'ogre', pal: ['#c8a0ff', '#3a1a5a', '#fff'], names: ['Závratomír', 'Propadan', 'Tíživoj'], designs: ['liska', 'kozorozec', 'los'], hp: 16000, scale: 3.8, moves: [[['vortex', { pull: 30, col: 2 }], ['fan', { n: 8, cd: 5, col: 2 }]], [['trail', { dur: 5, r: 12, cd: 8, col: 2 }], ['vortex', { pull: 34, col: 2 }]], [['sink', { cd: 7 }], ['gapring', { n: 20, gap: 0.5, speed: 44, cd: 6, col: 4 }], ['rain', { n: 8, cd: 7, col: 2 }]]] } }),
   ],
   multi: [
     dun({ id: 'm1', mode: 'multi', cs: 'Jeskyně', en: 'Cave', diff: 1.25, xp: 1.2, hit: 1.6, bg: ['#453c34', '#3a322c', '#51473d', '#2c2722'], deco: 'rocks',
@@ -363,7 +371,10 @@ export const DUNGEON = Object.fromEntries([...DUNGEONS.single, ...DUNGEONS.multi
 export const ELITE_MODS = ['shield', 'summon', 'enrage'];
 // mini-bosses: a tougher roster monster at fixed times between the stage bosses (single: 1:30 and 3:30 between 1:00/3:00/5:00; team: 3:45 and 7:15 between 2:00/5:30/9:00); its death drops a chest
 export const MINI_AT = { single: [90, 210], team: [225, 435] };
-[...DUNGEONS.single, ...DUNGEONS.multi].forEach((d, i) => { d.em = ELITE_MODS[i % 3]; d.mini = d.stages === BOSS_STAGES ? MINI_AT.single : MINI_AT.team; });
+// the elite mod follows the place in the list, but s23 and s24 were added after the others, so they are not counted: an older dungeon keeps its mod
+const EM_LATE = { s23: 'enrage', s24: 'shield' };   // [guess] the taste pick for the two late dungeons
+let emOld = 0;
+[...DUNGEONS.single, ...DUNGEONS.multi].forEach((d) => { d.em = EM_LATE[d.id] ?? ELITE_MODS[emOld++ % 3]; d.mini = d.stages === BOSS_STAGES ? MINI_AT.single : MINI_AT.team; });
 
 // ---- boss moves ----
 // catalog id -> default params; a dungeon's boss.moves holds [id, {param overrides}] per stage.
@@ -475,6 +486,8 @@ const LEGENDS = [
   ['s20', 'dagger', 3.60, 0.15, 21000, 'Dýka z Blaníku', "Blaník Dagger", 6],
   ['s21', 'gusle', 3.65, 0.15, 21500, 'Gusle ozvěny', "Echo's Gusle", 6],
   ['s22', 'trident', 3.70, 0.16, 22000, 'Trojzubec záplavy', "Flood Trident", 6],
+  ['s23', 'hammer', 3.75, 0.16, 22500, 'Kladivo bouřkového mraku', 'Storm Cloud Hammer', 7],
+  ['s24', 'sword', 3.80, 0.16, 23000, 'Čepel závratné propasti', 'Vertigo Abyss Blade', 7],
 ];
 // the id digit is the sprite slot: 5 for the first legend of a type, 6 when a type already has one (s14-16 reuse club, hammer, sword); tier stays 5 for cost and need
 for (const [dun, type, dmg, perkVal, price, cs, en, slot = 5] of LEGENDS) ARMS.push({ id: type + slot, type, tier: 5, legend: dun, cs, en, dmg, perk: ARM_TYPES[type].perk, perkVal, need: 1, price });
@@ -658,6 +671,8 @@ export const BOSS_LORE = {
   s20: { cs: 'Rytíř z Blaníku, který se v noci probouzí a vede kostlivé vojsko.', en: 'A knight of Blaník who wakes at night and leads the bony host.' },
   s21: { cs: 'Pán ozvěny, jehož hlas se vrací ze stěn a vždy o chvíli později. Každý výkřik přijde dvakrát.', en: 'The lord of the echo, whose voice comes back from the walls a little later. Every cry comes twice.' },
   s22: { cs: 'Vodní kníže, který zvedá hladinu krok za krokem a tlačí každého zpět na břeh.', en: 'The water prince, who raises the flood step by step and pushes everyone back to the shore.' },
+  s23: { cs: 'Pán bouří, jehož blesky udeří tam, kde právě stojíš. Nejdřív se ukáže znamení, pak přijde rána.', en: 'The lord of storms, whose lightning strikes where you stand. First a sign shows, then the bolt comes.' },
+  s24: { cs: 'Pán propasti, jehož gravitační víry táhnou hrdiny i nestvůry dolů do středu. Každý pád je pomalý, ale neúprosný.', en: 'The lord of the abyss, whose gravity wells drag heroes and monsters down to the centre. Every fall is slow, but it never lets go.' },
   m1:  { cs: 'Pán jeskyní, který vidí ve tmě a slyší každý krok nad sebou.', en: 'The lord of the caves sees in the dark and hears every step above him.' },
   m2:  { cs: 'Bažinný král se svou družinou žab, vodních ptáků a pijavic.', en: 'The swamp king with his court of frogs, waterbirds and leeches.' },
   m3:  { cs: 'Mamutí kníže z ledovce. Kdo ho porazí společně, přežije zimu.', en: 'The mammoth prince of the glacier. Those who defeat him together survive the winter.' },
