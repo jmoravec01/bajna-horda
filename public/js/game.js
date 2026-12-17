@@ -10,7 +10,7 @@ import { view } from './render.js';
 import { introFx, killFx, bossDeathFx, banner, shake, flash, prefs } from './fx.js';
 import { fxPool, fxEvents, fxSnapshot, loadPixelFx } from './pixelfx.js';
 import { addKillDecal, addBossDecal, addStreak, addPop, addShock, addDmg, addCritBurst, setLowHp, bossIntro } from './juice.js';
-import { initHud, updateHud, cardRarity, cardBadge } from './ui-polish.js';
+import { initHud, updateHud, cardRarity, cardBadge, cardLevelText } from './ui-polish.js';
 import { t, nm, dd, EMO } from './i18n.js';
 import { helpDue } from './autohelp.js';
 import { Jitter } from './jitter.js';
@@ -411,35 +411,35 @@ export class Run {
     const ownedWeapons = (m.w || []).map(([wix]) => WEAPONS[wix].id);
     const ownedPassives = Object.keys(m.ps || {});
     const cards = m.ch.map(([k, id, lvl], i) => {
-      let name, desc, lv;
+      let name, fx, cd = '', lv, evoSuffix = '', evoTint = null;
       if (k === 'w') {
         const w = WEAPONS[WEAPON_IDX[id]]; name = nm(w); lv = lvl;
         // evolution visual: tint overlay and name suffix
         const evo = applyEvolution(id, lvl);
-        const evoSuffix = evo ? nm({ cs: evo.nameSuffix, en: evo.nameSuffixEn }) : '';
-        const evoTint = evo ? evo.tint : null;
+        evoSuffix = evo ? nm({ cs: evo.nameSuffix, en: evo.nameSuffixEn }) : '';
+        evoTint = evo ? evo.tint : null;
         const ndps = weaponDps(id, lvl);
         if (lvl > 1) {
           const odps = weaponDps(id, lvl - 1);
-          desc = `${weaponGain(id, lvl)} · DPS: ${Math.round(odps)} → ${Math.round(ndps)} (+${pct(ndps, odps)}%)`;
+          fx = weaponGain(id, lvl);
+          cd = `DPS: ${Math.round(odps)} → ${Math.round(ndps)} (+${pct(ndps, odps)}%)`;
         } else {
           const cur = m.w[0];
           const cdps = cur ? weaponDps(WEAPONS[cur[0]].id, cur[1]) : 0;
           const dv = cdps > 0 ? pct(ndps, cdps) : 0;
-          desc = cdps > 0
-            ? `${dd(w)} (${weaponNow(id, 1)}) · DPS: ${Math.round(ndps)} (${dv >= 0 ? '+' : ''}${dv}% vs current)`
-            : `${dd(w)} (${weaponNow(id, 1)}) · DPS: ${Math.round(ndps)}`;
+          fx = dd(w);
+          cd = `${weaponNow(id, 1)} · DPS: ${Math.round(ndps)}${cdps > 0 ? ` (${dv >= 0 ? '+' : ''}${dv}% vs current)` : ''}`;
         }
-        // add evolution indicator to card
-        const evoHtml = evoSuffix ? `<span class="evo-badge" style="color:${evoTint}">${esc(evoSuffix)}</span>` : '';
-        return `<button class="card${evoSuffix ? ' evolved' : ''}" data-i="${i}"${evoTint ? ` style="--evo-tint:${evoTint}"` : ''}>${m.bn > 0 && k !== 'h' ? `<span class="ban" data-ban="${i}" title="${t('banish')}">✕</span>` : ''}<span class="ic" data-k="${k === 'h' ? 'p' : k}" data-id="${k === 'h' ? 'srdce' : esc(id)}"></span><span class="ct"><b>${esc(name)}${evoHtml}</b><small class="${lv === 1 ? 'new' : ''}">${lv === 1 ? t('new') : lv ? 'Lv ' + lv : ''}</small></span><span class="cd">${esc(desc)}</span></button>`;
       }
-      else if (k === 'p') { const p = PASSIVE[id], d = dd(p); name = nm(p); desc = lvl > 1 ? `${d} (${t('total')} ${passiveTotal(d, lvl)})` : d; lv = lvl; }
-      else { name = t('heal'); desc = t('heal_d'); lv = 0; }
+      else if (k === 'p') { const p = PASSIVE[id], d = dd(p); name = nm(p); fx = d; cd = lvl > 1 ? `${t('total')} ${passiveTotal(d, lvl)}` : ''; lv = lvl; }
+      else { name = t('heal'); fx = t('heal_d'); lv = 0; }
       const rarity = cardRarity(k, lvl);
       const badge = cardBadge(k, id, lvl, ownedWeapons, ownedPassives);
-      const badgeEl = badge ? `<span class="card-badge ${badge.toLowerCase()}">${esc(badge)}</span>` : '';
-      return `<button class="card" data-i="${i}" data-rarity="${rarity}">${badgeEl}${m.bn > 0 && k !== 'h' ? `<span class="ban" data-ban="${i}" title="${t('banish')}">✕</span>` : ''}<span class="ic" data-k="${k === 'h' ? 'p' : k}" data-id="${k === 'h' ? 'srdce' : esc(id)}"></span><span class="ct"><b>${esc(name)}</b><small class="${lv === 1 ? 'new' : ''}">${lv === 1 ? t('new') : rarity === 'evolution' ? t('evolution') : lv ? 'Lv ' + lv : ''}</small></span><span class="cd">${esc(desc)}</span></button>`;
+      // the level is always shown (the chest card has none, its EVOLVES badge says it); NEW/EVOLVES sit in the same row
+      const lvTxt = cardLevelText(lv, rarity);
+      const tags = badge || lvTxt ? `<span class="tags">${badge ? `<span class="card-badge ${badge.toLowerCase()}">${esc(badge)}</span>` : ''}${lvTxt ? `<small class="lv">${lvTxt}</small>` : ''}</span>` : '';
+      const evoHtml = evoSuffix ? `<span class="evo-badge" style="background:${evoTint}">${esc(evoSuffix)}</span>` : '';
+      return `<button class="card${evoSuffix ? ' evolved' : ''}" data-i="${i}" data-rarity="${rarity}"${evoTint ? ` style="--evo-tint:${evoTint}"` : ''}>${m.bn > 0 && k !== 'h' ? `<span class="ban" data-ban="${i}" title="${t('banish')}">✕</span>` : ''}<span class="ic" data-k="${k === 'h' ? 'p' : k}" data-id="${k === 'h' ? 'srdce' : esc(id)}"></span><span class="ct"><b>${esc(name)}${evoHtml}</b>${tags}</span><span class="fx">${esc(fx)}</span>${cd ? `<span class="cd">${esc(cd)}</span>` : ''}</button>`;
     }).join('');
     const rr = `<div class="lvtools">${m.rr > 0 ? `<button class="lvrr" data-rr>⟳ ${t('reroll')} ×${m.rr}</button>` : ''}${m.bn > 0 ? `<span class="lvbn">✕ ${t('banish')} ×${m.bn}</span>` : ''}</div>`;
     box.innerHTML = `<div class="lvpanel"><h2>${t('levelup')}</h2><p>${t('choose')}</p>${cards}${rr}</div>`;

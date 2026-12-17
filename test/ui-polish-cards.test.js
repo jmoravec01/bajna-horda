@@ -67,3 +67,10 @@ test('a fake card list from a level-up offer gets the right rarity and badge per
   ]);
   assert.deepEqual(got, want);
 });
+test('level text: Lv N for weapons and passives, none for the heal and the chest card', async () => {
+  const { cardLevelText } = await import('../public/js/ui-polish.js');
+  assert.equal(cardLevelText(1, 'common'), 'Lv 1');
+  assert.equal(cardLevelText(2, 'rare'), 'Lv 2');
+  assert.equal(cardLevelText(MAX_ITEM_LVL + 1, 'evolution'), '');
+  assert.equal(cardLevelText(0, 'common'), '');
+});

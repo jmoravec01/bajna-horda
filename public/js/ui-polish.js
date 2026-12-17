@@ -67,6 +67,12 @@ export function cardRarity(kind, lvl) {
   return 'common';                                   // 'h': heal
 }
 
+// The level shown on a level-up card: 'Lv N' for a weapon or passive, nothing for the heal card or the chest
+// card (its EVOLVES badge says what it is).
+export function cardLevelText(lvl, rarity) {
+  return rarity === 'evolution' || !lvl ? '' : `Lv ${lvl}`;
+}
+
 // Badge for a level-up card: 'NEW' (something not owned yet) | 'EVOLVES' (the chest
 // evolution card) | '' (upgrades and heals). Owned ids come from the run state.
 export function cardBadge(kind, id, lvl, ownedWeapons, ownedPassives) {
