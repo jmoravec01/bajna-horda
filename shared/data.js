@@ -318,6 +318,14 @@ export const DUNGEONS = {
     dun({ id: 's20', mode: 'single', cs: 'Noční Blaník', en: 'Blaník at Night', diff: 7.4, xp: 9.0, hit: 2.6, spawn: 1.25, mech: 'night', bg: ['#141828', '#0e1220', '#1c2236', '#080a12'], deco: 'graves',
       roster: [['bat', ['#3a3a5a', '#14142a', '#ff8'], 0, 4], ['ohnivy_muz', ['#c85a1a', '#5a2208', '#ffd23f'], 30, 4], ['morous', ['#3a3048', '#120e1a', '#f33'], 70, 4], ['zombie_horda', ['#6a9a4a', '#2e4a22', '#e8e0c0'], 140, 2.5], ['mara', ['#9aa0c8', '#2e3050', '#ff5a7a'], 240, 2]],
       elite: ['knight', ['#5a5a6a', '#1e1e2a', '#fff']], boss: { arch: 'ogre', pal: ['#9aa8e0', '#2a2e50', '#fff'], names: ['Ctibořek', 'Záviš', 'Hodan'], designs: ['lebka', 'kostrec', 'kostnik'], hp: 14000, scale: 3.6, moves: [[['mirror', { n: 4, cd: 6, col: 2 }], ['leap', { r: 22, cd: 10, col: 2 }]], [['spiral', { arms: 3, dur: 3, col: 2 }], ['blink', { dist: 70, cd: 7, col: 2 }]], [['gapring', { n: 26, gap: 0.5, speed: 44, cd: 6, col: 2 }], ['vortex', { pull: 30, col: 2 }], ['slam', { r: 44, fuse: 1.1, cd: 7, col: 2 }]]] } }),
+    // s21 (Dec 2026 plan): every monster spawned echoes: a copy at half hp comes 3 s later on the same spot (mech 'echo')
+    dun({ id: 's21', mode: 'single', cs: 'Ozvěnná sluj', en: 'Echo Cave', diff: 7.7, xp: 9.4, hit: 2.7, spawn: 1.25, mech: 'echo', bg: ['#1c1a34', '#16142a', '#262248', '#0c0a18'], deco: 'crystals',
+      roster: [['bat', ['#5a4a8a', '#1e1834', '#fff'], 0, 4], ['ghost', ['#b8b0e0', '#4a4680', '#fff'], 30, 4], ['skel', ['#9a94b8', '#2e2a48', '#f6f'], 70, 4], ['werewolf', ['#5a4a7a', '#201a34', '#c8f'], 140, 2.5], ['revenant', ['#6a5a8a', '#241e3a', '#c8f'], 240, 2]],
+      elite: ['knight', ['#6a5a9a', '#24203a', '#fff']], boss: { arch: 'ogre', pal: ['#c8b0ff', '#3a2a6a', '#fff'], names: ['Ratibor', 'Slavomír', 'Vlastibor'], designs: ['netopyr', 'sova', 'krystal'], hp: 14500, scale: 3.6, moves: [[['mirror', { n: 4, cd: 4 }], ['blink', { dist: 80, cd: 8, col: 2 }]], [['spiral', { arms: 3, dur: 2.5, col: 2 }], ['fan', { n: 6, cd: 6, col: 2 }]], [['gapring', { n: 18, gap: 0.6, speed: 46, cd: 7, col: 2 }], ['vortex', { pull: 26, col: 2 }], ['mines', { n: 5, cd: 9, col: 2 }]]] } }),
+    // s22 (Dec 2026 plan): the water rises from the shore (its line falls 2.5 px/s from 900 to 300 px); outside it a hero is slowed and pushed back (mech 'flood')
+    dun({ id: 's22', mode: 'single', cs: 'Záplavy', en: 'Rising Flood', diff: 8.0, xp: 9.8, hit: 2.8, spawn: 1.25, mech: 'flood', bg: ['#1a2c3a', '#15252f', '#22394a', '#0e1a24'], deco: 'lake',
+      roster: [['rusalka', ['#5ad0c0', '#1a4a4a', '#fff'], 0, 5], ['slime', ['#5ad0c0', '#1a5050', '#fff'], 30, 4], ['kikimora', ['#4a6a5a', '#1a2a20', '#8ef'], 70, 4], ['ghost', ['#c8f0ff', '#4a7a8a', '#fff'], 140, 2.5], ['ogre', ['#3a6a7a', '#1a3040', '#8ef'], 240, 2]],
+      elite: ['ogre', ['#2a8aa0', '#0e3040', '#fff']], boss: { arch: 'ogre', pal: ['#8ad0e8', '#1e4a60', '#fff'], names: ['Ladislav', 'Gorazd', 'Vojslav'], designs: ['vydra', 'stika', 'zaba'], hp: 15000, scale: 3.7, moves: [[['charge', { dist: 130, cd: 7, col: 3 }], ['leap', { r: 24, cd: 9, col: 3 }]], [['rain', { n: 8, cd: 6, col: 3 }], ['trail', { dur: 5, r: 11, cd: 8, col: 3 }]], [['gapring', { n: 22, gap: 0.5, speed: 40, cd: 6, col: 3 }], ['slam', { r: 46, fuse: 1.1, cd: 7, col: 3 }], ['vortex', { pull: 32, col: 3 }]]] } }),
   ],
   multi: [
     dun({ id: 'm1', mode: 'multi', cs: 'Jeskyně', en: 'Cave', diff: 1.25, xp: 1.2, hit: 1.6, bg: ['#453c34', '#3a322c', '#51473d', '#2c2722'], deco: 'rocks',
@@ -465,6 +473,8 @@ const LEGENDS = [
   ['s18', 'axe', 3.50, 0.14, 19500, 'Sekera z lávových trhlin', 'Lava Rift Axe', 6],
   ['s19', 'whip', 3.55, 0.15, 20000, 'Trnový bič', 'Thorn Whip', 6],
   ['s20', 'dagger', 3.60, 0.15, 21000, 'Dýka z Blaníku', "Blaník Dagger", 6],
+  ['s21', 'gusle', 3.65, 0.15, 21500, 'Gusle ozvěny', "Echo's Gusle", 6],
+  ['s22', 'trident', 3.70, 0.16, 22000, 'Trojzubec záplavy', "Flood Trident", 6],
 ];
 // the id digit is the sprite slot: 5 for the first legend of a type, 6 when a type already has one (s14-16 reuse club, hammer, sword); tier stays 5 for cost and need
 for (const [dun, type, dmg, perkVal, price, cs, en, slot = 5] of LEGENDS) ARMS.push({ id: type + slot, type, tier: 5, legend: dun, cs, en, dmg, perk: ARM_TYPES[type].perk, perkVal, need: 1, price });
@@ -646,6 +656,8 @@ export const BOSS_LORE = {
   s18: { cs: 'Žhavý strážce lávových trhlin, který do země posílá praskliny plné ohně.', en: 'The fiery keeper of the lava rifts, sending cracks full of fire into the ground.' },
   s19: { cs: 'Hlídač trnové stezky, který zarůstá cesty; kdo se probije skrz, krvácí.', en: 'The guardian of the thorn path, overgrowing the way; whoever pushes through bleeds.' },
   s20: { cs: 'Rytíř z Blaníku, který se v noci probouzí a vede kostlivé vojsko.', en: 'A knight of Blaník who wakes at night and leads the bony host.' },
+  s21: { cs: 'Pán ozvěny, jehož hlas se vrací ze stěn a vždy o chvíli později. Každý výkřik přijde dvakrát.', en: 'The lord of the echo, whose voice comes back from the walls a little later. Every cry comes twice.' },
+  s22: { cs: 'Vodní kníže, který zvedá hladinu krok za krokem a tlačí každého zpět na břeh.', en: 'The water prince, who raises the flood step by step and pushes everyone back to the shore.' },
   m1:  { cs: 'Pán jeskyní, který vidí ve tmě a slyší každý krok nad sebou.', en: 'The lord of the caves sees in the dark and hears every step above him.' },
   m2:  { cs: 'Bažinný král se svou družinou žab, vodních ptáků a pijavic.', en: 'The swamp king with his court of frogs, waterbirds and leeches.' },
   m3:  { cs: 'Mamutí kníže z ledovce. Kdo ho porazí společně, přežije zimu.', en: 'The mammoth prince of the glacier. Those who defeat him together survive the winter.' },

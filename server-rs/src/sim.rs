@@ -38,6 +38,14 @@ const THORN_DMG: f64 = 3.0;
 const THORN_SLOW: f64 = 0.4;
 const NIGHT_HP: f64 = 1.4;        // s20: every monster spawned at night (not a boss): 40 % more hp, 20 % more damage
 const NIGHT_DMG: f64 = 1.2;
+// s21-s22 (Dec 2026 plan): echo, rising flood (the same numbers as shared/sim.js)
+const ECHO_TICKS: u64 = 60;        // s21: a monster of roster slots 0-4 (not a mini-boss, helper or boss) comes again 3 s later on its spawn spot
+const ECHO_HP: f64 = 0.5;          // ... at half hp, with no xp (flag 2048)
+const FLOOD_R0: f64 = 900.0;       // s22: the water line starts at 900 px and falls 2.5 px/s down to 300 px
+const FLOOD_RATE: f64 = 2.5;
+const FLOOD_MIN: f64 = 300.0;
+const FLOOD_PUSH: f64 = 60.0;      // outside the line a hero is pushed in at 60 px/s and slowed by FLOOD_SLOW
+const FLOOD_SLOW: f64 = 0.5;
 const HUT_IMP: usize = 13;        // wave G: a baba jaga hut's imp (its own type, not a roster slot; = shared/sim.js HUT_IMP)
 const AURA_R: f64 = 150.0;        // wave G: morena's cold, heroes within 150 px walk 30 % slower (= shared/sim.js AURA)
 const AURA_F: f64 = 0.3;
@@ -51,6 +59,7 @@ fn thorns() -> &'static [(f64, f64)] {
     }).as_slice()
 }
 /// s17: the murk disc's centre at time t (no rnd)
+fn flood_r(t: f64) -> f64 { (FLOOD_R0 - FLOOD_RATE * t).max(FLOOD_MIN) }   // s22: the water line at time t (= shared/sim.js floodR)
 fn fog_at(t: f64) -> (f64, f64) { (260.0 * (t / 23.0).dcos(), 260.0 * (t / 31.0).dsin()) }
 /// s17: a monster in the murk is hidden from a hero beyond FOG_SEE px
 fn fog_hides(x: f64, y: f64, mx: f64, my: f64, t: f64) -> bool { let (fx, fy) = fog_at(t); dist2(x, y, fx, fy) < FOG_R * FOG_R && dist2(x, y, mx, my) > FOG_SEE * FOG_SEE }
@@ -200,7 +209,8 @@ pub struct Enemy {
     fr_cd: f64,   // wave D3: a mrazík's next frost zone is not before this time (one a second)
     em: String, shield: f64, enraged: bool, summoned: bool, mini: bool, open: bool,
     faded: bool, sum: u8,   // wave G batch 3: bubak is faded this tick (no bite); a king's skeleton thresholds passed (0, 1 or 2)
-    woke: bool,   // wave G batch 4: a strasak has woken (a hero came within 180 px) and stays awake
+    woke: bool,
+    echo: bool,   // s21: a copy from an echo (flag 2048 in the snapshot)   // wave G batch 4: a strasak has woken (a hero came within 180 px) and stays awake
     // a rakev's lid is up (wave C); an elite's modifier (shield, summon, enrage), its shield left, whether it has enraged, a summoner's add
 }
 
@@ -288,6 +298,8 @@ pub struct Sim {
     gust: Option<Gust>,
     mark: Option<(u32, f64)>,   // r2: the horn's mark: (player id, until)
     boss_arena: Option<BossArena>,   // the arena of the stage boss alive (None otherwise)
+    echo_q: Vec<(u64, usize, f64, f64)>,   // s21: the echoes waiting to come back (due tick, roster slot, x, y)
+    echoing: bool,
     aura: Option<(f64, f64, f64, f64)>,   // morena's cold (x, y, r, f) while she lives (set every tick in boss_ai)
 }
 
@@ -308,7 +320,7 @@ impl Sim {
         let dun = dungeon(dungeon_id).expect("dungeon");
         let mut sim = Sim {
             rnd: Rng::new(seed), dun, tick: 0, nid: 1, players: vec![], enemies: vec![], objs: vec![], ebul: vec![], hazards: vec![], picks: vec![], ev: vec![], over: None,
-            spawn_acc: 0.0, elite_done: 0, mini_done: 0, mini_killed: false, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, endless: false, endless_t: 0.0, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, fx_at: HashMap::new(), mods: mods.fixed(), piles: vec![], gust: None, mark: None, boss_arena: None, aura: None, cw: None,
+            spawn_acc: 0.0, elite_done: 0, mini_done: 0, mini_killed: false, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, endless: false, endless_t: 0.0, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, fx_at: HashMap::new(), mods: mods.fixed(), piles: vec![], gust: None, mark: None, boss_arena: None, aura: None, echo_q: vec![], echoing: false, cw: None,
         };
         for (i, c) in players.into_iter().enumerate() { let p = sim.make_player(i as u32 + 1, c); sim.players.push(p); }
         let k = dun.shrines;                                   // team dungeons: shrines on a ring; no RNG is used when there are none
@@ -722,6 +734,7 @@ impl Sim {
                 let (px0, py0) = (self.players[pi].x, self.players[pi].y);
                 for h in &self.hazards { if h.slow > 0.0 && dist2(px0, py0, h.x, h.y) < h.r * h.r { sp *= 1.0 - h.slow; } }   // inside a peat pool: slower, no damage
                 if let Some((ax, ay, ar, af)) = self.aura { if dist2(px0, py0, ax, ay) < ar * ar { sp *= 1.0 - af; } }   // morena's cold
+                if self.dun.mech == "flood" && (px0 * px0 + py0 * py0).sqrt() > flood_r(t) { sp *= 1.0 - FLOOD_SLOW; }   // s22: outside the water a hero is slowed
             }
             if self.dun.mech == "thorns" && thorns().iter().any(|&(tx, ty)| dist2(self.players[pi].x, self.players[pi].y, tx, ty) < THORN_HURT * THORN_HURT) { sp *= 1.0 - THORN_SLOW; }   // s19: the thorns slow
             if self.players[pi].stun_until > self.now() { sp = 0.0; }   // wave G: a lightning pulse stuns (0.5 s): no walking
@@ -745,6 +758,12 @@ impl Sim {
                     let fire = { let p = &mut self.players[pi]; p.th_acc += dt; if p.th_acc >= 0.5 { p.th_acc -= 0.5; p.inv = 0.0; true } else { false } };
                     if fire { self.hurt_player(pi, THORN_DMG, x, y); }
                 } else { self.players[pi].th_acc = 0.0; }
+            }
+            if self.dun.mech == "flood" {          // s22: the water pushes a hero back inside its line
+                let rr = flood_r(t);
+                let p = &mut self.players[pi];
+                let dd = (p.x * p.x + p.y * p.y).sqrt();
+                if dd > rr { let k = (dd - rr).min(FLOOD_PUSH * dt) / dd; p.x -= p.x * k; p.y -= p.y * k; }
             }
             let heal = self.players[pi].cl.heal_aura;
             if heal != 0.0 {
@@ -792,6 +811,7 @@ impl Sim {
         self.update_minions(&alive);
         self.objs.retain(|o| !o.dummy);
         self.director(t, &alive);
+        self.update_echoes(&alive);
         self.update_shrines(&alive);
         self.grid_build();
         self.update_enemies(t, &alive);
@@ -990,6 +1010,7 @@ impl Sim {
         let hp = hp_base * if boss { 1.0 } else { ts_hp } * self.e_mul * d.diff * self.mods.hp * em * nt;
         let (tx, ty) = (self.players[target].x, self.players[target].y);
         let (mut spx, mut spy) = (tx + a.dcos() * dist, ty + a.dsin() * dist);
+        if self.dun.mech == "flood" { let rr = flood_r(t) - 20.0; let dd = (spx * spx + spy * spy).sqrt(); if dd > rr { spx *= rr / dd; spy *= rr / dd; } }   // s22: no spawns in the water
         if self.dun.mech == "tide" { let rr = self.arena_r(t) - 20.0; let dd = (spx * spx + spy * spy).sqrt(); if dd > rr { spx *= rr / dd; spy *= rr / dd; } }   // m5: no spawns in the water
         if gr < 0.5 { let g = GATES.iter().fold(GATES[0], |b, q| if dist2(q.0, q.1, tx, ty) < dist2(b.0, b.1, tx, ty) { *q } else { b }); spx = g.0 + a.dcos() * 12.0; spy = g.1 + a.dsin() * 12.0; }
         // the bestiary key: the archetype, or the dungeon's boss
@@ -1013,8 +1034,22 @@ impl Sim {
             self.boss_arena = Some(BossArena { x: cx, y: cy, r: d.arena.r, t0: self.tick, owner: id });
             let sd = dist.min(d.arena.r * 0.8); e.x = cx + a.dcos() * sd; e.y = cy + a.dsin() * sd;
         } else if let Some(ba) = self.boss_arena { (e.x, e.y) = in_arena(ba, e.x, e.y, e.r); }   // nothing spawns outside the arena
+        if self.dun.mech == "echo" && !boss && !self.echoing && idx < 5 && !mini { self.echo_q.push((self.tick + ECHO_TICKS, idx, e.x, e.y)); }   // s21: the echo comes back later
         self.enemies.push(e);
         id
+    }
+
+    // s21 echo: the echoes that are due come out on their spawn spot, at half hp and with no xp (their own spawn rnd, in order)
+    fn update_echoes(&mut self, alive: &[usize]) {
+        if self.echo_q.is_empty() { return; }
+        let tick = self.tick;
+        let due: Vec<(u64, usize, f64, f64)> = self.echo_q.iter().filter(|q| q.0 <= tick).cloned().collect();
+        self.echo_q.retain(|q| q.0 > tick);
+        for (_, idx, x, y) in due {
+            self.echoing = true; self.spawn(alive, idx); self.echoing = false;
+            let m = self.enemies.last_mut().unwrap();
+            m.x = x; m.y = y; m.hp *= ECHO_HP; m.max_hp *= ECHO_HP; m.xp = 0.0; m.echo = true;
+        }
     }
 
     // baba jaga's hut: two imps jump out beside it, at most four hut imps alive at once (the spawns' own rnd only)
@@ -2350,7 +2385,7 @@ impl Sim {
         for e in &self.enemies {
             if e.dead || !near(e.x, e.y) || (fog && !e.boss && fog_hides(e.x, e.y, me.x, me.y, now)) { continue; }
             let hpq = if e.max_hp != 0.0 { js_round(e.hp / e.max_hp * 100.0).max(1.0) } else { 100.0 };
-            let flags = (if e.flash != 0 { 1 } else { 0 }) | (if e.freeze_until > now { 2 } else { 0 }) | (if e.burn_until > now { 4 } else { 0 }) | (if e.slow_until > now { 8 } else { 0 }) | (if e.boss && self.shielded(e.stage) { 16 } else { 0 }) | (if e.under { 32 } else { 0 }) | (if e.child { 64 } else { 0 }) | (if e.shield > 0.0 { 128 } else { 0 }) | (if e.mini { 256 } else { 0 }) | (if e.open { 512 } else { 0 }) | (if e.faded { 1024 } else { 0 });
+            let flags = (if e.flash != 0 { 1 } else { 0 }) | (if e.freeze_until > now { 2 } else { 0 }) | (if e.burn_until > now { 4 } else { 0 }) | (if e.slow_until > now { 8 } else { 0 }) | (if e.boss && self.shielded(e.stage) { 16 } else { 0 }) | (if e.under { 32 } else { 0 }) | (if e.child { 64 } else { 0 }) | (if e.shield > 0.0 { 128 } else { 0 }) | (if e.mini { 256 } else { 0 }) | (if e.open { 512 } else { 0 }) | (if e.faded { 1024 } else { 0 }) | (if e.echo { 2048 } else { 0 });
             es.push(json!([e.id, e.typ, r1(e.x), r1(e.y), hpq, flags]));
         }
         let os: Vec<Value> = self.objs.iter().filter(|o| near(o.x, o.y)).map(|o| json!([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang), r1(o.r), if o.kind == OK::Z { js_round(o.life * 10.0) / 10.0 } else { 0.0 }])).collect();
@@ -2376,6 +2411,7 @@ impl Sim {
         let mns: Vec<Value> = self.players.iter().filter(|p| !p.dead).filter_map(|p| match p.mn { Some(m) if m.hp > 0.0 && near(m.x, m.y) => Some(json!([p.id, r1(m.x), r1(m.y), (m.hp / p.cl.minion.map(|c| c.hp).unwrap_or(1.0) * 100.0).ceil()])), _ => None }).collect();
         if !mns.is_empty() { s["mn"] = Value::Array(mns); }
         if self.dun.mech == "tide" { s["tr"] = json!(js_round(self.arena_r(now))); }
+        if self.dun.mech == "flood" { s["tr"] = json!(js_round(flood_r(now))); }   // s22: the water line, drawn like the m5 shore
         if self.dun.mech == "mark" { s["mk"] = json!(match self.mark { Some((pid, until)) if now < until => pid, _ => 0 }); }
         if let Some(ba) = self.boss_arena {   // the boss arena: centre, the radius so far (it grows over `grow` s), my ramp in % of max HP per second (0 inside or in the grace)
             let a = self.dun.arena;
@@ -3713,7 +3749,7 @@ mod tests {
                 assert!(seen.insert(key), "duplicate move set in dungeon {}", d.id);
             }
         }
-        assert_eq!(count, 84, "should have 84 boss stages");
+        assert_eq!(count, 90, "should have 90 boss stages");
     }
 
     /// The same scripted run as test/sim.test.js `weapons send a cast event per shot...`: seed 7, s1, a bohatyr and five more
@@ -4968,5 +5004,135 @@ mod s17_20 {
         assert_eq!(f.kid, "wolf");
         assert_eq!((f.max_hp * 100.0).round() as i64, 7680);
         assert_eq!((f.dmg * 100.0).round() as i64, 5351);
+    }
+}
+
+/// Same runs as test/dungeons-s21-22.test.js and the scenes of the s21-s22 mechanics (seed 7, the hero stands still
+/// unless a test moves him). The numbers are the JS sim's (node, shared/sim.js); a change on either side has to change the other.
+#[cfg(test)]
+mod s21_22 {
+    use super::*;
+    use crate::meta::Equip;
+
+    fn input(cls: &str, level: u32) -> SimPlayerIn {
+        let mut e = Equip::new();
+        let k = (1 + level / 6).min(20);
+        e.armor = k; e.ring = k; e.boots = k;
+        let held = if level > 1 { format!("sword{}", (1 + level / 20).min(4)) } else { "staff1".to_string() };
+        SimPlayerIn { name: "bot".into(), cls: cls.into(), level, equip: if level > 1 { e } else { Equip::new() }, arms: std::collections::BTreeMap::from([(held.clone(), (k - 1).min(9))]), held, talents: Default::default(), companion: String::new() }
+    }
+
+    fn keep(sim: &mut Sim) { sim.set_input(1, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp; }
+
+    #[test]
+    fn s21_echo_comes_back_after_sixty_ticks_at_half_hp_with_no_xp() {
+        let mut sim = Sim::new(3, "s21", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].x = 0.0; sim.players[0].y = 0.0;
+        let orig = sim.spawn(&[0], 0);
+        for e in sim.enemies.iter_mut() { if e.id == orig { e.x = 120.0; e.y = -40.0; } }
+        let kid = sim.enemies.iter().find(|e| e.id == orig).unwrap().kid.clone();
+        assert_eq!(sim.echo_q.len(), 1, "one echo waits");
+        assert_eq!(sim.echo_q[0].0, ECHO_TICKS);
+        for _ in 0..ECHO_TICKS { keep(&mut sim); sim.step(); }
+        let echoes: Vec<&Enemy> = sim.enemies.iter().filter(|e| e.echo).collect();
+        assert_eq!(echoes.len(), 1, "the echo is out");
+        assert!(sim.echo_q.iter().all(|q| q.0 > ECHO_TICKS), "nothing due is left: a copy does not queue its own echo");
+        let e = echoes[0];
+        assert_eq!(e.kid, kid);
+        assert_eq!(e.xp, 0.0);
+        assert_eq!(e.hp, e.max_hp);
+        let ts = 1.0 + (ECHO_TICKS as f64 * data().consts.dt) * sim.dun.pace / 60.0 * 0.6;
+        let want = data().arch[&kid].hp * sim.e_mul * sim.dun.diff * ts * ECHO_HP;
+        assert!((e.max_hp - want).abs() < 1e-6, "echo hp {} want {}", e.max_hp, want);
+        let v = sim.snapshot(1, None);
+        let row = v["e"].as_array().unwrap().iter().find(|r| r[0].as_i64() == Some(e.id)).unwrap();
+        assert_eq!(row[5].as_u64().unwrap() & 2048, 2048, "the snapshot flags the echo (2048)");
+    }
+
+    #[test]
+    fn s21_only_ordinary_spawns_echo() {
+        let mut plain = Sim::new(3, "s20", vec![input("bohatyr", 1)], Mods::default());
+        plain.spawn(&[0], 0);
+        assert!(plain.echo_q.is_empty(), "no echo outside s21");
+        let mut sim = Sim::new(3, "s21", vec![input("bohatyr", 1)], Mods::default());
+        sim.spawn(&[0], 5);   // the elite
+        sim.spawn(&[0], 6);   // a stage boss
+        assert!(sim.echo_q.is_empty(), "an elite and a boss do not echo");
+        assert!(Sim::new(3, "s21", vec![input("bohatyr", 1)], Mods::default()).snapshot(1, None).get("fg").is_none());
+    }
+
+    #[test]
+    fn s22_water_line_falls_from_900_to_300_and_is_in_the_snapshot() {
+        assert_eq!(flood_r(0.0), FLOOD_R0);
+        assert_eq!(flood_r(240.0), 300.0);
+        assert_eq!(flood_r(1000.0), FLOOD_MIN);
+        assert!((flood_r(40.0) - (900.0 - FLOOD_RATE * 40.0)).abs() < 1e-12);
+        let sim = Sim::new(3, "s22", vec![input("bohatyr", 1)], Mods::default());
+        assert_eq!(sim.snapshot(1, None)["tr"].as_f64(), Some(900.0));
+        assert!(Sim::new(3, "s21", vec![input("bohatyr", 1)], Mods::default()).snapshot(1, None).get("tr").is_none());
+        assert_eq!((FLOOD_R0, FLOOD_RATE, FLOOD_MIN, FLOOD_PUSH, FLOOD_SLOW), (900.0, 2.5, 300.0, 60.0, 0.5));
+    }
+
+    #[test]
+    fn s22_monsters_spawn_inside_the_water_line() {
+        let mut sim = Sim::new(3, "s22", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].x = 0.0; sim.players[0].y = 0.0;
+        for _ in 0..30 { let id = sim.spawn(&[0], 0); let e = sim.enemies.iter().find(|e| e.id == id).unwrap(); assert!((e.x * e.x + e.y * e.y).sqrt() <= FLOOD_R0 - 20.0 + 1e-9); }
+    }
+
+    #[test]
+    fn s22_hero_outside_the_line_is_slowed_and_pushed_in() {
+        let mut sim = Sim::new(3, "s22", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].x = 905.0; sim.players[0].y = 0.0;
+        sim.set_input(1, 1.0, 0.0); sim.players[0].hp = sim.players[0].max_hp; sim.step();
+        let p = &sim.players[0];
+        let r = flood_r(data().consts.dt);
+        let sp = p.spd * FLOOD_SLOW;
+        let x1 = 905.0 + sp * data().consts.dt;
+        let k = (x1 - r).min(FLOOD_PUSH * data().consts.dt) / x1;
+        assert!((p.x - x1 * (1.0 - k)).abs() < 1e-9, "x {} want {}", p.x, x1 * (1.0 - k));
+        assert!(p.x < 905.0);
+    }
+
+    #[test]
+    fn s22_hero_standing_in_the_water_is_brought_back_to_the_line() {
+        let mut sim = Sim::new(3, "s22", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].x = 950.0; sim.players[0].y = 0.0;
+        for _ in 0..80 { keep(&mut sim); sim.step(); }
+        let d = (sim.players[0].x.powi(2) + sim.players[0].y.powi(2)).sqrt();
+        let line = flood_r(sim.tick as f64 * data().consts.dt);
+        assert!(d <= line + 1e-9 && d > line - 5.0, "held at the line: {} vs {}", d, line);
+        assert!(!sim.players[0].dead);
+    }
+
+    #[test]
+    fn s21_scene_matches_js() {
+        let mut sim = Sim::new(7, "s21", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].weapons.clear();
+        for _ in 0..200 { keep(&mut sim); sim.step(); }
+        let echoes = sim.enemies.iter().filter(|e| e.echo).count();
+        let sumx: f64 = sim.enemies.iter().map(|e| e.x).sum();
+        let sumy: f64 = sim.enemies.iter().map(|e| e.y).sum();
+        assert_eq!(sim.enemies.len(), 57);
+        assert_eq!(echoes, 22);
+        assert_eq!(((sumx * 10.0).round()) as i64, -233);
+        assert_eq!(((sumy * 10.0).round()) as i64, -5844);
+        assert_eq!(sim.echo_q.len(), 13);
+        assert_eq!(sim.echo_q[0].0, 208);
+    }
+
+    #[test]
+    fn s22_scene_matches_js() {
+        let mut sim = Sim::new(7, "s22", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].weapons.clear();
+        for _ in 0..400 { keep(&mut sim); sim.step(); }
+        let sumx: f64 = sim.enemies.iter().map(|e| e.x).sum();
+        let sumy: f64 = sim.enemies.iter().map(|e| e.y).sum();
+        assert_eq!(sim.enemies.len(), 21);
+        assert_eq!(((sumx * 10.0).round()) as i64, 2831);
+        assert_eq!(((sumy * 10.0).round()) as i64, 12223);
+        assert_eq!((sim.players[0].x * 10.0).round() as i64, 223);
+        assert_eq!((sim.players[0].y * 10.0).round() as i64, 806);
+        assert_eq!(sim.snapshot(1, None)["tr"].as_f64(), Some(850.0));
     }
 }

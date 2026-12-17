@@ -3721,8 +3721,259 @@
    }
   },
   {
-   "id": "m1",
+   "id": "s21",
    "em": "enrage",
+   "mini": [
+    90,
+    210
+   ],
+   "mode": "single",
+   "diff": 7.7,
+   "xp": 9.4,
+   "secs": 300,
+   "shrines": 0,
+   "pace": 1.1,
+   "spawn": 1.25,
+   "hit": 2.7,
+   "raid": false,
+   "mech": "echo",
+   "stages": "single",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
+   "roster": [
+    {
+     "arch": "bat",
+     "at": 0,
+     "weight": 4
+    },
+    {
+     "arch": "ghost",
+     "at": 30,
+     "weight": 4
+    },
+    {
+     "arch": "skel",
+     "at": 70,
+     "weight": 4
+    },
+    {
+     "arch": "werewolf",
+     "at": 140,
+     "weight": 2.5
+    },
+    {
+     "arch": "revenant",
+     "at": 240,
+     "weight": 2
+    }
+   ],
+   "elite": "knight",
+   "boss": {
+    "arch": "ogre",
+    "hp": 14500,
+    "scale": 3.6,
+    "moves": [
+     [
+      [
+       "mirror",
+       {
+        "n": 4,
+        "cd": 4
+       }
+      ],
+      [
+       "blink",
+       {
+        "dist": 80,
+        "cd": 8,
+        "col": 2
+       }
+      ]
+     ],
+     [
+      [
+       "spiral",
+       {
+        "arms": 3,
+        "dur": 2.5,
+        "col": 2
+       }
+      ],
+      [
+       "fan",
+       {
+        "n": 6,
+        "cd": 6,
+        "col": 2
+       }
+      ]
+     ],
+     [
+      [
+       "gapring",
+       {
+        "n": 18,
+        "gap": 0.6,
+        "speed": 46,
+        "cd": 7,
+        "col": 2
+       }
+      ],
+      [
+       "vortex",
+       {
+        "pull": 26,
+        "col": 2
+       }
+      ],
+      [
+       "mines",
+       {
+        "n": 5,
+        "cd": 9,
+        "col": 2
+       }
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s22",
+   "em": "shield",
+   "mini": [
+    90,
+    210
+   ],
+   "mode": "single",
+   "diff": 8,
+   "xp": 9.8,
+   "secs": 300,
+   "shrines": 0,
+   "pace": 1.1,
+   "spawn": 1.25,
+   "hit": 2.8,
+   "raid": false,
+   "mech": "flood",
+   "stages": "single",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
+   "roster": [
+    {
+     "arch": "rusalka",
+     "at": 0,
+     "weight": 5
+    },
+    {
+     "arch": "slime",
+     "at": 30,
+     "weight": 4
+    },
+    {
+     "arch": "kikimora",
+     "at": 70,
+     "weight": 4
+    },
+    {
+     "arch": "ghost",
+     "at": 140,
+     "weight": 2.5
+    },
+    {
+     "arch": "ogre",
+     "at": 240,
+     "weight": 2
+    }
+   ],
+   "elite": "ogre",
+   "boss": {
+    "arch": "ogre",
+    "hp": 15000,
+    "scale": 3.7,
+    "moves": [
+     [
+      [
+       "charge",
+       {
+        "dist": 130,
+        "cd": 7,
+        "col": 3
+       }
+      ],
+      [
+       "leap",
+       {
+        "r": 24,
+        "cd": 9,
+        "col": 3
+       }
+      ]
+     ],
+     [
+      [
+       "rain",
+       {
+        "n": 8,
+        "cd": 6,
+        "col": 3
+       }
+      ],
+      [
+       "trail",
+       {
+        "dur": 5,
+        "r": 11,
+        "cd": 8,
+        "col": 3
+       }
+      ]
+     ],
+     [
+      [
+       "gapring",
+       {
+        "n": 22,
+        "gap": 0.5,
+        "speed": 40,
+        "cd": 6,
+        "col": 3
+       }
+      ],
+      [
+       "slam",
+       {
+        "r": 46,
+        "fuse": 1.1,
+        "cd": 7,
+        "col": 3
+       }
+      ],
+      [
+       "vortex",
+       {
+        "pull": 32,
+        "col": 3
+       }
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "id": "m1",
+   "em": "summon",
    "mini": [
     225,
     435
@@ -3818,7 +4069,7 @@
   },
   {
    "id": "m2",
-   "em": "shield",
+   "em": "enrage",
    "mini": [
     225,
     435
@@ -3913,7 +4164,7 @@
   },
   {
    "id": "m3",
-   "em": "summon",
+   "em": "shield",
    "mini": [
     225,
     435
@@ -4025,7 +4276,7 @@
   },
   {
    "id": "m4",
-   "em": "enrage",
+   "em": "summon",
    "mini": [
     225,
     435
@@ -4138,7 +4389,7 @@
   },
   {
    "id": "r1",
-   "em": "shield",
+   "em": "enrage",
    "mini": [
     225,
     435
@@ -4270,7 +4521,7 @@
   },
   {
    "id": "m5",
-   "em": "summon",
+   "em": "shield",
    "mini": [
     225,
     435
@@ -4391,7 +4642,7 @@
   },
   {
    "id": "r2",
-   "em": "enrage",
+   "em": "summon",
    "mini": [
     225,
     435
@@ -4513,7 +4764,7 @@
   },
   {
    "id": "r3",
-   "em": "shield",
+   "em": "enrage",
    "mini": [
     225,
     435
@@ -4886,7 +5137,9 @@
   "s17": "bow6",
   "s18": "axe6",
   "s19": "whip6",
-  "s20": "dagger6"
+  "s20": "dagger6",
+  "s21": "gusle6",
+  "s22": "trident6"
  },
  "slots": [
   "armor",
@@ -6348,6 +6601,26 @@
    "need": 1,
    "price": 21000,
    "legend": "s20"
+  },
+  {
+   "id": "gusle6",
+   "tier": 5,
+   "dmg": 3.65,
+   "perk": "cd",
+   "perk_val": 0.15,
+   "need": 1,
+   "price": 21500,
+   "legend": "s21"
+  },
+  {
+   "id": "trident6",
+   "tier": 5,
+   "dmg": 3.7,
+   "perk": "magnet",
+   "perk_val": 0.16,
+   "need": 1,
+   "price": 22000,
+   "legend": "s22"
   }
  ]
 }

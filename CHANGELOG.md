@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-17
+- Dungeons s21 Ozvěnná sluj (echo, boss Ratibor / Slavomír / Vlastibor) and s22 Záplavy (rising flood, boss Ladislav / Gorazd / Vojslav): in s21 every ordinary monster comes back 3 s later on its spawn spot at half hp, with no xp (the copy is drawn half-seen); in s22 the water line falls from 900 to 300 px, and a hero outside it is slowed 50 % and pushed in at 60 px/s. Legendary weapons gusle6 (Gusle ozvěny) and trident6 (Trojzubec záplavy); bosses reuse older designs, with their own move sets. JS and Rust sims in parity (test/dungeons-s21-22.test.js, s21_22 module in sim.rs).
+
 ## 2026-12-15
 - Můra (mara, night graves s20): her 60 px drain circle is drawn on the ground, a faint pulsing ring at the same radius the sim drains in. Client only; no sim or data change, no checksum moved.
 

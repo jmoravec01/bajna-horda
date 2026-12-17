@@ -25,6 +25,10 @@ export const THORN_R = 18, THORN_HURT = 40, THORN_DMG = 3, THORN_SLOW = 0.4;   /
 export const HUT_IMP = 13;   // wave G: an imp out of baba jaga's hut (its own type, not a roster slot; the client draws it as an imp)
 export const AURA = { r: 150, f: 0.3 };   // wave G: morena's cold, heroes within 150 px walk 30 % slower (while she lives)
 export const NIGHT_HP = 1.4, NIGHT_DMG = 1.2;   // s20: every monster spawned at night (not a boss) has 40 % more hp and 20 % more damage
+// s21-s22 (Dec 2026 plan): echo, rising flood. The same numbers in server-rs/src/sim.rs.
+export const ECHO_TICKS = 60, ECHO_HP = 0.5;   // s21: a monster of roster slots 0-4 (not a mini-boss, helper or boss) comes again 3 s later on its spawn spot, at half hp and with no xp (flag 2048)
+export const FLOOD_R0 = 900, FLOOD_RATE = 2.5, FLOOD_MIN = 300, FLOOD_PUSH = 60, FLOOD_SLOW = 0.5;   // s22: the water line starts at 900 px and falls 2.5 px/s down to 300 px; outside it a hero is slowed 50 % and pushed in at 60 px/s
+export const floodR = (T) => Math.max(FLOOD_MIN, FLOOD_R0 - FLOOD_RATE * T);
 // s19: two walls of bushes at y = +-200, x = +-60..300 every 40 px; the gap in the middle (|x| < 60) is the way through
 export const THORNS = (() => { const out = []; for (const y of [-200, 200]) for (let x = -300; x <= 300; x += 40) if (Math.abs(x) >= 60) out.push([x, y]); return out; })();
 // s17: the murk drifts round the middle (no rnd: a pure function of the time)
@@ -81,7 +85,8 @@ export class Sim {
       this.dun = { ...this.dun, diff: this.dun.diff * m(mods.hp), hit: this.dun.hit * m(mods.dmg), spawn: this.dun.spawn * m(mods.spawn) };
     }
     this.tick = 0; this.nid = 1;
-    this.players = []; this.enemies = []; this.objs = []; this.ebul = []; this.picks = []; this.hazards = [];
+    this.players = []; this.enemies = []; this.objs = []; this.ebul = []; this.picks = []; this.hazards = []; this.echoQ = []; this.echoing = false;   // s21: the echoes waiting to come back
+   
     this.cw = -1; this.ev = []; this.over = null; this.spawnAcc = 0; this.eliteDone = 0; this.miniDone = 0; this.miniKilled = false; this.bossN = 0; this.piles = []; this.gust = null; this.mark = null;   // r2: the horn's mark { pid, until }
     this.aura = null;   // morena's cold { x, y, r, f } while she lives (set every tick in bossAI, cleared when a boss dies)
     this.bossArena = null;   // the boss arena { x, y, R, t0, owner }: set when a stage boss spawns, cleared when that boss dies
@@ -427,6 +432,7 @@ export class Sim {
       for (const h of this.hazards) if (h.slow > 0 && (p.x - h.x) ** 2 + (p.y - h.y) ** 2 < h.r * h.r) sp *= 1 - h.slow;   // inside a peat pool: slower, no damage
       if (this.aura && (p.x - this.aura.x) ** 2 + (p.y - this.aura.y) ** 2 < this.aura.r * this.aura.r) sp *= 1 - this.aura.f;   // morena's cold
       if (this.dun.mech === 'thorns' && THORNS.some(([x, y]) => (p.x - x) ** 2 + (p.y - y) ** 2 < THORN_HURT * THORN_HURT)) sp *= 1 - THORN_SLOW;
+      if (this.dun.mech === 'flood' && Math.sqrt(p.x * p.x + p.y * p.y) > floodR(T)) sp *= 1 - FLOOD_SLOW;   // s22: outside the water a hero is slowed
       if (p.stunUntil > this.tick * DT) sp = 0;   // a lightning pulse stuns: no walking until it passes (0.5 s)
       p.x += p.dx * sp * DT; p.y += p.dy * sp * DT;
       if (this.dun.mech === 'gates') {          // s13: a gate sends the player to the other one, then 2.5 s of rest
@@ -438,6 +444,10 @@ export class Sim {
         if (THORNS.some(([x, y]) => (p.x - x) ** 2 + (p.y - y) ** 2 < THORN_HURT * THORN_HURT)) {
           p.thAcc += DT; if (p.thAcc >= 0.5) { p.thAcc -= 0.5; p.inv = 0; this.hurtPlayer(p, THORN_DMG, p.x, p.y); }
         } else p.thAcc = 0;
+      }
+      if (this.dun.mech === 'flood') {          // s22: the water pushes a hero back inside its line (FLOOD_PUSH px/s at most)
+        const R = floodR(T), dd = Math.sqrt(p.x * p.x + p.y * p.y);
+        if (dd > R) { const k = Math.min(dd - R, FLOOD_PUSH * DT) / dd; p.x -= p.x * k; p.y -= p.y * k; }
       }
       if (p.dx) p.face = p.dx > 0 ? 1 : -1;
       if (p.cl.regen) p.hp = Math.min(p.maxHp, p.hp + p.cl.regen * DT);
@@ -462,6 +472,7 @@ export class Sim {
     this.updateMinions(T, alive);
     this.objs = this.objs.filter((o) => !o.dummy);   // orbit blades are rebuilt every step
     this.director(T, alive);
+    this.updateEchoes(alive);
     this.gridBuild();
     this.updateEnemies(T, alive);
     this.updatePiles(alive);
@@ -566,6 +577,7 @@ export class Sim {
     const a = this.rnd() * 6.283, dist = 235 + this.rnd() * 20;
     const gr = d.mech === 'gates' ? this.rnd() : 1;       // s13: one rnd per spawn; below 0.5 the spawn comes out of the nearer gate (jitter 12 on the same angle)
     let spx = target.x + dcos(a) * dist, spy = target.y + dsin(a) * dist;
+    if (d.mech === 'flood') { const R = floodR(T) - 20, dd = Math.sqrt(spx * spx + spy * spy); if (dd > R) { spx *= R / dd; spy *= R / dd; } }   // s22: no spawns in the water
     if (d.mech === 'tide') { const R = this.arenaR(T) - 20, dd = Math.sqrt(spx * spx + spy * spy); if (dd > R) { spx *= R / dd; spy *= R / dd; } }   // m5: no spawns in the water
     if (gr < 0.5) { const g = GATES.reduce((b, q) => ((q[0] - target.x) ** 2 + (q[1] - target.y) ** 2 < (b[0] - target.x) ** 2 + (b[1] - target.y) ** 2 ? q : b)); spx = g[0] + dcos(a) * 12; spy = g[1] + dsin(a) * 12; }
     let arch, pal, hpBase, scale = 1, elite = false, boss = false;
@@ -597,8 +609,20 @@ export class Sim {
       this.bossArena = { x: cx, y: cy, R: d.arena.r, t0: this.tick, owner: e.id };
       const sd = Math.min(dist, d.arena.r * 0.8); e.x = cx + dcos(a) * sd; e.y = cy + dsin(a) * sd;
     } else if (this.bossArena) [e.x, e.y] = this.inArena(e.x, e.y, e.r);   // nothing spawns outside the arena
+    if (d.mech === 'echo' && !boss && !this.echoing && idx < 5 && !mini) this.echoQ.push({ at: this.tick + ECHO_TICKS, idx, x: e.x, y: e.y });   // s21: the echo comes back later
     this.enemies.push(e);
     return e;
+  }
+
+  // s21 echo: the echoes that are due come out on their spawn spot, at half hp and with no xp (their own spawn rnd, in order)
+  updateEchoes(alive) {
+    if (!this.echoQ.length) return;
+    const due = this.echoQ.filter((q) => q.at <= this.tick);
+    this.echoQ = this.echoQ.filter((q) => q.at > this.tick);
+    for (const q of due) {
+      this.echoing = true; const m = this.spawn(alive, q.idx, false); this.echoing = false;
+      m.x = q.x; m.y = q.y; m.hp *= ECHO_HP; m.maxHp *= ECHO_HP; m.xp = 0; m.echo = true;
+    }
   }
 
   // kostlivy kral: four skeletons rise round him at 70 % and at 40 % hp, once each (e.sum counts the thresholds passed, one a tick); only the spawns' own rnd
@@ -1410,7 +1434,7 @@ export class Sim {
       e: [], o: [], b: [], g: [], hz: [], pl: [], v: evs.filter((v) => PERSONAL.has(v[0]) ? v[1] === pid : v[0] === 'B' ? true : v[0] === 'c' ? near(v[1][0], v[1][1]) : near(v[1], v[2])),
     };
     const fog = this.dun.mech === 'fog', T = this.tick * DT;
-    for (const e of this.enemies) if (!e.dead && near(e.x, e.y) && !(fog && !e.boss && fogHides(e.x, e.y, me, T))) s.e.push([e.id, e.type, r1(e.x), r1(e.y), e.maxHp ? Math.max(1, Math.round(e.hp / e.maxHp * 100)) : 100, (e.flash ? 1 : 0) | (e.freezeUntil > this.tick * DT ? 2 : 0) | (e.burnUntil > this.tick * DT ? 4 : 0) | (e.slowUntil > this.tick * DT ? 8 : 0) | (e.under ? 32 : 0) | (e.child ? 64 : 0) | (e.shield > 0 ? 128 : 0) | (e.mini ? 256 : 0) | (e.open ? 512 : 0) | (e.faded ? 1024 : 0)]);
+    for (const e of this.enemies) if (!e.dead && near(e.x, e.y) && !(fog && !e.boss && fogHides(e.x, e.y, me, T))) s.e.push([e.id, e.type, r1(e.x), r1(e.y), e.maxHp ? Math.max(1, Math.round(e.hp / e.maxHp * 100)) : 100, (e.flash ? 1 : 0) | (e.freezeUntil > this.tick * DT ? 2 : 0) | (e.burnUntil > this.tick * DT ? 4 : 0) | (e.slowUntil > this.tick * DT ? 8 : 0) | (e.under ? 32 : 0) | (e.child ? 64 : 0) | (e.shield > 0 ? 128 : 0) | (e.mini ? 256 : 0) | (e.open ? 512 : 0) | (e.faded ? 1024 : 0) | (e.echo ? 2048 : 0)]);
     for (const o of this.objs) if (near(o.x, o.y)) s.o.push([o.id, o.wix, r1(o.x), r1(o.y), r1(o.ang || 0), r1(o.r), o.kind === 'z' ? Math.round(o.life * 10) / 10 : 0]);
     for (const b of this.ebul) if (near(b.x, b.y)) s.b.push([b.id, r1(b.x), r1(b.y), b.col || 0]);
     for (const h of this.hazards) if (near(h.x, h.y)) s.hz.push([h.id, r1(h.x), r1(h.y), r1(h.r), r1(h.fuse), h.kind === 'aoe' ? 0 : h.mud ? 3 : h.lava ? 4 : h.glow ? 5 : h.fire ? 6 : h.poison ? 7 : h.slow > 0 ? 2 : 1, ...(h.inner ? [r1(h.inner)] : [])]);
@@ -1424,6 +1448,7 @@ export class Sim {
       s.ar = [r1(a.x), r1(a.y), r1(a.R * Math.min(1, (this.tick - a.t0) * DT / A.grow)), Math.round((ov > 0 ? Math.min(A.cap, A.base + A.slope * ov) : 0) * 100)];
     }
     if (this.dun.mech === 'tide') s.tr = Math.round(this.arenaR(this.tick * DT));
+    if (this.dun.mech === 'flood') s.tr = Math.round(floodR(T));   // s22: the water line, drawn like the m5 shore
     if (this.gust) s.wd = [r1(this.gust.dx), r1(this.gust.dy), r1(this.gust.left)];   // the wind, only while it blows
     const mns = [];                                                                   // the minions of the heroes near me (only when one stands): [owner, x, y, hp %]
     for (const p of this.players) if (p.mn && p.mn.hp > 0 && !p.dead && near(p.mn.x, p.mn.y)) mns.push([p.id, r1(p.mn.x), r1(p.mn.y), Math.ceil(p.mn.hp / p.cl.minion.hp * 100)]);

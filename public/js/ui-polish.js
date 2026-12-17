@@ -275,6 +275,8 @@ export const GRADE = Object.freeze({
   s18: { col: '#c0501a', mix: 'overlay',  str: 0.12 },   // Lávové praskliny (lava)
   s19: { col: '#6a8a3a', mix: 'multiply', str: 0.1 },    // Trnová stezka (thorns)
   s20: { col: '#2a3a6a', mix: 'multiply', str: 0.12 },   // Noční Blaník (night)
+  s21: { col: '#5a4a9a', mix: 'multiply', str: 0.12 },   // Ozvěnná sluj (echo)
+  s22: { col: '#4a8ab0', mix: 'multiply', str: 0.12 },   // Záplavy (flood)
   r2:  { col: '#5a5a8a', mix: 'overlay',  str: 0.12 },   // Divoký lov (raid)
   r3:  { col: '#6a4a3a', mix: 'overlay',  str: 0.12 },   // Čtyři kříže (raid)
 });

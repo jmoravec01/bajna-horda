@@ -74,6 +74,12 @@ export const SCORES = {
   // Trnová stezka / Thorn Path (single): a prickly A minor with a sawtooth lead
   s19: { bpm: 100, u: 4, w: { lead: 'sawtooth', bass: 'triangle' }, bass: 2, chords: 'Am G Dm E Am G F E',
     lead: 'a4:8 c5:4 e5:4  g4:8 b4:4 d5:4  d4:8 f4:4 a4:4  e4:8 g#4:4 b4:4  a4:8 c5:4 e5:4  g4:8 b4:4 d5:4  f4:8 a4:4 c5:4  e4:8 -:8' },
+  // Ozvěnná sluj / Echo Cave (single): a call and answer in D minor, every phrase repeated softly
+  s21: { bpm: 92, u: 4, w: { lead: 'triangle', bass: 'sine' }, bass: 2, chords: 'Dm Gm A Dm Dm Gm A Dm',
+    lead: 'd5:4 f5:4 a5:4 -:4  d5:8 a4:8  g4:4 bb4:4 d5:4 -:4  a4:8 e4:8  d5:4 f5:4 a5:4 -:4  a5:8 f5:8  g4:4 bb4:4 d5:4 -:4  d4:8 -:8' },
+  // Záplavy / Rising Flood (single): a rolling 6/8-like lilt in E minor, the water coming up under it
+  s22: { bpm: 104, u: 4, w: { lead: 'sine', bass: 'triangle' }, bass: 2, chords: 'Em C G D Em C D Em',
+    lead: 'e4:8 g4:4 b4:4  c4:8 e4:4 g4:4  g4:8 b4:4 d5:4  d4:8 f#4:4 a4:4  e4:8 g4:4 b4:4  c4:8 e4:4 g4:4  d4:8 f#4:4 a4:4  e4:8 -:8' },
   // Noční Blaník / Blaník at Night (single): a slow, low A minor lullaby with a hollow triangle lead
   s20: { bpm: 76, u: 4, w: { lead: 'triangle', bass: 'sine' }, bass: 2, chords: 'Am Dm E Am Am Dm E Am',
     lead: 'a4:8 c5:4 e5:4  d4:8 f4:4 a4:4  e4:8 g#4:4 b4:4  a3:8 c4:4 e4:4  a4:8 c5:4 e5:4  d4:8 f4:4 a4:4  e4:8 g#4:4 b4:4  a3:8 -:8' },

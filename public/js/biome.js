@@ -15,6 +15,7 @@ export const BIOME_OF = {
   m1: 'cave', m4: 'cave',
   m5: 'lake',
   s20: 'night', r2: 'night',
+  s21: 'cave', s22: 'lake',
 };
 
 // biome -> the speck colour scattered over its ground tile (a pattern on top of the dungeon's own palette)
