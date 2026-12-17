@@ -3,7 +3,7 @@ import { CURSES, MAX_CURSES, CLASS, DUNGEON, DUNGEONS, MAX_CHARS, MAX_LEVEL, MAX
 import { monCoinMul } from './achievements.js';
 
 export const newChar = (id, name, cls) => ({ id, name, cls, level: 1, xp: 0, equip: { armor: 1, ring: 1, boots: 1 }, arms: { [starterOf(cls)]: 0 }, held: starterOf(cls) });
-export const newProfile = () => ({ coins: 0, chars: [], progress: { single: 1, multi: 1 }, best: {}, talents: {}, companion: '', kills: {}, ach: [] });
+export const newProfile = () => ({ coins: 0, chars: [], progress: { single: 1, multi: 1 }, best: {}, talents: {}, companion: '', kills: {}, ach: [], weekly: {}, stats: { runs: 0, coop: 0, evos: 0, endless: 0 } });
 
 export const validName = (s) => typeof s === 'string' && /^[\p{L}\p{N} _.-]{2,16}$/u.test(s.trim());
 export const xpNeed = (level) => Math.round(60 + 30 * Math.pow(level - 1, 1.25));

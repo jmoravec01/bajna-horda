@@ -1,6 +1,7 @@
 // UI strings (Czech default, English toggle). Names/descriptions of classes, weapons and dungeons live in shared/data.js.
 const D = {
   cs: {
+    wk_title: 'Týdenní výzvy', wk_claim: 'Vyzvednout', wk_claimed: 'Vyzvednuto', wk_reset: 'Nové výzvy za {t}', err_claimed: 'Tahle odměna už je vyzvednutá.', err_locked: 'Výzva ještě není splněná.', err_bad: 'Tahle výzva tento týden neplatí.',
     bes_btn: 'Bestiář', bes_title: 'Bestiář a úspěchy', bes_done: 'Splněno', bes_rew: '+1 % zlata', bes_bonus: 'Bonus z bestiáře', bes_mon: 'Příšery', bes_boss: 'Bossové', bes_tab_mon: 'Bestiář', bes_tab_ach: 'Úspěchy', bes_kills: 'Zabito', bes_unknown: 'Neznámé: zabij jednu, uvidíš jméno a popis.', ach_done: 'Odemčeno', ach_todo: 'Zamčeno', ach_unlock: 'Úspěch odemčen',
     comp_title: 'Společníci', comp_d: 'Jeden společník chodí za tebou do runu. Každý se odemkne vyčištěním jednoho dungeonu.', comp_pick: 'Vybrat', comp_on: 'Aktivní', comp_locked: 'Zamčeno', comp_clear: 'Vyčisti',
     shrine: 'Svatyně', shrine_d: 'Trvalá vylepšení za mince. Platí pro všechny tvoje postavy.', tal_power: 'Síla', tal_utility: 'Užitek', tal_survival: 'Přežití',
@@ -62,6 +63,7 @@ const D = {
     save: 'Uložit obrázek', saved: 'Obrázek stažen', close: 'Zavřít', share_err: 'Obrázek se nepovedlo udělat.',
   },
   en: {
+    wk_title: 'Weekly goals', wk_claim: 'Claim', wk_claimed: 'Claimed', wk_reset: 'New goals in {t}', err_claimed: 'This reward is already claimed.', err_locked: 'The goal is not done yet.', err_bad: 'This goal is not active this week.',
     bes_btn: 'Bestiary', bes_title: 'Bestiary and achievements', bes_done: 'Done', bes_rew: '+1 % coins', bes_bonus: 'Bestiary bonus', bes_mon: 'Monsters', bes_boss: 'Bosses', bes_tab_mon: 'Bestiary', bes_tab_ach: 'Achievements', bes_kills: 'Killed', bes_unknown: 'Unknown: kill one to see its name and lore.', ach_done: 'Unlocked', ach_todo: 'Locked', ach_unlock: 'Achievement unlocked',
     comp_title: 'Companions', comp_d: 'One companion follows you into a run. Each unlocks by clearing one dungeon.', comp_pick: 'Pick', comp_on: 'Active', comp_locked: 'Locked', comp_clear: 'Clear',
     shrine: 'Shrine', shrine_d: 'Permanent upgrades bought with coins. They apply to all your characters.', tal_power: 'Power', tal_utility: 'Utility', tal_survival: 'Survival',

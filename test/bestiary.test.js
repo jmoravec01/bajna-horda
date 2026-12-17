@@ -10,8 +10,8 @@ import { ACHIEVEMENTS, BESTIARY, BOSS_LORE, DUNGEONS, ARCH, MAX_ITEM_LVL } from 
 const BOSS_KEYS = [...DUNGEONS.single, ...DUNGEONS.multi].map((d) => 'b:' + d.id);
 
 test('achievements: ids are unique and every need key is one the stats provide', () => {
-  assert.equal(ACHIEVEMENTS.length, 15);
-  assert.equal(new Set(ACHIEVEMENTS.map((a) => a.id)).size, 15);
+  assert.equal(ACHIEVEMENTS.length, 25);   // v3 added 10 (meta-weekly)
+  assert.equal(new Set(ACHIEVEMENTS.map((a) => a.id)).size, 25);
   const keys = Object.keys(achStats(newProfile()));
   for (const a of ACHIEVEMENTS) {
     assert.ok(a.cs && a.en && a.cs_d && a.en_d, a.id + ' has cs/en titles and descriptions');
@@ -45,7 +45,7 @@ test('achievements: one boss is "first boss", every boss is "boss hunter"', () =
   recordKills(p, { 'b:s1': 1 });
   assert.deepEqual(checkAchievements(p), ['first_kill', 'boss_first']);
   recordKills(p, Object.fromEntries(BOSS_KEYS.slice(1, -1).map((k) => [k, 2])));
-  assert.deepEqual(checkAchievements(p), [], 'all but one boss is not every boss');
+  assert.deepEqual(checkAchievements(p), ['boss_5', 'boss_15'], 'all but one boss is not every boss (the v3 boss counts do fire)');
   recordKills(p, { [BOSS_KEYS.at(-1)]: 1 });
   assert.deepEqual(checkAchievements(p), ['boss_all']);
 });

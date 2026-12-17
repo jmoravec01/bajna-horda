@@ -1,6 +1,7 @@
 // Server API + WebSocket client + local (guest) profile. Everything the UI needs to talk to a profile lives here.
 import { newProfile, createChar, upgradeEquip, applyRun, armError, fixArms, talentError, companionError } from '../shared/meta.js';
 import { recordKills, checkAchievements } from '../shared/achievements.js';
+import { cleanWeekly, weeklyClaim, weeklyRun, recordRun } from '../shared/weekly.js';
 
 const META = document.querySelector('meta[name="horde-api"]')?.content || '';
 export const OFFLINE = META === 'none';
@@ -38,7 +39,7 @@ export const profile = {
       try { const j = await call('GET', 'me'); this.p = j.profile; this.room = j.room; this.user = j.user; if (this.p.auto_sell_common !== undefined) { store.d.autoSellCommon = this.p.auto_sell_common; store.save(); } return true; }
       catch (e) { if (e.message === 'unauthorized') { store.d.token = null; store.d.user = null; store.save(); } else throw e; }
     }
-    if (store.d.guest) { store.d.guest.chars.forEach(fixArms); this.p = store.d.guest; this.p.kills ??= {}; this.p.ach ??= []; this.user = null; this.room = null; return true; }
+    if (store.d.guest) { store.d.guest.chars.forEach(fixArms); this.p = store.d.guest; this.p.kills ??= {}; this.p.ach ??= []; this.p.weekly = cleanWeekly(this.p.weekly); this.p.stats ??= { runs: 0, coop: 0, evos: 0, endless: 0 }; this.user = null; this.room = null; return true; }
     return false;
   },
   startGuest() { store.d.guest = store.d.guest || newProfile(); store.save(); this.p = store.d.guest; this.user = null; },
@@ -80,11 +81,19 @@ export const profile = {
   async bag(charId, op, i) {                    // take | sell | sellall on the bag of spare weapons (accounts only)
     this.p = (await call('POST', 'bag', { charId, op, i })).profile;
   },
+  async claimWeekly(id) {                      // a finished weekly goal's coins (accounts: the server checks the goal and its progress)
+    if (this.isGuest) { const err = weeklyClaim(this.p, id); if (err) throw new Error(err); store.save(); return; }
+    this.p = (await call('POST', 'weekly/claim', { id })).profile;
+  },
   // guests only: their progress lives in this browser. Signed-in runs are simulated and paid out by the server.
   runFinishLocal(charId, r) {
     const before = this.p.chars.find((c) => c.id === charId)?.level || 1;
-    const rew = applyRun(this.p, charId, r); recordKills(this.p, r.kinds); const ach = checkAchievements(this.p, r.evo); store.save();
-    return { reward: rew, levelUp: this.p.chars.find((c) => c.id === charId).level - before, ach };
+    const rew = applyRun(this.p, charId, r); recordKills(this.p, r.kinds);
+    const level = this.p.chars.find((c) => c.id === charId).level;
+    const run = { cleared: r.cleared, dun: r.dungeonId, timeSec: r.timeSec, kills: r.kills, coins: rew.coins, level, kinds: r.kinds, coop: false, evo: r.evo, endless: r.endless };
+    recordRun(this.p, run); weeklyRun(this.p, run);
+    const ach = checkAchievements(this.p, r.evo); store.save();
+    return { reward: rew, levelUp: level - before, ach };
   },
 };
 

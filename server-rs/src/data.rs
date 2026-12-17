@@ -231,6 +231,19 @@ pub struct Achievement {
     pub need: std::collections::BTreeMap<String, u32>,
 }
 
+/// Weekly goal (WEEKLY in shared/data.js): 3 per week are picked by meta.rs week_goals; `kind` decides what a run adds.
+#[derive(Deserialize, Debug)]
+pub struct WeeklyGoal {
+    pub id: String,
+    pub kind: String,
+    pub target: i64,
+    pub coins: i64,
+    #[serde(default)]
+    pub dun: String,
+    #[serde(default)]
+    pub sec: f64,
+}
+
 /// Companion (COMPANIONS in shared/data.js): picked on the shrine screen, unlocked by clearing `dun`; `fx` adds `per`.
 #[derive(Deserialize, Debug)]
 pub struct Companion {
@@ -265,6 +278,7 @@ pub struct Data {
     pub talent_cost: i64,
     pub companions: Vec<Companion>,
     pub achievements: Vec<Achievement>,
+    pub weekly: Vec<WeeklyGoal>,
 }
 
 pub fn data() -> &'static Data {

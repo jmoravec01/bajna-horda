@@ -14,6 +14,7 @@ import { prefs, loadPrefs } from './fx.js';
 import { dunModifiers, modIcon } from './dunmods.js';
 import { resultFx } from './resultfx.js';
 import { sfx, music, setMuted, isMuted, setVolumes } from './audio.js';
+import { weekGoals, weeklyFix, weekEndMs } from '../shared/weekly.js';
 import './snow.js';
 
 const $app = document.getElementById('app');
@@ -132,6 +133,16 @@ const SCREENS = {
     });
   },
 
+  weeklyPanel() {                              // the week's three goals: progress, claim button; the reset countdown is UTC Monday
+    const w = weeklyFix(profile.p), ms = weekEndMs(w.w) - Date.now(), h = Math.max(0, Math.floor(ms / 3600000));
+    const left = h >= 24 ? `${Math.floor(h / 24)} d ${h % 24} h` : `${h} h`;
+    const rows = weekGoals(w.w).map((g) => {
+      const n = Math.min(g.target, w.prog[g.id] || 0), done = n >= g.target, got = w.got.includes(g.id);
+      const btn = got ? `<small class="wkdone">✓ ${t('wk_claimed')}</small>` : done ? `<button class="btn small go" data-act="claimw" data-id="${g.id}">${t('wk_claim')} +${g.coins}</button>` : `<small class="wkn">${n}/${g.target}</small>`;
+      return `<div class="wkrow${done ? ' ok' : ''}"><div class="wkt"><b>${esc(nm(g))}</b><div class="wkbar"><i style="width:${Math.round(100 * n / g.target)}%"></i></div></div>${btn}</div>`;
+    }).join('');
+    return `<div class="card weekly"><div class="wkh"><h3>${t('wk_title')}</h3><small>${t('wk_reset').replace('{t}', left)}</small></div>${rows}</div>`;
+  },
   home() {
     music('menu'); S.args = [];
     const c = activeChar(), ld = lastDun();
@@ -142,10 +153,12 @@ const SCREENS = {
     const bag = (profile.p.bag || []).length;
     view(`<div class="screen home fit">${topbar()}<div class="grow homegrid"><div class="homecol">${card}</div><div class="homecol">
       <button class="btn big playbtn" data-act="play" ${c ? '' : 'disabled'}><i class="ti ti-play"></i>${t('play')}<small>${esc(nm(ld))}</small></button>
-      <div class="row homerow"><button class="btn alt small" data-go="talents"><i class="ti ti-shrine"></i>${t('shrine')}</button><button class="btn alt small" data-go="bestiary"><i class="ti ti-bes"></i>${t('bes_btn')}</button><button class="btn ghost small" data-go="settings"><i class="ti ti-gear"></i>${t('settings')}</button><button class="btn ghost small" data-act="logout">${t('logout')}</button></div></div></div>
+      <div class="row homerow"><button class="btn alt small" data-go="talents"><i class="ti ti-shrine"></i>${t('shrine')}</button><button class="btn alt small" data-go="bestiary"><i class="ti ti-bes"></i>${t('bes_btn')}</button><button class="btn ghost small" data-go="settings"><i class="ti ti-gear"></i>${t('settings')}</button><button class="btn ghost small" data-act="logout">${t('logout')}</button></div>${SCREENS.weeklyPanel()}</div></div>
       <nav class="tabbar">${tab('single', 'ti-play', t('play'), c)}${tab('chars', 'ti-hero', t('tab_heroes'), true)}${tab('arms', 'ti-arm', t('armory'), c)}${tab('inv', 'coinic', t('tab_shop'), c, bag ? `<b class="tbadge">${bag}</b>` : '')}${tab('multi', 'ti-coop', t('tab_coop'), c && !OFFLINE)}</nav></div>`, (root) => wire(root, async (e) => {
       if (e.target.closest('[data-act=play]')) return withHelp(() => startSingle((activeChar(), ld.id)));
       if (e.target.closest('[data-act=logout]')) { await profile.logout(); go('title'); }
+      const cw = e.target.closest('[data-act=claimw]');
+      if (cw) { try { await profile.claimWeekly(cw.dataset.id); sfx('win'); } catch (er) { popup(t('wk_title'), errText(er)); } return SCREENS.home(); }
     }));
     const sc = $app.querySelector('#cscroll'); if (sc && chs.length) {
       // endless vertical carousel without native scroll: items sit at (index - pos) rows from the centre, wrapped, so it loops both ways and behaves the same on every browser
@@ -607,7 +620,7 @@ async function startSingle(dunId) {
   // guest / offline: the run is simulated here and the result stays in this browser
   S.run = new Run({ root: $app, mode: 'single', dun: dunId, seed: S.daily ? dailySeed(dunId) : undefined, curses: [...S.curses], mutator: S.daily ? weeklyMutator() : '', tips: !store.d.tipsDone, onTips: () => { store.d.tipsDone = 1; store.save(); }, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, comp: profile.p.companion, char: { ...c, talents: profile.p.talents, companion: profile.p.companion }, onEnd: (over, st) => {
     S.run = null;
-    const j = profile.runFinishLocal(c.id, { dungeonId: dunId, kills: st.kills, coinsPicked: st.coinsPicked, timeSec: st.timeSec, cleared: st.cleared, curses: S.curses, mutator: S.daily ? weeklyMutator() : '', kinds: st.kinds, evo: st.evo });
+    const j = profile.runFinishLocal(c.id, { dungeonId: dunId, kills: st.kills, coinsPicked: st.coinsPicked, timeSec: st.timeSec, cleared: st.cleared, curses: S.curses, mutator: S.daily ? weeklyMutator() : '', kinds: st.kinds, evo: st.evo, endless: st.endless });
     toastAch(j.ach);
     go('result', { dun: dunId, cleared: st.cleared, time: st.timeSec, endless: st.endless, kills: st.kills, reward: j.reward, levelUp: j.levelUp, level: activeChar().level, party: [{ name: c.name, cls: c.cls, level: c.level }] });
   } });

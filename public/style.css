@@ -438,6 +438,19 @@ img, canvas { -webkit-user-drag: none; }
 .screen.home .homegrid { justify-content: center; gap: 6px; }
 .screen.home .cscroll { height: clamp(160px, 30vh, 300px); }
 .homerow { flex-wrap: wrap; } .homerow .btn { flex: 1 1 auto; min-width: 0; margin: 2px; }
+/* weekly goals panel on the home hub: three rows, 360 px wide ok (names ellipsis, the button never wraps) */
+.card.weekly { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; }
+.wkh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-width: 0; }
+.wkh h3 { margin: 0; font-size: 14px; } .wkh small { font-size: 11px; opacity: .8; white-space: nowrap; }
+.wkrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.wkt { flex: 1 1 0; min-width: 0; } .wkt b { display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wkbar { height: 5px; margin-top: 2px; border-radius: 3px; background: rgba(0, 0, 0, .35); overflow: hidden; }
+.wkbar i { display: block; height: 100%; background: #e8b84a; }
+.wkrow.ok .wkbar i { background: #7bd35a; }
+.wkrow .btn { min-height: 0; line-height: 1.2; padding: 2px 6px; font-size: 12px; white-space: nowrap; flex: 0 0 auto; }
+.wkn, .wkdone { font-size: 12px; white-space: nowrap; opacity: .85; flex: 0 0 auto; }
+/* short phones (360x640 and the like): the carousel gives up some height so the weekly goals fit above the tab bar */
+@media (max-height: 700px) { .screen.home .cscroll { height: clamp(110px, 18vh, 130px); } .btn.playbtn { padding: 8px 12px; font-size: 20px; } }
 .screen.home .tabbar { margin: 0 -14px; flex: none; }
 @media (max-height: 520px) { .tabbar button { min-height: 48px; } .tabbar .ti { width: 18px; height: 18px; } .tabbar button span { font-size: 12px; } }
 

@@ -1,5 +1,6 @@
 // Bestiary kill counters and achievements. Pure functions shared by the browser (guests) and the Rust server (accounts, meta.rs).
-import { ACHIEVEMENTS, ARCH, DUNGEONS } from './data.js';
+import { ACHIEVEMENTS, ARCH, CLASS, DUNGEONS } from './data.js';
+import { classUnlocked } from './meta.js';
 
 const BOSS_KEYS = [...DUNGEONS.single, ...DUNGEONS.multi].map((d) => 'b:' + d.id);
 
@@ -24,6 +25,8 @@ export function achStats(profile, evo = 0) {
     clears: Object.keys(profile.best || {}).length, level: Math.max(0, ...(profile.chars || []).map((c) => c.level)),
     evo: evo > 0 ? 1 : 0, talent: talents ? 1 : 0, companion: profile.companion ? 1 : 0,
     types: monTypes(kills), biome: DUNGEONS.single.some((d) => d.roster.every((r) => monDone(kills, r[0]))) ? 1 : 0,
+    runs: profile.stats?.runs || 0, coop: profile.stats?.coop || 0, evos: profile.stats?.evos || 0, endless: profile.stats?.endless || 0,
+    classes: Object.keys(CLASS).filter((c) => classUnlocked(profile, c)).length,
   };
 }
 

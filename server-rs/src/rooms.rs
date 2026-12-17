@@ -1,7 +1,7 @@
 // Co-op rooms (port of server/rooms.js). Every account owns one room (its code); friends connect to it over a WebSocket.
 use crate::data::{data, dungeon};
 use crate::db::Db;
-use crate::meta::{add_to_bag, apply_run, auto_sell_drop, boss_drops, check_achievements, chest_items, new_char, power, record_kills, valid_name, Char, RunResult};
+use crate::meta::{add_to_bag, apply_run, auto_sell_drop, boss_drops, check_achievements, chest_items, new_char, power, record_kills, record_run, valid_name, weekly_run, Char, RunInfo, RunResult};
 use crate::sim::{Ev, Sim, SimPlayerIn};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -450,6 +450,7 @@ impl Hub {
             s.chests.insert(cid, Chest { items: items.clone(), members: members.clone(), by: None, born: Instant::now() });
             Some((cid, items))
         } else { None };
+        let coop = s.rooms.get(code).is_some_and(|r| !r.solo);
         for mid in members {
             let (pid, user_id, ch) = { let m = &s.members[&mid]; (m.pid, m.user_id, m.ch.clone()) };
             let r = over.players.get((pid as usize).wrapping_sub(1));
@@ -466,6 +467,10 @@ impl Hub {
                             reward = json!({"xp": rw.xp, "coins": rw.coins});
                             if cleared { drops = boss_drops(d); for w in &drops { if !auto_sell_drop(&mut prof, w) { add_to_bag(&mut prof, w); } } }
                             record_kills(&mut prof, &r.kinds);
+                            let char_level = prof.chars.iter().find(|q| q.id == c.id).map(|q| q.level).unwrap_or(1);
+                            let info = RunInfo { cleared, dun: &dun, time_sec: over.time.floor(), kills: r.kills as i64, coins: rw.coins, level: char_level, kinds: &r.kinds, coop, evo: r.evo, endless: over.endless };
+                            record_run(&mut prof, &info);
+                            weekly_run(&mut prof, &info, crate::meta::day_number());
                             ach = check_achievements(&mut prof, r.evo);
                             if self.db.save_profile(uid, &prof).is_ok() {
                                 level = prof.chars.iter().find(|q| q.id == c.id).map(|q| q.level as i64).unwrap_or(before);

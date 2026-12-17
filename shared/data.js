@@ -740,4 +740,32 @@ export const ACHIEVEMENTS = [
   { id: 'mon_first',   coins: 150,  need: { types: 1 },    cs: 'První stovka', en: 'First century', cs_d: 'Zabij 100krát jeden typ příšery.', en_d: 'Kill one monster type 100 times.' },
   { id: 'mon_10',      coins: 500,  need: { types: 10 },   cs: 'Deset typů', en: 'Ten kinds', cs_d: 'Zabij 100krát deset různých typů příšer.', en_d: 'Kill 10 different monster types 100 times each.' },
   { id: 'biome_all',   coins: 400,  need: { biome: 1 },    cs: 'Pán kraje', en: 'Lord of the land', cs_d: 'Zabij 100krát každou příšeru jednoho dungeonu.', en_d: 'Kill every monster of one dungeon 100 times each.' },
+  { id: 'runs_50',     coins: 250,  need: { runs: 50 },     cs: 'Poutník', en: 'Pilgrim', cs_d: 'Dokonči 50 výprav.', en_d: 'Finish 50 runs.' },
+  { id: 'coop_1',      coins: 100,  need: { coop: 1 },      cs: 'Družina', en: 'Fellowship', cs_d: 'Dokonči jednu výpravu ve společné hře.', en_d: 'Finish one co-op run.' },
+  { id: 'coop_10',     coins: 300,  need: { coop: 10 },     cs: 'Pobratimové', en: 'Sworn kin', cs_d: 'Dokonči 10 výprav ve společné hře.', en_d: 'Finish 10 co-op runs.' },
+  { id: 'evo_5',       coins: 300,  need: { evos: 5 },      cs: 'Kovářova ruka', en: "Smith's hand", cs_d: 'Vyvinej zbraně do druhé formy pětkrát.', en_d: 'Evolve weapons into their second form 5 times.' },
+  { id: 'endless_1',   coins: 150,  need: { endless: 60 },  cs: 'Noční hlídka', en: 'Night watch', cs_d: 'Přežij minutu po posledním bossovi.', en_d: 'Survive one minute after the last boss.' },
+  { id: 'endless_3',   coins: 400,  need: { endless: 180 }, cs: 'Svantovítovo oko', en: 'Eye of Svantovit', cs_d: 'Přežij tři minuty po posledním bossovi.', en_d: 'Survive three minutes after the last boss.' },
+  { id: 'classes_17',  coins: 300,  need: { classes: 17 },  cs: 'Sedmnáct tváří', en: 'Seventeen faces', cs_d: 'Odemkni sedmnáct tříd (šest se odemyká hrou nebo mincemi).', en_d: 'Unlock seventeen classes (six need play or coins).' },
+  { id: 'classes_all', coins: 1000, need: { classes: 20 },  cs: 'Všechny rody', en: 'All kin', cs_d: 'Odemkni všechny třídy.', en_d: 'Unlock every class.' },
+  { id: 'boss_5',      coins: 250,  need: { bosses: 5 },    cs: 'Lovec pěti bestií', en: 'Five beasts', cs_d: 'Poraz pět bossů.', en_d: 'Defeat five bosses.' },
+  { id: 'boss_15',     coins: 600,  need: { bosses: 15 },   cs: 'Zkrotitel bestií', en: 'Beast tamer', cs_d: 'Poraz patnáct bossů.', en_d: 'Defeat fifteen bosses.' },
+];
+
+// weekly goals: 3 per ISO-UTC week (shared/weekly.js picks them), pool of 12. kind = what a finished run adds to the goal:
+// kills | clears (any dungeon) | clear (dun) | fast (clear under sec) | level (max level reached) | coins (coins paid) |
+// bosses (boss kills in the run) | coop (co-op runs) | coopclear | runs | types (most monster kinds in one run). coins = reward.
+export const WEEKLY = [
+  { id: 'kills150', kind: 'kills', target: 150, coins: 60, cs: 'Zabij 150 příšer', en: 'Kill 150 monsters' },
+  { id: 'clears3', kind: 'clears', target: 3, coins: 80, cs: 'Vyčisti 3 dungeony', en: 'Clear 3 dungeons' },
+  { id: 'clear_s3', kind: 'clear', dun: 's3', target: 1, coins: 60, cs: 'Vyčisti Sopku', en: 'Clear the Volcano' },
+  { id: 'fast8', kind: 'fast', sec: 480, target: 1, coins: 90, cs: 'Vyčisti dungeon do 8 minut', en: 'Clear a dungeon in under 8 minutes' },
+  { id: 'level10', kind: 'level', target: 10, coins: 60, cs: 'Dosáhni úrovně 10', en: 'Reach level 10' },
+  { id: 'level20', kind: 'level', target: 20, coins: 100, cs: 'Dosáhni úrovně 20', en: 'Reach level 20' },
+  { id: 'coins1500', kind: 'coins', target: 1500, coins: 60, cs: 'Vydělej 1 500 mincí v runech', en: 'Earn 1 500 coins in runs' },
+  { id: 'bosses3', kind: 'bosses', target: 3, coins: 80, cs: 'Poraz 3 bossy', en: 'Defeat 3 bosses' },
+  { id: 'coop2', kind: 'coop', target: 2, coins: 90, cs: 'Dokonči 2 výpravy ve společné hře', en: 'Finish 2 co-op runs' },
+  { id: 'coopclear', kind: 'coopclear', target: 1, coins: 120, cs: 'Vyčisti dungeon ve společné hře', en: 'Clear a dungeon in co-op' },
+  { id: 'runs5', kind: 'runs', target: 5, coins: 50, cs: 'Dokonči 5 výprav', en: 'Finish 5 runs' },
+  { id: 'types6', kind: 'types', target: 6, coins: 70, cs: 'Zabij 6 druhů příšer v jednom runu', en: 'Kill 6 monster kinds in one run' },
 ];

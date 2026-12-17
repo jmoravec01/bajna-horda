@@ -3,6 +3,7 @@ use crate::data::{self, arm, class, companion, data, dungeon, dungeon_index, mod
 use std::collections::BTreeMap;
 use regex::Regex;
 use std::sync::OnceLock;
+use serde_json::Value;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Equip {
@@ -47,6 +48,8 @@ pub struct Profile {
     pub companion: String,         // active companion id, '' for none
     pub kills: BTreeMap<String, u64>,   // bestiary: kills per monster archetype or per boss ('b:<dungeon id>'), account-wide
     pub ach: Vec<String>,          // achievements granted (each once)
+    pub weekly: Weekly,            // this week's goal progress and claims (shared/weekly.js)
+    pub stats: RunStats,           // run counters for the achievements
 }
 impl Profile {
     pub fn progress(&self, mode: &str) -> usize { if mode == "single" { self.single } else { self.multi } }
@@ -58,7 +61,7 @@ pub fn new_char(id: i64, name: &str, cls: &str) -> Char {
         arms: BTreeMap::from([(starter_of(cls), 0)]), held: starter_of(cls) }
 }
 pub fn new_profile() -> Profile {
-    Profile { coins: 0, chars: vec![], single: 1, multi: 1, bag: vec![], best: BTreeMap::new(), auto_sell_common: false, talents: BTreeMap::new(), companion: String::new(), kills: BTreeMap::new(), ach: vec![] }
+    Profile { coins: 0, chars: vec![], single: 1, multi: 1, bag: vec![], best: BTreeMap::new(), auto_sell_common: false, talents: BTreeMap::new(), companion: String::new(), kills: BTreeMap::new(), ach: vec![], weekly: Weekly::default(), stats: RunStats::default() }
 }
 
 pub fn valid_name(s: &str) -> bool {
@@ -305,6 +308,8 @@ pub fn ach_stats(p: &Profile, evo: u32) -> BTreeMap<&'static str, u64> {
         ("clears", p.best.len() as u64), ("level", p.chars.iter().map(|c| c.level as u64).max().unwrap_or(0)),
         ("evo", (evo > 0) as u64), ("talent", p.talents.values().any(|l| *l > 0) as u64), ("companion", (!p.companion.is_empty()) as u64),
         ("types", mon_types(p)), ("biome", biome as u64),
+        ("runs", p.stats.runs as u64), ("coop", p.stats.coop as u64), ("evos", p.stats.evos as u64), ("endless", p.stats.endless as u64),
+        ("classes", data().classes.iter().filter(|c| class_unlocked(p, &c.id)).count() as u64),
     ])
 }
 
@@ -318,6 +323,117 @@ pub fn check_achievements(p: &mut Profile, evo: u32) -> Vec<String> {
         p.ach.push(a.id.clone()); p.coins += a.coins; got.push(a.id.clone());
     }
     got
+}
+
+// ---- weekly goals and run counters (port of shared/weekly.js and shared/achievements.js recordRun) ----
+
+/// This week's goal progress: `w` the ISO week it belongs to, `prog` per goal id, `got` the claimed goal ids.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Weekly { pub w: i64, pub prog: BTreeMap<String, i64>, pub got: Vec<String> }
+
+/// Run counters the achievements read: finished runs, co-op runs, evolved weapons, best endless seconds.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RunStats { pub runs: i64, pub coop: i64, pub evos: i64, pub endless: i64 }
+
+/// What a finished run tells the weekly goals and the counters (JS: the object passed to weeklyRun / recordRun).
+pub struct RunInfo<'a> { pub cleared: bool, pub dun: &'a str, pub time_sec: f64, pub kills: i64, pub coins: i64, pub level: u32, pub kinds: &'a BTreeMap<String, u32>, pub coop: bool, pub evo: u32, pub endless: f64 }
+
+pub fn fresh_weekly(week: i64) -> Weekly { Weekly { w: week, prog: BTreeMap::new(), got: vec![] } }
+
+/// The week's three goals: an LCG seeded from the week number picks 3 distinct pool entries (JS weekGoals, same constants).
+pub fn week_goals(week: i64) -> Vec<&'static data::WeeklyGoal> {
+    let mut s: u32 = ((week as u32) ^ 0x5bd1_e995).wrapping_mul(0x9e37_79b1);
+    let mut pool: Vec<&'static data::WeeklyGoal> = data().weekly.iter().collect();
+    let mut out = vec![];
+    for _ in 0..3 {
+        if pool.is_empty() { break; }
+        s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        out.push(pool.remove(((s >> 8) as usize) % pool.len()));
+    }
+    out
+}
+
+/// A saved weekly value is kept only where it makes sense (JS cleanWeekly): known goal ids, progress clamped, claims of finished goals.
+pub fn clean_weekly(v: &Value) -> Weekly {
+    let w = v.get("w").and_then(|x| x.as_i64()).filter(|x| *x >= 0).unwrap_or(-1);
+    let mut out = fresh_weekly(w);
+    if w < 0 { return out; }
+    for g in &data().weekly {
+        if let Some(n) = v.get("prog").and_then(|p| p.get(&g.id)).and_then(|x| x.as_f64()) {
+            let n = n.floor();
+            if n > 0.0 { out.prog.insert(g.id.clone(), (n as i64).min(g.target)); }
+        }
+    }
+    if let Some(got) = v.get("got").and_then(|x| x.as_array()) {
+        for id in got.iter().filter_map(|x| x.as_str()) {
+            let done = data().weekly.iter().find(|g| g.id == id).is_some_and(|g| out.prog.get(id).copied().unwrap_or(0) >= g.target);
+            if done && !out.got.iter().any(|x| x == id) { out.got.push(id.to_string()); }
+        }
+    }
+    out
+}
+
+/// Clean stats from a saved value: missing or bad counters start at 0 (JS newProfile defaults).
+pub fn clean_stats(v: &Value) -> RunStats {
+    let n = |k: &str| v.get(k).and_then(|x| x.as_i64()).filter(|x| *x >= 0).unwrap_or(0);
+    RunStats { runs: n("runs"), coop: n("coop"), evos: n("evos"), endless: n("endless") }
+}
+
+/// The stored week is replaced when the week has changed; unclaimed goals of the old week lapse (JS weeklyFix).
+pub fn weekly_fix(p: &mut Profile, day: i64) {
+    let w = week_number(day);
+    if p.weekly.w != w { p.weekly = fresh_weekly(w); }
+}
+
+/// The run counters (JS recordRun).
+pub fn record_run(p: &mut Profile, r: &RunInfo) {
+    p.stats.runs += 1;
+    if r.coop { p.stats.coop += 1; }
+    p.stats.evos += r.evo as i64;
+    p.stats.endless = p.stats.endless.max(r.endless.floor() as i64);
+}
+
+/// Progress of this week's goals from one finished run (JS weeklyRun).
+pub fn weekly_run(p: &mut Profile, r: &RunInfo, day: i64) {
+    weekly_fix(p, day);
+    let bosses = r.kinds.iter().filter(|(k, n)| k.starts_with("b:") && **n > 0).count() as i64;
+    let types = r.kinds.iter().filter(|(k, n)| !k.starts_with("b:") && **n > 0).count() as i64;
+    for g in week_goals(p.weekly.w) {
+        let cur = p.weekly.prog.get(&g.id).copied().unwrap_or(0);
+        if cur >= g.target { continue; }
+        let next = match g.kind.as_str() {
+            "kills" => cur + r.kills,
+            "clears" => cur + r.cleared as i64,
+            "clear" => cur + (r.cleared && r.dun == g.dun) as i64,
+            "fast" => cur + (r.cleared && r.time_sec.floor() <= g.sec) as i64,
+            "level" => cur.max(r.level as i64),
+            "coins" => cur + r.coins,
+            "bosses" => cur + bosses,
+            "coop" => cur + r.coop as i64,
+            "coopclear" => cur + (r.coop && r.cleared) as i64,
+            "runs" => cur + 1,
+            "types" => cur.max(types),
+            _ => cur,
+        };
+        if next > cur { p.weekly.prog.insert(g.id.clone(), next.min(g.target)); }
+    }
+}
+
+/// Claims one of this week's goals (JS weeklyClaim): Some(error) or None after paying its coins.
+pub fn weekly_claim(p: &mut Profile, id: &str, day: i64) -> Option<&'static str> {
+    weekly_fix(p, day);
+    let Some(g) = week_goals(p.weekly.w).into_iter().find(|g| g.id == id) else { return Some("bad") };
+    if p.weekly.got.iter().any(|x| x == id) { return Some("claimed"); }
+    if p.weekly.prog.get(id).copied().unwrap_or(0) < g.target { return Some("locked"); }
+    p.weekly.got.push(id.to_string()); p.coins += g.coins; None
+}
+
+/// A class is open when its dungeon is cleared through to it or its coin price is paid (JS classUnlocked).
+pub fn class_unlocked(p: &Profile, cls: &str) -> bool {
+    let Some(cl) = class(cls) else { return false };
+    let Some(n) = cl.need.as_ref() else { return true };
+    let open = dungeon(&n.dun).is_some_and(|d| dungeon_index(d) < p.progress(&d.mode));
+    open || (p.coins as f64) >= n.coins
 }
 
 /// Picks the active companion ('' clears it); Some(error) or None after applying it (port of companionError).
@@ -613,7 +729,7 @@ mod achievement_tests {
         assert_eq!(check_achievements(&mut p, 0), vec!["boss_first".to_string()]);
         let all: Vec<String> = data().dungeons.iter().map(|d| format!("b:{}", d.id)).collect();
         for k in &all[1..all.len() - 1] { record_kills(&mut p, &BTreeMap::from([(k.clone(), 1)])); }
-        assert!(check_achievements(&mut p, 0).is_empty(), "all but one boss is not every boss");
+        assert_eq!(check_achievements(&mut p, 0), vec!["boss_5".to_string(), "boss_15".to_string()], "all but one boss is not every boss (the v3 boss counts fire)");
         record_kills(&mut p, &BTreeMap::from([(all[all.len() - 1].clone(), 1)]));
         assert_eq!(check_achievements(&mut p, 0), vec!["boss_all".to_string()]);
         // clear, levels, an evolved weapon in the run that just ended, a talent, a companion
@@ -628,7 +744,7 @@ mod achievement_tests {
         assert_eq!(check_achievements(&mut p, 0), vec!["talent".to_string()]);
         p.companion = "domovoj".to_string();
         assert_eq!(check_achievements(&mut p, 0), vec!["companion".to_string()]);
-        assert_eq!(p.ach.len(), 12, "kills_10000 is out of reach here");
+        assert_eq!(p.ach.len(), 14, "kills_10000 is out of reach here; boss_5 and boss_15 came with the v3 list");
     }
     #[test]
     fn bestiary_types_pay_a_capped_coin_bonus_and_unlock_achievements() {
@@ -702,5 +818,109 @@ mod mutator_tests {
         assert_eq!(r("slow").xp, r("").xp / 2);
         assert_eq!(r("slow").coins, r("").coins);
         assert_eq!(r("glass").xp, r("").xp);
+    }
+}
+
+#[cfg(test)]
+mod weekly_tests {
+    use super::*;
+
+    fn info<'a>(kinds: &'a BTreeMap<String, u32>) -> RunInfo<'a> {
+        RunInfo { cleared: true, dun: "s3", time_sec: 100.0, kills: 1000, coins: 5000, level: 30, kinds, coop: true, evo: 0, endless: 0.0 }
+    }
+
+    #[test]
+    fn the_week_picks_match_the_js_weekgoals_test() {
+        // shared/weekly.js weekGoals(2917) and weekGoals(2857) (test/weekly.test.js pins the same ids)
+        let ids = |w: i64| week_goals(w).iter().map(|g| g.id.clone()).collect::<Vec<_>>();
+        assert_eq!(ids(2917), vec!["coins1500", "clear_s3", "level10"]);
+        assert_eq!(ids(2857), vec!["fast8", "coins1500", "level20"]);
+        assert_eq!(week_goals(2919).len(), 3);
+    }
+
+    #[test]
+    fn a_maxed_run_moves_each_goal_to_its_target_and_no_further() {
+        let mut p = new_profile();
+        let kinds = BTreeMap::from([("b:s3".to_string(), 1u32), ("b:s1".to_string(), 2), ("slime".to_string(), 4), ("bat".to_string(), 1), ("ogre".to_string(), 1), ("mole".to_string(), 1), ("zmok".to_string(), 1), ("imp".to_string(), 1)]);
+        let day = 20432;
+        weekly_run(&mut p, &info(&kinds), day);
+        let want = [("kills150", 150), ("clears3", 1), ("clear_s3", 1), ("fast8", 1), ("level10", 10), ("level20", 20), ("coins1500", 1500), ("bosses3", 3), ("coop2", 1), ("coopclear", 1), ("runs5", 1), ("types6", 6)];
+        for g in week_goals(p.weekly.w) {
+            let w = want.iter().find(|x| x.0 == g.id).unwrap().1;
+            assert_eq!(p.weekly.prog.get(&g.id).copied(), Some(g.target.min(w)), "{}", g.id);
+        }
+        weekly_run(&mut p, &info(&kinds), day);
+        for g in week_goals(p.weekly.w) { assert!(p.weekly.prog[&g.id] <= g.target, "{} never above its target", g.id); }
+    }
+
+    #[test]
+    fn a_lost_run_counts_for_nothing_but_runs_and_slow_clears_do_not_count() {
+        let mut p = new_profile();
+        let none = BTreeMap::new();
+        let lost = RunInfo { cleared: false, dun: "s3", time_sec: 60.0, kills: 0, coins: 0, level: 1, kinds: &none, coop: false, evo: 0, endless: 0.0 };
+        weekly_run(&mut p, &lost, 20432);
+        for g in week_goals(p.weekly.w) { if g.kind != "runs" { assert!(!p.weekly.prog.contains_key(&g.id), "{}", g.id); } }
+        let slow = RunInfo { cleared: true, dun: "s1", time_sec: 9999.0, ..lost };
+        weekly_run(&mut p, &slow, 20432);
+        assert!(!p.weekly.prog.contains_key("fast8"));
+    }
+
+    #[test]
+    fn claims_pay_once_and_only_for_this_weeks_finished_goals() {
+        let mut p = new_profile();
+        let day = 20432;
+        weekly_fix(&mut p, day);
+        let g = week_goals(p.weekly.w)[0];
+        assert_eq!(weekly_claim(&mut p, &g.id, day), Some("locked"));
+        p.weekly.prog.insert(g.id.clone(), g.target);
+        assert_eq!(weekly_claim(&mut p, &g.id, day), None);
+        assert_eq!(p.coins, g.coins);
+        assert_eq!(weekly_claim(&mut p, &g.id, day), Some("claimed"));
+        assert_eq!(weekly_claim(&mut p, "nope", day), Some("bad"));
+        let other = data().weekly.iter().find(|x| !week_goals(p.weekly.w).iter().any(|y| y.id == x.id)).unwrap();
+        assert_eq!(weekly_claim(&mut p, &other.id, day), Some("bad"));
+    }
+
+    #[test]
+    fn a_new_week_lapses_the_old_progress_and_claims() {
+        let mut p = new_profile();
+        weekly_fix(&mut p, 20432);
+        p.weekly.prog.insert("runs5".into(), 3);
+        p.weekly.got.push("runs5".into());
+        weekly_fix(&mut p, 20432 + 7);
+        assert_eq!(p.weekly, fresh_weekly(week_number(20432 + 7)));
+    }
+
+    #[test]
+    fn saved_weekly_values_are_cleaned() {
+        let g = week_goals(2919);
+        let v = serde_json::json!({"w": 2919, "prog": {(g[0].id.clone()): 99999, "bogus": 4, (g[1].id.clone()): -2}, "got": [g[0].id.clone(), "bogus", g[0].id.clone()]});
+        let c = clean_weekly(&v);
+        assert_eq!(c.prog.get(&g[0].id).copied(), Some(g[0].target));
+        assert!(!c.prog.contains_key("bogus") && !c.prog.contains_key(&g[1].id));
+        assert_eq!(c.got.len(), 1, "unknown and unfinished claims dropped, duplicates removed");
+        assert_eq!(clean_weekly(&serde_json::json!({})), fresh_weekly(-1));
+    }
+
+    #[test]
+    fn run_counters_and_the_v3_achievements() {
+        let mut p = new_profile();
+        let none = BTreeMap::new();
+        record_run(&mut p, &RunInfo { cleared: false, dun: "s1", time_sec: 0.0, kills: 0, coins: 0, level: 1, kinds: &none, coop: true, evo: 2, endless: 95.7 });
+        assert_eq!(p.stats, RunStats { runs: 1, coop: 1, evos: 2, endless: 95 });
+        assert_eq!(ach_stats(&p, 0)["classes"], 14, "fourteen classes are open on a fresh account");
+        p.stats = RunStats { runs: 50, coop: 10, evos: 5, endless: 180 };
+        let got = check_achievements(&mut p, 0);
+        for id in ["runs_50", "coop_1", "coop_10", "evo_5", "endless_1", "endless_3"] { assert!(got.contains(&id.to_string()), "{id}"); }
+        assert!(!got.contains(&"classes_17".to_string()));
+        p.coins = 1_000_000;
+        assert!(check_achievements(&mut p, 0).contains(&"classes_all".to_string()));
+    }
+
+    #[test]
+    fn the_stats_and_weekly_columns_round_trip_through_the_json_shape() {
+        let s = RunStats { runs: 4, coop: 1, evos: 0, endless: 61 };
+        assert_eq!(clean_stats(&serde_json::json!({"runs": 4, "coop": 1, "evos": 0, "endless": 61})), s);
+        assert_eq!(clean_stats(&serde_json::json!({"runs": -3})), RunStats::default());
     }
 }

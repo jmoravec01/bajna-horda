@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-17 (meta-weekly)
+- Weekly goals: three per ISO week (UTC, Monday start), picked from a pool of twelve, shown on the home hub with a claim button; 50 to 120 coins each. Progress counts finished runs (kills, clears, fast clears, level, coins, bosses, co-op, most kinds in a run). Saved with the profile (accounts on the server, guests in the browser). Sim untouched.
+- Achievements v3: ten new (runs 50, co-op 1 and 10, five evolutions, endless 1 and 3 minutes, 17 classes, 20 classes, 5 and 15 bosses) on the run counters the profile now keeps. Names in Czech mythology, cs/en.
+
 ## 2026-12-17 (evolutions 12)
 - Weapon evolutions: the pool grows from four to twelve (a chest offers the second form of a maxed weapon with its partner passive). Eight new pairs: peklo (Žhavý popel / Hot ash), kyj (Hromobití / Thunderclap), jed (Mor / Plague), cepice (Vichr / Whirlwind), chaloupka (Baba Jaga / Baba Yaga), duch (Běsnící duše / Wild souls), zvon (Umíráček / Death knell), led (Morozko). Every in-run weapon kind has one now.
 - Client: the evolution suffix follows the language (cs / en); the four old ones got English names (Harvest, Thicket, Spirit, Storm).

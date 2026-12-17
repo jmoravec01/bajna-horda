@@ -6077,6 +6077,174 @@
    "need": {
     "biome": 1
    }
+  },
+  {
+   "id": "runs_50",
+   "coins": 250,
+   "need": {
+    "runs": 50
+   }
+  },
+  {
+   "id": "coop_1",
+   "coins": 100,
+   "need": {
+    "coop": 1
+   }
+  },
+  {
+   "id": "coop_10",
+   "coins": 300,
+   "need": {
+    "coop": 10
+   }
+  },
+  {
+   "id": "evo_5",
+   "coins": 300,
+   "need": {
+    "evos": 5
+   }
+  },
+  {
+   "id": "endless_1",
+   "coins": 150,
+   "need": {
+    "endless": 60
+   }
+  },
+  {
+   "id": "endless_3",
+   "coins": 400,
+   "need": {
+    "endless": 180
+   }
+  },
+  {
+   "id": "classes_17",
+   "coins": 300,
+   "need": {
+    "classes": 17
+   }
+  },
+  {
+   "id": "classes_all",
+   "coins": 1000,
+   "need": {
+    "classes": 20
+   }
+  },
+  {
+   "id": "boss_5",
+   "coins": 250,
+   "need": {
+    "bosses": 5
+   }
+  },
+  {
+   "id": "boss_15",
+   "coins": 600,
+   "need": {
+    "bosses": 15
+   }
+  }
+ ],
+ "weekly": [
+  {
+   "id": "kills150",
+   "kind": "kills",
+   "target": 150,
+   "coins": 60,
+   "dun": "",
+   "sec": 0
+  },
+  {
+   "id": "clears3",
+   "kind": "clears",
+   "target": 3,
+   "coins": 80,
+   "dun": "",
+   "sec": 0
+  },
+  {
+   "id": "clear_s3",
+   "kind": "clear",
+   "target": 1,
+   "coins": 60,
+   "dun": "s3",
+   "sec": 0
+  },
+  {
+   "id": "fast8",
+   "kind": "fast",
+   "target": 1,
+   "coins": 90,
+   "dun": "",
+   "sec": 480
+  },
+  {
+   "id": "level10",
+   "kind": "level",
+   "target": 10,
+   "coins": 60,
+   "dun": "",
+   "sec": 0
+  },
+  {
+   "id": "level20",
+   "kind": "level",
+   "target": 20,
+   "coins": 100,
+   "dun": "",
+   "sec": 0
+  },
+  {
+   "id": "coins1500",
+   "kind": "coins",
+   "target": 1500,
+   "coins": 60,
+   "dun": "",
+   "sec": 0
+  },
+  {
+   "id": "bosses3",
+   "kind": "bosses",
+   "target": 3,
+   "coins": 80,
+   "dun": "",
+   "sec": 0
+  },
+  {
+   "id": "coop2",
+   "kind": "coop",
+   "target": 2,
+   "coins": 90,
+   "dun": "",
+   "sec": 0
+  },
+  {
+   "id": "coopclear",
+   "kind": "coopclear",
+   "target": 1,
+   "coins": 120,
+   "dun": "",
+   "sec": 0
+  },
+  {
+   "id": "runs5",
+   "kind": "runs",
+   "target": 5,
+   "coins": 50,
+   "dun": "",
+   "sec": 0
+  },
+  {
+   "id": "types6",
+   "kind": "types",
+   "target": 6,
+   "coins": 70,
+   "dun": "",
+   "sec": 0
   }
  ],
  "arms": [
