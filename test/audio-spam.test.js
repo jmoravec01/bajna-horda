@@ -20,3 +20,10 @@ test('pickups and kills still get through while hits keep coming', () => {
   for (let at = 30000; at < 31000; at += 50) for (const n of ['hit', 'kill', 'gem']) if (allowed(n, at)) got[n]++;
   assert.ok(got.kill >= 3 && got.gem >= 3 && got.hit >= 3, JSON.stringify(got));
 });
+
+test('volume prefs: defaults, clamping, junk ignored', async () => {
+  const { loadPrefs, prefs } = await import('../public/js/fx.js');
+  assert.equal(prefs.vsfx, 0.5); assert.equal(prefs.vmus, 1);
+  assert.deepEqual({ ...loadPrefs({ vsfx: 3, vmus: -1 }) }, { vsfx: 1, vmus: 0 });
+  assert.deepEqual({ ...loadPrefs({ vsfx: 'x', vmus: null }) }, {});
+});

@@ -13,7 +13,7 @@ import { drawHeld, generateResultImage } from './render.js';
 import { prefs, loadPrefs } from './fx.js';
 import { dunModifiers, modIcon } from './dunmods.js';
 import { resultFx } from './resultfx.js';
-import { sfx, music, setMuted, isMuted } from './audio.js';
+import { sfx, music, setMuted, isMuted, setVolumes } from './audio.js';
 import './snow.js';
 
 const $app = document.getElementById('app');
@@ -213,8 +213,13 @@ const SCREENS = {
       </div>
       <div class="card"><h3>${t('gfx')}</h3><div class="row">${['low', 'std', 'hd'].map((v) => `<button class="btn small ${prefs.gfx === v ? '' : 'ghost'}" data-gfx="${v}">${t('gfx_' + v)}</button>`).join('')}</div><small>${t('gfx_d')}</small></div>
       <div class="card"><h3>${t('shake')} <span id="pf-shake-v">${Math.round(prefs.shake * 100)} %</span></h3><input type="range" id="pf-shake" min="0" max="1" step="0.05" value="${prefs.shake}"></div>
+      ${[['vsfx', 'vol_sfx'], ['vmus', 'vol_music']].map(([k, l]) => `<div class="card"><h3>${t(l)} <span id="pf-${k}-v">${Math.round(prefs[k] * 100)} %</span></h3><input type="range" data-vol="${k}" min="0" max="1" step="0.05" value="${prefs[k]}"></div>`).join('')}
       ${[['reduce', 'reduce_motion'], ['cb', 'cb_bullets'], ['dmg', 'dmg_numbers'], ['haptic', 'haptics'], ['autoPause', 'auto_pause']].map(([k, l]) => `<div class="card"><h3>${t(l)}</h3><label class="tog"><input type="checkbox" data-pf="${k}" ${prefs[k] ? 'checked' : ''}><span></span></label></div>`).join('')}
-      </div></div>`, (root) => wire(root, (e) => {
+      </div></div>`, (root) => {
+      // the volume sliders work from the first drag (the handlers below are only attached on the first click)
+      root.addEventListener('input', (e) => { const r = e.target.closest?.('[data-vol]'); if (!r) return; prefs[r.dataset.vol] = +r.value; setVolumes(prefs.vsfx, prefs.vmus); root.querySelector(`#pf-${r.dataset.vol}-v`).textContent = Math.round(r.value * 100) + ' %'; });
+      root.addEventListener('change', (e) => { if (!e.target.closest?.('[data-vol]')) return; store.d.prefs = { ...prefs }; store.save(); sfx('coin'); });
+      wire(root, (e) => {
         const save = () => { store.d.prefs = { ...prefs }; store.save(); };
         const gf = e.target.closest('[data-gfx]'); if (gf) { prefs.gfx = gf.dataset.gfx; save(); sfx('click'); return SCREENS.settings(); }
         const ui = e.target.closest('[data-ui]'); if (ui) { prefs.ui = +ui.dataset.ui; save(); applyUi(); sfx('click'); return SCREENS.settings(); }
@@ -224,7 +229,7 @@ const SCREENS = {
         if (cb) {
           cb.onchange = async () => { await profile.setAutoSellCommon(cb.checked); sfx('click'); };
         }
-      }));
+      }); });
   },
 
   chars() {
@@ -739,7 +744,7 @@ function onNet(m) {
 
 // ---------- boot ----------
 async function boot() {
-  store.load(); setLang(store.d.lang || detectLang()); setMuted(!!store.d.muted); Object.assign(prefs, loadPrefs(store.d.prefs)); applyUi();
+  store.load(); setLang(store.d.lang || detectLang()); setMuted(!!store.d.muted); Object.assign(prefs, loadPrefs(store.d.prefs)); setVolumes(prefs.vsfx, prefs.vmus); applyUi();
   // a watch link (?spectate=CODE) opens the run directly: no account or character is needed to watch
   const watch = spectateCode(location.href);
   if (watch && !OFFLINE) { try { await profile.load(); } catch { /* server down: still watch if the socket can connect */ } return joinSpectate(watch); }

@@ -1,7 +1,7 @@
 import { SCORES, compile, freq } from './score.js';
 import { ambientOf } from './biome.js';
 // Tiny Web Audio synth: sound effects and a looping chiptune. Unlocks on every gesture until the context runs (iOS needs that).
-let ctx = null, master = null, musicGain = null, muted = false, want = null, timer = null;
+let ctx = null, master = null, musicGain = null, sfxBus = null, vSfx = 0.5, vMus = 1, muted = false, want = null, timer = null;
 const last = {};
 
 function ensure() {
@@ -12,7 +12,8 @@ function ensure() {
   ctx = new AC();
   ctx.onstatechange = () => { ambSync(); if (ctx.state === 'running' && want && !song) startMusic(); };   // the first tap resumes the context: start the music then
   master = ctx.createGain(); master.gain.value = muted ? 0 : 0.8; master.connect(ctx.destination);
-  musicGain = ctx.createGain(); musicGain.gain.value = 0.16; musicGain.connect(master);
+  musicGain = ctx.createGain(); musicGain.gain.value = 0.16 * vMus; musicGain.connect(master);
+  sfxBus = ctx.createGain(); sfxBus.gain.value = vSfx; sfxBus.connect(master);   // effects and ambience: their own volume, apart from the music
   return ctx;
 }
 function unlock() {
@@ -34,14 +35,14 @@ function tone(freq, dur, type = 'square', vol = 0.2, slide = 0, delay = 0, dest)
   const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + delay;
   o.type = type; o.frequency.setValueAtTime(freq, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g); g.connect(dest || master); o.start(t); o.stop(t + dur + 0.02);
+  o.connect(g); g.connect(dest || sfxBus); o.start(t); o.stop(t + dur + 0.02);
 }
 function noise(dur, vol = 0.2, hp = 800, dest, delay = 0) {
   const c = ctx; if (!c || c.state !== 'running') return;
   const n = Math.floor(c.sampleRate * dur), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
   const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
-  s.buffer = b; f.type = 'highpass'; f.frequency.value = hp; g.gain.value = vol; s.connect(f); f.connect(g); g.connect(dest || master); s.start(ctx.currentTime + delay);
+  s.buffer = b; f.type = 'highpass'; f.frequency.value = hp; g.gain.value = vol; s.connect(f); f.connect(g); g.connect(dest || sfxBus); s.start(ctx.currentTime + delay);
 }
 const SFX = {
   hit: () => tone(220, 0.05, 'square', 0.045, -80),
@@ -62,7 +63,7 @@ const SFX = {
     const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t0 = c.currentTime;
     s.buffer = b; f.type = 'lowpass'; f.frequency.value = 70;
     g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(0.5, t0 + dur * 0.3); g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
-    s.connect(f); f.connect(g); g.connect(master); s.start(t0); s.stop(t0 + dur + 0.05);
+    s.connect(f); f.connect(g); g.connect(sfxBus); s.start(t0); s.stop(t0 + dur + 0.05);
   },
   bossdie: () => { tone(440, 0.9, 'square', 0.25, -385); noise(0.25, 0.18, 400); },   // the square glides down to 55 Hz, then the debris
   boom: () => { noise(0.3, 0.2, 80); tone(120, 0.25, 'sawtooth', 0.15, -80); },
@@ -114,6 +115,11 @@ function pump() {
 function startMusic() { clearInterval(timer); song = compile(SCORES[want] || SCORES.menu); pos = 0; nextT = ctx.currentTime + 0.08; pump(); timer = setInterval(pump, 80); }
 export function setTempo(x) { tempo = x; }   // 1 = written speed; the game speeds the tune up with every boss
 export function music(name) { ambient(name); if (name === want) return; want = name; tempo = 1; clearInterval(timer); song = null; if (ctx && ctx.state === 'running' && name) startMusic(); }
+export function setVolumes(sfxV, musV) {   // 0..1 each
+  vSfx = sfxV; vMus = musV;
+  if (sfxBus) sfxBus.gain.value = vSfx;
+  if (musicGain) musicGain.gain.value = 0.16 * vMus;
+}
 export function setMuted(m) { muted = m; if (master) master.gain.value = m ? 0 : 0.8; ambSync(); }
 export const isMuted = () => muted;
 
@@ -127,7 +133,7 @@ function ambSync() {
 }
 function ambientLoop(c, p) {
   const bus = c.createGain(), nodes = [];
-  bus.connect(master);
+  bus.connect(sfxBus);
   if (p.wind) {
     const s = c.createBufferSource(), b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0), f = c.createBiquadFilter(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain();
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
