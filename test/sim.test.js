@@ -258,7 +258,7 @@ test('meta: rewards, levels, unlocks, equipment, character limits', () => {
 test('armory: 80 shop weapons + 32 legendary, unique ids, buy / equip / upgrade to +9, stronger weapon = stronger hero', () => {
   assert.equal(ARMS.length, 112); assert.equal(new Set(ARMS.map((w) => w.id)).size, 112); assert.equal(ARMS.filter((w) => !w.legend).length, 80);
   assert.ok(CLASSES.every((k) => ARM[starterOf(k.id)]?.tier === 1));                  // every class has a tier-1 starter
-  assert.equal(new Set(CLASSES.map((k) => starterOf(k.id))).size, CLASSES.length - 3);   // Strzyga and Licho share dagger with Zbojník; Hejkal and Šumař share gusle
+  assert.equal(new Set(CLASSES.map((k) => starterOf(k.id))).size, CLASSES.length - 5);   // Strzyga and Licho share dagger with Zbojník; Hejkal and Šumař share gusle; Svarožič shares hammer with Krakonoš, Leší bow with Rarášek (15 distinct)
   assert.equal(starterOf('krakonos'), 'hammer1');                                     // the tank is not given a wooden staff
   const p = newProfile(); createChar(p, 'Kuba', 'perun', 1); const c = p.chars[0];
   assert.deepEqual([c.held, c.arms], ['axe1', { axe1: 0 }]);
@@ -290,7 +290,7 @@ test('the armory appends five new types (20 items) and keeps the old 48 untouche
   assert.deepEqual(types.slice(12, 17), NEW_ARM_TYPES);                                   // appended, nothing reordered
   assert.deepEqual(ARMS.filter((w) => !w.legend).map((w) => w.id).slice(0, 48), types.slice(0, 12).flatMap((t) => [1, 2, 3, 4].map((i) => t + i)));
   assert.deepEqual(ARMS.filter((w) => !w.legend).map((w) => w.id).slice(48, 68), NEW_ARM_IDS);
-  assert.deepEqual(CLASSES.map((c) => starterOf(c.id)), ['hammer1', 'dagger1', 'axe1', 'spear1', 'sword1', 'wand1', 'flail1', 'scythe1', 'mace1', 'bow1', 'staff1', 'club1', 'trident1', 'dagger1', 'dagger1', 'whip1', 'gusle1', 'gusle1']);   // the two new classes take the whip and the gusle, so every new starter is a type of its own
+  assert.deepEqual(CLASSES.map((c) => starterOf(c.id)), ['hammer1', 'dagger1', 'axe1', 'spear1', 'sword1', 'wand1', 'flail1', 'scythe1', 'mace1', 'bow1', 'staff1', 'club1', 'trident1', 'dagger1', 'dagger1', 'whip1', 'gusle1', 'gusle1', 'hammer1', 'bow1']);   // the Šumař and Hejkal take the gusle; the Svarožič takes the hammer and the Leší the bow (shared with Krakonoš and Rarášek)
   assert.equal(types.length, 20); assert.equal(types[19], 'javelin');                    // r2's javelin: the 20th type, appended last
   assert.deepEqual(ARMS.filter((w) => !w.legend).map((w) => w.id).slice(76, 80), ['javelin1', 'javelin2', 'javelin3', 'javelin4']);
   for (const T of NEW_ARM_TYPES) {                                                    // the planned damage factor, perk and material

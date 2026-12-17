@@ -79,7 +79,17 @@ pub struct Class {
     pub minion: Option<MinionCfg>,   // Utopenec: a summoned drowned kid (see Sim::update_minions)
     pub lure: Option<LureCfg>,       // Hejkal: calls the foes near him toward him every `every` s
     pub song: Option<SongCfg>,       // Šumař: his song (own share, and the share of the allies within r), see Sim::song_mul
+    pub anvil: Option<AnvilCfg>,     // Svarožič: a ring round him hurts and knocks back the foes inside, every `every` s
+    pub mark: Option<MarkCfg>,       // Leší: marks the nearest foe within r for dur s; hits on a marked foe take +f
 }
+
+#[derive(Deserialize, Debug, Clone, Copy, Default)]
+#[serde(default)]
+pub struct AnvilCfg { pub every: f64, pub r: f64, pub dmg: f64, pub knock: f64 }
+
+#[derive(Deserialize, Debug, Clone, Copy, Default)]
+#[serde(default)]
+pub struct MarkCfg { pub every: f64, pub r: f64, pub dur: f64, pub f: f64 }
 
 #[derive(Deserialize, Debug, Clone, Copy, Default)]
 #[serde(default)]

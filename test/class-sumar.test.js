@@ -11,7 +11,7 @@ const foe = (sim, x, y, extra = {}) => {
 };
 
 test('the Šumař is the 18th class: song traits, the song weapon, the gusle starter and an unlock', () => {
-  assert.equal(CLASSES.length, 18);
+  assert.equal(CLASSES.length, 20);   // 18 when the Šumař came; now 20 (the Svarožič and the Leší are appended)
   assert.equal(CLASSES[17].id, 'sumar', 'appended after hejkal, so every older class keeps its index');
   const s = CLASS.sumar;
   assert.deepEqual(s.song, { r: 120, f: 0.1, self: 0.05 });

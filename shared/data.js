@@ -67,6 +67,12 @@ export const CLASSES = [
   // song: his own song gives him +5 % damage and speed; every ally within 120 px gets +10 % (each singer adds his share; a dead singer adds nothing)
   { id: 'sumar', cs: 'Šumař', en: 'Minstrel', weapon: 'pisen', arm: 'gusle', hp: 0.95, spd: 1.05, dmg: 0.9, song: { r: 120, f: 0.1, self: 0.05 }, need: { dun: 's16', coins: 8000 }, col: '#d9489a',
     cs_d: 'Lidový muzikant. Vlastní píseň mu dá +5 % poškození a rychlost; spoluhráči do 120 px dostanou +10 %. Zbraň: vlna písně v půlkruhu.', en_d: 'A folk fiddler. His song gives him +5 % damage and speed; allies within 120 px get +10 %. Weapon: a wave of song in a half-circle.' },
+  // anvil: every 8 s he strikes the anvil; a 70 px ring round him hurts every foe in it and knocks it back (bosses take the hit, not the knock)
+  { id: 'svarozic', cs: 'Svarožič', en: 'Svarozhich', weapon: 'kovadlo', arm: 'hammer', hp: 1.2, spd: 0.9, dmg: 1.05, armor: 0.9, anvil: { every: 8, r: 70, dmg: 12, knock: 4 }, need: { dun: 's20', coins: 9000 }, col: '#c0622a',
+    cs_d: 'Bůh kovářů. Každých 8 s udeří do kovadliny: kruh 70 px kolem něj zraní všechny nepřátele uvnitř a odhodí je; −10 % přijatého poškození.', en_d: 'God of the smiths. Every 8 s he strikes the anvil: a 70 px ring around him hurts every enemy inside and knocks it back; 10 % less damage taken.' },
+  // mark: every 4 s he marks the nearest foe within 220 px for 5 s; every hit on a marked foe (from any hero) deals +30 %
+  { id: 'lesij', cs: 'Leší', en: 'Leshy', weapon: 'stopa', arm: 'bow', hp: 0.95, spd: 1.1, dmg: 0.95, crit: 0.1, mark: { every: 4, r: 220, dur: 5, f: 0.3 }, need: { dun: 's21', coins: 9500 }, col: '#3f6e3a',
+    cs_d: 'Lesní lovec. Každé 4 s označí nejbližšího nepřítele v dosahu 220 px; zásahy do označeného nepřítele (od kohokoli) dělají +30 % poškození.', en_d: 'Forest hunter. Every 4 s he marks the nearest foe within 220 px; hits on a marked foe (from anyone) deal +30 % damage.' },
 ];
 export const CLASS = Object.fromEntries(CLASSES.map((c) => [c.id, c]));
 
@@ -119,6 +125,10 @@ export const WEAPONS = [
   { id: 'h_javelin', kind: 'proj', held: true, cs: 'Oštěp', en: 'Javelin', dmg: 10.28, cd: 1.5, count: 1, speed: 170, dur: 1.0, pierce: 2, area: 3, vs: 'hurt', vsm: 1.5, procN: 4, proc: 'crit', grow: ['count', 'pierce'], d_cs: 'Vržený oštěp s velkým dosahem a průrazem. Bonus: +50 % proti raněným (pod 40 % životů); každý 4. zásah: kritický zásah (×2,5).', d_en: 'A thrown javelin with long range and pierce. Bonus: +50 % vs wounded enemies (under 40 % HP); every 4th hit: a heavy crit (x2.5).' },
   // index 40: the Šumař's song, a wave in a half-circle in front of him (appended, so every older index holds)
   { id: 'pisen', kind: 'sweep', cs: 'Píseň', en: 'Song', dmg: 9, cd: 1.3, area: 42, knock: 2, grow: ['area'], d_cs: 'Zvuková vlna v půlkruhu před tebou, lehce odhodí nepřátele.', d_en: 'A wave of song in a half-circle in front of you that pushes enemies back a little.' },
+  // index 41 (the Svarožič's first spell): a heavy hammer blow in a half-circle in front of him
+  { id: 'kovadlo', kind: 'sweep', cs: 'Kovadlina', en: 'Anvil', dmg: 11, cd: 1.2, area: 38, knock: 3, grow: ['area'], d_cs: 'Těžký úder kladivem v půlkruhu před tebou, odhodí nepřátele.', d_en: 'A heavy hammer blow in a half-circle in front of you that knocks enemies back.' },
+  // index 42 (the Leší's first spell): a slow orb that turns toward the nearest foe, a track he follows
+  { id: 'stopa', kind: 'homing', cs: 'Stopa', en: 'Track', dmg: 7, cd: 1.1, count: 1, speed: 90, dur: 2.6, pierce: 0, area: 5, grow: ['count'], d_cs: 'Lesní střela, která pomalu zatáčí za nejbližším nepřítelem.', d_en: 'A forest bolt that slowly turns after the nearest enemy.' },
 ];
 export const WEAPON = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
 export const heldAttack = (armId) => 'h_' + armId.replace(/\d+$/, '');   // armory id 'bow3' -> in-run main-hand attack 'h_bow'

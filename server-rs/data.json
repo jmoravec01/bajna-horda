@@ -222,6 +222,44 @@
     "dun": "s16",
     "coins": 8000
    }
+  },
+  {
+   "id": "svarozic",
+   "weapon": "kovadlo",
+   "arm": "hammer",
+   "hp": 1.2,
+   "spd": 0.9,
+   "dmg": 1.05,
+   "armor": 0.9,
+   "anvil": {
+    "every": 8,
+    "r": 70,
+    "dmg": 12,
+    "knock": 4
+   },
+   "need": {
+    "dun": "s20",
+    "coins": 9000
+   }
+  },
+  {
+   "id": "lesij",
+   "weapon": "stopa",
+   "arm": "bow",
+   "hp": 0.95,
+   "spd": 1.1,
+   "dmg": 0.95,
+   "crit": 0.1,
+   "mark": {
+    "every": 4,
+    "r": 220,
+    "dur": 5,
+    "f": 0.3
+   },
+   "need": {
+    "dun": "s21",
+    "coins": 9500
+   }
   }
  ],
  "weapons": [
@@ -845,6 +883,31 @@
    "knock": 2,
    "grow": [
     "area"
+   ]
+  },
+  {
+   "id": "kovadlo",
+   "kind": "sweep",
+   "dmg": 11,
+   "cd": 1.2,
+   "area": 38,
+   "knock": 3,
+   "grow": [
+    "area"
+   ]
+  },
+  {
+   "id": "stopa",
+   "kind": "homing",
+   "dmg": 7,
+   "cd": 1.1,
+   "count": 1,
+   "speed": 90,
+   "dur": 2.6,
+   "pierce": 0,
+   "area": 5,
+   "grow": [
+    "count"
    ]
   }
  ],

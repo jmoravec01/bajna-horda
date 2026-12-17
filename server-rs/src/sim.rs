@@ -198,6 +198,7 @@ pub struct Player {
     rr: u32, bn: u32, banned: Vec<String>,
     blink_cd: f64, freeze_cd: f64, aura_acc: f64, gate_cd: f64,
     lure_cd: f64, mn: Option<Minion>,   // Hejkal's call timer; Utopenec's minion (None until it is first summoned)
+    anvil_cd: f64, mark_cd: f64,        // Svarožič's anvil timer; Leší's mark timer
     pub relics: Vec<String>, relic_shield: u32, relic_cd: u32,   // relics held (MAX_RELICS); bulwark: a charge (1 = up) and the ticks toward the next one
     pub gone: bool,
     pub reward: f64,
@@ -217,6 +218,7 @@ pub struct Enemy {
     mlist: Vec<(String, MoveParams)>, mt: Vec<f64>, mhold: f64, mv: Option<MvState>, last_move: String, ph2: bool,   // ph2: the boss is in phase 2 (below half hp)
     under: bool, child: bool,   // a mole under the ground (untargetable, no bite); a swarmling from a brood (60 % size, no split)
     risen: bool, fx: f64, fy: f64,   // a revenant has risen once (wave A); a knight's facing (unit vector)
+    mark_until: f64, mark_f: f64,   // Leší's mark: the foe takes +mark_f from every hero until mark_until
     fr_cd: f64,   // wave D3: a mrazík's next frost zone is not before this time (one a second)
     em: String, shield: f64, enraged: bool, summoned: bool, mini: bool, open: bool,
     faded: bool, sum: u8,   // wave G batch 3: bubak is faded this tick (no bite); a king's skeleton thresholds passed (0, 1 or 2)
@@ -355,7 +357,7 @@ impl Sim {
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
         let rerolls = 2 + talent_fx(&c.talents).reroll as u32;
         let mut p = Player { id, cl, st: char_stats(&ch, &c.talents, &c.companion), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
-            root_at: -1e9, mk: false, stun_until: 0.0, inv: 0.0, th_acc: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0 };
+            root_at: -1e9, mk: false, stun_until: 0.0, inv: 0.0, th_acc: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), anvil_cd: cl.anvil.map(|a| a.every).unwrap_or(0.0), mark_cd: cl.mark.map(|m| m.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         let held_id = arm_of(&ch).0.id.trim_end_matches(|c: char| c.is_ascii_digit()).to_string();   // the main-hand attack of the weapon in the hero's hand
         p.weapons.push(PWeapon { wix: weapon_idx(&format!("h_{}", held_id)), lvl: 1, cd: 0.7, ang: 0.0 });
@@ -515,6 +517,7 @@ impl Sim {
         let mut dmg = dmg;
         let mut bf = 0u8;          // what this hit was: 1 = the weapon's type bonus, 2 = a critical hit
         if let (Some(pi), Some(cw)) = (owner, self.cw) { let (d, f) = self.held_bonus(ei, dmg, pi, cw); dmg = d; bf = f; }
+        if self.enemies[ei].mark_until > self.now() { dmg *= 1.0 + self.enemies[ei].mark_f; }   // Leší's mark: +30 % from every hero while it lasts
         if let Some(pi) = owner {
             if !quiet {
                 let crit = self.crit_chance(pi);
@@ -641,6 +644,41 @@ impl Sim {
                         if e.dead || e.boss { continue; }
                         let dx = px - e.x; let dy = py - e.y; let d = (dx * dx + dy * dy).sqrt();
                         if d > 0.0 && d < l.r { let k = (d - 10.0).min(l.pull); if k > 0.0 { e.x += dx / d * k; e.y += dy / d * k; } }
+                    }
+                }
+            }
+            if let Some(a) = self.players[pi].cl.anvil {       // Svarožič's anvil: a ring round him hurts and knocks back every foe inside
+                self.players[pi].anvil_cd -= dt;
+                if self.players[pi].anvil_cd <= 0.0 {
+                    self.players[pi].anvil_cd = a.every;
+                    let (px, py) = (self.players[pi].x, self.players[pi].y);
+                    self.emit(Ev::Ring(r1(px), r1(py), a.r, 6));
+                    let hit: Vec<usize> = (0..self.enemies.len()).filter(|&ei| { let e = &self.enemies[ei]; !e.dead && dist2(e.x, e.y, px, py) < (a.r + e.r) * (a.r + e.r) }).collect();
+                    let dm = self.dmg_mul(pi);
+                    for ei in hit {
+                        self.hurt_enemy(ei, dm * a.dmg, Some(pi), true);
+                        if !self.enemies[ei].boss { self.knock(ei, px, py, a.knock); }
+                    }
+                }
+            }
+            if let Some(m) = self.players[pi].cl.mark {        // Leší's mark: the nearest non-boss foe within r gets +f for dur s (the first at the lowest distance wins)
+                self.players[pi].mark_cd -= dt;
+                if self.players[pi].mark_cd <= 0.0 {
+                    self.players[pi].mark_cd = m.every;
+                    let (px, py) = (self.players[pi].x, self.players[pi].y);
+                    let now = self.now();
+                    let mut best: Option<usize> = None;
+                    let mut bd = m.r * m.r;
+                    for (ei, e) in self.enemies.iter().enumerate() {
+                        if e.dead || e.boss || e.under { continue; }
+                        let d = dist2(e.x, e.y, px, py);
+                        if d < bd { bd = d; best = Some(ei); }
+                    }
+                    if let Some(ei) = best {
+                        let e = &mut self.enemies[ei];
+                        e.mark_until = now + m.dur; e.mark_f = m.f;
+                        let (x, y) = (r1(e.x), r1(e.y));
+                        self.emit(Ev::Ring(x, y, 16.0, 6));
                     }
                 }
             }
@@ -2497,9 +2535,11 @@ mod tests {
     #[test]
     fn the_new_weapons_are_appended_to_the_weapon_table() {
         let w = &data().weapons;
-        assert_eq!(w.len(), 41);                              // 21 offered weapons (the Šumař's pisen is the last) + 20 main-hand attacks
+        assert_eq!(w.len(), 43);                              // 23 offered weapons (the Šumař's pisen, the Svarožič's kovadlo and the Leší's stopa are last) + 20 main-hand attacks
         assert_eq!(w.iter().filter(|x| x.held).count(), 20);
         assert_eq!(w[40].id, "pisen"); assert_eq!(w[40].kind, "sweep");   // the Šumař's song, appended
+        assert_eq!(w[41].id, "kovadlo"); assert_eq!(w[41].kind, "sweep");
+        assert_eq!(w[42].id, "stopa"); assert_eq!(w[42].kind, "homing");
         assert_eq!(w[12].id, "kosa"); assert_eq!(w[12].kind, "sweep");
         assert_eq!(w[13].id, "luk"); assert_eq!(w[13].kind, "proj");
         assert_eq!(w[14].id, "duch"); assert_eq!(w[14].kind, "homing");
@@ -3015,7 +3055,8 @@ mod tests {
     #[test]
     fn bot_clears_the_first_dungeon() {
         // twelve seeds: since the x5 boss hp a level-1 bot wins about one run in eight, so the bar is one win
-        let wins = (1..=12u32).filter(|&seed| run_bot("s1", vec![input("bohatyr", 1)], seed).over.unwrap().cleared).count();
+        // a win is the last boss down: an endless run has no `over` yet (it ends when the hero dies), so it counts through `won`
+        let wins = (1..=12u32).filter(|&seed| { let s = run_bot("s1", vec![input("bohatyr", 1)], seed); s.won || s.over.as_ref().is_some_and(|o| o.cleared) }).count();
         assert!(wins >= 1, "wins {wins} of 12");
     }
 
@@ -3268,6 +3309,64 @@ mod tests {
         assert!((sim.song_mul(0) - 1.15).abs() < 1e-12, "two singers: 5 % own and 10 % from the other");
         sim.players[1].dead = true;
         assert!((sim.song_mul(0) - 1.05).abs() < 1e-12, "a fallen singer adds nothing");
+    }
+
+    /// The same scene as test/classes-19-20.test.js `the anvil and mark scene`: seed 11, s1, a svarozic and a lesij 30 px apart, both standing still for 600 ticks.
+    #[test]
+    fn the_same_anvil_and_mark_checksum_as_the_js_sim() {
+        const ANVIL_MARK_CHECKSUM: i64 = 727_268_420;   // the same number as test/classes-19-20.test.js
+        let mut sim = Sim::new(11, "s1", vec![input("svarozic", 1), input("lesij", 1)], Mods::default());
+        sim.players[0].x = 0.0; sim.players[0].y = 0.0; sim.players[1].x = 30.0; sim.players[1].y = 0.0;
+        let mut h = 0i64;
+        for i in 1..=600 {
+            sim.set_input(1, 0.0, 0.0); sim.set_input(2, 0.0, 0.0);
+            for p in sim.players.iter_mut() { p.hp = p.max_hp; }
+            sim.step();
+            if i % 100 == 0 {
+                for p in &sim.players { fp_num(&mut h, p.x); fp_num(&mut h, p.y); fp_num(&mut h, p.dmg_done); fp_push(&mut h, (p.hp + 0.5).floor() as i64); }
+                fp_push(&mut h, sim.enemies.iter().filter(|e| !e.dead).count() as i64);
+            }
+        }
+        assert!(sim.players[0].dmg_done > 0.0 && sim.players[1].dmg_done > 0.0, "both heroes fought");
+        assert_eq!(h, ANVIL_MARK_CHECKSUM);   // the same number as test/classes-19-20.test.js
+    }
+
+    /// The anvil: every 8 s a 70 px ring hurts the foes inside (12 x the dmg multiplier) and knocks them back; a boss takes the hit, not the knock.
+    #[test]
+    fn the_anvil_hits_and_knocks_back_the_foes_inside_its_ring() {
+        let mut sim = Sim::new(2, "s1", vec![input("svarozic", 5)], Mods::default());
+        sim.players[0].x = 0.0; sim.players[0].y = 0.0; sim.players[0].weapons.clear(); sim.players[0].anvil_cd = 0.0;
+        let foe = |x: f64, y: f64, boss: bool| Enemy { id: -20, x, y, hp: 1e6, max_hp: 1e6, r: 5.0, beh: "chase".into(), spd: 0.0, boss, ..Default::default() };
+        sim.enemies.push(foe(40.0, 0.0, false)); sim.enemies.push(foe(100.0, 0.0, false)); sim.enemies.push(foe(30.0, 0.0, true));
+        let want = sim.dmg_mul(0) * 12.0;
+        sim.set_input(1, 0.0, 0.0); sim.step();
+        assert!(((1e6 - sim.enemies[0].hp) - want).abs() < 1e-6, "the near foe takes 12 x the multiplier");
+        assert_eq!(sim.enemies[1].hp, 1e6, "the far foe is outside the 70 px ring");
+        assert!(sim.enemies[2].hp < 1e6, "the boss takes the hit");
+        assert_eq!(sim.enemies[2].kx, 0.0, "and is not knocked");
+        assert!(sim.enemies[0].kx > 0.0, "the near foe is pushed away from the hero (to the right)");
+        let rings = |s: &Sim| s.events().iter().filter(|e| matches!(e, Ev::Ring(_, _, r, _) if *r == 70.0)).count();
+        assert_eq!(rings(&sim), 1);
+    }
+
+    /// The mark: every 4 s the nearest non-boss foe within 220 px gets +30 % from every hero for 5 s; a boss is never marked.
+    #[test]
+    fn the_mark_goes_on_the_nearest_foe_and_adds_thirty_percent() {
+        let mut sim = Sim::new(3, "s1", vec![input("lesij", 5)], Mods::default());
+        sim.players[0].x = 0.0; sim.players[0].y = 0.0; sim.players[0].weapons.clear(); sim.players[0].mark_cd = 0.0;
+        let foe = |x: f64, y: f64, boss: bool| Enemy { id: -20, x, y, hp: 1e6, max_hp: 1e6, r: 5.0, beh: "chase".into(), spd: 0.0, boss, ..Default::default() };
+        sim.enemies.push(foe(100.0, 0.0, false)); sim.enemies.push(foe(50.0, 0.0, false)); sim.enemies.push(foe(10.0, 0.0, true)); sim.enemies.push(foe(260.0, 0.0, false));
+        sim.set_input(1, 0.0, 0.0); sim.step();
+        assert!(sim.enemies[1].mark_until > sim.now(), "the nearest non-boss foe is marked");
+        assert_eq!(sim.enemies[1].mark_f, 0.3);
+        assert!(sim.enemies[0].mark_until == 0.0 && sim.enemies[2].mark_until == 0.0 && sim.enemies[3].mark_until == 0.0, "no other foe");
+        let before = sim.enemies[1].hp; sim.hurt_enemy(1, 10.0, None, true);
+        assert!(((before - sim.enemies[1].hp) - 13.0).abs() < 1e-9, "a marked foe takes 30 % more");
+        let other = sim.enemies[0].hp; sim.hurt_enemy(0, 10.0, None, true);
+        assert_eq!(sim.enemies[0].hp, other - 10.0, "an unmarked foe takes the plain damage");
+        sim.players[0].mark_cd = 1e9;
+        for _ in 0..110 { sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step(); }   // 5.5 s
+        assert!(sim.enemies[1].mark_until <= sim.now(), "the mark is gone after 5 s");
     }
 
     /// The same numbers as test/classes-18-19.test.js: the two new classes' traits, and the hejkal call (24 px for a foe 80 px away, 5 px for one 15 px away).

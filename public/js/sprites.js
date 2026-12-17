@@ -317,6 +317,10 @@ const HERO = {
   hejkal: { skin: '#c8b48a', hat: [[3, 1, 6, 2, '#2f6b4f'], [4, 0, 4, 1, '#8a5a2a'], [2, 2, 1, 2, '#3c6e47'], [9, 2, 1, 2, '#3c6e47']], extra: [[4, 5, 1, 1, '#ffd23f'], [7, 5, 1, 1, '#ffd23f'], [3, 11, 6, 1, '#3c6e47']] },
   // the Šumař is drawn without the dark outline (plain: true, see heroSprite): a red folk cap with a feather, a fiddle under his right arm
   sumar: { skin: '#e3b98a', plain: true, hat: [[3, 1, 6, 2, '#8b1e3f'], [4, 0, 4, 1, '#8b1e3f'], [8, -1, 1, 3, '#f2c230']], extra: [[3, 11, 6, 1, '#3a1a0a'], [10, 7, 2, 6, '#9a5a2a'], [10, 9, 2, 1, '#c9a05a'], [11, 5, 1, 3, '#5a3a1a']] },
+  // the Svarožič is drawn without the dark outline: a dark smith's cap, a leather apron and a hammer on his right
+  svarozic: { skin: '#d9a27a', plain: true, hat: [[3, 1, 6, 2, '#2b2b2b'], [2, 2, 8, 1, '#2b2b2b']], extra: [[3, 11, 6, 1, '#5a3a1a'], [9, 6, 1, 5, '#6a4a2a'], [8, 5, 3, 2, '#9aa0a8']] },
+  // the Leší is drawn without the dark outline: a green hood, a bow on his left
+  lesij: { skin: '#b9c9a0', plain: true, hat: [[3, 0, 6, 3, '#3f6e3a'], [2, 2, 1, 2, '#2f5a2a'], [9, 2, 1, 2, '#2f5a2a']], extra: [[3, 11, 6, 1, '#2a4a24'], [1, 5, 1, 7, '#6a4a2a'], [0, 6, 1, 1, '#6a4a2a']] },
 };
 const shade = (hex, k) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k))).toString(16).padStart(2, '0')).join('');
 export const heroSkin = (cls) => HERO[cls].skin || SKIN;
@@ -476,6 +480,9 @@ const O = {
   19: () => fromArt(['..rr...', '.rrrr..', 'rrrrr..', '.rrrrr.', '..rrrr.', '...rr..', '..gg...', '.ggg...', 'ggg....'], { r: '#a01818', g: '#4a7a2a' }), // krvavylist: a blood leaf on a stem
   // index 40: the Šumař's song, a folded eighth note
   40: () => fromArt(['...nn', '...nn', '...n.', '...n.', '...n.', 'nnnn.', 'nnnnn'], { n: '#e8b84a' }),   // pisen: a music note
+  // index 41 (Svarožič's first spell): the anvil; index 42 (Leší's first spell): a green tracking arrow
+  41: () => fromArt(['.wwwwww.', 'wwwwwwww', '.wwwwww.', '..wwww..', '..wwww..', '.wwwwww.', 'wwwwwwww', 'dddddddd'], { w: '#9aa0a8', d: '#4a4f58' }),   // kovadlo: an anvil
+  42: () => fromArt(['...g....', '..gg....', '.gggggg.', 'gggggggg', '.gggggg.', '..gg....', '...g....'], { g: '#7fbf5a' }),   // stopa: a tracking arrow
 };
 // main-hand attacks (held weapons): thrown ones reuse a flying sprite, the rest show the armory weapon itself
 const HELD_FLIES = { bow: 13, javelin: 15, spear: 15, trident: 15, staff: 14, wand: 14 };

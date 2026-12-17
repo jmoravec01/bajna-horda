@@ -114,7 +114,7 @@ export class Sim {
   makePlayer(id, c) {
     const cl = CLASS[c.cls], st = charStats(c, c.talents, c.companion);
     const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0, gateCd: 0,
-      rootAt: -1e9, inv: 0, thAcc: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, mn: null, relics: [], relShield: 0, relCd: 0, mk: false };   // relics: the held ids (MAX_RELICS); relShield: a bulwark charge (1 = up), relCd: ticks toward the next one   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
+      rootAt: -1e9, inv: 0, thAcc: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, anvilCd: cl.anvil ? cl.anvil.every : 0, markCd: cl.mark ? cl.mark.every : 0, mn: null, relics: [], relShield: 0, relCd: 0, mk: false };   // relics: the held ids (MAX_RELICS); relShield: a bulwark charge (1 = up), relCd: ticks toward the next one   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
     p.weapons.push({ id: cl.weapon, lvl: 1, cd: 0.4, ang: 0 });
     p.weapons.push({ id: heldAttack(armOf(c)[0].id), lvl: 1, cd: 0.7, ang: 0 });   // the main-hand attack of the weapon in the hero's hand
     this.recalc(p); p.hp = p.maxHp;
@@ -247,6 +247,7 @@ export class Sim {
     if (e.dead || e.under) return;     // a mole under the ground cannot be hit
     this.bf = 0;            // what this hit was: 1 type bonus, 2 critical, 4 bleed, 8 stun, 16 heal
     if (p && this.cw >= 0) dmg = this.heldBonus(e, dmg, p);
+    if (e.markUntil > this.tick * DT) dmg *= 1 + e.markF;   // Leší's mark: +30 % from every hero while it lasts
     if (p && !quiet) {
       if (this.rnd() < this.critChance(p)) { dmg *= 2; this.bf |= 2; this.emit('k', r1(e.x), r1(e.y)); }
       if (p.cl.burn) this.burn(e, dmg * p.cl.burn, 2, p);
@@ -349,6 +350,30 @@ export class Sim {
             const dx = p.x - e.x, dy = p.y - e.y, d = Math.sqrt(dx * dx + dy * dy);
             if (d > 0 && d < L.r) { const k = Math.min(d - 10, L.pull); if (k > 0) { e.x += dx / d * k; e.y += dy / d * k; } }
           }
+        }
+      }
+      if (p.cl.anvil) {                                   // Svarožič's anvil: a ring round him hurts and knocks back every foe inside
+        const A = p.cl.anvil;
+        p.anvilCd -= DT;
+        if (p.anvilCd <= 0) {
+          p.anvilCd = A.every;
+          this.emit('r', r1(p.x), r1(p.y), A.r, 6);
+          const hit = this.enemies.filter((e) => !e.dead && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < (A.r + e.r) ** 2);
+          for (const e of hit) { this.hurtEnemy(e, this.dmgMul(p) * A.dmg, p, true); if (!e.boss) this.knock(e, p.x, p.y, A.knock); }
+        }
+      }
+      if (p.cl.mark) {                                    // Leší's mark: the nearest non-boss foe within r gets +f for dur s (the first one at the lowest distance wins)
+        const M = p.cl.mark;
+        p.markCd -= DT;
+        if (p.markCd <= 0) {
+          p.markCd = M.every;
+          let best = null, bd = M.r * M.r;
+          for (const e of this.enemies) {
+            if (e.dead || e.boss || e.under) continue;
+            const d = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
+            if (d < bd) { bd = d; best = e; }
+          }
+          if (best) { best.markUntil = T + M.dur; best.markF = M.f; this.emit('r', r1(best.x), r1(best.y), 16, 6); }
         }
       }
       const C = p.cl.minion;
