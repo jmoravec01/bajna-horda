@@ -65,6 +65,22 @@ class Ctx {
     const x2 = Math.round(px(this.m, x + w - 1, y + h - 1)[0]), y2 = Math.round(px(this.m, x + w - 1, y + h - 1)[1]);
     for (let j = Math.min(y1, y2); j <= Math.max(y1, y2); j++) for (let i = Math.min(x1, x2); i <= Math.max(x1, x2); i++) this.put(i, j, r, g, b, a);
   }
+  // paths: only ellipse + fill (the HD actor shadow), filled by testing each pixel centre against the transformed ellipse
+  beginPath() { this._ells = []; }
+  ellipse(cx, cy, rx, ry) { (this._ells ||= []).push([cx, cy, rx, ry]); }
+  fill() {
+    if (typeof this.fillStyle !== 'string') return;
+    const [r, g, b, a0] = hex(this.fillStyle), a = Math.round(a0 * this.globalAlpha);
+    for (const [cx, cy, rx, ry] of this._ells || []) {
+      const c = px(this.m, cx, cy), ex = px(this.m, cx + rx, cy), ey = px(this.m, cx, cy + ry);
+      const hx = Math.hypot(ex[0] - c[0], ex[1] - c[1]), hy = Math.hypot(ey[0] - c[0], ey[1] - c[1]);
+      for (let j = Math.floor(c[1] - hy); j <= Math.ceil(c[1] + hy); j++) for (let i = Math.floor(c[0] - hx); i <= Math.ceil(c[0] + hx); i++) {
+        const u = (i + 0.5 - c[0]) / hx, v = (j + 0.5 - c[1]) / hy;
+        if (u * u + v * v <= 1) this.put(i, j, r, g, b, a);
+      }
+    }
+    this._ells = [];
+  }
   // the browser clears to transparent black; the old fillRect(0 alpha) shortcut left the alpha channel
   // untouched, so a rebuilt offscreen layer accumulated stale pixels across redraws
   clearRect(x, y, w, h) {

@@ -10,6 +10,7 @@ import { bossTrailStep, drawBossTrail } from './boss-trail.js';
 import { drawDecals, drawJuice, pruneJuice, getWhiteSilhouette, hitFlashState, drawHitSparks, drawHitFeedback, drawBossIntro } from './juice.js';
 import { weatherFor, drawWeather } from './weather.js';
 import { particleKindOf } from './biome.js';
+import { drawActorShadow } from './actor-shadow.js';
 export const view = { res: 1, low: false };     // res 2 = HD: a 2x canvas, camera and sprites move in half-pixel steps; low = no weather layer (set from the graphics setting)
 import { drawArena, arenaTrack, arenaHint, drawArenaHint, bossWarn } from './arena.js';
 import { t, nm, t as tr, EMO } from './i18n.js';
@@ -302,7 +303,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
       const k = (boss ? r * 2.1 / spr.width : r / ARCH[arch].r) * (e[5] & 64 ? 0.6 : 1) * (e[5] & 256 ? 1.5 : 1), w = Math.round(spr.width * k), h = Math.round(spr.height * k);   // a swarmling is 60 % of its brood's size
       if (boss && e[1] === 5 + d.stages.length) { const cy = sy(y), rr = Math.round(r * 1.15); disc(ctx, sx(x), cy, rr, '#ff3030', 0.14 + 0.06 * Math.sin(now / 250)); ring(ctx, sx(x), cy, rr, '#ff6a4a', 0.8); }       // the last boss of a dungeon wears an aura
       const px = sx(x), py = sy(y);
-      ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(px - (w >> 1) + 1, py + (h >> 1) - 1, w - 2, 2);
+      if (!drawActorShadow(ctx, prefs.gfx, px, py + (h >> 1) - 1, (w >> 1) - 1)) { ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(px - (w >> 1) + 1, py + (h >> 1) - 1, w - 2, 2); }   // HD: soft ellipse under the feet
       if (arch === 'mara') { disc(ctx, px, py, 60, '#9aa0c8', 0.08); ring(ctx, px, py, 60, '#9aa0c8', 0.35 + 0.15 * Math.sin(now / 300)); }   // mara: her 60 px drain circle is visible on the ground (the sim drains heroes within 60 px)
       if (e[1] === 5) { const rr = (Math.max(w, h) >> 1) + 3, cy = py - (h >> 1); disc(ctx, px, cy, rr, '#ffd23f', 0.12); ring(ctx, px, cy, rr, '#ffd23f', 0.5 + 0.4 * Math.sin(now / 220)); }   // an elite wears a pulsing golden ring, under the sprite
       if (e[5] & 256) { const rr = (Math.max(w, h) >> 1) + 3, cy = py - (h >> 1); disc(ctx, px, cy, rr, '#ff9f40', 0.14); ring(ctx, px, cy, rr, '#ff9f40', 0.5 + 0.3 * Math.sin(now / 220)); }   // a mini-boss: an orange ring
@@ -341,7 +342,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
         atk = [kind, at.w, ang, t];
       }
       if (e[7] && (now / 90 | 0) % 3 === 0) continue;                  // invulnerability flicker
-      ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(px - 5, py + 7, 10, 2);
+      if (!drawActorShadow(ctx, prefs.gfx, px, py + 8, 5)) { ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(px - 5, py + 7, 10, 2); }   // HD: soft ellipse under the feet
       ctx.save(); ctx.translate(px, py - 1);
       if (face < 0) ctx.scale(-1, 1);
       if (e[5]) { ctx.globalAlpha = 0.45; ctx.rotate(Math.PI / 2); ctx.drawImage(spr, -(spr.width >> 1), -(spr.height >> 1) + 2); }
