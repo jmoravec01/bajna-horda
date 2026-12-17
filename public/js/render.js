@@ -2,7 +2,7 @@
 import { DUNGEON, ARCH, CLASS, ARM, WEAPONS } from '../shared/data.js';
 import { SWEEP_ARC, weaponStats, applyEvolution, THORNS, THORN_R, THORN_HURT, FOG_R } from '../shared/sim.js';
 import { bossSprite } from './bosses.js';
-import { companionSprite, armSprite, armGlow, heroSkin, heroSprite, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth, contrasted } from './sprites.js';
+import { companionSprite, armSprite, armGlow, heroSkin, heroSprite, wornSkin, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth, contrasted } from './sprites.js';
 import { shakeOffset, drawParticle, drawCrack, prefs } from './fx.js';
 import { fxPool } from './pixelfx.js';
 import { fireOn, fxOn, drawFire, drawBurnFlame, drawTorches, trailAngle, bulletSheet, shotSheet } from './fire.js';
@@ -336,7 +336,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
       if (e[5] & 256) { const lbl = t('mini_boss'), lw = textWidth(lbl); text(ctx, lbl, Math.round(px - (lw >> 1)), py - h - 13, '#ffb060'); }   // a mini-boss's name, above the health bar
     } else {
       const pl = sc.players.find((q) => q.id === e[0]) || { cls: 'bohatyr', name: '?' };
-      const arm = pl.arm && armSprite(pl.arm) ? { s: armSprite(pl.arm), plus: pl.plus || 0 } : null, moving = e[0] === sc.meId ? lastDir : 1, fr = (moving && !e[5]) ? (Math.floor(now / 140) & 1) : 0, spr = heroSprite(pl.cls, fr, e[0] === sc.meId ? sc.skin : '');
+      const arm = pl.arm && armSprite(pl.arm) ? { s: armSprite(pl.arm), plus: pl.plus || 0 } : null, moving = e[0] === sc.meId ? lastDir : 1, fr = (moving && !e[5]) ? (Math.floor(now / 140) & 1) : 0, spr = heroSprite(pl.cls, fr, e[0] === sc.meId ? sc.skin : wornSkin(pl.skin));   // team mates wear the skin the server sent (missing = default)
       const bx = sx(x), by = sy(y);                                            // the HP bar stays put while the hero lunges
       let px = sx(x), py = sy(y), face = e[6] < 0 ? -1 : 1, atk = null;
       const at = sc.atk.get(e[0]), t = at ? (now - at.t) / ATK_MS : 1;

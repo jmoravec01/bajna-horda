@@ -7,7 +7,7 @@ import { store, profile, Net, OFFLINE, publicRooms } from './net.js';
 import { inviteCode, inviteLink, spectateCode, spectateLink } from './invite.js';
 import { Run, buildOf } from './game.js';
 import { initHud, updateHud, initMenus, screenTransition, setDungeonGrade, clearDungeonGrade } from './ui-polish.js';
-import { heroSprite, armSprite, armGlow, ground, enemySprite } from './sprites.js';
+import { heroSprite, armSprite, armGlow, ground, enemySprite, wornSkin } from './sprites.js';
 
 import { bossSprite } from './bosses.js';
 import { drawHeld, generateResultImage } from './render.js';
@@ -482,7 +482,7 @@ const SCREENS = {
     S.args = []; const r = S.room, me = r.members.find((m) => m.id === r.you), host = r.hostId === r.you, c = activeChar();
     const cls = (id) => nm(CLASS[id]);
     const chars = !profile.isGuest && profile.p.chars.length ? `<select id="chsel" class="chsel" aria-label="${t('mychar')}">${profile.p.chars.map((x) => `<option value="${x.id}" ${me && x.id === me.charId ? 'selected' : ''}>${esc(x.name)} · ${esc(cls(x.cls))} · ${t('level')} ${x.level}</option>`).join('')}</select>` : '';
-    const members = r.members.map((m) => `<div class="mem">${heroCv(m.cls, 3)}<span>${m.id === r.you && chars ? chars : `<b>${esc(m.name)}</b>`}${m.id === r.hostId ? ` <small>${t('host')}</small>` : ''}<small>${t('level')} ${m.level} · ${t('power')} ${m.power}</small></span>${m.id === r.hostId ? '' : `<i class="rdy ${m.ready ? 'on' : ''}" title="${t('ready')}">${m.ready ? '✓' : '…'}</i>`}${host && m.id !== r.you ? `<button class="icon-btn kick" data-kick="${m.id}" title="${t('kick')}" aria-label="${t('kick')}">✕</button>` : ''}</div>`).join('');
+    const members = r.members.map((m) => `<div class="mem">${heroCv(m.cls, 3, null, wornSkin(m.skin))}<span>${m.id === r.you && chars ? chars : `<b>${esc(m.name)}</b>`}${m.id === r.hostId ? ` <small>${t('host')}</small>` : ''}<small>${t('level')} ${m.level} · ${t('power')} ${m.power}</small></span>${m.id === r.hostId ? '' : `<i class="rdy ${m.ready ? 'on' : ''}" title="${t('ready')}">${m.ready ? '✓' : '…'}</i>`}${host && m.id !== r.you ? `<button class="icon-btn kick" data-kick="${m.id}" title="${t('kick')}" aria-label="${t('kick')}">✕</button>` : ''}</div>`).join('');
     const rdyN = r.members.filter((m) => m.id === r.hostId || m.ready).length;
     const duns = DUNGEONS.multi.map((d, i) => { const open = i < r.unlocked; return `<button class="dun mini ${r.dun === d.id ? 'sel' : ''} ${open ? '' : 'lock'} ${d.raid ? 'raid' : ''}" data-d="${d.id}" ${host && open ? '' : 'disabled'}><b>${esc(nm(d))}</b><small>${open ? REC[d.id] : '×'}</small></button>`; }).join('');
     const link = inviteLink(location.origin + location.pathname, r.code);

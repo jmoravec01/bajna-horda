@@ -240,6 +240,11 @@ impl Db {
     pub fn load_companion(&self, user_id: i64) -> String {
         self.c().query_row("SELECT companion FROM users WHERE id = ?", [user_id], |r| r.get(0)).optional().ok().flatten().unwrap_or_default()
     }
+    /// The hero skin the account wears ('' = the default look); the stored raw id, not yet validated.
+    pub fn load_skin_sel(&self, user_id: i64) -> String {
+        let sk: String = self.c().query_row("SELECT skins FROM users WHERE id = ?", [user_id], |r| r.get(0)).optional().ok().flatten().unwrap_or_default();
+        skins_from(&serde_json::from_str(&sk).unwrap_or(serde_json::Value::Null)).sel
+    }
     pub fn get_char(&self, id: i64, user_id: i64) -> Option<Char> {
         self.c().query_row("SELECT id, name, cls, level, xp, e_weapon, e_armor, e_ring, e_boots, arms, held FROM chars WHERE id = ? AND user_id = ?", params![id, user_id], |r| Ok(row_char(r))).optional().ok().flatten()
     }

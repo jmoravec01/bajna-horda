@@ -324,6 +324,8 @@ const HERO = {
 };
 const shade = (hex, k) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k))).toString(16).padStart(2, '0')).join('');
 export const heroSkin = (cls) => HERO[cls].skin || SKIN;
+// a skin id from the server (room members, run players): only a known id counts, anything else is the class colours ('')
+export const wornSkin = (raw) => (typeof raw === 'string' && Object.hasOwn(SKIN_BY, raw) ? raw : '');
 const heroCache = new Map();
 export function heroSprite(cls, frame, skin = '') {     // skin: a hero skin id (shared/data.js SKINS); '' = the class colours
   const key = cls + frame + skin;

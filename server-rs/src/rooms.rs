@@ -243,9 +243,21 @@ impl Hub {
     }
     fn is_host(&self, s: &State, room: &Room, id: u64) -> bool { self.host_id(s, room) == Some(id) }
 
+    /// The hero skin a member wears, checked against the known skin list ('' = the default look; guests too).
+    /// Never trusts the client: the id comes from the account row the server wrote, and unknown ids fall back.
+    fn worn_skin(&self, user_id: Option<i64>) -> String {
+        let Some(uid) = user_id else { return String::new() };
+        let sel = self.db.load_skin_sel(uid);
+        if crate::data::skin(&sel).is_some() { sel } else { String::new() }
+    }
+
     fn room_msg(&self, s: &State, room: &Room, me: u64) -> Value {
         let unlocked = self.db.load_profile(room.owner_id).map(|p| p.multi).unwrap_or(1);
-        let members: Vec<Value> = room.members.iter().filter_map(|m| s.members.get(m)).filter_map(|x| x.ch.as_ref().map(|c| json!({"id": x.id, "name": x.name, "cls": c.cls, "level": c.level, "power": power(c), "charId": c.id, "ready": x.ready}))).collect();
+        let members: Vec<Value> = room.members.iter().filter_map(|m| s.members.get(m)).filter_map(|x| x.ch.as_ref().map(|c| {
+            let mut j = json!({"id": x.id, "name": x.name, "cls": c.cls, "level": c.level, "power": power(c), "charId": c.id, "ready": x.ready});
+            let sk = self.worn_skin(x.user_id); if !sk.is_empty() { j["skin"] = json!(sk); }   // optional: missing = the default look
+            j
+        })).collect();
         json!({"t": "room", "code": room.code, "hostName": room.owner_name, "hostId": self.host_id(s, room), "you": me, "state": if room.running { "run" } else { "lobby" }, "dun": room.dun, "unlocked": unlocked, "public": room.public, "members": members})
     }
     fn broadcast(&self, s: &State, code: &str) {
@@ -379,7 +391,7 @@ impl Hub {
         let dun = s.rooms[code].dun.clone();
         let seed: u32 = if s.rooms[code].daily { crate::meta::daily_seed(&dun, crate::meta::day_number()) } else { rand::random::<u32>() >> 1 };
         let sim = Sim::new(seed, &dun, players, crate::meta::run_mods(&s.rooms[code].curses, &s.rooms[code].mutator));
-        let list: Vec<Value> = members.iter().enumerate().map(|(i, m)| { let c = s.members[m].ch.as_ref().unwrap(); let (w, plus) = crate::meta::arm_of(c); json!({"id": i + 1, "name": c.name, "cls": c.cls, "arm": w.id, "plus": plus}) }).collect();
+        let list: Vec<Value> = members.iter().enumerate().map(|(i, m)| { let c = s.members[m].ch.as_ref().unwrap(); let (w, plus) = crate::meta::arm_of(c); let mut j = json!({"id": i + 1, "name": c.name, "cls": c.cls, "arm": w.id, "plus": plus}); let sk = self.worn_skin(s.members[m].user_id); if !sk.is_empty() { j["skin"] = json!(sk); } j }).collect();
         for (i, m) in members.iter().enumerate() {
             let mm = s.members.get_mut(m).unwrap(); mm.pid = i as u32 + 1; mm.left = false;
             send(mm, json!({"t": "start", "dun": dun, "you": i + 1, "players": list, "mutator": s.rooms[code].mutator}));
@@ -737,6 +749,29 @@ mod tests {
         let last = texts(&mut rc).pop().unwrap(); assert_eq!(last["members"].as_array().unwrap().len(), 2);
         hub.handle(a, r#"{"t":"start"}"#);                                 // starting clears the flags
         assert!(hub.lock().members.values().all(|m| !m.ready));
+    }
+
+    /// Protocol: the lobby and the run start carry a member's worn skin only when it is a known skin id.
+    #[tokio::test]
+    async fn worn_skin_reaches_the_lobby_and_the_run_only_when_known() {
+        let db = Arc::new(Db::open(":memory:").unwrap()); let hub = Hub::new(db.clone());
+        let (a, ua, mut ra) = player(&hub, &db, "Anna"); let (b, ub, mut rb) = player(&hub, &db, "Bara");
+        let mut pa = db.load_profile(ua).unwrap(); pa.skins.sel = "zlaty".into(); db.save_profile(ua, &pa).unwrap();
+        let mut pb = db.load_profile(ub).unwrap(); pb.skins.sel = "nahodny-kod".into(); db.save_profile(ub, &pb).unwrap();   // junk in the row: not a known skin
+        hub.handle(a, r#"{"t":"open"}"#);
+        let code = hub.lock().members[&a].room.clone().unwrap();
+        hub.handle(b, &format!(r#"{{"t":"join","code":"{code}"}}"#));
+        let lobby = texts(&mut ra).pop().unwrap();
+        let mem = |name: &str| lobby["members"].as_array().unwrap().iter().find(|m| m["name"] == name).unwrap().clone();
+        assert_eq!(mem("Anna")["skin"], "zlaty");
+        assert!(mem("Bara").get("skin").is_none(), "an unknown id is dropped, the key is missing");
+        hub.handle(a, r#"{"t":"start"}"#);
+        let start = texts(&mut rb).into_iter().find(|v| v["t"] == "start").expect("the run starts");
+        let pl = start["players"].as_array().unwrap();
+        let of = |name: &str| pl.iter().find(|p| p["name"] == name).unwrap().clone();
+        assert_eq!(of("Anna")["skin"], "zlaty");
+        assert!(of("Bara").get("skin").is_none());
+        assert!(of("Anna").get("arm").is_some(), "the old fields are still there");
     }
 
     /// Anna opens a room, Bara joins, the run starts. Returns the room code.
