@@ -504,15 +504,17 @@ const SCREENS = {
     const modList = res.custom ? MODS.map(([k, lab]) => `${t(lab)} ×${res.mods[k].toFixed(1)}`).join(' · ') : '';   // which modifiers the run used
     // personal best on every result (win or lose): the fastest clear of this dungeon, or 'no record yet'; a custom run saves nothing, so it has none
     const bestOf = profile.p.best?.[res.dun];
-    const bestRow = res.custom ? '' : `<div><span>${t('best')}</span><b>${bestOf == null ? t('best_none') : `${res.cleared && res.time <= bestOf ? '🏆 ' : ''}${mmss(bestOf)}`}</b></div>`;
+    const newBest = !res.custom && res.cleared && bestOf != null && res.time <= bestOf;   // this run is the record (the profile is saved before the result)
+    const bestRow = res.custom ? '' : `<div><span>${t('best')}</span><b>${bestOf == null ? t('best_none') : `${newBest ? '🏆 ' : ''}${mmss(bestOf)}`}</b></div>`;
+    const hero = `<div class="rhero"><div class="rt${newBest ? ' best' : ''}"><span>${t('time')}</span><b>${mmss(res.time)}</b>${newBest ? `<em class="newbest">${t('new_best')}</em>` : ''}</div><div class="rt"><span>${t('kills')}</span><b>${res.kills ?? 0}</b></div>${res.custom ? '' : `<div class="rt"><span>${t('coins')}</span><b>+${rw.coins ?? 0}<i class="coinic"></i></b></div>`}</div>`;
     // endless: the score is the time survived after the last boss; the best one is kept in this browser (localStorage)
     if (res.endless > 0) { store.d.endlessBest = Math.max(store.d.endlessBest || 0, Math.floor(res.endless)); store.save(); }
     const endRow = res.endless > 0 ? `<div><span>${t('endless_time')}</span><b>${mmss(res.endless)}</b></div><div><span>${t('endless_best')}</span><b>${mmss(store.d.endlessBest || 0)}</b></div>` : '';
     // the build the run ended with: weapons and passives with their levels
     const bd = res.build, buildBox = bd && (bd.w.length || bd.ps.length) ? `<div class="build"><span>${t('build')}</span><div class="chips">${bd.w.map(([wix, lvl]) => `<i>${esc(nm(WEAPONS[wix]))} ${lvl}</i>`).join('')}${bd.ps.map(([id, lvl]) => `<i>${esc(nm(PASSIVE[id]))} ${lvl}</i>`).join('')}</div></div>` : '';
     view(`<div class="screen result fit"><h1 class="${res.cleared ? 'win' : 'lose'}">${res.cleared ? t('win') : t('lose')}</h1>${res.custom ? `<h2 class="crun">${t('custom_run')}</h2>` : ''}
-      <div class="grow"><div class="card stats"><div><span>${t('time')}</span><b>${mmss(res.time)}</b></div>${bestRow}${endRow}<div><span>${t('kills')}</span><b>${res.kills ?? 0}</b></div>${buildBox}
-      ${res.custom ? `<div><span>${t('mods')}</span><b>${esc(modList)}</b></div><p class="note">${t('custom_note')}</p>` : `<div><span>${t('coins')}</span><b>+${rw.coins ?? 0}<i class="coinic"></i></b></div><div><span>${t('xp')}</span><b>+${rw.xp ?? 0}</b></div>`}
+      <div class="grow">${hero}<div class="card stats">${bestRow}${endRow}${buildBox}
+      ${res.custom ? `<div><span>${t('mods')}</span><b>${esc(modList)}</b></div><p class="note">${t('custom_note')}</p>` : `<div><span>${t('xp')}</span><b>+${rw.xp ?? 0}</b></div>`}
       ${res.drops?.length ? `<div class="loot"><span>${t('boss_drops')}</span>${res.drops.map((id) => wTile(id)).join('')}</div>` : ''}${res.carry > 1.05 ? `<div><span>${t('carry')}</span><b>×${res.carry.toFixed(1)}</b></div>` : ''}${res.levelUp > 0 ? `<div class="up"><span>${t('lvlup')}</span><b>${res.level}</b></div>` : ''}</div>
       ${!res.custom && !res.multi ? `<div class="card brdbox"><h3>${t('board_title')}</h3><div class="brd" data-brd>${OFFLINE ? '' : t('board_loading')}</div></div>` : ''}
       ${teamBox(res.team)}${res.chest ? chestBox() : ''}</div><div class="acts">${res.multi ? `<button class="btn big" data-act="back">${t('back')}</button>` : `<button class="btn big" data-act="again">${t('again')}</button>${nxt ? `<button class="btn alt" data-act="next">${t('next_dun')}: ${esc(nm(nxt))}</button>` : ''}<button class="btn ghost" data-act="back">${t('menu')}</button>`}

@@ -139,6 +139,13 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
 .shr { top: 62px; left: 136px; text-shadow: 2px 2px 0 #000; font-size: 20px; color: #ffd23f; }
 .bossbar.shield i { background: #3a8ac8; } .bossbar.shield b { color: #bfeaff; }
 .stats .loot { justify-content: center; gap: 22px; }
+/* result hero: time, kills and coins as three tiles above the stats; a record gets a gold frame and a NEW BEST tag */
+.rhero { display: flex; gap: 6px; } .rt { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 9px; background: var(--panel); box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge); }
+.rt span { color: var(--dim); font-size: 14px; } .rt b { font-size: 26px; line-height: 1.1; color: var(--gold); white-space: nowrap; } .rt b .coinic { vertical-align: -2px; }
+.rt.best { box-shadow: 0 -3px 0 var(--gold), 0 3px 0 var(--gold), -3px 0 0 var(--gold), 3px 0 0 var(--gold); }
+.newbest { font-style: normal; font-size: 12px; font-weight: 700; line-height: 1; padding: 2px 6px; margin-top: 2px; background: var(--gold); color: #3a2a00; box-shadow: 0 0 0 2px #000; }
+@media (max-height: 520px) { .rt b { font-size: 22px; } .rt span { font-size: 13px; } .rt { padding: 5px 4px 6px; } }
+
 .stats .build { flex-direction: column; gap: 6px; }
 .stats .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .stats .chips i { font-style: normal; font-size: 14px; padding: 2px 8px; border: 1px solid var(--dim); border-radius: 10px; }

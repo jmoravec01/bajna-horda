@@ -7,7 +7,7 @@ import { installCanvasStub } from '../tools/canvas-stub.mjs';
 installCanvasStub();   // i18n.js reads the document at import (the stub stands in for the browser)
 const { setLang, t } = await import('../public/js/i18n.js');
 
-const KEYS = ['build', 'best', 'best_none', 'ind_boss', 'ind_elite'];
+const KEYS = ['build', 'best', 'best_none', 'new_best', 'ind_boss', 'ind_elite'];
 
 test('result screen and off-screen indicator strings exist in CS and EN', () => {
   for (const lang of ['cs', 'en']) {
