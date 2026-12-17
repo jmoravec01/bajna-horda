@@ -4,7 +4,7 @@
 const RM = '(prefers-reduced-motion: reduce)';
 // client-only player prefs (set from main.js out of localStorage): shake scale 0..2, forced reduced motion,
 // colour-blind bullet palette, haptics, auto-pause when the tab loses focus
-export const prefs = { ui: 1, shake: 1, reduce: false, cb: false, gfx: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'std' : 'hd', haptic: true, autoPause: true, dmg: true, vsfx: 0.5, vmus: 1 };
+export const prefs = { ui: 1, shake: 1, reduce: false, cb: false, gfx: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'std' : 'hd', rscale: '1x', haptic: true, autoPause: true, dmg: true, vsfx: 0.5, vmus: 1 };
 // stored prefs from localStorage → a clean prefs patch: shake clamped to 0..1 (0-100 %), booleans only,
 // ui and gfx limited to their known values; anything else is dropped so the defaults stay in force
 export function loadPrefs(raw) {
@@ -16,6 +16,7 @@ export function loadPrefs(raw) {
   for (const k of ['reduce', 'cb', 'haptic', 'autoPause', 'dmg']) if (typeof raw[k] === 'boolean') out[k] = raw[k];
   if ([1, 1.25, 1.5].includes(Number(raw.ui))) out.ui = Number(raw.ui);
   if (['low', 'std', 'hd'].includes(raw.gfx)) out.gfx = raw.gfx;
+  if (['auto', '1x', '2x'].includes(raw.rscale)) out.rscale = raw.rscale;   // render scale (render-scale.js resolves it)
   return out;
 }
 const reduced = () => prefs.reduce || globalThis.matchMedia?.(RM).matches === true;

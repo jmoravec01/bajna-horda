@@ -14,6 +14,7 @@ import { initHud, updateHud, cardRarity, cardBadge } from './ui-polish.js';
 import { t, nm, dd, EMO } from './i18n.js';
 import { helpDue } from './autohelp.js';
 import { Jitter } from './jitter.js';
+import { resolveRes, autoStep, newAuto } from './render-scale.js';
 
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -117,6 +118,7 @@ export class Run {
     this.q = (s) => r.querySelector(s);
     for (const c of r.querySelectorAll('.bm')) { const s = bossSprite(c.dataset.d)[0], k = Math.min(20 / s.width, 20 / s.height), w = Math.round(s.width * k), h = Math.round(s.height * k), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(s, (20 - w) >> 1, (20 - h) >> 1, w, h); }   // each boss as a thumbnail on the progress bar
     this.cv = this.q('.cv'); this.ctx = this.cv.getContext('2d');
+    this.rauto = newAuto();                                  // Auto render scale: starts at 1x every run
     this.bind(); this.resize();
     if (this.spectate) this.watchBar(); else if (this.specLink) this.copyLinkButton();
     initHud(this.root);
@@ -199,7 +201,8 @@ export class Run {
     const wide = window.innerWidth > 700;                  // desktop window: fill all of it, ~270 px of world high and at most 540 wide (the server only sends what is within 290 px of the hero)
     const cw = wide ? window.innerWidth : Math.min(window.innerWidth, 500), s = wide ? Math.max(2, Math.round(window.innerHeight / 270), Math.ceil(window.innerWidth / 540)) : Math.max(2, Math.round(cw / 190));
     const W = Math.floor(cw / s), H = wide ? Math.floor(window.innerHeight / s) : Math.min(480, Math.floor(window.innerHeight / s));
-    const R = prefs.gfx === 'hd' ? 2 : 1; view.res = R; view.low = prefs.gfx === 'low';
+    const reduce = prefs.reduce || (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true);
+    const R = resolveRes({ gfx: prefs.gfx, scale: prefs.rscale, auto: this.rauto, reduce }); view.res = R; view.low = prefs.gfx === 'low';
     this.W = W; this.H = H; this.cv.width = W * R; this.cv.height = H * R; this.s = s;
     this.cv.style.width = W * s + 'px'; this.cv.style.height = H * s + 'px';
     this.ctx.imageSmoothingEnabled = false;
@@ -244,6 +247,7 @@ export class Run {
   // ---- loop ----
   frame(now) {
     if (this.ended) return;
+    const f0 = performance.now();
     if (PERF) perfTick(now);
     const dt = Math.min(0.1, (now - (this.prevT || now)) / 1000); this.prevT = now;
     const dir = this.spectate ? [0, 0] : this.curDir();
@@ -268,6 +272,12 @@ export class Run {
     const r0 = PERF ? performance.now() : 0;
     render(this.ctx, this.W, this.H, this.scene, now, dir[0] || dir[1] ? 1 : 0);
     if (PERF) perfRender(performance.now() - r0, this.scene.dbgCam, this.scene.fa);
+    if (prefs.rscale === 'auto') {                           // Auto: the frame's work time decides 1x or 2x (render-scale.js)
+      const next = autoStep(this.rauto, now, performance.now() - f0);
+      const changed = next.res !== this.rauto.res;
+      this.rauto = next;
+      if (changed) this.resize();
+    }
     this.raf = requestAnimationFrame((n) => this.frame(n));
   }
 

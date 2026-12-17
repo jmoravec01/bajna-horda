@@ -552,6 +552,8 @@ export function render(ctx, W, H, sc, now, lastDir) {
 
 // peat fog: a clear disc of 120 px around the hero, thick murk beyond it
 const fogCache = new Map();
+const CACHE_MAX = 6;                                   // the layer caches are keyed by the view size: keep the last few only
+const put = (m, k, v) => { if (m.size >= CACHE_MAX) m.delete(m.keys().next().value); m.set(k, v); return v; };
 function fogLayer(W, H) {
   const key = `${W}x${H}`; let cv = fogCache.get(key);
   if (cv) return cv;
@@ -563,7 +565,7 @@ function fogLayer(W, H) {
     gr.addColorStop(0, 'rgba(30,36,20,0)'); gr.addColorStop(1, 'rgba(30,36,20,0.8)');
     x.fillStyle = gr; x.fillRect(0, 0, S, S);
   }
-  fogCache.set(key, cv); return cv;
+  return put(fogCache, key, cv);
 }
 
 // s20 night: the dark everywhere but a lantern circle of ~0.2 of the short side round the hero (a canvas centred on the hero, cached by size)
@@ -579,7 +581,7 @@ function nightLayer(W, H) {
     gr.addColorStop(0, 'rgba(8,10,24,0)'); gr.addColorStop(0.5, 'rgba(8,10,24,0.7)'); gr.addColorStop(1, 'rgba(8,10,24,0.92)');
     x.fillStyle = gr; x.fillRect(0, 0, S, S);
   }
-  nightCache.set(key, cv); return cv;
+  return put(nightCache, key, cv);
 }
 
 // A soft darkness, tinted with the dungeon's own ground colour, with a clear pool of light around the hero.
@@ -597,7 +599,7 @@ function lightLayer(d, gp, W, H) {
     gr.addColorStop(0, `rgba(${tint},0)`); gr.addColorStop(1, `rgba(${tint},${edge})`);
     x.fillStyle = gr; x.fillRect(0, 0, S, S);
   }
-  lightCache.set(key, cv); return cv;
+  return put(lightCache, key, cv);
 }
 
 // ---------- the share card: the whole run result as one PNG (800x1000) ----------

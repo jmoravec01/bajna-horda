@@ -234,6 +234,7 @@ const SCREENS = {
         <label class="tog"><input type="checkbox" id="autoSellCommon" ${store.d.autoSellCommon ? 'checked' : ''}><span></span></label>
       </div>
       <div class="card"><h3>${t('gfx')}</h3><div class="row">${['low', 'std', 'hd'].map((v) => `<button class="btn small ${prefs.gfx === v ? '' : 'ghost'}" data-gfx="${v}">${t('gfx_' + v)}</button>`).join('')}</div><small>${t('gfx_d')}</small></div>
+      <div class="card"><h3>${t('rscale')}</h3><div class="row">${['auto', '1x', '2x'].map((v) => `<button class="btn small ${prefs.rscale === v ? '' : 'ghost'}" data-rs="${v}">${t('rs_' + v)}</button>`).join('')}</div><small>${t('rscale_d')}</small></div>
       <div class="card"><h3>${t('shake')} <span id="pf-shake-v">${Math.round(prefs.shake * 100)} %</span></h3><input type="range" id="pf-shake" min="0" max="1" step="0.05" value="${prefs.shake}"></div>
       ${[['vsfx', 'vol_sfx'], ['vmus', 'vol_music']].map(([k, l]) => `<div class="card"><h3>${t(l)} <span id="pf-${k}-v">${Math.round(prefs[k] * 100)} %</span></h3><input type="range" data-vol="${k}" min="0" max="1" step="0.05" value="${prefs[k]}"></div>`).join('')}
       ${[['reduce', 'reduce_motion'], ['cb', 'cb_bullets'], ['dmg', 'dmg_numbers'], ['haptic', 'haptics'], ['autoPause', 'auto_pause']].map(([k, l]) => `<div class="card"><h3>${t(l)}</h3><label class="tog"><input type="checkbox" data-pf="${k}" ${prefs[k] ? 'checked' : ''}><span></span></label></div>`).join('')}
@@ -244,6 +245,7 @@ const SCREENS = {
       wire(root, (e) => {
         const save = () => { store.d.prefs = { ...prefs }; store.save(); };
         const gf = e.target.closest('[data-gfx]'); if (gf) { prefs.gfx = gf.dataset.gfx; save(); sfx('click'); return SCREENS.settings(); }
+        const rs = e.target.closest('[data-rs]'); if (rs && ['auto', '1x', '2x'].includes(rs.dataset.rs)) { prefs.rscale = rs.dataset.rs; save(); sfx('click'); return SCREENS.settings(); }
         const ui = e.target.closest('[data-ui]'); if (ui) { prefs.ui = +ui.dataset.ui; save(); applyUi(); sfx('click'); return SCREENS.settings(); }
         for (const i of root.querySelectorAll('[data-pf]')) i.onchange = () => { prefs[i.dataset.pf] = i.checked; save(); sfx('click'); };
         const sh = root.querySelector('#pf-shake'); if (sh) sh.oninput = () => { prefs.shake = +sh.value; save(); root.querySelector('#pf-shake-v').textContent = Math.round(prefs.shake * 100) + ' %'; };
