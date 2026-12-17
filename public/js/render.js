@@ -11,6 +11,7 @@ import { drawDecals, drawJuice, pruneJuice, getWhiteSilhouette, hitFlashState, d
 import { weatherFor, drawWeather } from './weather.js';
 import { particleKindOf } from './biome.js';
 import { drawActorShadow } from './actor-shadow.js';
+import { drawPickupGlow } from './pickup-glow.js';
 export const view = { res: 1, low: false };     // res 2 = HD: a 2x canvas, camera and sprites move in half-pixel steps; low = no weather layer (set from the graphics setting)
 import { drawArena, arenaTrack, arenaHint, drawArenaHint, bossWarn } from './arena.js';
 import { t, nm, t as tr, EMO } from './i18n.js';
@@ -246,7 +247,9 @@ export function render(ctx, W, H, sc, now, lastDir) {
   for (const g of c.g) {
     if (!vis(g[2], g[3])) continue;
     const s = pickSprite(g[1]), bob = Math.round(Math.sin(now / 250 + g[0]) * 1), q = sc.pm.g.get(g[0]);
-    ctx.drawImage(s, sx(q ? lerp(q[2], g[2], a) : g[2]) - (s.width >> 1), sy(q ? lerp(q[3], g[3], a) : g[3]) - (s.height >> 1) + bob);
+    const gx = sx(q ? lerp(q[2], g[2], a) : g[2]), gy = sy(q ? lerp(q[3], g[3], a) : g[3]);
+    drawPickupGlow(ctx, prefs.gfx, prefs.reduce, gx, gy + bob, s.width, now, g[0]);   // HD only: soft warm halo behind the pickup
+    ctx.drawImage(s, gx - (s.width >> 1), gy - (s.height >> 1) + bob);
   }
 
   // s11 piles: bones on the ground, the red ring shrinks as the 5 s run out (then a skel rises)
