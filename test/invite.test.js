@@ -35,3 +35,29 @@ test('the lobby link round-trips through the parser', () => {
   assert.equal(link, page + '?room=KLM');
   assert.equal(inviteCode(link), 'KLM');
 });
+
+const { spectateCode, spectateLink } = await import('../public/js/invite.js');
+
+test('the spectator link gives the code; a join link gives none there', () => {
+  assert.equal(spectateCode(page + '?spectate=abc'), 'ABC');
+  assert.equal(spectateCode('http://127.0.0.1:8080/?spectate=Ab12&lang=en#/home'), 'AB12');
+  assert.equal(spectateCode(page + '?room=ABC'), '');
+  assert.equal(spectateCode(page + '#/room/ABC'), '');
+  assert.equal(spectateCode(page), '');
+  assert.equal(inviteCode(page + '?spectate=ABC'), '', 'a spectator link is not a join link');
+});
+
+test('junk in the spectator code gives an empty string', () => {
+  assert.equal(spectateCode(page + '?spectate=ab'), '');
+  assert.equal(spectateCode(page + '?spectate=' + 'a'.repeat(13)), '');
+  assert.equal(spectateCode(page + '?spectate=<script>'), '');
+  assert.equal(spectateCode(page + '?spectate=A%20B'), '');
+  assert.equal(spectateCode('not a url ??'), '');
+});
+
+test('the spectator link the host copies round-trips through the parser', () => {
+  const link = spectateLink(page, 'KLM');
+  assert.equal(link, page + '?spectate=KLM');
+  assert.equal(spectateCode(link), 'KLM');
+  assert.equal(inviteCode(link), '');
+});

@@ -118,6 +118,7 @@ export class Run {
     for (const c of r.querySelectorAll('.bm')) { const s = bossSprite(c.dataset.d)[0], k = Math.min(20 / s.width, 20 / s.height), w = Math.round(s.width * k), h = Math.round(s.height * k), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(s, (20 - w) >> 1, (20 - h) >> 1, w, h); }   // each boss as a thumbnail on the progress bar
     this.cv = this.q('.cv'); this.ctx = this.cv.getContext('2d');
     this.bind(); this.resize();
+    if (this.spectate) this.watchBar(); else if (this.specLink) this.copyLinkButton();
     initHud(this.root);
     music(this.dunData.id);
     banner([[nm(this.dunData), true]], 2000, prefs.reduce ? 'dunintro still' : 'dunintro');   // 2 s name banner; reduced motion: shown still, no fade
@@ -140,7 +141,7 @@ export class Run {
     const play = this.q('.play'), stick = this.q('.stick'), knob = this.q('.knob');
     this.on = (el, ev, fn, opt) => { el.addEventListener(ev, fn, opt); (this.offs ||= []).push(() => el.removeEventListener(ev, fn, opt)); };
     this.on(play, 'pointerdown', (e) => {
-      if (e.target.closest('button, .sheet')) return;
+      if (this.spectate || e.target.closest('button, .sheet')) return;   // a watcher has no stick
       this.touch = { id: e.pointerId, x: e.clientX, y: e.clientY }; play.setPointerCapture(e.pointerId);
       const b = play.getBoundingClientRect(); stick.style.transform = `translate(${e.clientX - b.left - 36}px, ${e.clientY - b.top - 36}px)`; stick.classList.add('on'); knob.style.transform = 'translate(0,0)';
     });
@@ -175,6 +176,25 @@ export class Run {
     });
   }
 
+  // a watcher (?spectate=CODE): a banner with Leave; no ping wheel, no hint about moving
+  watchBar() {
+    for (const el of this.root.querySelectorAll('.pingbtn, .pingwheel, .hint')) el.remove();
+    const bar = document.createElement('div');
+    bar.className = 'watchbar';
+    bar.innerHTML = `<b>${t('spec_banner')}</b><button class="btn small ghost" data-act="watchleave">${t('spec_leave')}</button>`;
+    this.q('.play').append(bar);
+    this.on(bar, 'click', (e) => { if (e.target.closest('[data-act=watchleave]')) this.onLeave?.(); });
+  }
+  // the host's copy button for the watch link, next to the ping button
+  copyLinkButton() {
+    const b = document.createElement('button');
+    b.className = 'icon-btn watchlink';
+    b.textContent = '👁';
+    b.title = t('spec_copy'); b.setAttribute('aria-label', t('spec_copy'));
+    this.q('.pingbtn').after(b);
+    this.on(b, 'click', () => { sfx('click'); this.onSpecCopy?.(this.specLink); });
+  }
+
   resize() {
     const wide = window.innerWidth > 700;                  // desktop window: fill all of it, ~270 px of world high and at most 540 wide (the server only sends what is within 290 px of the hero)
     const cw = wide ? window.innerWidth : Math.min(window.innerWidth, 500), s = wide ? Math.max(2, Math.round(window.innerHeight / 270), Math.ceil(window.innerWidth / 540)) : Math.max(2, Math.round(cw / 190));
@@ -195,7 +215,7 @@ export class Run {
   }
 
   togglePause() {
-    if (this.ended) return;
+    if (this.ended || this.spectate) return;   // a watcher's Escape does nothing
     this.paused = !this.paused;
     ambient(this.paused ? null : this.dunData.id);   // the loop stops with the pause menu
     if (this.mode === 'multi' && this.net) this.net.send({ t: 'pause' });
@@ -226,7 +246,7 @@ export class Run {
     if (this.ended) return;
     if (PERF) perfTick(now);
     const dt = Math.min(0.1, (now - (this.prevT || now)) / 1000); this.prevT = now;
-    const dir = this.curDir();
+    const dir = this.spectate ? [0, 0] : this.curDir();
     if (this.mode === 'single') {
       if (!this.paused) {
         const me = this.sim.players[0];
@@ -241,8 +261,7 @@ export class Run {
     } else {
       const c = this.scene.cur, hold = c && (c.me.pend > 0 || this.paused) && c.p.length === 1;   // a solo run waits for the upgrade pick or the menu, like the offline one
       this.drain(now);
-      this.sendInput(hold ? [0, 0] : dir, now);
-      this.predict(hold ? [0, 0] : dir, dt, now);
+      if (!this.spectate) { this.sendInput(hold ? [0, 0] : dir, now); this.predict(hold ? [0, 0] : dir, dt, now); }
     }
     if (this.mode === 'single') this.scene.fa = this.paused || this.sim.players[0].pending.length ? 1 : Math.min(1, this.acc / DT);
     this.ctx.setTransform(view.res, 0, 0, view.res, 0, 0);
@@ -374,6 +393,7 @@ export class Run {
   }
 
   levelCards(m) {
+    if (this.spectate) return;                 // a watcher never gets the upgrade sheet (player 1's choice is not theirs)
     const box = this.q('.lvlup'), key = m.ch ? JSON.stringify(m.ch) : null;
     if (!key || key === this.picked) { box.hidden = true; this.shown = null; return; }
     if (this.shown === key) return;

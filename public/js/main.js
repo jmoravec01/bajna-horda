@@ -4,7 +4,7 @@ import { dailySeed, weeklyMutator, curseBonus, charStats, power, xpNeed, upgrade
 import { t, nm, ds, setLang, getLang, detectLang, errText } from './i18n.js';
 import { MON_GOAL, MON_CAP, monTypes, monCoinMul } from '../shared/achievements.js';
 import { store, profile, Net, OFFLINE, publicRooms } from './net.js';
-import { inviteCode, inviteLink } from './invite.js';
+import { inviteCode, inviteLink, spectateCode, spectateLink } from './invite.js';
 import { Run, buildOf } from './game.js';
 import { initHud, updateHud, initMenus, screenTransition, setDungeonGrade, clearDungeonGrade } from './ui-polish.js';
 import { heroSprite, armSprite, armGlow, ground, enemySprite } from './sprites.js';
@@ -340,7 +340,8 @@ const SCREENS = {
       if (e.target.closest('[data-act=mine]')) { if (!profile.room) return popup(t('need_login'), t('need_login_d')); S.combo = []; return go('mpcreate'); }
       if (e.target.closest('[data-join]')) return withHelp(() => joinRoom(e.target.closest('[data-join]').dataset.join));   // a public room from the list
       if (e.target.closest('[data-act=joinlink]')) {       // a pasted invite link (…?room=CODE) or the bare code
-        const v = root.querySelector('#jcode').value.trim(), code = inviteCode(v) || (/^[A-Za-z0-9]{3,12}$/.test(v) ? v.toUpperCase() : '');
+        const v = root.querySelector('#jcode').value.trim(), watch = spectateCode(v), code = inviteCode(v) || (/^[A-Za-z0-9]{3,12}$/.test(v) ? v.toUpperCase() : '');
+        if (watch) return joinSpectate(watch);   // a spectator link: watch, no seat
         if (!code) return note(t('join_bad'));
         return withHelp(() => joinRoom(code));
       }
@@ -433,6 +434,7 @@ const SCREENS = {
 
   connecting() { view(`<div class="screen center"><p class="sub">${t('connecting')}</p><button class="btn ghost" data-act="cancel">${t('back')}</button></div>`, (r) => wire(r, (e) => {
     if (!e.target.closest('[data-act=cancel]')) return;   // the root keeps this handler once the run replaces the screen: ignore every other click
+    if (S.spectating) return leaveSpectate();
     const solo = S.solo, n = S.net; S.net = null; S.solo = false; n?.close(); go(solo ? 'single' : 'multi');
   })); },
 
@@ -660,6 +662,35 @@ function joinRoom(code) {
   });
   S.net.connect({ code, char: profile.isGuest ? 0 : c.id, nick: c.name, cls: c.cls });
 }
+// ---------- spectator: a read-only watch of a running co-op room (?spectate=CODE) ----------
+// The server answers a watcher with the run and ignores what it sends; here the Run gets no input, no pause and no upgrade sheet.
+function joinSpectate(code) {
+  leaveRoom(true); S.solo = false; S.spectating = true;
+  go('connecting');
+  S.net = new Net({
+    msg: onNet,
+    close: () => { if (S.run) { S.run.destroy(); S.run = null; } if (S.net) { S.net = null; if (S.spectating) spectEnd(t('lost')); } },
+  });
+  S.net.connect({ spectate: code, char: 0, nick: 'Divak', cls: 'bohatyr' });   // a visitor needs no account and no character
+}
+// the watcher's stand-in for Net: nothing it sends leaves the browser (the server would ignore it anyway); the round trip is kept for the view
+const watchNet = (n) => ({ send() {}, get rtt() { return n?.rtt ?? 80; } });
+// the host's copy of the watch link (the run HUD): the clipboard, or the link itself in the toast when there is no clipboard
+async function copyWatchLink(link) { const ok = await copyText(link); S.run?.toast(ok ? t('copied') : link); }
+function stopSpectate() {
+  S.spectating = false; const n = S.net; S.net = null; S.room = null;
+  if (S.run) { S.run.destroy(); S.run = null; }
+  n?.close(); reconnectBox(null);
+  history.replaceState(null, '', location.pathname);   // drops ?spectate=CODE, so a reload does not watch again
+}
+// the watch is over: back to the Co-op tab, or to the title for a visitor with no profile
+function leaveSpectate() { stopSpectate(); if (profile.p) go('multi'); else go('title'); }
+// a friendly end screen (not running, run ended, room gone) with a way back
+function spectEnd(msg) {
+  stopSpectate();
+  view(`<div class="screen center"><p class="sub">${esc(msg)}</p><button class="btn big" data-act="back">${t('back')}</button></div>`, (r) => wire(r, (e) => { if (e.target.closest('[data-act=back]')) leaveSpectate(); }));
+}
+
 function leaveRoom(quiet) {
   const n = S.net; S.net = null; S.room = null; S.wantDun = null;
   if (S.run) { S.run.destroy(); S.run = null; }
@@ -673,12 +704,16 @@ function onNet(m) {
       S.room = m; if (!S.run && S.screen !== 'result') go('lobby');
       if (S.wantDun && m.hostId === m.you && m.state === 'lobby') { S.net.send({ t: 'dun', dun: S.wantDun }); S.wantDun = null; }      // "create run" picked the dungeon first
       break;
-    case 'err': { if (S.screen === 'result') return popup(t('need_login'), t('need_login_d'));
+    case 'err': { if (S.spectating) return spectEnd(t({ not_found: 'not_found', not_running: 'spec_none', ended: 'spec_ended', gone: 'spec_gone', spec_full: 'spec_full' }[m.code] || 'err_x'));
+      if (S.screen === 'result') return popup(t('need_login'), t('need_login_d'));
       const k = { not_found: 'not_found', in_run: 'in_run', full: 'full_room', busy: 'busy', need_char: 'need_char', need_account: 'need_account', full_world: 'full_world', kicked: 'kicked' }[m.code]; S.msg = t(k || 'err_x'); const solo = S.solo; S.solo = false; leaveRoom(true); go(solo ? 'single' : 'multi'); break; }
     case 'start': {
-      const c = activeChar();
+      const spec = !!m.spectate;   // a watcher: the same run, read-only, the camera on player 1
       if (S.net) S.net.dropAt = 0; reconnectBox(null); S.run?.destroy();   // a resumed run replaces the frozen one
-      S.run = new Run({ root: $app, mode: 'multi', dun: m.dun, players: m.players, meId: m.you, mutator: m.mutator || '', comp: profile.p.companion, net: S.net, onEnd: () => (S.solo ? S.net?.send({ t: 'leave' }) : leaveRoom()) });   // solo: the server answers a leave with the result
+      const host = !spec && !S.solo && !!S.room && S.room.hostId === S.room.you;   // the host can copy the watch link during the run
+      S.run = new Run({ root: $app, mode: 'multi', dun: m.dun, players: m.players, meId: spec ? 1 : m.you, mutator: m.mutator || '', comp: profile.p?.companion, net: spec ? watchNet(S.net) : S.net, spectate: spec, onLeave: leaveSpectate,
+        specLink: host ? spectateLink(location.origin + location.pathname, S.room.code) : '', onSpecCopy: copyWatchLink,
+        onEnd: () => (S.solo ? S.net?.send({ t: 'leave' }) : leaveRoom()) });   // solo: the server answers a leave with the result
       setDungeonGrade(m.dun);   // per-dungeon colour tint over the game
       S.run.start(); break;
     }
@@ -705,6 +740,9 @@ function onNet(m) {
 // ---------- boot ----------
 async function boot() {
   store.load(); setLang(store.d.lang || detectLang()); setMuted(!!store.d.muted); Object.assign(prefs, loadPrefs(store.d.prefs)); applyUi();
+  // a watch link (?spectate=CODE) opens the run directly: no account or character is needed to watch
+  const watch = spectateCode(location.href);
+  if (watch && !OFFLINE) { try { await profile.load(); } catch { /* server down: still watch if the socket can connect */ } return joinSpectate(watch); }
   try { if (await profile.load()) { return afterLogin(); } } catch { /* server down: fall through to the title screen */ }
   go('title');
 }
