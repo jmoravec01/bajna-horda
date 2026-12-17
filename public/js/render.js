@@ -339,8 +339,9 @@ export function render(ctx, W, H, sc, now, lastDir) {
       if (fl & 16) { const rr = (Math.max(w, h) >> 1) + 3, cy = py - (boss ? 0 : h >> 1); disc(ctx, px, cy, rr, '#7ad8ff', 0.18); ring(ctx, px, cy, rr, '#bfeaff', 0.5 + 0.3 * Math.sin(now / 200)); }       // a shielded boss
       if (fl & 128) { const rr = (Math.max(w, h) >> 1) + 5, cy = py - (h >> 1); ring(ctx, px, cy, rr, '#7ad8ff', 0.7); }   // an elite with its shield up
       if (e[1] >= 5 || (e[5] & 256)) { const bw = Math.max(14, w), hb = boss ? (h >> 1) + 3 : h; ctx.fillStyle = '#000'; ctx.fillRect(px - (bw >> 1) - 1, py - hb - 4, bw + 2, 4); ctx.fillStyle = boss ? '#e33' : '#f90'; ctx.fillRect(px - (bw >> 1), py - hb - 3, Math.round(bw * e[4] / 100), 2); }
-      if (e[1] === 5 && d.em) { const lbl = t('elite_' + d.em), lw = textWidth(lbl); text(ctx, lbl, Math.round(px - (lw >> 1)), py - h - 13, '#ffd23f'); }   // the elite's name: its modifier, above the health bar
-      if (e[5] & 256) { const lbl = t('mini_boss'), lw = textWidth(lbl); text(ctx, lbl, Math.round(px - (lw >> 1)), py - h - 13, '#ffb060'); }   // a mini-boss's name, above the health bar
+      // the name label stays inside the canvas: an elite or mini-boss near an edge is clamped, not cut off
+      if (e[1] === 5 && d.em) { const lbl = t('elite_' + d.em), lw = textWidth(lbl); text(ctx, lbl, Math.min(W - lw - 2, Math.max(2, Math.round(px - (lw >> 1)))), Math.max(2, py - h - 13), '#ffd23f'); }   // the elite's name: its modifier, above the health bar
+      if (e[5] & 256) { const lbl = t('mini_boss'), lw = textWidth(lbl); text(ctx, lbl, Math.min(W - lw - 2, Math.max(2, Math.round(px - (lw >> 1)))), Math.max(2, py - h - 13), '#ffb060'); }   // a mini-boss's name, above the health bar
     } else {
       const pl = sc.players.find((q) => q.id === e[0]) || { cls: 'bohatyr', name: '?' };
       const arm = pl.arm && armSprite(pl.arm) ? { s: armSprite(pl.arm), plus: pl.plus || 0 } : null, moving = e[0] === sc.meId ? lastDir : 1, fr = (moving && !e[5]) ? (Math.floor(now / 140) & 1) : 0, spr = heroSprite(pl.cls, fr, e[0] === sc.meId ? sc.skin : wornSkin(pl.skin));   // team mates wear the skin the server sent (missing = default)
