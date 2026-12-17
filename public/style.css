@@ -22,12 +22,8 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 .icon-btn:active { background: #3d2f5c; }
 
 /* buttons: pixel frame via four hard shadows */
-.btn { font: inherit; font-size: 17px; font-weight: 600; background: var(--gold); color: #2a1a00; border: 0; padding: 11px 14px; cursor: pointer; box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge), inset 0 -4px 0 #c99a10; margin: 3px; }
-.btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 -3px 0 var(--edge), 0 1px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge), inset 0 -2px 0 #c99a10; }
-.btn.alt { background: var(--blue); color: #04182a; box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge), inset 0 -4px 0 #2a78b0; }
-.btn.ghost { background: var(--panel); color: var(--text); box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge); }
-.btn.danger { background: var(--red); color: #fff; box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge), inset 0 -4px 0 #a02a2a; }
-.btn.go { background: var(--green); color: #052a0c; box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge), inset 0 -4px 0 #3aa84e; font-size: 20px; padding: 15px; } .row .btn.go { flex: 2; }
+.btn { font: inherit; font-size: 17px; font-weight: 600; border: 0; padding: 11px 14px; cursor: pointer; margin: 3px; }
+.btn.go { font-size: 20px; padding: 15px; } .row .btn.go { flex: 2; }
 .btn.big { font-size: 20px; padding: 15px; } .btn.small { font-size: 14px; padding: 7px 10px; }
 .btn:disabled { opacity: .4; cursor: default; }
 input, select { font: inherit; font-size: 16px; color: var(--text); background: #120d1d; border: 0; padding: 11px; box-shadow: 0 -2px 0 var(--edge), 0 2px 0 var(--edge), -2px 0 0 var(--edge), 2px 0 0 var(--edge); width: 100%; margin: 3px 0; }
@@ -123,7 +119,6 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
 .icon-btn { position: relative; } .icon-btn .mute { position: absolute; inset: 8px; pointer-events: none; }
 .icon-btn .mute::before, .icon-btn .mute::after { content: ''; position: absolute; left: -2px; right: -2px; top: 50%; height: 2px; margin-top: -1px; background: #ff3b3b; box-shadow: 0 0 0 1px #0008; transform: rotate(45deg); } .icon-btn .mute::after { transform: rotate(-45deg); }
 
-.btn.locked { background: #4a4560; color: #8a85a0; box-shadow: 0 -3px 0 #2c2840, 0 3px 0 #2c2840, -3px 0 0 #2c2840, 3px 0 0 #2c2840; cursor: not-allowed; }
 .popup { position: fixed; inset: 0; background: #000b; display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 50; } .popup .card { max-width: 340px; text-align: center; display: flex; flex-direction: column; gap: 10px; } .popup h3 { color: var(--gold); font-size: 20px; margin: 0; } .popup p { color: var(--text); margin: 0; font-size: 15px; }
 /* the share card preview: the generated PNG, pixel-crisp, next to the share/save buttons */
 .sharebox .card { max-width: 420px; } .shareimg { width: 100%; height: auto; background: var(--bg); box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge); }
@@ -141,7 +136,6 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
 .loot { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; margin: 6px 0; } .loot > span { flex-basis: 100%; text-align: center; color: var(--dim); font-size: 14px; }
 .loot .atile { width: 64px; min-height: 0; cursor: default; padding: 2px 2px 3px; } .loot .atile small { font-size: 10px; line-height: 1; text-align: center; color: var(--text); }
 .card.chest { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; } .card.chest.taken { opacity: .9; }
-.btn.gold { background: #ffd23f; color: #3a2a00; }
 .shr { top: 62px; left: 136px; text-shadow: 2px 2px 0 #000; font-size: 20px; color: #ffd23f; }
 .bossbar.shield i { background: #3a8ac8; } .bossbar.shield b { color: #bfeaff; }
 .stats .loot { justify-content: center; gap: 22px; }
@@ -299,10 +293,6 @@ button.card[data-rarity="evolution"] { box-shadow: 0 -3px 0 var(--gold), 0 3px 0
 /* one pressed state and one focus ring for primary (gold), secondary (blue), danger (red), ghost */
 .btn { transition: transform .05s, box-shadow .05s; }
 .btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-.btn.ghost:active:not(:disabled) { box-shadow: 0 -3px 0 var(--edge), 0 1px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge); }
-.btn.alt:active:not(:disabled) { box-shadow: 0 -3px 0 var(--edge), 0 1px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge), inset 0 -2px 0 #2a78b0; }
-.btn.danger:active:not(:disabled) { box-shadow: 0 -3px 0 var(--edge), 0 1px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge), inset 0 -2px 0 #a02a2a; }
-.btn.go:active:not(:disabled) { box-shadow: 0 -3px 0 var(--edge), 0 1px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge), inset 0 -2px 0 #3aa84e; }
 
 @media (prefers-reduced-motion: reduce) {
   .btn { transition: none; }
@@ -505,15 +495,20 @@ img, canvas { -webkit-user-drag: none; }
 .btn .ti { display: inline-block; width: 20px; height: 20px; margin: 0 8px 0 0; vertical-align: -4px; background: currentColor; }
 .btn.small .ti { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; }
 .btn.playbtn .ti { display: block; width: 30px; height: 30px; margin: 0 0 4px; }
-.btn { background: var(--panel); color: var(--acc); box-shadow: 0 -3px 0 var(--edge), inset 0 -4px 0 var(--acc); padding-bottom: 15px; }
 /* the variants only pick an accent; the older per-variant fills above are overridden here */
-.btn.alt, .btn.go, .btn.danger, .btn.gold, .btn.ghost { background: var(--panel); color: var(--acc); box-shadow: 0 -3px 0 var(--edge), inset 0 -4px 0 var(--acc); }
-.btn.alt { --acc: var(--blue); } .btn.go { --acc: var(--green); } .btn.danger { --acc: var(--red); } .btn.gold { --acc: var(--gold); }
-.btn.ghost { --acc: var(--text); box-shadow: 0 -3px 0 var(--edge), inset 0 -4px 0 #4a3a6e; }
-.btn.big, .btn.go, .btn.playbtn { background: #34284f; }
 .homerow .btn { padding-left: 8px; padding-right: 8px; font-size: 13px; }
-.btn:active:not(:disabled), .btn.alt:active:not(:disabled), .btn.go:active:not(:disabled), .btn.danger:active:not(:disabled), .btn.ghost:active:not(:disabled) { transform: none; background: #3d2f5c; box-shadow: 0 -3px 0 var(--edge), inset 0 -2px 0 var(--acc); }
-.btn.locked { --acc: #6a6485; color: #8a85a0; background: #2b2640; box-shadow: 0 -3px 0 #2c2840, inset 0 -4px 0 #4a4560; }
+/* BUTTON CANON: the only colour, pressed and focus rules for .btn. Primary = gold (default), secondary = blue (.alt),
+   danger = red, ghost = text colour on a flat frame. Pressed = 1 px down, shorter bottom bar, darker fill. Focus = white ring.
+   Sizes and mobile paddings stay in the rules above. */
+.btn { padding-bottom: 15px; background: var(--panel); color: var(--acc); --acc: var(--gold); box-shadow: 0 -3px 0 var(--edge), inset 0 -4px 0 var(--acc); }
+.btn.alt { --acc: var(--blue); }
+.btn.danger { --acc: var(--red); }
+.btn.go, .btn.gold { --acc: var(--gold); }
+.btn.ghost { --acc: var(--text); box-shadow: 0 -3px 0 var(--edge), inset 0 -4px 0 #4a3a6e; }
+.btn.big, .btn.playbtn { background: #34284f; }
+.btn.locked { --acc: #6a6485; color: #8a85a0; background: #2b2640; box-shadow: 0 -3px 0 #2c2840, inset 0 -4px 0 #4a4560; cursor: not-allowed; }
+.btn:active:not(:disabled):not(.locked) { transform: translateY(1px); background: #3d2f5c; box-shadow: 0 -3px 0 var(--edge), inset 0 -2px 0 var(--acc); }
+.btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .btn.playbtn small { color: var(--dim); opacity: 1; }
 
 /* hero skins (Heroes screen): a colour dot on each palette tile */
