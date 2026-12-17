@@ -23,6 +23,7 @@ const out = {
   talents: D.TALENTS,
   talent_cost: D.TALENT_COST,
   companions: D.COMPANIONS,
+  skins: D.SKINS.map(({ id, tint, coins, ach }) => ({ id, tint, coins, ach })),
   achievements: D.ACHIEVEMENTS.map(({ id, coins, need }) => ({ id, coins, need })),
   weekly: D.WEEKLY.map(({ id, kind, target, coins, dun, sec }) => ({ id, kind, target, coins, dun: dun ?? '', sec: sec ?? 0 })),
   arms: D.ARMS.map((w) => ({ id: w.id, tier: w.tier, dmg: w.dmg, perk: w.perk, perk_val: w.perkVal, need: w.need, price: w.price, legend: w.legend ?? null })),

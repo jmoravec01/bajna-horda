@@ -515,3 +515,6 @@ img, canvas { -webkit-user-drag: none; }
 .btn:active:not(:disabled), .btn.alt:active:not(:disabled), .btn.go:active:not(:disabled), .btn.danger:active:not(:disabled), .btn.ghost:active:not(:disabled) { transform: none; background: #3d2f5c; box-shadow: 0 -3px 0 var(--edge), inset 0 -2px 0 var(--acc); }
 .btn.locked { --acc: #6a6485; color: #8a85a0; background: #2b2640; box-shadow: 0 -3px 0 #2c2840, inset 0 -4px 0 #4a4560; }
 .btn.playbtn small { color: var(--dim); opacity: 1; }
+
+/* hero skins (Heroes screen): a colour dot on each palette tile */
+.skins .skinsw { display: inline-block; width: 14px; height: 14px; margin-right: 4px; vertical-align: middle; }

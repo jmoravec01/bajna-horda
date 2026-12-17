@@ -1,6 +1,6 @@
 // Screens and navigation.
-import { CURSES, MAX_CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf, WEAPONS, PASSIVE, TALENTS, COMPANIONS, BESTIARY, BOSS_LORE, ACHIEVEMENTS } from '../shared/data.js';
-import { dailySeed, weeklyMutator, curseBonus, charStats, power, xpNeed, upgradeCost, unlocked, classUnlocked, validName, armOf, armDmg, armUpCost, armSell, talentCost } from '../shared/meta.js';
+import { CURSES, MAX_CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf, WEAPONS, PASSIVE, TALENTS, COMPANIONS, BESTIARY, BOSS_LORE, ACHIEVEMENTS, SKINS, SKIN } from '../shared/data.js';
+import { dailySeed, weeklyMutator, curseBonus, charStats, power, xpNeed, upgradeCost, unlocked, classUnlocked, validName, armOf, armDmg, armUpCost, armSell, talentCost, skinUnlocked } from '../shared/meta.js';
 import { t, nm, ds, setLang, getLang, detectLang, errText } from './i18n.js';
 import { MON_GOAL, MON_CAP, monTypes, monCoinMul } from '../shared/achievements.js';
 import { store, profile, Net, OFFLINE, publicRooms } from './net.js';
@@ -8,6 +8,7 @@ import { inviteCode, inviteLink, spectateCode, spectateLink } from './invite.js'
 import { Run, buildOf } from './game.js';
 import { initHud, updateHud, initMenus, screenTransition, setDungeonGrade, clearDungeonGrade } from './ui-polish.js';
 import { heroSprite, armSprite, armGlow, ground, enemySprite } from './sprites.js';
+
 import { bossSprite } from './bosses.js';
 import { drawHeld, generateResultImage } from './render.js';
 import { prefs, loadPrefs } from './fx.js';
@@ -29,11 +30,11 @@ const wTile = (id, plus = 0) => `<div class="atile t${ARM[id].tier}">${armCv(id,
 const activeChar = () => profile.p?.chars.find((c) => c.id === store.d.active) || profile.p?.chars[0] || null;
 // a world is found by three hero faces; the wire code is 3 letters, A..M = the class index
 const faces = (code, scale = 4) => [...code].map((ch) => heroCv(CLASSES[ch.charCodeAt(0) - 65].id, scale)).join('');
-const heroCv = (cls, scale = 3, arm) => `<canvas class="hero" data-hero="${cls}" data-s="${scale}"${arm ? ` data-arm="${arm[0].id}" data-plus="${arm[1]}"` : ''}></canvas>`;
+const heroCv = (cls, scale = 3, arm, skin = '') => `<canvas class="hero" data-hero="${cls}" data-s="${scale}"${skin ? ` data-skin="${skin}"` : ''}${arm ? ` data-arm="${arm[0].id}" data-plus="${arm[1]}"` : ''}></canvas>`;
 const armCv = (id, plus, scale = 4) => `<canvas class="armcv" data-armid="${id}" data-plus="${plus}" data-s="${scale}"></canvas>`;
 function fillHeroes() {
   for (const c of $app.querySelectorAll('canvas[data-hero]')) {
-    const s = heroSprite(c.dataset.hero, 0), k = +c.dataset.s, held = c.dataset.arm, pad = held ? 8 : 0, top = held ? 4 : 0;   // room for the weapon in the hand
+    const s = heroSprite(c.dataset.hero, 0, c.dataset.skin || ''), k = +c.dataset.s, held = c.dataset.arm, pad = held ? 8 : 0, top = held ? 4 : 0;   // room for the weapon in the hand
     c.width = s.width + pad; c.height = s.height + top; c.style.width = c.width * k + 'px'; c.style.height = c.height * k + 'px';
     const x = c.getContext('2d'); x.drawImage(s, 0, top);
     if (held) drawHeld(x, { s: armSprite(held), plus: +c.dataset.plus }, c.dataset.hero === 'golem' ? 13 : 11, top + 12, 0.45, 0);
@@ -255,9 +256,10 @@ const SCREENS = {
       return `<div class="eq"><span class="en"><b>${t(s)}</b><small>${t(s + '_d')}</small></span><span class="lvl">${lvl}/${MAX_EQUIP}</span>${lvl >= MAX_EQUIP ? `<span class="maxed">${t('maxed')}</span>` : `<button class="btn small" data-up="${s}" ${p.coins >= cost ? '' : 'disabled'}>${cost}<i class="coinic"></i></button>`}</div>`;
     }).join('') : '';
     view(`<div class="screen chars fit">${topbar('home')}<h2>${t('slots')} ${p.chars.length}/${MAX_CHARS}</h2><div class="grow"><div class="tiles">${list}${p.chars.length < MAX_CHARS ? `<button class="tile add" data-go="create">+<small>${t('newchar')}</small></button>` : ''}</div>
-      ${c ? `${charCard(c, false)}<div class="eqs">${eq}</div></div><p class="msg"></p><div class="row"><button class="btn go" data-act="go"><i class="ti ti-play"></i>${t('go_play')}</button><button class="btn danger small" data-act="del">${t('del')}</button></div>` : `</div><p>${t('no_char')}</p>`}</div>`, (root) => wire(root, async (e) => {
+      ${c ? `${charCard(c, false)}${skinRow(p)}<div class="eqs">${eq}</div></div><p class="msg"></p><div class="row"><button class="btn go" data-act="go"><i class="ti ti-play"></i>${t('go_play')}</button><button class="btn danger small" data-act="del">${t('del')}</button></div>` : `</div><p>${t('no_char')}</p>`}</div>`, (root) => wire(root, async (e) => {
       const tile = e.target.closest('.tile[data-id]'); if (tile) { store.d.active = +tile.dataset.id; store.save(); sfx('click'); return SCREENS.chars(); }
       const up = e.target.closest('[data-up]'); if (up) { try { await profile.upgrade(c.id, up.dataset.up); sfx('level'); SCREENS.chars(); } catch (er) { note(errText(er)); } return; }
+      const sk = e.target.closest('[data-skin]'); if (sk) { try { await pickSkin(sk.dataset.skin); sfx('click'); SCREENS.chars(); } catch (er) { note(errText(er)); } return; }
       if (e.target.closest('[data-act=go]')) return withHelp(() => startSingle(lastDun().id));      // straight into the last (or first) dungeon
       if (e.target.closest('[data-act=del]') && confirm(t('confirm_del'))) { try { await profile.remove(c.id); store.d.active = null; SCREENS.chars(); } catch (er) { note(errText(er)); } }
     }));
@@ -568,9 +570,23 @@ async function copyImage(blob) {
   try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); return true; } catch { return false; }
 }
 
+// hero skins: the default look plus the four palettes; a locked skin shows its price or its achievement
+function skinRow(p) {
+  const sel = p.skins?.sel || '', opts = [{ id: '', cs: t('skin_def'), en: t('skin_def') }, ...SKINS];
+  return `<div class="cpick skins"><p class="sub">${t('skin_title')} · ${t('skin_d')}</p><div class="tiles">${opts.map((s) => {
+    const on = s.id === sel, open = !s.id || skinUnlocked(p, s.id), ach = s.id && s.ach && ACHIEVEMENTS.find((a) => a.id === s.ach);
+    const state = on ? t('skin_on') : open ? t('skin_use') : s.coins ? `${t('skin_buy')} · ${s.coins}<i class="coinic"></i>` : t('skin_ach').replace('{a}', esc(nm(ach || { cs: s.ach, en: s.ach })));
+    return `<button class="tile skin ${on ? 'sel' : ''} ${open ? '' : 'lock'}" data-skin="${s.id}" ${!open && !s.coins ? 'disabled' : ''}><i class="skinsw" style="background:${s.id ? SKIN[s.id].tint : '#c9a05a'}"></i><b>${esc(nm(s))}</b><small>${state}</small></button>`;
+  }).join('')}</div></div>`;
+}
+async function pickSkin(id) {                      // buy (when it is locked and has a price), then wear it
+  if (id && !skinUnlocked(profile.p, id)) await profile.skin('buy', id);
+  await profile.skin('equip', id);
+}
+
 function charCard(c, compact) {
   const cl = CLASS[c.cls], st = charStats(c), pw = power(c);
-  return `<div class="card char">${heroCv(c.cls, 4, armOf(c))}<div class="info"><b>${esc(c.name)}</b><small>${esc(nm(cl))} · ${t('level')} ${c.level}</small>${wbar(c.xp, xpNeed(c.level))}
+  return `<div class="card char">${heroCv(c.cls, 4, armOf(c), compact ? '' : profile.p?.skins?.sel || '')}<div class="info"><b>${esc(c.name)}</b><small>${esc(nm(cl))} · ${t('level')} ${c.level}</small>${wbar(c.xp, xpNeed(c.level))}
     ${compact ? '' : `<small>${esc(ds(cl))}</small>`}<small>${t('power')} ${pw} · HP ${Math.round(100 * cl.hp * st.hp)} · ${t('weapon')} ${Math.round(cl.dmg * st.dmg * 100)} %</small></div></div>`;
 }
 
@@ -618,7 +634,7 @@ async function startSingle(dunId) {
   const c = activeChar(); S.curDun = dunId; store.d.lastDun = dunId; store.save();
   if (!profile.isGuest && !OFFLINE) return startSolo(dunId);
   // guest / offline: the run is simulated here and the result stays in this browser
-  S.run = new Run({ root: $app, mode: 'single', dun: dunId, seed: S.daily ? dailySeed(dunId) : undefined, curses: [...S.curses], mutator: S.daily ? weeklyMutator() : '', tips: !store.d.tipsDone, onTips: () => { store.d.tipsDone = 1; store.save(); }, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, comp: profile.p.companion, char: { ...c, talents: profile.p.talents, companion: profile.p.companion }, onEnd: (over, st) => {
+  S.run = new Run({ root: $app, mode: 'single', dun: dunId, seed: S.daily ? dailySeed(dunId) : undefined, curses: [...S.curses], mutator: S.daily ? weeklyMutator() : '', tips: !store.d.tipsDone, onTips: () => { store.d.tipsDone = 1; store.save(); }, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, comp: profile.p.companion, skin: profile.p.skins?.sel || '', char: { ...c, talents: profile.p.talents, companion: profile.p.companion }, onEnd: (over, st) => {
     S.run = null;
     const j = profile.runFinishLocal(c.id, { dungeonId: dunId, kills: st.kills, coinsPicked: st.coinsPicked, timeSec: st.timeSec, cleared: st.cleared, curses: S.curses, mutator: S.daily ? weeklyMutator() : '', kinds: st.kinds, evo: st.evo, endless: st.endless });
     toastAch(j.ach);
@@ -631,7 +647,7 @@ async function startSingle(dunId) {
 // a custom run: the same local sim with enemy modifiers. Nothing is earned or saved: no XP, coins, chest, level-up, best time or profile progress.
 function startCustom(dunId, mods) {
   const c = activeChar(); S.curDun = dunId;
-  S.run = new Run({ root: $app, mode: 'single', dun: dunId, mods, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, comp: profile.p.companion, char: { ...c, talents: profile.p.talents, companion: profile.p.companion }, onEnd: (over, st) => {
+  S.run = new Run({ root: $app, mode: 'single', dun: dunId, mods, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, comp: profile.p.companion, skin: profile.p.skins?.sel || '', char: { ...c, talents: profile.p.talents, companion: profile.p.companion }, onEnd: (over, st) => {
     S.run = null;
     go('result', { dun: dunId, custom: true, mods, cleared: st.cleared, time: st.timeSec, kills: st.kills, reward: null, party: [{ name: c.name, cls: c.cls, level: c.level }] });
   } });
@@ -729,7 +745,7 @@ function onNet(m) {
       const spec = !!m.spectate;   // a watcher: the same run, read-only, the camera on player 1
       if (S.net) S.net.dropAt = 0; reconnectBox(null); S.run?.destroy();   // a resumed run replaces the frozen one
       const host = !spec && !S.solo && !!S.room && S.room.hostId === S.room.you;   // the host can copy the watch link during the run
-      S.run = new Run({ root: $app, mode: 'multi', dun: m.dun, players: m.players, meId: spec ? 1 : m.you, mutator: m.mutator || '', comp: profile.p?.companion, net: spec ? watchNet(S.net) : S.net, spectate: spec, onLeave: leaveSpectate,
+      S.run = new Run({ root: $app, mode: 'multi', dun: m.dun, players: m.players, meId: spec ? 1 : m.you, mutator: m.mutator || '', comp: profile.p?.companion, skin: profile.p?.skins?.sel || '', net: spec ? watchNet(S.net) : S.net, spectate: spec, onLeave: leaveSpectate,
         specLink: host ? spectateLink(location.origin + location.pathname, S.room.code) : '', onSpecCopy: copyWatchLink,
         onEnd: () => (S.solo ? S.net?.send({ t: 'leave' }) : leaveRoom()) });   // solo: the server answers a leave with the result
       setDungeonGrade(m.dun);   // per-dungeon colour tint over the game

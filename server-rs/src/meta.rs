@@ -1,5 +1,5 @@
 // Meta progression: character stats, levels, equipment, run rewards. Port of shared/meta.js.
-use crate::data::{self, arm, class, companion, data, dungeon, dungeon_index, mode_len, starter_of, talent, Arm};
+use crate::data::{self, arm, class, companion, data, dungeon, dungeon_index, mode_len, skin, starter_of, talent, Arm};
 use std::collections::BTreeMap;
 use regex::Regex;
 use std::sync::OnceLock;
@@ -50,6 +50,7 @@ pub struct Profile {
     pub ach: Vec<String>,          // achievements granted (each once)
     pub weekly: Weekly,            // this week's goal progress and claims (shared/weekly.js)
     pub stats: RunStats,           // run counters for the achievements
+    pub skins: Skins,              // hero skins: bought ones and the one worn ('' = the default look)
 }
 impl Profile {
     pub fn progress(&self, mode: &str) -> usize { if mode == "single" { self.single } else { self.multi } }
@@ -61,7 +62,7 @@ pub fn new_char(id: i64, name: &str, cls: &str) -> Char {
         arms: BTreeMap::from([(starter_of(cls), 0)]), held: starter_of(cls) }
 }
 pub fn new_profile() -> Profile {
-    Profile { coins: 0, chars: vec![], single: 1, multi: 1, bag: vec![], best: BTreeMap::new(), auto_sell_common: false, talents: BTreeMap::new(), companion: String::new(), kills: BTreeMap::new(), ach: vec![], weekly: Weekly::default(), stats: RunStats::default() }
+    Profile { coins: 0, chars: vec![], single: 1, multi: 1, bag: vec![], best: BTreeMap::new(), auto_sell_common: false, talents: BTreeMap::new(), companion: String::new(), kills: BTreeMap::new(), ach: vec![], weekly: Weekly::default(), stats: RunStats::default(), skins: Skins::default() }
 }
 
 pub fn valid_name(s: &str) -> bool {
@@ -331,6 +332,10 @@ pub fn check_achievements(p: &mut Profile, evo: u32) -> Vec<String> {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Weekly { pub w: i64, pub prog: BTreeMap<String, i64>, pub got: Vec<String> }
 
+/// Hero skins the account bought (`own`) and wears (`sel`, '' = the default look). JS: profile.skins.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Skins { pub own: Vec<String>, pub sel: String }
+
 /// Run counters the achievements read: finished runs, co-op runs, evolved weapons, best endless seconds.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct RunStats { pub runs: i64, pub coop: i64, pub evos: i64, pub endless: i64 }
@@ -442,6 +447,32 @@ pub fn companion_error(p: &mut Profile, id: &str) -> Option<&'static str> {
     let Some(n) = companion(id) else { return Some("bad") };
     if !p.best.contains_key(&n.dun) { return Some("locked"); }   // the dungeon must be cleared once
     p.companion = id.to_string(); None
+}
+
+/// A hero skin is unlocked by its achievement (in p.ach) or once bought (in p.skins.own). Port of skinUnlocked.
+pub fn skin_unlocked(p: &Profile, id: &str) -> bool {
+    let Some(s) = skin(id) else { return false };
+    (!s.ach.is_empty() && p.ach.iter().any(|a| a == &s.ach)) || p.skins.own.iter().any(|o| o == id)
+}
+
+/// Buys a hero skin for its coins, or wears one ('' = the default look); Some(error) or None after applying it (port of skinError).
+pub fn skin_error(p: &mut Profile, op: &str, id: &str) -> Option<&'static str> {
+    match op {
+        "equip" => {
+            if id.is_empty() { p.skins.sel.clear(); return None; }
+            if skin(id).is_none() { return Some("bad"); }
+            if !skin_unlocked(p, id) { return Some("locked"); }
+            p.skins.sel = id.to_string(); None
+        }
+        "buy" => {
+            let Some(s) = skin(id) else { return Some("bad") };
+            if skin_unlocked(p, id) { return Some("owned"); }
+            if s.coins <= 0 { return Some("locked"); }   // achievement only
+            if p.coins < s.coins { return Some("poor"); }
+            p.coins -= s.coins; p.skins.own.push(id.to_string()); None
+        }
+        _ => Some("bad"),
+    }
 }
 
 /// Buys one level of a shrine talent; Some(error) or None after applying the change (port of talentError).
@@ -922,5 +953,48 @@ mod weekly_tests {
         let s = RunStats { runs: 4, coop: 1, evos: 0, endless: 61 };
         assert_eq!(clean_stats(&serde_json::json!({"runs": 4, "coop": 1, "evos": 0, "endless": 61})), s);
         assert_eq!(clean_stats(&serde_json::json!({"runs": -3})), RunStats::default());
+    }
+}
+
+#[cfg(test)]
+mod skin_tests {
+    use super::*;
+    // the same cases as test/hero-skins.test.js (parity)
+    fn prof() -> Profile { let mut p = new_profile(); p.chars.push(new_char(1, "Kuba", "perun")); p }
+
+    #[test]
+    fn skins_coin_and_achievement_unlocks_match_the_browser() {
+        let mut p = prof();
+        assert_eq!(skin_error(&mut p, "equip", "zlaty"), Some("locked"));
+        p.coins = 399;
+        assert_eq!(skin_error(&mut p, "buy", "zlaty"), Some("poor"));
+        p.coins = 1000;
+        assert_eq!(skin_error(&mut p, "buy", "zlaty"), None);
+        assert_eq!(p.coins, 600);
+        assert_eq!(p.skins.own, vec!["zlaty".to_string()]);
+        assert_eq!(skin_error(&mut p, "buy", "zlaty"), Some("owned"));
+        assert_eq!(skin_error(&mut p, "equip", "zlaty"), None);
+        assert_eq!(p.skins.sel, "zlaty");
+        // the default look is free and clears the pick
+        assert_eq!(skin_error(&mut p, "equip", ""), None);
+        assert_eq!(p.skins.sel, "");
+        // achievement skins: locked until the achievement is in p.ach, never bought
+        assert_eq!(skin_error(&mut p, "buy", "lesni"), Some("locked"));
+        assert!(!skin_unlocked(&p, "lesni"));
+        p.ach.push("runs_50".to_string());
+        assert!(skin_unlocked(&p, "lesni"));
+        assert_eq!(skin_error(&mut p, "equip", "lesni"), None);
+        assert_eq!(skin_error(&mut p, "buy", "lesni"), Some("owned"));
+    }
+
+    #[test]
+    fn bad_ids_and_ops_are_refused_and_change_nothing() {
+        let mut p = prof();
+        p.coins = 9999;
+        for id in ["nope", "__proto__", "constructor"] { assert_eq!(skin_error(&mut p, "equip", id), Some("bad")); }
+        assert_eq!(skin_error(&mut p, "buy", "toString"), Some("bad"));
+        assert_eq!(skin_error(&mut p, "sell", "zlaty"), Some("bad"));
+        assert_eq!(p.coins, 9999);
+        assert_eq!(p.skins, Skins::default());
     }
 }

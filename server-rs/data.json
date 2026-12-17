@@ -5972,6 +5972,32 @@
    "en_d": "+15 % pickup range."
   }
  ],
+ "skins": [
+  {
+   "id": "zlaty",
+   "tint": "#e0b43c",
+   "coins": 400,
+   "ach": ""
+  },
+  {
+   "id": "mesicni",
+   "tint": "#8fa6e0",
+   "coins": 0,
+   "ach": "kills_1000"
+  },
+  {
+   "id": "ohnivy",
+   "tint": "#e0572a",
+   "coins": 0,
+   "ach": "evolve"
+  },
+  {
+   "id": "lesni",
+   "tint": "#3f9a4a",
+   "coins": 0,
+   "ach": "runs_50"
+  }
+ ],
  "achievements": [
   {
    "id": "first_kill",

@@ -244,6 +244,16 @@ pub struct WeeklyGoal {
     pub sec: f64,
 }
 
+/// Hero skin (SKINS in shared/data.js): a tunic palette; unlocked by the achievement `ach`, or bought for `coins` (0 = achievement only).
+#[derive(Deserialize, Debug)]
+pub struct Skin {
+    pub id: String,
+    #[allow(dead_code)]   // serde-only: the browser draws the tint, the server only checks the price
+    pub tint: String,
+    pub coins: i64,
+    pub ach: String,
+}
+
 /// Companion (COMPANIONS in shared/data.js): picked on the shrine screen, unlocked by clearing `dun`; `fx` adds `per`.
 #[derive(Deserialize, Debug)]
 pub struct Companion {
@@ -277,6 +287,7 @@ pub struct Data {
     pub talents: Vec<Talent>,
     pub talent_cost: i64,
     pub companions: Vec<Companion>,
+    pub skins: Vec<Skin>,
     pub achievements: Vec<Achievement>,
     pub weekly: Vec<WeeklyGoal>,
 }
@@ -299,6 +310,9 @@ pub fn dungeon(id: &str) -> Option<&'static Dungeon> {
 }
 pub fn talent(id: &str) -> Option<&'static Talent> {
     data().talents.iter().find(|t| t.id == id)
+}
+pub fn skin(id: &str) -> Option<&'static Skin> {
+    data().skins.iter().find(|s| s.id == id)
 }
 pub fn companion(id: &str) -> Option<&'static Companion> {
     data().companions.iter().find(|c| c.id == id)

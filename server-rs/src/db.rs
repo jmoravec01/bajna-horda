@@ -22,6 +22,14 @@ pub struct Row { pub id: i64, pub pass: String }
 
 /// The weekly and stats columns (JSON, same shape the browser profile uses).
 pub fn weekly_json(w: &crate::meta::Weekly) -> serde_json::Value { serde_json::json!({"w": w.w, "prog": w.prog, "got": w.got}) }
+/// The hero skins column (JSON, same shape the browser profile uses): {"own": [...], "sel": "..."}.
+pub fn skins_json(s: &crate::meta::Skins) -> serde_json::Value { serde_json::json!({"own": s.own, "sel": s.sel}) }
+pub fn skins_from(v: &serde_json::Value) -> crate::meta::Skins {
+    crate::meta::Skins {
+        own: v.get("own").and_then(|x| x.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default(),
+        sel: v.get("sel").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+    }
+}
 pub fn stats_json(s: &crate::meta::RunStats) -> serde_json::Value { serde_json::json!({"runs": s.runs, "coop": s.coop, "evos": s.evos, "endless": s.endless}) }
 
 pub fn sha256_hex(s: &str) -> String { hex(&Sha256::digest(s.as_bytes())) }
@@ -127,6 +135,8 @@ impl Db {
         }
         let have_companion: bool = c.prepare("PRAGMA table_info(users)")?.query_map([], |r| r.get::<_, String>(1))?.flatten().any(|n| n == "companion");
         if !have_companion { c.execute_batch("ALTER TABLE users ADD COLUMN companion TEXT NOT NULL DEFAULT ''")?; }   // active companion; old accounts have none
+        let have_skins: bool = c.prepare("PRAGMA table_info(users)")?.query_map([], |r| r.get::<_, String>(1))?.flatten().any(|n| n == "skins");
+        if !have_skins { c.execute_batch("ALTER TABLE users ADD COLUMN skins TEXT NOT NULL DEFAULT '{}'")?; }   // hero skins bought and worn; old accounts have the default look
         // weapon evolutions: per player, per in-run weapon, the level at which it evolved (0 = not evolved)
         c.execute_batch("
           CREATE TABLE IF NOT EXISTS player_weapons (
@@ -182,6 +192,8 @@ impl Db {
         p.companion = c.query_row("SELECT companion FROM users WHERE id = ?", [user_id], |r| r.get(0)).optional().ok().flatten().unwrap_or_default();   // c is locked here: no load_companion
         let (wk, st): (String, String) = c.query_row("SELECT weekly, stats FROM users WHERE id = ?", [user_id], |r| Ok((r.get(0)?, r.get(1)?))).optional().ok().flatten().unwrap_or_default();
         p.weekly = crate::meta::clean_weekly(&serde_json::from_str(&wk).unwrap_or(serde_json::Value::Null));
+        let sk: String = c.query_row("SELECT skins FROM users WHERE id = ?", [user_id], |r| r.get(0)).optional().ok().flatten().unwrap_or_default();
+        p.skins = skins_from(&serde_json::from_str(&sk).unwrap_or(serde_json::Value::Null));
         p.stats = crate::meta::clean_stats(&serde_json::from_str(&st).unwrap_or(serde_json::Value::Null));
         let mut st = c.prepare("SELECT id, name, cls, level, xp, e_weapon, e_armor, e_ring, e_boots, arms, held FROM chars WHERE user_id = ? ORDER BY id").ok()?;
         let rows = st.query_map([user_id], |r| Ok(row_char(r))).ok()?;
@@ -191,7 +203,7 @@ impl Db {
     pub fn save_profile(&self, user_id: i64, p: &Profile) -> rusqlite::Result<()> {
         let mut c = self.c();
         let tx = c.transaction()?;
-        tx.execute("UPDATE users SET coins = ?, prog_single = ?, prog_multi = ?, bag = ?, best = ?, auto_sell_common = ?, talents = ?, companion = ?, kills = ?, ach = ?, weekly = ?, stats = ? WHERE id = ?", params![p.coins, p.single as i64, p.multi as i64, serde_json::to_string(&p.bag).unwrap_or_default(), serde_json::to_string(&p.best).unwrap_or_default(), p.auto_sell_common, serde_json::to_string(&p.talents).unwrap_or_default(), p.companion, serde_json::to_string(&p.kills).unwrap_or_default(), serde_json::to_string(&p.ach).unwrap_or_default(), weekly_json(&p.weekly).to_string(), stats_json(&p.stats).to_string(), user_id])?;
+        tx.execute("UPDATE users SET coins = ?, prog_single = ?, prog_multi = ?, bag = ?, best = ?, auto_sell_common = ?, talents = ?, companion = ?, kills = ?, ach = ?, weekly = ?, stats = ?, skins = ? WHERE id = ?", params![p.coins, p.single as i64, p.multi as i64, serde_json::to_string(&p.bag).unwrap_or_default(), serde_json::to_string(&p.best).unwrap_or_default(), p.auto_sell_common, serde_json::to_string(&p.talents).unwrap_or_default(), p.companion, serde_json::to_string(&p.kills).unwrap_or_default(), serde_json::to_string(&p.ach).unwrap_or_default(), weekly_json(&p.weekly).to_string(), stats_json(&p.stats).to_string(), skins_json(&p.skins).to_string(), user_id])?;
         for ch in &p.chars {
             tx.execute("UPDATE chars SET level = ?, xp = ?, e_armor = ?, e_ring = ?, e_boots = ?, arms = ?, held = ? WHERE id = ?", params![ch.level, ch.xp, ch.equip.armor, ch.equip.ring, ch.equip.boots, serde_json::to_string(&ch.arms).unwrap_or_default(), ch.held, ch.id])?;
         }
@@ -332,6 +344,29 @@ mod weekly_db_tests {
         assert_eq!(q.stats, RunStats { runs: 1, coop: 1, evos: 1, endless: 70 });
         assert_eq!(q.weekly, p.weekly);
         assert!(!q.weekly.prog.is_empty());
+        let _ = std::fs::remove_file(&path);
+    }
+}
+
+#[cfg(test)]
+mod skins_db_tests {
+    use super::*;
+    #[test]
+    fn bought_and_worn_skins_survive_a_save_and_load() {
+        let path = std::env::temp_dir().join(format!("horde-skins-{}.db", random_token(6)));
+        let path = path.to_str().unwrap().to_string();
+        let db = Db::open(&path).unwrap();
+        let uid = db.create_user("Kuba", "x").unwrap();
+        let mut p = db.load_profile(uid).unwrap();
+        assert_eq!(p.skins, crate::meta::Skins::default(), "a new account has the default look");
+        p.coins = 500;
+        assert_eq!(crate::meta::skin_error(&mut p, "buy", "zlaty"), None);
+        assert_eq!(crate::meta::skin_error(&mut p, "equip", "zlaty"), None);
+        db.save_profile(uid, &p).unwrap();
+        let q = db.load_profile(uid).unwrap();
+        assert_eq!(q.skins.own, vec!["zlaty".to_string()]);
+        assert_eq!(q.skins.sel, "zlaty");
+        assert_eq!(q.coins, 100);
         let _ = std::fs::remove_file(&path);
     }
 }

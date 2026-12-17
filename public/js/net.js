@@ -1,5 +1,5 @@
 // Server API + WebSocket client + local (guest) profile. Everything the UI needs to talk to a profile lives here.
-import { newProfile, createChar, upgradeEquip, applyRun, armError, fixArms, talentError, companionError } from '../shared/meta.js';
+import { newProfile, createChar, upgradeEquip, applyRun, armError, fixArms, talentError, companionError, skinError } from '../shared/meta.js';
 import { recordKills, checkAchievements } from '../shared/achievements.js';
 import { cleanWeekly, weeklyClaim, weeklyRun, recordRun } from '../shared/weekly.js';
 
@@ -69,6 +69,10 @@ export const profile = {
   async talent(id) {                            // buy one level of a shrine talent; returns the achievements it unlocked
     if (this.isGuest) { const err = talentError(this.p, id); if (err) throw new Error(err); const ach = checkAchievements(this.p); store.save(); return ach; }
     const j = await call('POST', 'talent', { id }); this.p = j.profile; return j.unlocked;
+  },
+  async skin(op, id) {                          // op: buy | equip (id '' = the default look); the server checks coins and unlocks
+    if (this.isGuest) { const err = skinError(this.p, op, id); if (err) throw new Error(err); store.save(); return; }
+    const j = await call('POST', 'skin', { op, id }); this.p = j.profile;
   },
   async pickCompanion(id) {                     // the active companion for the next run ('' for none); returns the achievements it unlocked
     if (this.isGuest) { const err = companionError(this.p, id); if (err) throw new Error(err); const ach = checkAchievements(this.p); store.save(); return ach; }

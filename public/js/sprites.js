@@ -1,5 +1,5 @@
 // Procedural pixel art: heroes, enemies, items, ground and a tiny 3x5 text font. All sprites are drawn once into small canvases.
-import { CLASS, DUNGEON, ARCH, ARM_TYPES, WEAPONS } from '../shared/data.js';
+import { CLASS, DUNGEON, ARCH, ARM_TYPES, WEAPONS, SKIN as SKIN_BY } from '../shared/data.js';
 import { specksOf, tuneHex } from './biome.js';
 
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -325,19 +325,19 @@ const HERO = {
 const shade = (hex, k) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k))).toString(16).padStart(2, '0')).join('');
 export const heroSkin = (cls) => HERO[cls].skin || SKIN;
 const heroCache = new Map();
-export function heroSprite(cls, frame) {
-  const key = cls + frame;
+export function heroSprite(cls, frame, skin = '') {     // skin: a hero skin id (shared/data.js SKINS); '' = the class colours
+  const key = cls + frame + skin;
   let s = heroCache.get(key);
   if (s) return s;
-  const h = HERO[cls], col = CLASS[cls].col, skin = h.skin || SKIN, bob = frame ? 1 : 0;
+  const h = HERO[cls], col = (SKIN_BY[skin]?.tint) || CLASS[cls].col, face = h.skin || SKIN, bob = frame ? 1 : 0;
   s = make(12, 17, (x) => {
     if (h.big) {
-      rects(x, [[2, 2 + bob, 8, 6, skin], [1, 8 + bob, 10, 5, shade(skin, 0.85)], [3, 4 + bob, 2, 1, '#ee5'], [7, 4 + bob, 2, 1, '#ee5'], [0, 8 + bob, 1, 4, skin], [11, 8 + bob, 1, 4, skin],
-        [2, 13, 3, 3 - (frame ? 1 : 0), shade(skin, 0.7)], [7, 13, 3, 3 - (frame ? 0 : 1), shade(skin, 0.7)]]);
+      rects(x, [[2, 2 + bob, 8, 6, face], [1, 8 + bob, 10, 5, shade(face, 0.85)], [3, 4 + bob, 2, 1, '#ee5'], [7, 4 + bob, 2, 1, '#ee5'], [0, 8 + bob, 1, 4, face], [11, 8 + bob, 1, 4, face],
+        [2, 13, 3, 3 - (frame ? 1 : 0), shade(face, 0.7)], [7, 13, 3, 3 - (frame ? 0 : 1), shade(face, 0.7)]]);
       rects(x, h.extra.map(([a, b, c, d, e]) => [a, b + bob, c, d, e]));
       return;
     }
-    rects(x, [[3, 2 + bob, 6, 5, skin], [4, 4 + bob, 1, 1, '#111'], [7, 4 + bob, 1, 1, '#111'], [3, 7 + bob, 6, 5, col], [2, 7 + bob, 1, 4, shade(col, 0.75)], [9, 7 + bob, 1, 4, shade(col, 0.75)],
+    rects(x, [[3, 2 + bob, 6, 5, face], [4, 4 + bob, 1, 1, '#111'], [7, 4 + bob, 1, 1, '#111'], [3, 7 + bob, 6, 5, col], [2, 7 + bob, 1, 4, shade(col, 0.75)], [9, 7 + bob, 1, 4, shade(col, 0.75)],
       [3, 12, 2, 4 - (frame ? 1 : 0), '#3a2a20'], [7, 12, 2, 4 - (frame ? 0 : 1), '#3a2a20']]);
     rects(x, h.hat.map(([a, b, c, d, e]) => [a, b + bob, c, d, e]));
     rects(x, h.extra.map(([a, b, c, d, e]) => [a, b + bob, c, d, e]));

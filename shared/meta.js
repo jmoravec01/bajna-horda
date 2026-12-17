@@ -1,9 +1,9 @@
 // Meta progression: character stats, levels, equipment, run rewards. Pure functions shared by the server and the offline (guest) store.
-import { CURSES, MAX_CURSES, CLASS, DUNGEON, DUNGEONS, MAX_CHARS, MAX_LEVEL, MAX_EQUIP, SLOTS, ARM, starterOf, MAX_PLUS, TALENTS, TALENT, TALENT_COST, COMPANION, MUTATORS } from './data.js';
+import { CURSES, MAX_CURSES, CLASS, DUNGEON, DUNGEONS, MAX_CHARS, MAX_LEVEL, MAX_EQUIP, SLOTS, ARM, starterOf, MAX_PLUS, TALENTS, TALENT, TALENT_COST, COMPANION, MUTATORS, SKIN } from './data.js';
 import { monCoinMul } from './achievements.js';
 
 export const newChar = (id, name, cls) => ({ id, name, cls, level: 1, xp: 0, equip: { armor: 1, ring: 1, boots: 1 }, arms: { [starterOf(cls)]: 0 }, held: starterOf(cls) });
-export const newProfile = () => ({ coins: 0, chars: [], progress: { single: 1, multi: 1 }, best: {}, talents: {}, companion: '', kills: {}, ach: [], weekly: {}, stats: { runs: 0, coop: 0, evos: 0, endless: 0 } });
+export const newProfile = () => ({ coins: 0, chars: [], progress: { single: 1, multi: 1 }, best: {}, talents: {}, companion: '', kills: {}, ach: [], weekly: {}, stats: { runs: 0, coop: 0, evos: 0, endless: 0 }, skins: { own: [], sel: '' } });
 
 export const validName = (s) => typeof s === 'string' && /^[\p{L}\p{N} _.-]{2,16}$/u.test(s.trim());
 export const xpNeed = (level) => Math.round(60 + 30 * Math.pow(level - 1, 1.25));
@@ -88,6 +88,30 @@ export function companionError(profile, id) {
   if (!n) return 'bad';
   if (profile.best?.[n.dun] == null) return 'locked';
   profile.companion = id; return null;
+}
+
+// hero skins: a skin is unlocked by its achievement (in profile.ach) or once bought (profile.skins.own). '' = the default look, always free.
+export const skinUnlocked = (profile, id) => {
+  const s = Object.hasOwn(SKIN, id) ? SKIN[id] : null;
+  return !!s && ((!!s.ach && (profile.ach || []).includes(s.ach)) || (profile.skins?.own || []).includes(id));
+};
+export function skinError(profile, op, id) {         // buy | equip; returns an error string or null and applies the change
+  const sk = (profile.skins ??= { own: [], sel: '' });
+  if (op === 'equip') {
+    if (id === '') { sk.sel = ''; return null; }
+    if (!Object.hasOwn(SKIN, id)) return 'bad';
+    if (!skinUnlocked(profile, id)) return 'locked';
+    sk.sel = id; return null;
+  }
+  if (op === 'buy') {
+    const s = Object.hasOwn(SKIN, id) ? SKIN[id] : null;
+    if (!s) return 'bad';
+    if (skinUnlocked(profile, id)) return 'owned';
+    if (!s.coins) return 'locked';                    // achievement only
+    if (profile.coins < s.coins) return 'poor';
+    profile.coins -= s.coins; sk.own.push(id); return null;
+  }
+  return 'bad';
 }
 
 // multipliers from character level + equipment + the account's talents + the companion (the class traits are applied in the sim)

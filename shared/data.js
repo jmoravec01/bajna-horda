@@ -614,6 +614,16 @@ export const COMPANIONS = [
 ];
 export const COMPANION = Object.fromEntries(COMPANIONS.map((c) => [c.id, c]));
 
+// ---- hero skins: cosmetic tunic colours (client only, no sim effect). A skin is unlocked by its achievement (`ach`)
+// or bought for `coins` (0 = no purchase, achievement only). The default look (no skin) is always free. ----
+export const SKINS = [
+  { id: 'zlaty', tint: '#e0b43c', coins: 400, ach: '', cs: 'Zlatý', en: 'Golden', cs_d: 'Zlatá tunika. Koupíš za 400 mincí.', en_d: 'Golden tunic. Buy for 400 coins.' },
+  { id: 'mesicni', tint: '#8fa6e0', coins: 0, ach: 'kills_1000', cs: 'Měsíční', en: 'Moon', cs_d: 'Měsíční modř. Odemkne se achievementem Tisícovka.', en_d: 'Moon blue. Unlocks with the Thousand achievement.' },
+  { id: 'ohnivy', tint: '#e0572a', coins: 0, ach: 'evolve', cs: 'Ohnivý', en: 'Fiery', cs_d: 'Ohnivá oranžová. Odemkne se achievementem Vývoj.', en_d: 'Fiery orange. Unlocks with the Evolution achievement.' },
+  { id: 'lesni', tint: '#3f9a4a', coins: 0, ach: 'runs_50', cs: 'Lesní', en: 'Forest', cs_d: 'Lesní zelená. Odemkne se achievementem Poutník.', en_d: 'Forest green. Unlocks with the Pilgrim achievement.' },
+];
+export const SKIN = Object.fromEntries(SKINS.map((s) => [s.id, s]));
+
 // ---- bestiary: the kill counters are per account; a monster or boss shows its name and lore after its first kill ----
 // monsters: the enemy archetypes (ARCH keys); the elites and the boss helpers count under their archetype
 export const BESTIARY = {
