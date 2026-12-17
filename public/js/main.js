@@ -6,6 +6,7 @@ import { MON_GOAL, MON_CAP, monTypes, monCoinMul } from '../shared/achievements.
 import { store, profile, Net, OFFLINE, publicRooms } from './net.js';
 import { inviteCode, inviteLink, spectateCode, spectateLink } from './invite.js';
 import { Run, buildOf } from './game.js';
+import { mountOnboarding, unmountOnboarding, onbReset, touchStreak, dayKey } from './onboard.js';
 import { initHud, updateHud, initMenus, screenTransition, setDungeonGrade, clearDungeonGrade } from './ui-polish.js';
 import { heroSprite, armSprite, armGlow, ground, enemySprite, wornSkin } from './sprites.js';
 
@@ -56,6 +57,7 @@ function fillHeroes() {
 }
 const SCROLLERS = '.grow, .items, .tiles';
 function view(html, bind) {
+  unmountOnboarding();       // the guide tips belong to the hub; any other screen drops them (the step is kept)
   const same = S.shown === S.screen;      // a refresh of the same screen (an upgrade, a lobby update) keeps the scroll position instead of jumping to the top
   const keep = same ? [$app.scrollTop, ...[...$app.querySelectorAll(SCROLLERS)].map((e) => e.scrollTop)] : null;
   $app.innerHTML = html;
@@ -101,7 +103,7 @@ function dunCard(d, open, pw, lockText) {
     ? `<small>⏱ ${m}:${s}${profile.p.best?.[d.id] ? ` · 🏆 ${mmss(profile.p.best[d.id])}` : ''} · ☠ ${d.stages.length} ${t('bosses')} · ${t('recommended')}: ${REC[d.id]}</small><span class="dl"><i class="badge ${lv}">${t('diff_' + lv)}</i>${lg ? `${armCv(lg.id, 0, 2)}<small>${esc(nm(lg))}</small>` : ''}</span>`
     : `<small>${lockText}</small>`}<span class="bg bg-${d.deco}"></span></button>`;
 }
-const topbar = (back) => `<div class="top">${back ? `<button class="icon-btn" data-go="${back}">‹</button>` : '<span></span>'}<span class="who">${profile.user ? esc(profile.user) : (OFFLINE || !profile.user ? 'Host' : '')}</span><span class="coins">${profile.p ? Math.floor(profile.p.coins) : 0}<i class="coinic"></i></span><button class="icon-btn" data-go="help">?</button><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>`;
+const topbar = (back, streak = 0) => `<div class="top">${back ? `<button class="icon-btn" data-go="${back}">‹</button>` : streak ? `<span class="streak" title="${t('streak_d')}">${t('streak_n').replace('{n}', streak)}</span>` : '<span></span>'}<span class="who">${profile.user ? esc(profile.user) : (OFFLINE || !profile.user ? 'Host' : '')}</span><span class="coins">${profile.p ? Math.floor(profile.p.coins) : 0}<i class="coinic"></i></span><button class="icon-btn" data-go="help">?</button><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>`;
 function wire(root, extra) {
   root.onclick = (e) => {
     const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
@@ -160,7 +162,9 @@ const SCREENS = {
     const card = c ? `<div class="cscroll" id="cscroll">${Array.from({ length: COPIES }, () => chs.map((x, k) => tile(x, k)).join('')).join('')}</div><button class="btn small ghost" data-go="chars"><i class="ti ti-hero"></i>${t('chars')}</button>` : `<div class="card empty">${t('no_char')}</div>`;   // tap the hero card: character details
     const tab = (go, ic, label, on, extra = '') => `<button data-go="${go}" ${on ? '' : 'disabled'}><i class="ti ${ic}"></i><span>${label}</span>${extra}</button>`;
     const bag = (profile.p.bag || []).length;
-    view(`<div class="screen home fit">${topbar()}<div class="grow homegrid"><div class="homecol">${card}</div><div class="homecol">
+    const sk = touchStreak(store.d.streak, dayKey());     // daily-visit streak: once per local day, client only
+    if (sk.changed) { store.d.streak = { last: sk.last, n: sk.n }; store.save(); }
+    view(`<div class="screen home fit">${topbar(undefined, sk.n)}<div class="grow homegrid"><div class="homecol">${card}</div><div class="homecol">
       <button class="btn big playbtn" data-act="play" ${c ? '' : 'disabled'}><i class="ti ti-play"></i>${t('play')}<small>${esc(nm(ld))}</small></button>
       <div class="row homerow"><button class="btn alt small" data-go="talents"><i class="ti ti-shrine"></i>${t('shrine')}</button><button class="btn alt small" data-go="bestiary"><i class="ti ti-bes"></i>${t('bes_btn')}</button><button class="btn ghost small" data-go="settings"><i class="ti ti-gear"></i>${t('settings')}</button><button class="btn ghost small" data-act="logout">${t('logout')}</button></div>${SCREENS.weeklyPanel()}</div></div>
       <nav class="tabbar">${tab('single', 'ti-play', t('play'), c)}${tab('chars', 'ti-hero', t('tab_heroes'), true)}${tab('arms', 'ti-arm', t('armory'), c)}${tab('inv', 'coinic', t('tab_shop'), c, bag ? `<b class="tbadge">${bag}</b>` : '')}${tab('multi', 'ti-coop', t('tab_coop'), c && !OFFLINE)}</nav></div>`, (root) => wire(root, async (e) => {
@@ -169,6 +173,7 @@ const SCREENS = {
       const cw = e.target.closest('[data-act=claimw]');
       if (cw) { try { await profile.claimWeekly(cw.dataset.id); sfx('win'); } catch (er) { popup(t('wk_title'), errText(er)); } return SCREENS.home(); }
     }));
+    mountOnboarding(store);
     const sc = $app.querySelector('#cscroll'); if (sc && chs.length) {
       // endless vertical carousel without native scroll: items sit at (index - pos) rows from the centre, wrapped, so it loops both ways and behaves the same on every browser
       const n = chs.length, items = [...sc.children], m = items.length, RH = 100;
@@ -243,13 +248,14 @@ const SCREENS = {
         card(t('auto_sell_common'), `<p>${t('auto_sell_common_d')}</p><label class="tog"><input type="checkbox" id="autoSellCommon" ${store.d.autoSellCommon ? 'checked' : ''}><span></span></label>`))}
       ${grp('colour', card(t('gfx'), seg(['low', 'std', 'hd'].map((v) => [v, t('gfx_' + v)]), prefs.gfx, 'data-gfx') + `<small>${t('gfx_d')}</small>`) + tog('cb', 'cb_bullets'))}
       ${grp('screen', card(t('rscale'), seg(['auto', '1x', '2x'].map((v) => [v, t('rs_' + v)]), prefs.rscale, 'data-rs') + `<small>${t('rscale_d')}</small>`) +
-        card(t('ui_scale'), seg([1, 1.25, 1.5].map((v) => [v, v * 100 + ' %']), prefs.ui, 'data-ui')))}
+        card(t('ui_scale'), seg([1, 1.25, 1.5].map((v) => [v, v * 100 + ' %']), prefs.ui, 'data-ui')) + card(t('ob_title'), `<button class="btn small ghost" data-act="onb">${t('ob_again')}</button>`))}
       </div></div>`, (root) => {
       // the volume sliders work from the first drag (the handlers below are only attached on the first click)
       root.addEventListener('input', (e) => { const r = e.target.closest?.('[data-vol]'); if (!r) return; prefs[r.dataset.vol] = +r.value; setVolumes(prefs.vsfx, prefs.vmus); root.querySelector(`#pf-${r.dataset.vol}-v`).textContent = Math.round(r.value * 100) + ' %'; });
       root.addEventListener('change', (e) => { if (!e.target.closest?.('[data-vol]')) return; store.d.prefs = { ...prefs }; store.save(); sfx('coin'); });
       wire(root, (e) => {
         const save = () => { store.d.prefs = { ...prefs }; store.save(); };
+        if (e.target.closest('[data-act=onb]')) { store.d.onb = onbReset(); store.save(); sfx('click'); return go('home'); }
         const sl = e.target.closest('[data-setlang]'); if (sl) { setLang(sl.dataset.setlang); store.d.lang = getLang(); store.save(); sfx('click'); return SCREENS.settings(); }
         const gf = e.target.closest('[data-gfx]'); if (gf) { prefs.gfx = gf.dataset.gfx; save(); sfx('click'); return SCREENS.settings(); }
         const rs = e.target.closest('[data-rs]'); if (rs && ['auto', '1x', '2x'].includes(rs.dataset.rs)) { prefs.rscale = rs.dataset.rs; save(); sfx('click'); return SCREENS.settings(); }
