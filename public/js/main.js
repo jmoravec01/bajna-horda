@@ -228,22 +228,29 @@ const SCREENS = {
 
   settings() {
     S.args = [];
+    // grouped: sound, language, play feel, colours, display (the screen scrolls inside .grow)
+    const grp = (id, body) => `<h4 class="grp" id="grp-${id}">${t('grp_' + id)}</h4>${body}`;
+    const card = (title, body, note = '') => `<div class="card"><h3>${title}</h3>${body}${note}</div>`;
+    const tog = (k, l) => card(t(l), `<label class="tog"><input type="checkbox" data-pf="${k}" ${prefs[k] ? 'checked' : ''}><span></span></label>`);
+    const slider = (k, l) => card(`${t(l)} <span id="pf-${k}-v">${Math.round(prefs[k] * 100)} %</span>`, `<input type="range" data-vol="${k}" min="0" max="1" step="0.05" value="${prefs[k]}">`);
+    const shake = card(`${t('shake')} <span id="pf-shake-v">${Math.round(prefs.shake * 100)} %</span>`, `<input type="range" id="pf-shake" min="0" max="1" step="0.05" value="${prefs.shake}">`);
+    const seg = (items, cur, attr) => `<div class="row">${items.map(([v, l]) => `<button class="btn small ${cur === v ? '' : 'ghost'}" ${attr}="${v}">${l}</button>`).join('')}</div>`;
     view(`<div class="screen help fit"><div class="top"><button class="icon-btn" data-go="home">‹</button><span class="who">${t('settings')}</span><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
-      <div class="grow"><div class="card"><h3>${t('ui_scale')}</h3><div class="row">${[1, 1.25, 1.5].map((v) => `<button class="btn small ${prefs.ui === v ? '' : 'ghost'}" data-ui="${v}">${v * 100} %</button>`).join('')}</div></div>
-      <div class="card"><h3>${t('auto_sell_common')}</h3><p>${t('auto_sell_common_d')}</p>
-        <label class="tog"><input type="checkbox" id="autoSellCommon" ${store.d.autoSellCommon ? 'checked' : ''}><span></span></label>
-      </div>
-      <div class="card"><h3>${t('gfx')}</h3><div class="row">${['low', 'std', 'hd'].map((v) => `<button class="btn small ${prefs.gfx === v ? '' : 'ghost'}" data-gfx="${v}">${t('gfx_' + v)}</button>`).join('')}</div><small>${t('gfx_d')}</small></div>
-      <div class="card"><h3>${t('rscale')}</h3><div class="row">${['auto', '1x', '2x'].map((v) => `<button class="btn small ${prefs.rscale === v ? '' : 'ghost'}" data-rs="${v}">${t('rs_' + v)}</button>`).join('')}</div><small>${t('rscale_d')}</small></div>
-      <div class="card"><h3>${t('shake')} <span id="pf-shake-v">${Math.round(prefs.shake * 100)} %</span></h3><input type="range" id="pf-shake" min="0" max="1" step="0.05" value="${prefs.shake}"></div>
-      ${[['vsfx', 'vol_sfx'], ['vmus', 'vol_music']].map(([k, l]) => `<div class="card"><h3>${t(l)} <span id="pf-${k}-v">${Math.round(prefs[k] * 100)} %</span></h3><input type="range" data-vol="${k}" min="0" max="1" step="0.05" value="${prefs[k]}"></div>`).join('')}
-      ${[['reduce', 'reduce_motion'], ['cb', 'cb_bullets'], ['dmg', 'dmg_numbers'], ['haptic', 'haptics'], ['autoPause', 'auto_pause']].map(([k, l]) => `<div class="card"><h3>${t(l)}</h3><label class="tog"><input type="checkbox" data-pf="${k}" ${prefs[k] ? 'checked' : ''}><span></span></label></div>`).join('')}
+      <div class="grow">
+      ${grp('sound', slider('vsfx', 'vol_sfx') + slider('vmus', 'vol_music'))}
+      ${grp('lang', card(t('tip_lang'), seg([['cs', 'Čeština'], ['en', 'English']], getLang(), 'data-setlang')))}
+      ${grp('feel', shake + tog('dmg', 'dmg_numbers') + tog('reduce', 'reduce_motion') + tog('haptic', 'haptics') + tog('autoPause', 'auto_pause') +
+        card(t('auto_sell_common'), `<p>${t('auto_sell_common_d')}</p><label class="tog"><input type="checkbox" id="autoSellCommon" ${store.d.autoSellCommon ? 'checked' : ''}><span></span></label>`))}
+      ${grp('colour', card(t('gfx'), seg(['low', 'std', 'hd'].map((v) => [v, t('gfx_' + v)]), prefs.gfx, 'data-gfx') + `<small>${t('gfx_d')}</small>`) + tog('cb', 'cb_bullets'))}
+      ${grp('screen', card(t('rscale'), seg(['auto', '1x', '2x'].map((v) => [v, t('rs_' + v)]), prefs.rscale, 'data-rs') + `<small>${t('rscale_d')}</small>`) +
+        card(t('ui_scale'), seg([1, 1.25, 1.5].map((v) => [v, v * 100 + ' %']), prefs.ui, 'data-ui')))}
       </div></div>`, (root) => {
       // the volume sliders work from the first drag (the handlers below are only attached on the first click)
       root.addEventListener('input', (e) => { const r = e.target.closest?.('[data-vol]'); if (!r) return; prefs[r.dataset.vol] = +r.value; setVolumes(prefs.vsfx, prefs.vmus); root.querySelector(`#pf-${r.dataset.vol}-v`).textContent = Math.round(r.value * 100) + ' %'; });
       root.addEventListener('change', (e) => { if (!e.target.closest?.('[data-vol]')) return; store.d.prefs = { ...prefs }; store.save(); sfx('coin'); });
       wire(root, (e) => {
         const save = () => { store.d.prefs = { ...prefs }; store.save(); };
+        const sl = e.target.closest('[data-setlang]'); if (sl) { setLang(sl.dataset.setlang); store.d.lang = getLang(); store.save(); sfx('click'); return SCREENS.settings(); }
         const gf = e.target.closest('[data-gfx]'); if (gf) { prefs.gfx = gf.dataset.gfx; save(); sfx('click'); return SCREENS.settings(); }
         const rs = e.target.closest('[data-rs]'); if (rs && ['auto', '1x', '2x'].includes(rs.dataset.rs)) { prefs.rscale = rs.dataset.rs; save(); sfx('click'); return SCREENS.settings(); }
         const ui = e.target.closest('[data-ui]'); if (ui) { prefs.ui = +ui.dataset.ui; save(); applyUi(); sfx('click'); return SCREENS.settings(); }
