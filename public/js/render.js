@@ -670,13 +670,15 @@ export async function generateResultImage(res, char, dun) {
   // the hero, or the whole party in a co-op run
   const party = (res.party || []).filter((p) => p && p.cls);
   const co = party.length > 1;
-  const skinFor = (p) => (char && p.name === char.name ? char.skin || '' : '');   // only my own hero wears my skin (other players' skins are not sent)
+  // only my own hero wears my skin (other players' skins are not sent). `me` comes from the room id; names are not unique, so the name is only the fallback
+  const isMe = (p) => (p.me != null ? !!p.me : !!char && p.name === char.name);
+  const skinFor = (p) => (isMe(p) && char ? char.skin || '' : '');
   panel(PAD, 198, inner, co ? 224 : 206);
   if (co) {
     txt(t('players').toUpperCase(), W / 2, 228, 19, CARD.dim, 'center');
     const n = Math.min(6, party.length), cw = inner / n;
     party.slice(0, 6).forEach((p, i) => {
-      const cx = PAD + cw * (i + 0.5), mine = char ? p.name === char.name : i === 0;
+      const cx = PAD + cw * (i + 0.5), mine = party.length && p.me != null ? !!p.me : (char ? p.name === char.name : i === 0);
       if (mine) {                                    // my cell wears a golden frame with the panel inside (like the UI tiles)
         const fx = Math.round(PAD + cw * i) + 6, fy = 240, fw = Math.round(cw) - 12, fh = 172;
         x.fillStyle = CARD.gold; x.fillRect(fx, fy, fw, fh);
@@ -688,7 +690,7 @@ export async function generateResultImage(res, char, dun) {
       txt(`${t('level')} ${p.level}`, cx, 404, 14, CARD.dim, 'center');
     });
   } else {
-    const p = party.find((q) => char && q.name === char.name) || party[0] || char;
+    const p = party.find((q) => isMe(q)) || party[0] || char;
     if (p) {
       sprite(heroSprite(p.cls, 0, skinFor(p)), PAD + 84, 306, 138);
       const rx = PAD + 178;
