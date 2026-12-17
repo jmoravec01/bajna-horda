@@ -20,6 +20,7 @@ struct Member {
 struct Chest { items: Vec<String>, members: Vec<u64>, by: Option<String>, born: Instant }
 const CHEST_SECS: u64 = 120;
 const RECONNECT_SECS: u64 = 30;   // a dropped player keeps the slot in a running co-op run this long
+const HEARTBEAT_SECS: u64 = 70;   // a socket with no message for this long is dead
 struct Room {
     code: String, owner_id: i64, owner_name: String, members: Vec<u64>, running: bool, dun: String, sim: Option<Sim>, evbuf: Vec<Ev>, last: Instant, acc: f64, gen: u64, solo: bool, daily: bool, mutator: String, paused: bool, curses: Vec<String>, start: Value, public: bool,
 }
@@ -74,13 +75,19 @@ impl Hub {
 
     pub fn closed(&self, id: u64) {
         let mut s = self.lock();
+        self.closed_locked(&mut s, id);
+    }
+
+    /// The one cleanup for a socket that is gone: a dropped co-op player keeps its slot, anyone else leaves their room.
+    /// Shared by the socket's close and by the heartbeat timeout, which fires when a dead socket never reports a close.
+    fn closed_locked(&self, s: &mut State, id: u64) {
         let keep = s.members.get(&id).is_some_and(|m| m.user_id.is_some() && m.pid != 0 && m.room.as_ref().and_then(|c| s.rooms.get(c)).is_some_and(|r| r.running && !r.solo));
         if keep {
             let (code, pid) = { let m = s.members.get_mut(&id).unwrap(); m.dropped = Some(Instant::now()); (m.room.clone().unwrap(), m.pid) };
             if let Some(sim) = s.rooms.get_mut(&code).and_then(|r| r.sim.as_mut()) { sim.set_input(pid, 0.0, 0.0); }
             return;
         }
-        self.leave_locked(&mut s, id);
+        self.leave_locked(s, id);
         s.last_open.remove(&id);
         if let Some(m) = s.members.remove(&id) { if let Some(uid) = m.user_id { if s.by_user.get(&uid) == Some(&id) { s.by_user.remove(&uid); } } }
     }
@@ -94,10 +101,17 @@ impl Hub {
             self.leave_locked(&mut s, id); s.last_open.remove(&id);
             if let Some(m) = s.members.remove(&id) { if let Some(uid) = m.user_id { if s.by_user.get(&uid) == Some(&id) { s.by_user.remove(&uid); } } }
         }
-        for m in s.members.values().filter(|m| m.dropped.is_none()) {
+        // a socket silent for HEARTBEAT_SECS (or a lobby-less socket that never joined) is dead: close it and run the normal cleanup,
+        // because a half-open socket never ends the reader loop, so closed() would never be called for it
+        let stale: Vec<u64> = s.members.values().filter(|m| m.dropped.is_none()).filter(|m| {
             let waits_for_chest = m.chest.is_some_and(|c| s.chests.contains_key(&c));
-            if m.last_seen.elapsed().as_secs() > 70 || (m.room.is_none() && m.born.elapsed().as_secs() > 45 && !waits_for_chest) { let _ = m.tx.try_send(Out::Close(1001)); } else { let _ = m.tx.try_send(Out::Ping); }
+            m.last_seen.elapsed().as_secs() > HEARTBEAT_SECS || (m.room.is_none() && m.born.elapsed().as_secs() > 45 && !waits_for_chest)
+        }).map(|m| m.id).collect();
+        for id in stale {
+            if let Some(m) = s.members.get(&id) { let _ = m.tx.try_send(Out::Close(1001)); }
+            self.closed_locked(&mut s, id);
         }
+        for m in s.members.values().filter(|m| m.dropped.is_none()) { let _ = m.tx.try_send(Out::Ping); }
     }
 
     pub fn handle(&self, id: u64, text: &str) {
@@ -593,6 +607,56 @@ mod tests {
         assert_eq!(hub.public_rooms().len(), 1);
         hub.handle(a, r#"{"t":"leave"}"#);
         assert!(hub.public_rooms().is_empty(), "an emptied room is gone");
+    }
+
+    #[test]
+    fn a_silent_socket_is_cleaned_up_like_a_closed_one() {
+        let db = Arc::new(Db::open(":memory:").unwrap()); let hub = Hub::new(db.clone());
+        let (a, _, _ra) = player(&hub, &db, "Anna"); let (b, _, _rb) = player(&hub, &db, "Bara");
+        hub.handle(a, r#"{"t":"open"}"#);
+        let code = hub.lock().members[&a].room.clone().unwrap();
+        hub.handle(b, r#"{"t":"public","v":true}"#);                       // (ignored: not the host)
+        hub.handle(b, &format!(r#"{{"t":"join","code":"{code}"}}"#));
+        hub.handle(a, r#"{"t":"public","v":true}"#);
+        let silent = |id: u64| { let mut s = hub.lock(); s.members.get_mut(&id).unwrap().last_seen = Instant::now() - std::time::Duration::from_secs(HEARTBEAT_SECS + 1); };
+        // b's socket goes silent: no closed(b) is ever called. The heartbeat must clean it up as a close would.
+        silent(b);
+        hub.heartbeat();
+        { let s = hub.lock(); assert!(!s.members.contains_key(&b), "the silent member is gone"); assert_eq!(s.rooms[&code].members, vec![a]); }
+        assert_eq!(hub.stats(), (1, 1));
+        // the host goes silent too, in the lobby: the room is removed with its last member, and no ghost stays in the list
+        silent(a);
+        hub.heartbeat();
+        assert!(hub.lock().members.is_empty() && hub.lock().rooms.is_empty(), "no ghost member or room");
+        assert_eq!(hub.stats(), (0, 0));
+        assert!(hub.public_rooms().is_empty(), "no ghost lobby in the Co-op list");
+        // a new account can open a room again once the old one is cleaned up
+        let (c, _, _rc) = player(&hub, &db, "Cyril");
+        hub.handle(c, r#"{"t":"open"}"#);
+        assert!(hub.lock().members[&c].room.is_some());
+    }
+
+    #[tokio::test]
+    async fn a_silent_coop_player_in_a_run_gets_the_same_reconnect_grace_as_a_close() {
+        let db = Arc::new(Db::open(":memory:").unwrap()); let hub = Hub::new(db.clone());
+        let (a, _, _ra) = player(&hub, &db, "Anna"); let (b, ub, _rb) = player(&hub, &db, "Bara");
+        hub.handle(a, r#"{"t":"open"}"#);
+        let code = hub.lock().members[&a].room.clone().unwrap();
+        hub.handle(b, &format!(r#"{{"t":"join","code":"{code}"}}"#));
+        hub.handle(a, r#"{"t":"start"}"#);
+        let pid = hub.lock().members[&b].pid; assert!(pid != 0);
+        { let mut s = hub.lock(); s.members.get_mut(&b).unwrap().last_seen = Instant::now() - std::time::Duration::from_secs(HEARTBEAT_SECS + 1); }
+        hub.heartbeat();
+        { let s = hub.lock(); assert!(s.members.contains_key(&b) && s.members[&b].dropped.is_some(), "slot is held like a normal drop"); assert_eq!(s.members.get(&b).map(|m| m.pid), Some(pid)); }
+        // the phone comes back within the grace period and takes the slot
+        let (tx, _rx2) = tokio::sync::mpsc::channel(64);
+        let b2 = hub.connect(tx, Who { user_id: Some(ub), name: "Bara".into(), cls: "perun".into(), char_id: 0, ip: "t".into() });
+        assert_eq!(hub.lock().members[&b2].pid, pid);
+        // a silent player whose grace has run out is removed for good
+        hub.closed(b2);
+        { let mut s = hub.lock(); s.members.get_mut(&b2).unwrap().dropped = Some(Instant::now() - std::time::Duration::from_secs(RECONNECT_SECS + 1)); }
+        hub.heartbeat();
+        assert!(!hub.lock().members.contains_key(&b2) && hub.lock().rooms[&code].members == vec![a]);
     }
 
     #[tokio::test]
