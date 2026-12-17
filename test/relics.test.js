@@ -15,10 +15,10 @@ const elite = (sim) => { sim.enemies = []; return sim.spawn([hero(sim)], 5, true
 const mini = (sim) => { sim.enemies = []; return sim.spawn([hero(sim)], 4, false, true); };    // the mini-boss (the last roster monster)
 const plain = (sim) => { sim.enemies = []; return sim.spawn([hero(sim)], 0, false); };
 
-test('the pool: eight relics, at most three held, none held at the start of a run', () => {
-  assert.equal(RELICS.length, 8);
+test('the pool: sixteen relics, at most three held, none held at the start of a run', () => {
+  assert.equal(RELICS.length, 16);
   assert.equal(MAX_RELICS, 3);
-  assert.equal(new Set(RELICS.map((r) => r.id)).size, 8);
+  assert.equal(new Set(RELICS.map((r) => r.id)).size, 16);
   assert.deepEqual(hero(fresh(7)).relics, []);
 });
 
@@ -115,6 +115,71 @@ test('scholar: +10 % xp', () => {
   assert.ok(close(hero(r).xp / hero(base).xp, 1.1));
 });
 
+test('domovoj: +10 % max hp', () => {
+  const base = fresh(7), r = withRelic('domovoj');
+  assert.equal(hero(r).maxHp, Math.round(hero(base).maxHp * 1.1));
+});
+
+test('zlatovlas: +20 % coins from a coin pickup', () => {
+  const base = fresh(7), r = withRelic('zlatovlas');
+  const coin = (sim) => { const h = hero(sim); const c0 = h.coins; sim.picks = [{ id: 99998, tier: 3, x: h.x, y: h.y, v: 10, mag: true }]; sim.updatePicks([h]); return h.coins - c0; };
+  assert.ok(close(coin(r) / coin(base), 1.2), `${coin(r)} vs ${coin(base)}`);
+});
+
+test('perun: a critical hit deals 2.5x instead of 2x', () => {
+  // the crit roll is the first rnd of the hit: find a seed whose first roll is a crit at the base chance
+  const hit = (sim) => { const h = hero(sim); sim.enemies = []; sim.spawn([h], 0, false); const e = sim.enemies[sim.enemies.length - 1]; e.hp = 1e6; e.maxHp = 1e6; e.shield = 0; const before = e.hp; sim.hurtEnemy(e, 10, h, false); return { dealt: before - e.hp, crit: (sim.bf & 2) !== 0 }; };
+  for (let seed = 1; seed <= 200; seed++) {
+    const base = hit(fresh(seed));
+    if (!base.crit) continue;
+    const r = withRelic('perun', seed);
+    const big = hit(r);
+    assert.ok(big.crit, 'the same roll is a crit with the relic');
+    assert.ok(close(big.dealt / base.dealt, 2.5 / 2), `ratio ${big.dealt / base.dealt}`);
+    return;
+  }
+  assert.fail('no crit seed found');
+});
+
+test('kikimora: -8 % damage taken', () => {
+  const dmgTaken = (sim) => { const h = hero(sim); h.inv = 0; const hp0 = h.hp; sim.hurtPlayer(h, 50, h.x - 30, h.y); return hp0 - h.hp; };
+  const base = dmgTaken(fresh(7)), r = dmgTaken(withRelic('kikimora'));
+  assert.ok(close(r / base, 0.92), `${r} vs ${base}`);
+});
+
+test('rusalka: +0.5 hp per second', () => {
+  const sim = withRelic('rusalka'), h = hero(sim);
+  h.hp = 10;
+  for (let i = 0; i < 20; i++) { sim.setInput(0, 0, 0); sim.step(); }   // one second at 20 ticks
+  assert.ok(close(h.hp, 10 + 0.5, 1e-6), `hp ${h.hp}`);
+});
+
+test('mora: +12 % damage against an elite, a mini-boss and a boss, not against a plain monster', () => {
+  const dealt = (sim, make) => { const h = hero(sim); const e = make(sim); e.hp = 1e6; e.maxHp = 1e6; e.shield = 0; const before = e.hp; sim.hurtEnemy(e, 10, h, true); return before - e.hp; };
+  const plainOf = (sim) => { sim.enemies = []; return sim.spawn([hero(sim)], 0, false); };
+  const eliteOf = (sim) => { sim.enemies = []; return sim.spawn([hero(sim)], 5, true); };
+  assert.ok(close(dealt(withRelic('mora'), eliteOf) / dealt(fresh(7), eliteOf), 1.12), 'elite');
+  assert.ok(close(dealt(withRelic('mora'), mini) / dealt(fresh(7), mini), 1.12), 'mini-boss');
+  assert.ok(close(dealt(withRelic('mora'), plainOf), dealt(fresh(7), plainOf)), 'plain monster');
+});
+
+test('vila: hearts drop 1.5x as often (the heart threshold grows with the hero luck)', () => {
+  const sim = withRelic('vila'), h = hero(sim);
+  assert.ok(close(sim.heartLuck(h), 1.5 * (h.cl.heartLuck || 1)));
+  assert.ok(close(fresh(7).heartLuck(hero(fresh(7))), hero(fresh(7)).cl.heartLuck || 1));
+});
+
+test('bludicka: a hit of the hero slows the monster 15 % for 1 s, a quiet hit does not', () => {
+  const sim = withRelic('bludicka'), h = hero(sim);
+  sim.enemies = []; sim.spawn([h], 0, false); const e = sim.enemies[0];
+  e.hp = 1e6; e.maxHp = 1e6;
+  sim.hurtEnemy(e, 5, h, true);
+  assert.equal(e.slowF || 0, 0, 'a quiet hit does not slow');
+  sim.hurtEnemy(e, 5, h, false);
+  assert.ok(close(e.slowF, 0.15), `slowF ${e.slowF}`);
+  assert.ok(e.slowUntil > sim.tick * 0.05 && e.slowUntil <= sim.tick * 0.05 + 1 + 1e-9, 'for 1 s');
+});
+
 // the scripted scene: s1 for 90 s with seed 7, the hero standing still; every boss is cut down as it appears, and the mini-boss at 1:30 on its
 // spawn tick, so its (sure) relic roll is the last thing in the scene. The scene ends there: a longer run is pinned in test/det-drift.test.js (the JS and Rust sims used to drift apart a few
 // seconds after an elite or mini-boss death, from the one-ulp gap of Math.sin/cos; shared/det.js fixed it).
@@ -146,8 +211,8 @@ function relicScene() {
   for (const c of relics) h = (h * 31 + c.codePointAt(0)) % MOD;
   return { h, relics };
 }
-const RELIC_CHECKSUM = 590728681;   // pinned below; the same number as the Rust test the_same_relic_checksum_as_the_js_sim
-const RELIC_HELD = 'lodestone';   // the mini-boss at 1:30 is sure to drop one
+const RELIC_CHECKSUM = 612879674;   // pinned below; the same number as the Rust test the_same_relic_checksum_as_the_js_sim
+const RELIC_HELD = 'keen';   // the mini-boss at 1:30 is sure to drop one (the pool is 16 now, so the pick moved)
 
 test('the scripted relic scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   const { h, relics } = relicScene();

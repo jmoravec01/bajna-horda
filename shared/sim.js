@@ -126,7 +126,7 @@ export class Sim {
   rel(p, id) { return p.relics.includes(id); }
   recalc(p) {
     const hpFrac = p.maxHp ? p.hp / p.maxHp : 1;
-    p.maxHp = Math.round(BASE_HP * p.cl.hp * p.st.hp * (1 + 0.12 * this.pl(p, 'srdce')) * this.php);
+    p.maxHp = Math.round(BASE_HP * p.cl.hp * p.st.hp * (1 + 0.12 * this.pl(p, 'srdce')) * this.php * (this.rel(p, 'domovoj') ? 1.1 : 1));
     p.spd = BASE_SPEED * p.cl.spd * p.st.spd * (1 + 0.06 * this.pl(p, 'boty')) * (this.rel(p, 'swift') ? 1.1 : 1);
     p.hp = Math.max(1, Math.round(p.maxHp * hpFrac));
   }
@@ -261,8 +261,9 @@ export class Sim {
     this.bf = 0;            // what this hit was: 1 type bonus, 2 critical, 4 bleed, 8 stun, 16 heal
     if (p && this.cw >= 0) dmg = this.heldBonus(e, dmg, p);
     if (e.markUntil > this.tick * DT) dmg *= 1 + e.markF;   // Leší's mark: +30 % from every hero while it lasts
+    if (p && this.rel(p, 'mora') && (e.elite || e.mini || e.boss)) dmg *= 1.12;   // mora: +12 % against elites, mini-bosses and bosses (no rnd)
     if (p && !quiet) {
-      if (this.rnd() < this.critChance(p)) { dmg *= 2; this.bf |= 2; this.emit('k', r1(e.x), r1(e.y)); }
+      if (this.rnd() < this.critChance(p)) { dmg *= this.rel(p, 'perun') ? 2.5 : 2; this.bf |= 2; this.emit('k', r1(e.x), r1(e.y)); }
       if (p.cl.burn) this.burn(e, dmg * p.cl.burn, 2, p);
     }
     if (p && e.beh === 'shield' && (p.x - e.x) * e.fx + (p.y - e.y) * e.fy > 0) dmg *= 0.3;   // a knight's shield takes 70 % off a hit from the side it faces
@@ -273,6 +274,7 @@ export class Sim {
     if (e.beh === 'frost' && dmg > 0) this.frost(e);   // a mrazík chills the ground round him on every hit
     if (p) p.dmgDone += dmg;
     if (p && this.rel(p, 'leech')) p.hp = Math.min(p.maxHp, p.hp + dmg * 0.02);   // leech: 2 % of the damage dealt comes back as hp
+    if (p && !quiet && this.rel(p, 'bludicka')) this.slow(e, 0.15, 1);   // bludicka: a hit of the hero slows the monster 15 % for 1 s
     if (!quiet) this.emit('h', r1(e.x), r1(e.y), Math.ceil(dmg), this.bf);
     if (e.hp <= 0) this.kill(e, p);
   }
@@ -308,9 +310,10 @@ export class Sim {
     if (e.elite || e.mini) { this.relicRoll(e, owner); this.drop(e.x + 4, e.y, 6, 0); return; }   // a mini-boss drops a chest too
     const r = this.rnd();
     if (r < 0.10) this.drop(e.x + 3, e.y + 3, 3, 1);
-    else if (r < 0.10 + 0.012 * (owner.cl.heartLuck || 1)) { if (!this.noHeal) this.drop(e.x, e.y, 4, 0); }
-    else if (r < 0.125 + 0.012 * (owner.cl.heartLuck || 1)) this.drop(e.x, e.y, 5, 0);
+    else if (r < 0.10 + 0.012 * this.heartLuck(owner)) { if (!this.noHeal) this.drop(e.x, e.y, 4, 0); }
+    else if (r < 0.125 + 0.012 * this.heartLuck(owner)) this.drop(e.x, e.y, 5, 0);
   }
+  heartLuck(p) { return (p.cl.heartLuck || 1) * (this.rel(p, 'vila') ? 1.5 : 1); }   // vila: hearts drop 1.5x as often
   // a relic from an elite or a mini-boss: one rnd per kill; the first mini-boss of a run is sure, an elite 25 %; never more than MAX_RELICS, never a duplicate
   relicRoll(e, p) {
     const r = this.rnd();
@@ -444,6 +447,7 @@ export class Sim {
     if (this.mark && this.mark.pid === p.id && this.tick * DT < this.mark.until) dmg *= 1.3;   // r2: the marked player takes 30 % more
     if (p.mk) dmg *= 1.3;   // doktor faust's contract: the marked hero takes 30 % more until he dies
     dmg *= (p.cl.armor || 1);
+    dmg *= this.rel(p, 'kikimora') ? 0.92 : 1;   // kikimora: -8 % damage taken
     dmg *= this.tankSynergy(p);
     p.dmgTaken += dmg; p.hp -= dmg; p.inv = 0.5; p.lastHurt = this.tick * DT;
     this.emit('u', p.id);
@@ -500,6 +504,7 @@ export class Sim {
       }
       if (p.dx) p.face = p.dx > 0 ? 1 : -1;
       if (p.cl.regen) p.hp = Math.min(p.maxHp, p.hp + p.cl.regen * DT);
+      if (this.rel(p, 'rusalka')) p.hp = Math.min(p.maxHp, p.hp + 0.5 * DT);   // rusalka: +0.5 hp per second
       if (wet && p.cl.bless) p.hp = Math.min(p.maxHp, p.hp + p.cl.bless * DT);   // River Blessing
       if (p.cl.healAura) for (const q of alive) if ((q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 70 * 70) q.hp = Math.min(q.maxHp, q.hp + p.cl.healAura * DT * (q === p ? 0.4 : 1));
       if (p.cl.freeze && (p.freezeCd -= DT) <= 0) {
@@ -1438,7 +1443,7 @@ export class Sim {
         for (const q of alive) if (q !== p && (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 150 * 150) this.addXp(q, g.v * 0.5);
         this.emit('g', p.id); break;
       }
-      case 3: p.coins += g.v * ((p.cl.coins || 1) * p.st.coin); this.emit('$', p.id); break;
+      case 3: p.coins += g.v * ((p.cl.coins || 1) * p.st.coin * (this.rel(p, 'zlatovlas') ? 1.2 : 1)); this.emit('$', p.id); break;   // zlatovlas: +20 % coins
       case 4: p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.25); this.emit('+', p.id); break;
       case 5: for (const o of this.picks) if (o.tier <= 3) o.mag = true; this.emit('M', p.id); break;
       case 6: { p.coins += 15; const offer = this.choices(p, true); p.pending.push(offer); const evo = offer.some((c) => c[2] > MAX_ITEM_LVL); this.emit('C', p.id, ...(evo ? [1] : [])); break; }   // 1: the chest holds an evolution (the rare one)

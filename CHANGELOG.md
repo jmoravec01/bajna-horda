@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-17 (relics)
+- Relics: the pool grows from eight to sixteen (same drops: an elite 25 %, the first mini-boss of a run sure; three per hero, no duplicates). Eight new passives: domovoj (+10 % max hp), zlatovlas (+20 % coins picked up), perun (critical hits deal 2.5× instead of 2×), kikimora (−8 % damage taken), rusalka (+0.5 hp per second), mora (+12 % damage to elites, mini-bosses and bosses), vila (hearts drop 1.5× as often), bludicka (each hit of the hero slows the monster 15 % for 1 s). Same numbers in the JS and Rust sims; the relic checksum and the long relic scene were re-pinned (the bigger pool changes the pick).
+
 ## 2026-12-17 (r4)
 - Raid r4 Moraniny okovy (Morana's Shackles, after Čtyři kříže, rec. power 1050): every 30 s two heroes are linked by a chain for 8 s; a linked pair more than 120 px apart is pulled back to 120 px (the excess is split between them). Boss Okovan / Mrazomil / Svorad. Legendary: Bič Moraniných okovů (whip7). [guess] the period, length, reach, boss moves and numbers are taste.
 - Client: the chain is drawn as a dotted line, map card icon and label (chain), crypt biome, ui-polish colour, music (A minor, 104 bpm), lore. The Rust sim (server-rs/src/sim.rs) has the same mechanic; data.json regenerated.

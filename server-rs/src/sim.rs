@@ -377,7 +377,7 @@ impl Sim {
     }
     fn recalc(p: &mut Player, php: f64) {
         let frac = if p.max_hp > 0.0 { p.hp / p.max_hp } else { 1.0 };
-        p.max_hp = js_round(BASE_HP * p.cl.hp * p.st.hp * (1.0 + 0.12 * Self::pl(p, "srdce") as f64) * php);
+        p.max_hp = js_round(BASE_HP * p.cl.hp * p.st.hp * (1.0 + 0.12 * Self::pl(p, "srdce") as f64) * php * Self::relic_mul(p, "domovoj", 1.1));
         p.spd = BASE_SPEED * p.cl.spd * p.st.spd * (1.0 + 0.06 * Self::pl(p, "boty") as f64) * Self::relic_mul(p, "swift", 1.1);
         p.hp = js_round(p.max_hp * frac).max(1.0);
     }
@@ -539,10 +539,14 @@ impl Sim {
         let mut bf = 0u8;          // what this hit was: 1 = the weapon's type bonus, 2 = a critical hit
         if let (Some(pi), Some(cw)) = (owner, self.cw) { let (d, f) = self.held_bonus(ei, dmg, pi, cw); dmg = d; bf = f; }
         if self.enemies[ei].mark_until > self.now() { dmg *= 1.0 + self.enemies[ei].mark_f; }   // Leší's mark: +30 % from every hero while it lasts
+        if let Some(pi) = owner {      // mora: +12 % against elites, mini-bosses and bosses (no rnd)
+            let e = &self.enemies[ei];
+            if Self::rel(&self.players[pi], "mora") && (e.elite || e.mini || e.boss) { dmg *= 1.12; }
+        }
         if let Some(pi) = owner {
             if !quiet {
                 let crit = self.crit_chance(pi);
-                if self.rnd.next() < crit { dmg *= 2.0; bf |= 2; let (x, y) = (r1(self.enemies[ei].x), r1(self.enemies[ei].y)); self.emit(Ev::Crit(x, y)); }
+                if self.rnd.next() < crit { dmg *= if Self::rel(&self.players[pi], "perun") { 2.5 } else { 2.0 }; bf |= 2; let (x, y) = (r1(self.enemies[ei].x), r1(self.enemies[ei].y)); self.emit(Ev::Crit(x, y)); }
                 let burn = self.players[pi].cl.burn;
                 if burn != 0.0 { self.burn(ei, dmg * burn, 2.0, Some(pi)); }
             }
@@ -566,6 +570,7 @@ impl Sim {
         if let Some(pi) = owner {
             self.players[pi].dmg_done += dmg;
             if Self::rel(&self.players[pi], "leech") { let p = &mut self.players[pi]; p.hp = (p.hp + dmg * 0.02).min(p.max_hp); }   // leech: 2 % of the damage dealt comes back as hp
+            if !quiet && Self::rel(&self.players[pi], "bludicka") { self.slow(ei, 0.15, 1.0); }   // bludicka: a hit of the hero slows the monster 15 % for 1 s
         }
         if !quiet { self.emit(Ev::Hit(x, y, dmg.ceil() as u32, bf)); }
         if self.enemies[ei].hp <= 0.0 { self.kill(ei, owner); }
@@ -623,7 +628,7 @@ impl Sim {
         if self.enemies[ei].beh == "zmok" && !self.enemies[ei].child { self.brood(ei, 0.25, 0.6, 1.2); }   // a žmolek breaks into two tiny ones (a quarter of its hp, 0.6x damage, 1.2x speed)
         if elite || mini { self.relic_roll(oi, mini); self.drop(x + 4.0, y, 6, 0.0); return; }   // a mini-boss drops a chest too
         let r = self.rnd.next();
-        let luck = or1(self.players[oi].cl.heart_luck);
+        let luck = self.heart_luck(oi);   // vila: hearts drop 1.5x as often
         if r < 0.10 { self.drop(x + 3.0, y + 3.0, 3, 1.0); }
         else if r < 0.10 + 0.012 * luck { if !self.mods.no_heal { self.drop(x, y, 4, 0.0); } }
         else if r < 0.125 + 0.012 * luck { self.drop(x, y, 5, 0.0); }
@@ -759,7 +764,7 @@ impl Sim {
         }
         let dmg = match self.mark { Some((pid, until)) if pid == self.players[pi].id && self.now() < until => dmg * 1.3, _ => dmg };   // r2: the marked player takes 30 % more
         let dmg = if self.players[pi].mk { dmg * 1.3 } else { dmg };   // doktor faust's contract: 30 % more until this hero dies
-        let dmg = dmg * or1(self.players[pi].cl.armor) * self.tank_synergy(pi);   // armor first, then the co-op synergy (same order as shared/sim.js)
+        let dmg = dmg * or1(self.players[pi].cl.armor) * Self::relic_mul(&self.players[pi], "kikimora", 0.92) * self.tank_synergy(pi);   // armor first, then kikimora's -8 %, then the co-op synergy (same order as shared/sim.js)
         let p = &mut self.players[pi];
         p.dmg_taken += dmg; p.hp -= dmg; p.inv = 0.5;
         let id = p.id;
@@ -813,6 +818,7 @@ impl Sim {
                 p.x += p.dx * sp * dt; p.y += p.dy * sp * dt;
                 if p.dx != 0.0 { p.face = if p.dx > 0.0 { 1 } else { -1 }; }
                 if p.cl.regen != 0.0 { p.hp = (p.hp + p.cl.regen * dt).min(p.max_hp); }
+                if Self::rel(p, "rusalka") { p.hp = (p.hp + 0.5 * dt).min(p.max_hp); }   // rusalka: +0.5 hp per second
                 if wet && p.cl.bless != 0.0 { p.hp = (p.hp + p.cl.bless * dt).min(p.max_hp); }   // River Blessing
             }
             if self.dun.mech == "gates" {                              // s13: a gate sends the player to the other one, then 2.5 s of rest (inside a boss arena: the exit is held by its wall)
@@ -2335,7 +2341,7 @@ impl Sim {
                 for &q in alive { if q != pi && dist2(self.players[q].x, self.players[q].y, px, py) < 150.0 * 150.0 { self.add_xp(q, g.v * 0.5); } }
                 self.emit(Ev::Personal('g', pid));
             }
-            3 => { let m = or1(self.players[pi].cl.coins) * self.players[pi].st.coin; self.players[pi].coins += g.v * m; self.emit(Ev::Personal('$', pid)); }
+            3 => { let m = or1(self.players[pi].cl.coins) * self.players[pi].st.coin * Self::relic_mul(&self.players[pi], "zlatovlas", 1.2); self.players[pi].coins += g.v * m; self.emit(Ev::Personal('$', pid)); }
             4 => { let p = &mut self.players[pi]; p.hp = (p.hp + p.max_hp * 0.25).min(p.max_hp); self.emit(Ev::Personal('+', pid)); }
             5 => { self.emit(Ev::Personal('M', pid)); return true; }
             6 => { self.players[pi].coins += 15.0; let c = self.choices(pi, true); let evo = c.iter().any(|x| x.2 > data().consts.max_item_lvl); self.players[pi].pending.push(c); let id = self.players[pi].id; self.emit(Ev::Chest(id, evo)); }
@@ -2357,6 +2363,8 @@ impl Sim {
     }
     /// the chance of a critical hit (as critChance in shared/sim.js)
     fn crit_chance(&self, pi: usize) -> f64 { 0.05 + self.players[pi].cl.crit + if Self::rel(&self.players[pi], "keen") { 0.08 } else { 0.0 } }
+    /// the heart luck of a hero's kills: the class factor, x1.5 with vila (shared/sim.js heartLuck)
+    fn heart_luck(&self, pi: usize) -> f64 { or1(self.players[pi].cl.heart_luck) * Self::relic_mul(&self.players[pi], "vila", 1.5) }
     fn gain_relic(&mut self, pi: usize, id: &str) {
         let php = self.mods.php;
         let p = &mut self.players[pi];
@@ -4020,13 +4028,68 @@ mod tests {
     fn close(a: f64, b: f64) -> bool { (a - b).abs() < 1e-9 }
 
     #[test]
-    fn relic_pool_is_eight_with_a_cap_of_three() {
-        assert_eq!(data().relics.len(), 8);
+    fn relic_pool_is_sixteen_with_a_cap_of_three() {
+        assert_eq!(data().relics.len(), 16);
         assert_eq!(data().max_relics, 3);
         let mut ids: Vec<&str> = data().relics.iter().map(|r| r.id.as_str()).collect();
         ids.sort(); ids.dedup();
-        assert_eq!(ids.len(), 8);
+        assert_eq!(ids.len(), 16);
         assert!(relic_sim(7).players[0].relics.is_empty());
+    }
+
+    #[test]
+    fn the_eight_new_relics_have_their_effects() {
+        let base = relic_sim(7);
+        let b_hp = base.players[0].max_hp;
+        // domovoj: +10 % max hp (rounded)
+        let mut r = relic_sim(7); r.gain_relic(0, "domovoj");
+        assert!((r.players[0].max_hp / b_hp - 1.1).abs() < 0.02, "domovoj {} vs {}", r.players[0].max_hp, b_hp);
+        // zlatovlas: +20 % coins from a coin pickup
+        let coin = |sim: &mut Sim| { let (x, y) = (sim.players[0].x, sim.players[0].y); let c0 = sim.players[0].coins; sim.picks = vec![Pick { id: 99998, tier: 3, x, y, v: 10.0, mag: true }]; sim.update_picks(&[0]); sim.players[0].coins - c0 };
+        let mut r = relic_sim(7); r.gain_relic(0, "zlatovlas");
+        let with = coin(&mut r);
+        let without = coin(&mut relic_sim(7));
+        assert!(close(with / without, 1.2), "zlatovlas {} vs {}", with, without);
+        // kikimora: -8 % damage taken
+        let taken = |sim: &mut Sim| { sim.players[0].inv = 0.0; let (px, py, hp0) = (sim.players[0].x, sim.players[0].y, sim.players[0].hp); sim.hurt_player(0, 50.0, px - 30.0, py); hp0 - sim.players[0].hp };
+        let mut r = relic_sim(7); r.gain_relic(0, "kikimora");
+        let with = taken(&mut r);
+        let without = taken(&mut relic_sim(7));
+        assert!(close(with / without, 0.92), "kikimora {} vs {}", with, without);
+        // rusalka: +0.5 hp per second
+        let mut r = relic_sim(7); r.gain_relic(0, "rusalka"); r.players[0].hp = 10.0;
+        for _ in 0..20 { r.set_input(1, 0.0, 0.0); r.step(); }
+        assert!(close(r.players[0].hp, 10.5), "rusalka hp {}", r.players[0].hp);
+        // bludicka: a hit of the hero slows the monster 15 % for 1 s, a quiet hit does not
+        let mut r = relic_sim(7); r.gain_relic(0, "bludicka");
+        r.enemies.clear(); r.spawn(&[0], 0); let ei = r.enemies.len() - 1; r.enemies[ei].hp = 1e6; r.enemies[ei].max_hp = 1e6;
+        r.hurt_enemy(ei, 5.0, Some(0), true);
+        assert!(close(r.enemies[ei].slow_f, 0.0), "a quiet hit does not slow");
+        r.hurt_enemy(ei, 5.0, Some(0), false);
+        assert!(close(r.enemies[ei].slow_f, 0.15), "bludicka slow {}", r.enemies[ei].slow_f);
+        // vila: the heart luck x1.5
+        let mut r = relic_sim(7); r.gain_relic(0, "vila");
+        assert!(close(r.heart_luck(0), 1.5 * or1(r.players[0].cl.heart_luck)), "vila");
+        // mora: +12 % against an elite and a mini-boss, not against a plain monster
+        let dealt = |sim: &mut Sim, make: &dyn Fn(&mut Sim) -> usize| -> f64 { let ei = make(sim); sim.enemies[ei].hp = 1e6; sim.enemies[ei].max_hp = 1e6; sim.enemies[ei].shield = 0.0; let b = sim.enemies[ei].hp; sim.hurt_enemy(ei, 10.0, Some(0), true); b - sim.enemies[ei].hp };
+        let elite = |sim: &mut Sim| { sim.enemies.clear(); sim.spawn(&[0], 5); sim.enemies.len() - 1 };
+        let mini = |sim: &mut Sim| { sim.enemies.clear(); sim.spawn_at(&[0], 4, true); sim.enemies.len() - 1 };
+        let plain = |sim: &mut Sim| { sim.enemies.clear(); sim.spawn(&[0], 0); sim.enemies.len() - 1 };
+        let mut r = relic_sim(7); r.gain_relic(0, "mora");
+        assert!(close(dealt(&mut r, &elite) / dealt(&mut relic_sim(7), &elite), 1.12), "mora elite");
+        assert!(close(dealt(&mut r, &mini) / dealt(&mut relic_sim(7), &mini), 1.12), "mora mini-boss");
+        assert!(close(dealt(&mut r, &plain), dealt(&mut relic_sim(7), &plain)), "mora plain");
+        // perun: a critical hit deals 2.5x instead of 2x; a base crit (2x) and the relic one (2.5x) share the roll
+        let mut found = false;
+        for seed in 1..=200u32 {
+            let hit = |sim: &mut Sim| { let ei = plain(sim); sim.enemies[ei].hp = 1e6; sim.enemies[ei].max_hp = 1e6; sim.enemies[ei].shield = 0.0; let b = sim.enemies[ei].hp; sim.hurt_enemy(ei, 10.0, Some(0), false); b - sim.enemies[ei].hp };
+            let b = hit(&mut relic_sim(seed));
+            let mut r = relic_sim(seed); r.gain_relic(0, "perun");
+            let p = hit(&mut r);
+            if close(b / p, 0.8) { found = true; break; }
+            assert!(close(b, p), "seed {}: no crit, same damage", seed);
+        }
+        assert!(found, "a crit seed exists");
     }
 
     #[test]
@@ -4133,11 +4196,11 @@ mod tests {
             if i >= 1700 && i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
         let relics = sim.players[0].relics.join(",");
-        assert_eq!(relics, "lodestone", "the mini-boss at 1:30 is sure to drop one");
+        assert_eq!(relics, "keen", "the mini-boss at 1:30 is sure to drop one");
         for c in relics.chars() { h = (h * 31 + c as i64) % MOD; }
         assert_eq!(h, RELIC_CHECKSUM);
     }
-    const RELIC_CHECKSUM: i64 = 590_728_681;   // the same number as RELIC_CHECKSUM in test/relics.test.js
+    const RELIC_CHECKSUM: i64 = 612_879_674;   // the same number as RELIC_CHECKSUM in test/relics.test.js
 
     /// The long relic scene of test/det-drift.test.js: the relic scene run to 130 s (2600 ticks), past the point where the sims used to
     /// drift apart a few seconds after the mini-boss death (the cause was the one-ulp gap of Math.sin/cos, see det.rs). Pinned by the same number.
@@ -4157,9 +4220,9 @@ mod tests {
             if i >= 1700 && i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
         let relics = sim.players[0].relics.join(",");
-        assert_eq!(relics, "lodestone");
+        assert_eq!(relics, "keen");
         for c in relics.chars() { h = (h * 31 + c as i64) % MOD; }
-        assert_eq!(h, 293_429_092);   // the same number as LONG_SCENE_CHECKSUM in test/det-drift.test.js
+        assert_eq!(h, 914_130_727);   // the same number as LONG_SCENE_CHECKSUM in test/det-drift.test.js
     }
 
     /// The boss phase scene of test/boss-phases.test.js (`phaseChecksum`): s1, the hero standing still; the first boss is set to

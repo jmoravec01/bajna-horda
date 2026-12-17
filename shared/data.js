@@ -533,6 +533,14 @@ export const RELICS = [
   { id: 'leech', col: '#b5294e', g: '♥' },        // 2 % of the damage dealt comes back as hp
   { id: 'quick', col: '#7bc96f', g: '⌛' },        // −8 % weapon cooldown
   { id: 'scholar', col: '#9b6dd6', g: '✎' },      // +10 % xp
+  { id: 'domovoj', col: '#a0724a', g: '⌂' },      // +10 % max hp
+  { id: 'zlatovlas', col: '#f2c94c', g: '❂' },    // +20 % coins picked up
+  { id: 'perun', col: '#5b6ee1', g: '⚡' },        // critical hits deal 2.5x instead of 2x
+  { id: 'kikimora', col: '#3d3d4f', g: '◈' },     // -8 % damage taken
+  { id: 'rusalka', col: '#2ec4b6', g: '≈' },      // +0.5 hp per second
+  { id: 'mora', col: '#6b2d5c', g: '☾' },         // +12 % damage to elites, mini-bosses and bosses
+  { id: 'vila', col: '#f48fb1', g: '❀' },         // hearts drop 1.5x as often
+  { id: 'bludicka', col: '#a8e6a1', g: '✦' },     // each hit of the hero slows the monster 15 % for 1 s
 ];
 export const MAX_RELICS = 3;   // held relics per hero
 
