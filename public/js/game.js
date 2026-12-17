@@ -5,6 +5,7 @@ import { runMods, curseBonus, mutatorOf } from '../shared/meta.js';
 import { Scene, render } from './render.js';
 import { objSprite, passiveSprite, text } from './sprites.js';
 import { bossSprite } from './bosses.js';
+import { relicInk } from './relic-ink.js';
 import { setTempo, sfx, music, roar, setMuted, isMuted, ambient } from './audio.js';
 import { view } from './render.js';
 import { introFx, killFx, bossDeathFx, banner, shake, flash, prefs } from './fx.js';
@@ -377,7 +378,7 @@ export class Run {
     set('pg', '.prog i', Math.min(100, Math.round(snap.T / this.dunData.secs * 200) / 2), (e, v) => { e.style.width = v + '%'; });
     set('pgb', '.prog', Math.floor(snap.T), (e, T) => { e.querySelectorAll('.bm').forEach((u, n) => u.classList.toggle('done', T >= this.dunData.stages[n].at)); });
     updateHud(snap, me, performance.now());
-    set('rl', '.relics', (m.rl || []).join(','), (e) => { e.innerHTML = (m.rl || []).map((id) => { const r = RELICS.find((x) => x.id === id); return r ? `<i class="rel" title="${t('relic_' + id)}: ${t('relic_' + id + '_d')}" style="background:${r.col}">${r.g}</i>` : ''; }).join(''); });   // relic icons, name and effect as tooltip
+    set('rl', '.relics', (m.rl || []).join(','), (e) => { e.innerHTML = (m.rl || []).map((id) => { const r = RELICS.find((x) => x.id === id); return r ? `<i class="rel" title="${t('relic_' + id)}: ${t('relic_' + id + '_d')}" style="background:${r.col};color:${relicInk(r.col)}">${r.g}</i>` : ''; }).join(''); });   // relic icons, name and effect as tooltip
     set('hpt', '.hpt b', me[3] + '/' + me[4], (e, v) => { e.textContent = v; });
     // low-HP pulse
     const hpRatio = me[4] > 0 ? me[3] / me[4] : 1;
