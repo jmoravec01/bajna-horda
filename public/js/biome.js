@@ -26,7 +26,7 @@ export const BIOME_SPECK = {
 };
 
 // biome -> the ambient particle layer (a weather.js kind); biomes not listed have none
-export const PARTICLE_OF = { forest: 'fireflies', volcanic: 'ash', swamp: 'spores', cave: 'spores', frozen: 'snow' };
+export const PARTICLE_OF = { forest: 'fireflies', volcanic: 'ash', swamp: 'spores', cave: 'spores', frozen: 'snow', night: 'stars', peak: 'wind' };
 
 // biome -> ambient loop (audio.js builds it from noise, drones and random blips). wind: filtered noise swelling slowly;
 // drone: two detuned sines; blip: random tones (drop = falling pitch, e.g. drips) at `rate` per second; crackle: noise bursts.

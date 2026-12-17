@@ -5,11 +5,11 @@ import assert from 'node:assert/strict';
 import { installCanvasStub } from '../tools/canvas-stub.mjs';   // also registers the ../shared/ resolve hook the client modules need
 installCanvasStub();
 const { BIOME_OF, BIOME_SPECK, PARTICLE_OF, biomeOf, specksOf, particleKindOf } = await import('../public/js/biome.js');
-const { drawWeather } = await import('../public/js/weather.js');
+const { drawWeather, weatherFor } = await import('../public/js/weather.js');
 const { DUNGEONS, DUNGEON } = await import('../shared/data.js');
 
 const ALL = [...DUNGEONS.single, ...DUNGEONS.multi].map((d) => d.id);
-const KINDS = new Set(['fireflies', 'ash', 'spores', 'snow', 'rain', 'blizzard', 'fog', 'godrays']);
+const KINDS = new Set(['fireflies', 'ash', 'spores', 'snow', 'rain', 'blizzard', 'fog', 'godrays', 'stars', 'wind']);
 
 test('biome: every dungeon id maps to a biome that has a speck colour', () => {
   assert.equal(ALL.length, 34);
@@ -37,10 +37,15 @@ test('biome: forest fireflies, volcanic ash, swamp and cave spores, frozen snow'
   for (const id of ['m1', 'm4', 'm2', 's10', 's14']) assert.equal(particleKindOf(id), 'spores', id);
   for (const id of ['m3', 's9', 's12']) assert.equal(particleKindOf(id), 'snow', id);
   assert.equal(particleKindOf('s1'), null, 'meadow has no particles');
+  for (const id of ['s20', 'r2']) assert.equal(particleKindOf(id), 'stars', id);
+  for (const id of ['s16', 's23']) assert.equal(particleKindOf(id), 'wind', id);
+  assert.equal(particleKindOf('s7'), 'wind', 's7 is peak too; render.js uses its rain weather first (weatherFor)');
+  assert.equal(weatherFor('s7'), 'rain');
+  assert.equal(weatherFor('s20'), null, 'night has no weather layer, so the stars show');
 });
 
 test('biome: a particle layer draws at most 60 pixels a frame and nothing when gated off', () => {
-  for (const kind of ['ash', 'spores', 'fireflies']) {
+  for (const kind of ['ash', 'spores', 'fireflies', 'stars', 'wind']) {
     const calls = [];
     const ctx = { globalAlpha: 1, fillStyle: '', save() {}, restore() {}, fillRect() { calls.push(1); } };
     drawWeather(ctx, kind, 5000, 160, 90, () => true);

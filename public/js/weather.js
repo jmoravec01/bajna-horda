@@ -16,7 +16,7 @@ export const WEATHER = {
 };
 export const weatherFor = (dunId) => WEATHER[dunId] || null;
 // how many particles each layer draws
-const N = { snow: 46, blizzard: 80, rain: 56, fireflies: 12, godrays: 5, fog: 4, ash: 24, spores: 20 };   // biome particles (ash, spores) stay under the 60-particle cap per frame
+const N = { snow: 46, blizzard: 80, rain: 56, fireflies: 12, godrays: 5, fog: 4, ash: 24, spores: 20, stars: 18, wind: 14 };   // biome particles (ash, spores) stay under the 60-particle cap per frame
 
 const mod = (a, m) => ((a % m) + m) % m;
 
@@ -66,6 +66,21 @@ export function drawWeather(ctx, kind, now, W, H, gate = fxAllowed) {
       const pulse = 0.5 + 0.5 * Math.sin(t * 1.4 + i * 0.9);
       ctx.globalAlpha = Math.min(MAX_ALPHA, 0.06 + 0.14 * pulse);
       ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+    }
+  } else if (kind === 'stars') {                        // fixed pale points in the upper sky, each on its own slow twinkle
+    ctx.fillStyle = '#dfe8ff';
+    for (let i = 0; i < N.stars; i++) {
+      const x = mod(i * 113.7, W), y = mod(i * 37.9, H * 0.6);
+      const tw = 0.5 + 0.5 * Math.sin(t * (0.8 + (i % 4) * 0.3) + i * 2.7);
+      ctx.globalAlpha = Math.min(MAX_ALPHA, 0.05 + 0.2 * tw);
+      ctx.fillRect(Math.round(x), Math.round(y), i % 5 === 0 ? 2 : 1, 1);
+    }
+  } else if (kind === 'wind') {                         // short pale streaks sweeping left across the peak
+    ctx.fillStyle = '#e4e9f0';
+    for (let i = 0; i < N.wind; i++) {
+      const len = 3 + (i % 4), x = mod(i * 97.1 - t * (90 + (i % 3) * 25), W + 12) - 6, y = mod(i * 59.3 + t * 4, H);
+      ctx.globalAlpha = Math.min(MAX_ALPHA, 0.1 + ((i * 3) % 4) * 0.04);
+      ctx.fillRect(Math.round(x), Math.round(y), len, 1);
     }
   } else if (kind === 'godrays') {
     ctx.fillStyle = '#fff3c4';
