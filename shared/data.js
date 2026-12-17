@@ -374,6 +374,10 @@ export const DUNGEONS = {
     dun({ id: 'r3', mode: 'multi', raid: true, cs: 'Čtyři kříže', en: 'Four Crosses', diff: 3.6, xp: 4.8, spawn: 1.6, hit: 2.75, pace: 1.0, shrines: 4, mech: 'quad', bg: ['#3a2a22', '#33241c', '#4a3828', '#22180f'], deco: 'castle',
       roster: [['ghost', ['#e8c8a8', '#7a5a3a', '#fff'], 0, 5], ['imp', ['#c05a2a', '#5a2a10', '#ff0'], 0, 4], ['wolf', ['#5a4030', '#20140a', '#f80'], 40, 3], ['spider', ['#6a3a2a', '#24140c', '#fa0'], 90, 3], ['boar', ['#5a4030', '#20140a', '#fff'], 150, 2.5], ['ogre', ['#7a5a3a', '#2a1a0a', '#fd0'], 220, 1.5]],
       elite: ['ogre', ['#9a6a3a', '#3a2410', '#ff0']], boss: { arch: 'ogre', pal: ['#e0a060', '#5a3010', '#fff'], names: ['Lubor', 'Jarmil', 'Bořek'], designs: ['tetrev', 'sysel', 'srna'], hp: 34000, scale: 3.4, moves: [[['trail', { dur: 5, r: 9, col: 3 }], ['fan', { n: 8, arc: 0.8, cd: 5, f: 0.7, col: 0 }]], [['vortex', { pull: 28, col: 2 }], ['spiral', { arms: 2, dur: 3, col: 1 }]], [['leap', { r: 30, cd: 7, col: 0 }], ['rain', { n: 10, cd: 5, col: 1 }], ['gapring', { n: 26, cd: 4, col: 4 }]]] } }),
+    // r4 Morana's shackles (raid, Dec 2026 plan): every 30 s a chain links two heroes for 8 s; a pair more than 120 px apart is pulled back to 120 px (mech 'chain')
+    dun({ id: 'r4', mode: 'multi', raid: true, cs: 'Moraniny okovy', en: "Morana's Shackles", diff: 3.8, xp: 5, spawn: 1.62, hit: 2.8, pace: 1.0, shrines: 4, mech: 'chain', bg: ['#2a2e36', '#22262e', '#363c48', '#171a20'], deco: 'graves',
+      roster: [['skel', ['#c8d0d8', '#4a5260', '#8ef'], 0, 5], ['ghost', ['#b8c0d0', '#3a4250', '#fff'], 0, 4], ['wolf', ['#5a6070', '#20242c', '#8ef'], 40, 3], ['spider', ['#4a5060', '#181c24', '#bdf'], 90, 3], ['boar', ['#5a6070', '#20242c', '#fff'], 150, 2.5], ['ogre', ['#6a7080', '#262a36', '#ff0'], 220, 1.5]],
+      elite: ['ogre', ['#7a8090', '#2a2e3a', '#ff0']], boss: { arch: 'ogre', pal: ['#c8d0e0', '#343a4a', '#8ef'], names: ['Okovan', 'Mrazomil', 'Svorad'], designs: ['kostnik', 'vlk', 'zmej'], hp: 35000, scale: 3.5, moves: [[['gapring', { n: 24, gap: 0.55, speed: 42, cd: 5, col: 4 }], ['blink', { dist: 90, cd: 8, col: 2 }]], [['vortex', { pull: 30, dur: 1.6, col: 2 }], ['fan', { n: 9, arc: 0.9, cd: 4, speed: 60, col: 0 }]], [['mines', { n: 7, cd: 7, col: 3 }], ['leap', { r: 26, cd: 8, f: 1.7, col: 0 }], ['rain', { n: 14, r: 14, spread: 110, cd: 5, f: 1.4, col: 1 }]]] } }),
   ],
 };
 export const DUNGEON = Object.fromEntries([...DUNGEONS.single, ...DUNGEONS.multi].map((d) => [d.id, d]));
@@ -498,6 +502,7 @@ const LEGENDS = [
   ['s22', 'trident', 3.70, 0.16, 22000, 'Trojzubec záplavy', "Flood Trident", 6],
   ['s23', 'hammer', 3.75, 0.16, 22500, 'Kladivo bouřkového mraku', 'Storm Cloud Hammer', 7],
   ['s24', 'sword', 3.80, 0.16, 23000, 'Čepel závratné propasti', 'Vertigo Abyss Blade', 7],
+  ['r4', 'whip', 3.85, 0.16, 23500, 'Bič Moraniných okovů', "Morana's Shackle Whip", 7],
 ];
 // the id digit is the sprite slot: 5 for the first legend of a type, 6 when a type already has one (s14-16 reuse club, hammer, sword); tier stays 5 for cost and need
 for (const [dun, type, dmg, perkVal, price, cs, en, slot = 5] of LEGENDS) ARMS.push({ id: type + slot, type, tier: 5, legend: dun, cs, en, dmg, perk: ARM_TYPES[type].perk, perkVal, need: 1, price });
@@ -690,6 +695,7 @@ export const BOSS_LORE = {
   m5:  { cs: 'Vodní kníže z hlubin jezera. Dýchá s pobřežím a vlny jsou jeho.', en: 'The water prince from the depths of the lake. He breathes with the shore, and the waves are his.' },
   r1:  { cs: 'Pán Navie, který sedí na trůnu z kostí. Padne, až padnou všechny svatyně.', en: 'The lord of Navia, seated on a throne of bones. He falls only when all the shrines have fallen.' },
   r2:  { cs: 'Vůdce Divokého lovu na černém koni. Žene svou kořist až do konce.', en: 'The leader of the Wild Hunt on a black horse. He chases his prey to the very end.' },
+  r4:  { cs: 'Pán okovů, který váže hrdiny řetězem. Kdo se od svého druha vzdálí příliš, ten je strhnut zpět.', en: 'The lord of the shackles, who binds the heroes with a chain. Whoever strays too far from his partner is dragged back.' },
   r3:  { cs: 'Pán čtyř křížů. Štít padá jen tehdy, když všechny čtyři svatyně drží čtyři hráči najednou.', en: 'The lord of the four crosses. His shield falls only when four players hold all four shrines at the same moment.' },
 };
 // achievements: `need` is checked against the account's stats (shared/achievements.js achStats); each one grants `coins` once

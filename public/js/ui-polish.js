@@ -281,6 +281,7 @@ export const GRADE = Object.freeze({
   s24: { col: '#6a3a7a', mix: 'multiply', str: 0.12 },   // Závratná propast (gravity)
   r2:  { col: '#5a5a8a', mix: 'overlay',  str: 0.12 },   // Divoký lov (raid)
   r3:  { col: '#6a4a3a', mix: 'overlay',  str: 0.12 },   // Čtyři kříže (raid)
+  r4:  { col: '#4a5468', mix: 'overlay',  str: 0.12 },   // Moraniny okovy (raid)
 });
 
 export function gradeOf(dunId) { return GRADE[dunId] || null; }

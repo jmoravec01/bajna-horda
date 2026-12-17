@@ -32,6 +32,7 @@ export const floodR = (T) => Math.max(FLOOD_MIN, FLOOD_R0 - FLOOD_RATE * T);
 // s23-s24 (Dec 2026 plan): storm, gravity. The same numbers in server-rs/src/sim.rs.
 export const STORM_EVERY = 50, STORM_SPREAD = 200, STORM_R = 16, STORM_FUSE = 1.0, STORM_DMG = 8, STORM_STUN = 0.5;   // s23: a bolt every 2.5 s (50 ticks) marks a spot within 200 px of a random hero; it strikes after 1 s, a hero it hits is stunned 0.5 s
 export const GRAV_R = 150, GRAV_PULL = 36;   // s24: a gravity well pulls every hero and monster within 150 px in toward its centre, 36 px/s at the centre and 0 at the rim (not the boss)
+export const CHAIN_EVERY = 600, CHAIN_FOR = 8, CHAIN_REACH = 120;   // r4: every 30 s a chain links two heroes for 8 s; a linked pair more than 120 px apart is pulled back to 120 px (each moves half the excess)
 // the two wells drift on a fixed orbit (no rnd): well 1 at (170 cos(T/19), 120 sin(T/23)), well 2 opposite it
 export const gravWells = (T) => [[170 * dcos(T / 19), 120 * dsin(T / 23)], [-170 * dcos(T / 19), -120 * dsin(T / 23)]];
 // the pull of the wells on a point, one step of DT (the same arithmetic in the Rust sim)
@@ -94,7 +95,7 @@ export class Sim {
     this.tick = 0; this.nid = 1;
     this.players = []; this.enemies = []; this.objs = []; this.ebul = []; this.picks = []; this.hazards = []; this.echoQ = []; this.echoing = false;   // s21: the echoes waiting to come back
    
-    this.cw = -1; this.ev = []; this.over = null; this.spawnAcc = 0; this.eliteDone = 0; this.miniDone = 0; this.miniKilled = false; this.bossN = 0; this.piles = []; this.gust = null; this.mark = null;   // r2: the horn's mark { pid, until }
+    this.cw = -1; this.ev = []; this.over = null; this.spawnAcc = 0; this.eliteDone = 0; this.miniDone = 0; this.miniKilled = false; this.bossN = 0; this.piles = []; this.gust = null; this.chain = null; this.mark = null;   // r2: the horn's mark { pid, until }
     this.aura = null;   // morena's cold { x, y, r, f } while she lives (set every tick in bossAI, cleared when a boss dies)
     this.bossArena = null;   // the boss arena { x, y, R, t0, owner }: set when a stage boss spawns, cleared when that boss dies
     this.fxAt = new Map();   // weapon slot -> tick of its last 'f' event (output only, never read by the game)
@@ -181,6 +182,18 @@ export class Sim {
   }
   // m5 Rusalka Lake: the shore radius at time T (600 + 280 cos, 90 s period, 320..880); every other dungeon keeps ARENA_R
   arenaR(T) { return this.dun.mech === 'tide' ? 600 + 280 * dcos(2 * Math.PI * T / 90) : ARENA_R; }
+  // r4: the chain holds a linked pair within CHAIN_REACH; the excess is split between the two (the boss arena wall still holds them)
+  tether(T) {
+    const c = this.chain;
+    if (!c || T >= c.until) return;
+    const a = this.players.find((p) => p.id === c.a && !p.dead), b = this.players.find((p) => p.id === c.b && !p.dead);
+    if (!a || !b) return;
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy);
+    if (d <= CHAIN_REACH) return;
+    const k = (d - CHAIN_REACH) / 2 / d;
+    a.x += dx * k; a.y += dy * k; b.x -= dx * k; b.y -= dy * k;
+    if (this.bossArena) { [a.x, a.y] = this.inArena(a.x, a.y, WALL_HOLD); [b.x, b.y] = this.inArena(b.x, b.y, WALL_HOLD); }
+  }
   // the boss arena (only while a stage boss lives): a point is kept inside the circle, `m` = margin (enemy radius)
   inArena(x, y, m = 0) {
     const a = this.bossArena, dx = x - a.x, dy = y - a.y, d = Math.sqrt(dx * dx + dy * dy), lim = a.R - m;
@@ -504,6 +517,7 @@ export class Sim {
       if (this.bossArena) [p.x, p.y] = this.inArena(p.x, p.y, WALL_HOLD);
     }
     if (this.dun.mech === 'tide' && this.tick % 10 === 0) { const R = this.arenaR(T); for (const p of alive) if (Math.sqrt(p.x * p.x + p.y * p.y) > R) { p.inv = 0; this.hurtPlayer(p, WATER_DMG, p.x, p.y); } }   // m5: the water hurts every 0.5 s (its own hits ignore the 0.5 s invulnerability, so they land on time)
+    if (this.dun.mech === 'chain') this.tether(T);   // r4: the chain pulls a stretched pair back
     if (this.bossArena) this.arenaHurt(alive);
     this.updateMinions(T, alive);
     this.objs = this.objs.filter((o) => !o.dummy);   // orbit blades are rebuilt every step
@@ -548,6 +562,12 @@ export class Sim {
         this.mark = { pid: pick.id, until: T + 6 };
         for (let k = 0; k < 6; k++) { const m = this.spawn(alive, 0, false); const a = k / 6 * 6.283; m.x = pick.x + dcos(a) * 260; m.y = pick.y + dsin(a) * 260; }
       }
+    }
+    // r4 Morana's shackles: every 30 s two different alive heroes are linked for 8 s (two rnd: the first, then the second among the others)
+    if (d.mech === 'chain' && this.tick % CHAIN_EVERY === 0 && alive.length >= 2) {
+      const i = Math.floor(this.rnd() * alive.length);
+      let j = Math.floor(this.rnd() * (alive.length - 1)); if (j >= i) j++;
+      this.chain = { a: alive[i].id, b: alive[j].id, until: T + CHAIN_FOR };
     }
     // s12 Krakonoš: a gust every 9 s (one rnd for its angle), 3 s long, 46 units/s; it lasts until its time is up
     if (this.gust && (this.gust.left -= DT) <= 1e-9) this.gust = null;
@@ -1493,6 +1513,10 @@ export class Sim {
     if (this.dun.mech === 'tide') s.tr = Math.round(this.arenaR(this.tick * DT));
     if (this.dun.mech === 'flood') s.tr = Math.round(floodR(T));   // s22: the water line, drawn like the m5 shore
     if (this.dun.mech === 'gravity') s.gw = gravWells(T).map(([x, y]) => [r1(x), r1(y)]);   // s24: the two wells, for the client to draw
+    if (this.dun.mech === 'chain' && this.chain && T < this.chain.until) {   // r4: the chain between the linked pair (cn = ax, ay, bx, by), only while it holds
+      const a = this.players.find((p) => p.id === this.chain.a), b = this.players.find((p) => p.id === this.chain.b);
+      if (a && b && !a.dead && !b.dead) s.cn = [r1(a.x), r1(a.y), r1(b.x), r1(b.y)];
+    }
     if (this.gust) s.wd = [r1(this.gust.dx), r1(this.gust.dy), r1(this.gust.left)];   // the wind, only while it blows
     const mns = [];                                                                   // the minions of the heroes near me (only when one stands): [owner, x, y, hp %]
     for (const p of this.players) if (p.mn && p.mn.hp > 0 && !p.dead && near(p.mn.x, p.mn.y)) mns.push([p.id, r1(p.mn.x), r1(p.mn.y), Math.ceil(p.mn.hp / p.cl.minion.hp * 100)]);

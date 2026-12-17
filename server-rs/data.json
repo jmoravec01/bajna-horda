@@ -5201,6 +5201,143 @@
      ]
     ]
    }
+  },
+  {
+   "id": "r4",
+   "em": "shield",
+   "mini": [
+    225,
+    435
+   ],
+   "mode": "multi",
+   "diff": 3.8,
+   "xp": 5,
+   "secs": 600,
+   "shrines": 4,
+   "pace": 1,
+   "spawn": 1.62,
+   "hit": 2.8,
+   "raid": true,
+   "mech": "chain",
+   "stages": "team",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
+   "roster": [
+    {
+     "arch": "skel",
+     "at": 0,
+     "weight": 5
+    },
+    {
+     "arch": "ghost",
+     "at": 0,
+     "weight": 4
+    },
+    {
+     "arch": "wolf",
+     "at": 40,
+     "weight": 3
+    },
+    {
+     "arch": "spider",
+     "at": 90,
+     "weight": 3
+    },
+    {
+     "arch": "boar",
+     "at": 150,
+     "weight": 2.5
+    },
+    {
+     "arch": "ogre",
+     "at": 220,
+     "weight": 1.5
+    }
+   ],
+   "elite": "ogre",
+   "boss": {
+    "arch": "ogre",
+    "hp": 35000,
+    "scale": 3.5,
+    "moves": [
+     [
+      [
+       "gapring",
+       {
+        "n": 24,
+        "gap": 0.55,
+        "speed": 42,
+        "cd": 5,
+        "col": 4
+       }
+      ],
+      [
+       "blink",
+       {
+        "dist": 90,
+        "cd": 8,
+        "col": 2
+       }
+      ]
+     ],
+     [
+      [
+       "vortex",
+       {
+        "pull": 30,
+        "dur": 1.6,
+        "col": 2
+       }
+      ],
+      [
+       "fan",
+       {
+        "n": 9,
+        "arc": 0.9,
+        "cd": 4,
+        "speed": 60,
+        "col": 0
+       }
+      ]
+     ],
+     [
+      [
+       "mines",
+       {
+        "n": 7,
+        "cd": 7,
+        "col": 3
+       }
+      ],
+      [
+       "leap",
+       {
+        "r": 26,
+        "cd": 8,
+        "f": 1.7,
+        "col": 0
+       }
+      ],
+      [
+       "rain",
+       {
+        "n": 14,
+        "r": 14,
+        "spread": 110,
+        "cd": 5,
+        "f": 1.4,
+        "col": 1
+       }
+      ]
+     ]
+    ]
+   }
   }
  ],
  "boss_stages": {
@@ -5451,7 +5588,8 @@
   "s21": "gusle6",
   "s22": "trident6",
   "s23": "hammer7",
-  "s24": "sword7"
+  "s24": "sword7",
+  "r4": "whip7"
  },
  "slots": [
   "armor",
@@ -6953,6 +7091,16 @@
    "need": 1,
    "price": 23000,
    "legend": "s24"
+  },
+  {
+   "id": "whip7",
+   "tier": 5,
+   "dmg": 3.85,
+   "perk": "magnet",
+   "perk_val": 0.16,
+   "need": 1,
+   "price": 23500,
+   "legend": "r4"
   }
  ]
 }

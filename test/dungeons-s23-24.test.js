@@ -28,7 +28,7 @@ test('s23-s24 follow s22 in the single list and open one after the other', () =>
     assert.ok(ARM[LEGEND_OF[id]].legend === id && ARM[LEGEND_OF[id]].dmg > ARM.sword4.dmg, id + ' legend');
   }
   assert.equal(new Set(ARMS.map((w) => w.id)).size, ARMS.length);
-  assert.equal(ARMS.filter((w) => w.legend).length, 32);
+  assert.equal(ARMS.filter((w) => w.legend).length, 33);
   assert.equal(ARM.hammer7.legend, 's23');
   assert.equal(ARM.sword7.legend, 's24');
 });

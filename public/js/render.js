@@ -264,6 +264,11 @@ export function render(ctx, W, H, sc, now, lastDir) {
     const px = sx(w[0]), py = sy(w[1]);
     ring(ctx, px, py, 150, '#9a6aff', 0.12); disc(ctx, px, py, 16, '#1a0a2a', 0.9); ring(ctx, px, py, 16, '#b08aff', 0.9); ring(ctx, px, py, 8, '#e0d0ff', 0.4 + 0.3 * Math.sin(now / 160));
   }
+  // r4 chain (cn = the two linked heroes, ax ay bx by): a dotted grey line between them while the chain holds
+  if (c.cn) {
+    const [ax, ay, bx, by] = c.cn;
+    for (let i = 0; i <= 16; i += 2) { const f = i / 16; ctx.fillStyle = '#c8d0e0'; ctx.fillRect(Math.round(sx(ax + (bx - ax) * f)), Math.round(sy(ay + (by - ay) * f)), 1, 1); }
+  }
   // s12 gust: white streaks drift with the wind across the screen while it blows (wd = [vx, vy, left])
   if (c.wd) {
     const [wx, wy] = c.wd;

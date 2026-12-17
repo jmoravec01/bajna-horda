@@ -63,6 +63,8 @@ fn flood_r(t: f64) -> f64 { (FLOOD_R0 - FLOOD_RATE * t).max(FLOOD_MIN) }   // s2
 // s23-s24 (Dec 2026 plan): storm, gravity (the same numbers as shared/sim.js)
 const STORM_EVERY: u64 = 50; const STORM_SPREAD: f64 = 200.0; const STORM_R: f64 = 16.0; const STORM_FUSE: f64 = 1.0; const STORM_DMG: f64 = 8.0; const STORM_STUN: f64 = 0.5;
 const GRAV_R: f64 = 150.0; const GRAV_PULL: f64 = 36.0;
+// r4 Morana's shackles (the same numbers as shared/sim.js CHAIN_*): a chain every 30 s for 8 s, reach 120 px
+const CHAIN_EVERY: u64 = 600; const CHAIN_FOR: f64 = 8.0; const CHAIN_REACH: f64 = 120.0;
 /// s24: the two wells at time t (no rnd; = shared/sim.js gravWells)
 fn grav_wells(t: f64) -> [(f64, f64); 2] { let (a, b) = (170.0 * (t / 19.0).dcos(), 120.0 * (t / 23.0).dsin()); [(a, b), (-a, -b)] }
 /// s24: the pull of the wells on a point for one step (= shared/sim.js gravStep, same order of the sums)
@@ -310,6 +312,7 @@ pub struct Sim {
     piles: Vec<Pile>,
     gust: Option<Gust>,
     mark: Option<(u32, f64)>,   // r2: the horn's mark: (player id, until)
+    chain: Option<(u32, u32, f64)>,   // r4: the chain's two player ids and its end time
     boss_arena: Option<BossArena>,   // the arena of the stage boss alive (None otherwise)
     echo_q: Vec<(u64, usize, f64, f64)>,   // s21: the echoes waiting to come back (due tick, roster slot, x, y)
     echoing: bool,
@@ -333,7 +336,7 @@ impl Sim {
         let dun = dungeon(dungeon_id).expect("dungeon");
         let mut sim = Sim {
             rnd: Rng::new(seed), dun, tick: 0, nid: 1, players: vec![], enemies: vec![], objs: vec![], ebul: vec![], hazards: vec![], picks: vec![], ev: vec![], over: None,
-            spawn_acc: 0.0, elite_done: 0, mini_done: 0, mini_killed: false, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, endless: false, endless_t: 0.0, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, fx_at: HashMap::new(), mods: mods.fixed(), piles: vec![], gust: None, mark: None, boss_arena: None, aura: None, echo_q: vec![], echoing: false, cw: None,
+            spawn_acc: 0.0, elite_done: 0, mini_done: 0, mini_killed: false, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, endless: false, endless_t: 0.0, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, fx_at: HashMap::new(), mods: mods.fixed(), piles: vec![], gust: None, mark: None, chain: None, boss_arena: None, aura: None, echo_q: vec![], echoing: false, cw: None,
         };
         for (i, c) in players.into_iter().enumerate() { let p = sim.make_player(i as u32 + 1, c); sim.players.push(p); }
         let k = dun.shrines;                                   // team dungeons: shrines on a ring; no RNG is used when there are none
@@ -416,6 +419,24 @@ impl Sim {
     fn now(&self) -> f64 { self.tick as f64 * data().consts.dt }
     /// m5 Rusalka Lake: the shore radius at time t (600 + 280 cos, 90 s period); every other dungeon keeps ARENA_R
     fn arena_r(&self, t: f64) -> f64 { if self.dun.mech == "tide" { 600.0 + 280.0 * (2.0 * std::f64::consts::PI * t / 90.0).dcos() } else { ARENA_R } }
+    /// r4: the chain holds a linked pair within CHAIN_REACH; the excess is split between the two (= shared/sim.js tether)
+    fn tether(&mut self, t: f64) {
+        let Some((a, b, until)) = self.chain else { return };
+        if t >= until { return; }
+        let ia = self.players.iter().position(|p| p.id == a && !p.dead);
+        let ib = self.players.iter().position(|p| p.id == b && !p.dead);
+        let (Some(ia), Some(ib)) = (ia, ib) else { return };
+        let (dx, dy) = (self.players[ib].x - self.players[ia].x, self.players[ib].y - self.players[ia].y);
+        let d = (dx * dx + dy * dy).sqrt();
+        if d <= CHAIN_REACH { return; }
+        let k = (d - CHAIN_REACH) / 2.0 / d;
+        self.players[ia].x += dx * k; self.players[ia].y += dy * k;
+        self.players[ib].x -= dx * k; self.players[ib].y -= dy * k;
+        if let Some(ba) = self.boss_arena {
+            (self.players[ia].x, self.players[ia].y) = in_arena(ba, self.players[ia].x, self.players[ia].y, WALL_HOLD);
+            (self.players[ib].x, self.players[ib].y) = in_arena(ba, self.players[ib].x, self.players[ib].y, WALL_HOLD);
+        }
+    }
     fn held(&self) -> usize { self.shrines.iter().filter(|s| s.held).count() }
     /// Co-op synergy: a tank (armor below 1) with a healer alive within SYNERGY_R (regen or heal aura) takes TANK_SYNERGY of the damage on top of its armor.
     fn tank_synergy(&self, pi: usize) -> f64 {
@@ -860,6 +881,7 @@ impl Sim {
                 if let Some(b) = self.boss_arena { let p = &mut self.players[pi]; (p.x, p.y) = in_arena(b, p.x, p.y, WALL_HOLD); }
             }
         }
+        if self.dun.mech == "chain" { self.tether(t); }   // r4: the chain pulls a stretched pair back
         if self.dun.mech == "tide" && self.tick % 10 == 0 { let rr = self.arena_r(t); for &pi in &alive { let (x, y) = (self.players[pi].x, self.players[pi].y); if (x * x + y * y).sqrt() > rr { self.players[pi].inv = 0.0; self.hurt_player(pi, data().consts.water_dmg, x, y); } } }   // m5: the water hurts every 0.5 s (its own hits ignore the 0.5 s invulnerability)
         if self.boss_arena.is_some() { self.arena_hurt(&alive); }
         self.update_minions(&alive);
@@ -961,6 +983,13 @@ impl Sim {
         // s12 Krakonoš: a gust every 9 s (one rnd for its angle), 3 s long, 46 units/s; it lasts until its time is up
         let gust_done = match self.gust.as_mut() { Some(g) => { g.left -= dt; g.left <= 1e-9 } None => false };
         if gust_done { self.gust = None; }
+        // r4 Morana's shackles: every 30 s two different alive heroes are linked for 8 s (two rnd: the first, then the second among the others)
+        if self.dun.mech == "chain" && self.tick % CHAIN_EVERY == 0 && alive.len() >= 2 {
+            let i = (self.rnd.next() * alive.len() as f64).floor() as usize % alive.len();
+            let mut j = (self.rnd.next() * (alive.len() - 1) as f64).floor() as usize;
+            if j >= i { j += 1; }
+            self.chain = Some((self.players[alive[i]].id, self.players[alive[j]].id, t + CHAIN_FOR));
+        }
         if self.dun.mech == "gust" && self.tick % 180 == 0 { let a = self.rnd.next() * 6.283; self.gust = Some(Gust { dx: a.dcos() * 46.0, dy: a.dsin() * 46.0, left: 3.0 }); }
         // s10 Rasel: every 6 s one peat pool near a random player (3 rnd calls), at most 3 alive; a pool slows, it never hurts
         if self.dun.mech == "peat" && self.tick % 120 == 0 && self.hazards.iter().filter(|h| h.slow > 0.0).count() < 3 {
@@ -2484,6 +2513,11 @@ impl Sim {
         if fog { let (fx, fy) = fog_at(now); s["fg"] = json!([r1(fx), r1(fy), FOG_R]); }   // s17: the murk disc (x, y, radius)
         if self.dun.mech == "gates" { s["gt"] = json!([[GATES[0].0, GATES[0].1], [GATES[1].0, GATES[1].1]]); }
         if self.dun.mech == "gravity" { s["gw"] = json!(grav_wells(now).iter().map(|w| json!([r1(w.0), r1(w.1)])).collect::<Vec<_>>()); }   // s24: the two wells, for the client to draw
+        if let ("chain", Some((a, b, until))) = (self.dun.mech.as_str(), self.chain) {   // r4: the chain between the linked pair (cn), only while it holds
+            let ia = self.players.iter().position(|p| p.id == a && !p.dead);
+            let ib = self.players.iter().position(|p| p.id == b && !p.dead);
+            if let (Some(ia), Some(ib), true) = (ia, ib, now < until) { let (p, q) = (&self.players[ia], &self.players[ib]); s["cn"] = json!([r1(p.x), r1(p.y), r1(q.x), r1(q.y)]); }
+        }
         if !self.shrines.is_empty() {
             s["sh"] = json!(self.shrines.iter().map(|h| json!([js_round(h.x) as i64, js_round(h.y) as i64, js_round(h.prog * 100.0) as i64, if h.held { 1 } else { 0 }])).collect::<Vec<_>>());
         }
@@ -3873,7 +3907,7 @@ mod tests {
                 assert!(seen.insert(key), "duplicate move set in dungeon {}", d.id);
             }
         }
-        assert_eq!(count, 96, "should have 96 boss stages");
+        assert_eq!(count, 99, "should have 99 boss stages");
     }
 
     /// The same scripted run as test/sim.test.js `weapons send a cast event per shot...`: seed 7, s1, a bohatyr and five more
@@ -5360,3 +5394,94 @@ mod s23_24 {
         assert_eq!(gw, json!([[84.2, 91.7], [-84.2, -91.7]]));
     }
 }
+
+#[cfg(test)]
+mod r4_tests {
+    use super::*;
+    use crate::meta::Equip;
+
+    fn input(cls: &str, level: u32) -> SimPlayerIn {
+        let mut e = Equip::new();
+        let k = (1 + level / 6).min(20);
+        e.armor = k; e.ring = k; e.boots = k;
+        let held = if level > 1 { format!("sword{}", (1 + level / 20).min(4)) } else { "staff1".to_string() };
+        SimPlayerIn { name: "bot".into(), cls: cls.into(), level, equip: if level > 1 { e } else { Equip::new() }, arms: std::collections::BTreeMap::from([(held.clone(), (k - 1).min(9))]), held, talents: Default::default(), companion: String::new() }
+    }
+
+    fn two(dun: &str) -> Sim {
+        let mut sim = Sim::new(7, dun, vec![input("bohatyr", 1), input("bohatyr", 1)], Mods::default());
+        for p in sim.players.iter_mut() { p.weapons.clear(); }
+        sim
+    }
+
+    fn keep_all(sim: &mut Sim) { for p in sim.players.iter_mut() { p.hp = p.max_hp; } sim.set_input(1, 0.0, 0.0); sim.set_input(2, 0.0, 0.0); }
+
+    #[test]
+    fn r4_constants_match_js() {
+        assert_eq!((CHAIN_EVERY, CHAIN_FOR, CHAIN_REACH), (600, 8.0, 120.0));
+    }
+
+    #[test]
+    fn r4_chain_links_two_different_heroes_every_30_seconds_for_8() {
+        let mut sim = two("r4");
+        assert!(sim.chain.is_none(), "no chain before the first director tick");
+        for _ in 0..CHAIN_EVERY { keep_all(&mut sim); sim.step(); }
+        let (a, b, until) = sim.chain.expect("a chain is set at tick 600");
+        assert_ne!(a, b, "two different heroes");
+        assert!([1, 2].contains(&a) && [1, 2].contains(&b));
+        assert!((until - 38.0).abs() < 1e-9, "until = 30 + 8, got {until}");
+    }
+
+    #[test]
+    fn r4_a_stretched_pair_is_pulled_back_to_the_reach_and_split_the_pull() {
+        let mut sim = two("r4");
+        sim.players[0].x = 0.0; sim.players[0].y = 0.0;
+        sim.players[1].x = 300.0; sim.players[1].y = 0.0;
+        sim.chain = Some((1, 2, 100.0));
+        keep_all(&mut sim); sim.step();
+        let (p, q) = (&sim.players[0], &sim.players[1]);
+        assert!(((q.x - p.x).hypot(q.y - p.y) - CHAIN_REACH).abs() < 1e-9, "distance is the reach");
+        assert!((p.x - 90.0).abs() < 1e-9 && (q.x - 210.0).abs() < 1e-9, "each moved half of the 180 px excess: {} {}", p.x, q.x);
+    }
+
+    #[test]
+    fn r4_a_pair_within_reach_is_not_touched_and_an_expired_chain_does_nothing() {
+        let mut sim = two("r4");
+        sim.players[0].x = 0.0; sim.players[0].y = 0.0;
+        sim.players[1].x = 100.0; sim.players[1].y = 0.0;
+        sim.chain = Some((1, 2, 100.0));
+        keep_all(&mut sim); sim.step();
+        assert_eq!((sim.players[0].x, sim.players[1].x), (0.0, 100.0), "inside the reach nothing moves");
+        sim.players[1].x = 300.0; sim.chain = Some((1, 2, 0.0));   // already over
+        keep_all(&mut sim); sim.step();
+        assert_eq!(sim.players[1].x, 300.0, "an expired chain pulls nothing");
+    }
+
+    #[test]
+    fn r4_snapshot_gives_the_chain_only_while_it_holds_and_only_in_r4() {
+        let mut sim = two("r4");
+        assert!(sim.snapshot(1, None).get("cn").is_none(), "no chain yet");
+        sim.players[0].x = -10.0; sim.players[1].x = 10.0; sim.players[0].y = 0.0; sim.players[1].y = 0.0;
+        sim.chain = Some((1, 2, 100.0));
+        assert_eq!(sim.snapshot(1, None)["cn"], json!([-10.0, 0.0, 10.0, 0.0]));
+        sim.chain = Some((1, 2, 0.0));
+        assert!(sim.snapshot(1, None).get("cn").is_none(), "an expired chain is not drawn");
+        let other = two("s23");
+        assert!(other.snapshot(1, None).get("cn").is_none(), "no chain outside r4");
+    }
+
+    #[test]
+    fn r4_scene_matches_js() {
+        // no monsters (spawn_acc pushed far below 0, as in the other scene pins): the spawns are the only rnd user that differs
+        // between the two sims in team runs (PACE vs dun.pace, see notes/raid-r4.md), so the chain pick is compared on its own
+        let mut sim = two("r4");
+        sim.spawn_acc = -1e9;
+        for _ in 0..600 { keep_all(&mut sim); sim.step(); }
+        assert_eq!(sim.enemies.len(), 0);
+        let c = sim.chain.expect("chain");
+        assert_eq!((c.0, c.1), (1, 2));
+        assert!((c.2 - 38.0).abs() < 1e-9, "until 38 s");
+        assert_eq!(sim.snapshot(1, None)["cn"], json!([12.0, 0.0, -12.0, 0.0]));
+    }
+}
+

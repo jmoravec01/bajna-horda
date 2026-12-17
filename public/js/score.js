@@ -101,6 +101,10 @@ export const SCORES = {
   r3: { bpm: 116, u: 2, bar: 12, harm: -12, chorus: 6, w: { lead: 'sawtooth', harm: 'square', bass: 'triangle', arp: 'sawtooth', pad: 'triangle' }, bass: 8, pad: true, arp: { p: [0, 1, 2, 1], e: 2 },
     drums: 'k.hh.s.h.khk', chords: 'Em C G D Em C D Em',
     lead: 'e5:6 g5:6 b5:6 a5:6  g5:6 f#5:6 e5:6 d5:6  c5:6 e5:6 g5:6 b4:6  a4:6 b4:6 c5:6 d5:6' },
+  // Moraniny okovy / Morana's Shackles (raid): an original slow phrase in A minor, heavy like a chain being dragged
+  r4: { bpm: 104, u: 2, bar: 12, harm: -12, chorus: 6, w: { lead: 'sawtooth', harm: 'square', bass: 'triangle', arp: 'sawtooth', pad: 'triangle' }, bass: 8, pad: true, arp: { p: [0, 1, 2, 1], e: 2 },
+    drums: 'k.hh.s.h.khk', chords: 'Am F Dm E Am F E Am',
+    lead: 'a4:6 c5:6 e5:6 d5:6  c5:6 b4:6 a4:6 g#4:6  f4:6 a4:6 c5:6 b4:6  g#4:6 b4:6 e5:6 a4:6' },
   // Důl / Mine (team): Grieg, In the Hall of the Mountain King (variation)
   m4: { bpm: 110, u: 2, bar: 12, harm: -12, chorus: 6, w: { lead: 'sawtooth', harm: 'square', bass: 'triangle', arp: 'sawtooth', pad: 'triangle' }, bass: 8, pad: true, arp: { p: [0, 1, 2, 1], e: 2 },
     drums: 'k.hh.s.h.khk', chords: 'Em D Em D Em D Em D',

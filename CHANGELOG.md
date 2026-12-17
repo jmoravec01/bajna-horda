@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-17 (r4)
+- Raid r4 Moraniny okovy (Morana's Shackles, after Čtyři kříže, rec. power 1050): every 30 s two heroes are linked by a chain for 8 s; a linked pair more than 120 px apart is pulled back to 120 px (the excess is split between them). Boss Okovan / Mrazomil / Svorad. Legendary: Bič Moraniných okovů (whip7). [guess] the period, length, reach, boss moves and numbers are taste.
+- Client: the chain is drawn as a dotted line, map card icon and label (chain), crypt biome, ui-polish colour, music (A minor, 104 bpm), lore. The Rust sim (server-rs/src/sim.rs) has the same mechanic; data.json regenerated.
+
 ## 2026-12-17 (s23-s24)
 - Dungeons s23 Blesková step (storm, boss Bleskomír / Hromovít / Perunoslav): every 2.5 s a bolt is marked on a spot within 200 px of a random hero and strikes 1 s later; a hero it hits takes 8 and is stunned 0.5 s (the telegraph is a ring that closes on the spot with a zigzag coming down). s24 Závratná propast (gravity, boss Závratomír / Propadan / Tíživoj): two gravity wells drift on a fixed orbit 170 px from the centre and pull every hero and monster within 150 px in toward them (36 px/s at the centre, none at the rim); the bosses are not pulled. Legendary weapons hammer7 (Kladivo bouřkového mraku) and sword7 (Čepel závratné propasti); armory 110 -> 112.
 - Client: the bolts and the wells are drawn; music, ui-polish colours, mod icons and labels (storm, gravity) for both.
