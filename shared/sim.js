@@ -649,7 +649,7 @@ export class Sim {
     }
     const ramp = Math.min(Tp, this.endless ? 1200 : 480) / 60;
     let rate = (0.7 + 0.9 * ramp) * this.cMul * d.spawn * (this.enemies.some((e) => e.boss && !e.dead) ? 0 : 1) * (this.eliteRush ? 0.14 : 1)   // no ordinary monsters while a boss lives: it brings its own helpers; elite rush: a slow stream of elites
-    const cap = Math.round((60 + 22 * ramp) * (1 + 0.5 * (n - 1)));
+    const cap = Math.round((60 + 22 * ramp) * (1 + 0.5 * (n - 1)) * (d.cap ?? 1));   // d.cap: the dungeon's own multiplier on the ordinary cap (default 1; r5 sets it)
     this.spawnAcc += rate * DT;
     while (this.spawnAcc >= 1) {
       this.spawnAcc -= 1;

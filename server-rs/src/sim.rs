@@ -1086,7 +1086,7 @@ impl Sim {
         }
         let ramp = tp.min(if self.endless { 1200.0 } else { 480.0 }) / 60.0;
         let rate = (0.7 + 0.9 * ramp) * self.c_mul * self.dun.spawn * self.mods.spawn * if self.enemies.iter().any(|e| e.boss && !e.dead) { 0.0 } else { 1.0 } * if self.mods.elite_rush { 0.14 } else { 1.0 };   // no ordinary monsters while a boss lives: it brings its own helpers
-        let cap = js_round((60.0 + 22.0 * ramp) * (1.0 + 0.5 * (n as f64 - 1.0))) as usize;
+        let cap = js_round((60.0 + 22.0 * ramp) * (1.0 + 0.5 * (n as f64 - 1.0)) * self.dun.cap) as usize;   // dun.cap: the dungeon's own multiplier (default 1; r5 sets it)
         self.spawn_acc += rate * dt;
         while self.spawn_acc >= 1.0 {
             self.spawn_acc -= 1.0;
@@ -5842,11 +5842,19 @@ mod r5_parity {
         assert_eq!(h, 634524439, "relic scene (JS R5_RELICS)");
     }
 
-    // r5 tune (balance, Dec 2026): monster and boss hp x3.0 (was 4.0), damage x2.3 (was 2.9); same numbers as shared/data.js
+    // r5 tune (balance, Dec 2026): diff 2.5 (was 3.0), hit 1.7 (was 2.3), spawn cap x0.5 (r5 only); same numbers as shared/data.js
     #[test]
     fn r5_tuned_numbers_match_js() {
         let d = crate::data::dungeon("r5").unwrap();
-        assert_eq!(d.diff, 3.0);
-        assert_eq!(d.hit, 2.3);
+        assert_eq!(d.diff, 2.5);
+        assert_eq!(d.hit, 1.7);
+        assert_eq!(d.cap, 0.5);
+    }
+
+    #[test]
+    fn spawn_cap_multiplier_defaults_to_one_outside_r5() {
+        for id in ["s1", "s12", "r1", "r2", "r3", "r4"] {
+            assert_eq!(crate::data::dungeon(id).unwrap().cap, 1.0, "{id}");
+        }
     }
 }

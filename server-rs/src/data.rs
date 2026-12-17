@@ -195,6 +195,8 @@ pub struct MoveParams {
 #[derive(Deserialize, Debug, Clone, Copy)]
 pub struct ArenaCfg { pub r: f64, pub grow: f64, pub grace: f64, pub base: f64, pub slope: f64, pub cap: f64 }
 
+fn one() -> f64 { 1.0 }   // serde default for Dungeon.cap
+
 #[derive(Deserialize, Debug)]
 pub struct Dungeon {
     pub id: String,
@@ -212,6 +214,9 @@ pub struct Dungeon {
     pub shrines: usize,
     pub pace: f64,
     pub spawn: f64,
+    /// the dungeon's multiplier on the ordinary spawn cap (shared/data.js `cap`, default 1); read from data.json
+    #[serde(default = "one")]
+    pub cap: f64,
     pub hit: f64,
     pub raid: bool,
     pub stages: String,
