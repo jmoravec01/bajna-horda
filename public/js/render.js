@@ -663,6 +663,7 @@ export async function generateResultImage(res, char, dun) {
   // the hero, or the whole party in a co-op run
   const party = (res.party || []).filter((p) => p && p.cls);
   const co = party.length > 1;
+  const skinFor = (p) => (char && p.name === char.name ? char.skin || '' : '');   // only my own hero wears my skin (other players' skins are not sent)
   panel(PAD, 198, inner, co ? 224 : 206);
   if (co) {
     txt(t('players').toUpperCase(), W / 2, 228, 19, CARD.dim, 'center');
@@ -675,14 +676,14 @@ export async function generateResultImage(res, char, dun) {
         x.fillStyle = CARD.panel; x.fillRect(fx + 6, fy + 6, fw - 12, fh - 12);
         x.fillStyle = CARD.edge; x.fillRect(fx + 6, fy + 6, fw - 12, 3); x.fillRect(fx + 6, fy + fh - 9, fw - 12, 3); x.fillRect(fx + 6, fy + 6, 3, fh - 12); x.fillRect(fx + fw - 9, fy + 6, 3, fh - 12);
       }
-      sprite(heroSprite(p.cls, 0), cx, 306, 96);
+      sprite(heroSprite(p.cls, 0, skinFor(p)), cx, 306, 96);
       txt(fit(p.name, cw - 16, 17), cx, 384, 17, mine ? CARD.gold : CARD.text, 'center');
       txt(`${t('level')} ${p.level}`, cx, 404, 14, CARD.dim, 'center');
     });
   } else {
     const p = party.find((q) => char && q.name === char.name) || party[0] || char;
     if (p) {
-      sprite(heroSprite(p.cls, 0), PAD + 84, 306, 138);
+      sprite(heroSprite(p.cls, 0, skinFor(p)), PAD + 84, 306, 138);
       const rx = PAD + 178;
       txt(fit(p.name, inner - 190, 30), rx, 278, 30, CARD.text);
       txt(`${nm(CLASS[p.cls])} · ${t('level')} ${p.level}`, rx, 308, 19, CARD.dim);

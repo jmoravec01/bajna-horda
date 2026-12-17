@@ -443,7 +443,7 @@ const SCREENS = {
     }).join('');
     const elites = ELITE_MODS.map((m) => `<div class="talnode on"><b>${t('elite_' + m)}</b><small>${nm(ELITE_LORE[m])}</small></div>`).join('');   // the elite modifiers: always shown, no kill needed
     const achs = ACHIEVEMENTS.map((a) => `<div class="talnode ${got.has(a.id) ? 'on' : ''}"><b>${nm(a)}</b><small>${nm({ cs: a.cs_d, en: a.en_d })}</small><small>${got.has(a.id) ? t('ach_done') : t('ach_todo')} · +${a.coins} <i class="coinic"></i></small></div>`).join('');
-    const body = tab === 'ach' ? `<div class="talgrid">${achs}</div>` : `${bonus}<h3>${t('bes_mon')}</h3><div class="talgrid">${mons}</div><h3>${t('bes_boss')}</h3><div class="talgrid">${bosses}</div><h3>${t('bes_elite')}</h3><div class="talgrid">${elites}</div>`;
+    const body = tab === 'ach' ? `<div class="talgrid">${achs}</div>` : `${bonus}<h3>${t('bes_mon')}</h3><div class="talgrid">${mons}</div><h3>${t('bes_boss')}</h3><div class="talgrid">${bosses}</div><h3>${t('bes_elite')}</h3><div class="talgrid elites">${elites}</div>`;
     view(`<div class="screen talents fit bestiary">${topbar('home')}<h2>${t('bes_title')}</h2><div class="row">${tabs}</div><div class="grow">${body}</div></div>`, (root) => {
       for (const c of root.querySelectorAll('canvas[data-mon]')) drawSprite(c, enemySprite(c.dataset.mon, monPal(c.dataset.mon))[0], 3, (kills[c.dataset.mon] || 0) > 0);
       for (const c of root.querySelectorAll('canvas[data-boss]')) { const d = DUNGEON[c.dataset.boss]; drawSprite(c, bossSprite(d.boss.designs.at(-1))[0], 2, (kills['b:' + d.id] || 0) > 0); }
@@ -560,7 +560,7 @@ function teamBox(team) {
 // ---------- share the run result as an image ----------
 const shareCard = async (res) => {
   const c = activeChar(), aw = c ? armOf(c) : null;
-  return generateResultImage(res, c ? { name: c.name, cls: c.cls, level: c.level, arm: { id: aw[0].id, plus: aw[1] } } : null, res.dun ? DUNGEON[res.dun] : null);
+  return generateResultImage(res, c ? { name: c.name, cls: c.cls, level: c.level, arm: { id: aw[0].id, plus: aw[1] }, skin: profile.p?.skins?.sel || '' } : null, res.dun ? DUNGEON[res.dun] : null);
 };
 const toast = (s) => { const el = document.createElement('div'); el.className = 'stoast'; el.textContent = s; $app.append(el); setTimeout(() => el.remove(), 2400); };
 async function shareRun(res) {
