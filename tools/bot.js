@@ -47,6 +47,10 @@ export function botStep(sim, p) {
     for (const o of sim.players) { if (o === p || o.dead) continue; const d = (o.x - p.x) ** 2 + (o.y - p.y) ** 2; if (d < ad) { ad = d; ally = o; } }
     if (ally && ad > 40 * 40) { const d = Math.sqrt(ad); fx += (ally.x - p.x) / d * 0.5; fy += (ally.y - p.y) / d * 0.5; }
   }
+  // team runs: a living bot walks to the nearest downed ally (revive needs a live helper within 18 px for 3 s); the flee terms above still apply
+  let downed = null, dd = 1e9;
+  if (sim.players.length > 1) for (const o of sim.players) { if (o === p || !o.dead || o.gone) continue; const d = (o.x - p.x) ** 2 + (o.y - p.y) ** 2; if (d < dd) { dd = d; downed = o; } }
+  if (downed && dd > 12 * 12) { const d = Math.sqrt(dd); fx += (downed.x - p.x) / d * 1.2; fy += (downed.y - p.y) / d * 1.2; }
   let best = null, bd = 1e9;
   // s11: bone piles are cleared by standing within 20 units for 5 s before they raise a skel, so the bot goes for them like for gems
   for (const g of [...sim.picks, ...sim.piles]) {

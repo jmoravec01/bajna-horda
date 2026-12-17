@@ -5841,4 +5841,12 @@ mod r5_parity {
         }
         assert_eq!(h, 634524439, "relic scene (JS R5_RELICS)");
     }
+
+    // r5 tune (balance, Dec 2026): monster and boss hp x3.0 (was 4.0), damage x2.3 (was 2.9); same numbers as shared/data.js
+    #[test]
+    fn r5_tuned_numbers_match_js() {
+        let d = crate::data::dungeon("r5").unwrap();
+        assert_eq!(d.diff, 3.0);
+        assert_eq!(d.hit, 2.3);
+    }
 }

@@ -14,6 +14,11 @@ test('r5 is the last raid, after r4, a team dungeon with four shrines and no fie
   assert.ok(BOSS_LORE.r5.cs && BOSS_LORE.r5.en, 'lore');
 });
 
+test('r5 tune (balance, Dec 2026): monster and boss hp x3.0, damage x2.3 (Rust test r5_tuned_numbers_match_js)', () => {
+  assert.equal(DUNGEON.r5.diff, 3.0);
+  assert.equal(DUNGEON.r5.hit, 2.3);
+});
+
 test('r5 bosses: three Slavic names (none reused), three stages, stage 2 has the beam', () => {
   const d = DUNGEON.r5;
   assert.deepEqual(d.boss.names, ['Světozar', 'Velimír', 'Bolemír']);
