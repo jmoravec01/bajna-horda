@@ -606,6 +606,10 @@ export const MUTATORS = [
   { id: 'upir',  mods: { noHeal: true, kHeal: 0.02 } }, // Upír: 2 % max hp back per kill, no heart drops
   { id: 'lehka', mods: { pspd: 1.6 } },                 // Lehké střely: hero shots fly 1.6x faster (and so reach 1.6x farther)
   { id: 'elitni', mods: { eliteRush: true } },          // Elitní příval: no ordinary monsters, elites (and their relic chests) come in their place
+  // appended in v1.2: the cycle is now 11 weeks
+  { id: 'zlatokop', mods: { php: 0.8 }, coins: 1.6 },   // Zlatokop: hero max hp x0.8 (fragile), coins paid x1.6 (reward only)
+  { id: 'obrnenci', mods: { spd: 0.8, hp: 1.2 } },      // Obrněnci: enemies move at 0.8x speed, with 1.2x hp (bosses too)
+  { id: 'mekke',   mods: { dmg: 0.75 } },               // Měkké rány: enemy hits deal 0.75x damage
 ];
 
 // ---- weapon evolutions: a chest offers level MAX_ITEM_LVL + 1 for a maxed weapon whose partner passive is owned ----

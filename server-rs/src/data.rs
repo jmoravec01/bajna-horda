@@ -363,9 +363,9 @@ pub struct Curse { pub id: String, pub mods: CurseMods, pub bonus: f64 }
 #[derive(Deserialize, Debug)]
 pub struct Relic { pub id: String }   // shared/data.js RELICS (the effects are in sim.rs)
 
-/// The weekly mutator (shared/data.js MUTATORS): sim mods and an optional reward multiplier (xp only).
+/// The weekly mutator (shared/data.js MUTATORS): sim mods and an optional reward multiplier (xp and coins only).
 #[derive(Deserialize, Debug)]
-pub struct Mutator { pub id: String, pub mods: CurseMods, pub xp: Option<f64> }
+pub struct Mutator { pub id: String, pub mods: CurseMods, pub xp: Option<f64>, pub coins: Option<f64> }
 #[derive(Deserialize, Debug)]
 pub struct Evolution { pub w: String, pub p: String }
 #[derive(Deserialize, Debug)]

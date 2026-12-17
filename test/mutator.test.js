@@ -63,11 +63,26 @@ test('the glass cannon run gives the pinned snapshot fold', () => {
 });
 
 // v1.1: four more mutators (appended, so the first four weeks keep their mutator); each one changes the sim in one place
-test('the cycle is eight weeks and the new mutators sit after the old four', () => {
-  assert.equal(MUTATORS.length, 8);
-  assert.deepEqual(MUTATORS.slice(0, 4).map((m) => m.id), ['fast', 'glass', 'nohl', 'slow']);
+test('the cycle is eleven weeks and the new mutators sit after the old eight', () => {
+  assert.equal(MUTATORS.length, 11);
+  assert.deepEqual(MUTATORS.slice(0, 8).map((m) => m.id), ['fast', 'glass', 'nohl', 'slow', 'hejno', 'upir', 'lehka', 'elitni']);
   assert.equal(weeklyMutator(4 + 7 * 4), 'upir');   // week 5 -> index 5
-  assert.equal(weeklyMutator(4 + 7 * 8), 'glass'); // index 1 again after eight weeks
+  assert.equal(weeklyMutator(4 + 7 * 8), 'obrnenci'); // week 9 -> index 9 (glass under the old 8-week cycle)
+  assert.equal(weeklyMutator(4 + 7 * 11), 'glass'); // index 1 again after eleven weeks
+});
+
+test('v1.2 mutators: zlatokop (fragile, coins x1.6 on the reward only), obrnenci (slow and tanky), mekke (enemy damage x0.75)', () => {
+  assert.equal(runMods([], 'zlatokop').php, 0.8);
+  const r = { timeSec: 60, kills: 10, coinsPicked: 100, cleared: true, dungeonId: 's1' };
+  const plain = runReward(r), gold = runReward({ ...r, mutator: 'zlatokop' });
+  assert.equal(gold.xp, plain.xp);
+  assert.ok(gold.coins > plain.coins && Math.abs(gold.coins - plain.coins * 1.6) <= 1);
+  const o = runMods([], 'obrnenci');
+  assert.equal(o.spd, 0.8); assert.equal(o.hp, 1.2);
+  assert.equal(runMods([], 'mekke').dmg, 0.75);
+  const plainSim = new Sim({ seed: 5, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1 }] });
+  const mekkeSim = new Sim({ seed: 5, dungeonId: 's1', mods: runMods([], 'mekke'), players: [{ ...newChar(1, 't', 'bohatyr'), level: 1 }] });
+  assert.ok(Math.abs(mekkeSim.dun.hit / plainSim.dun.hit - 0.75) < 1e-9);   // enemy hit damage x0.75
 });
 
 test('hejno: twice the monsters and 90 % hp (the same spawns otherwise)', () => {

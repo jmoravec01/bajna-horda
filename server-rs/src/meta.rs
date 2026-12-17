@@ -254,7 +254,7 @@ pub fn run_reward(r: &RunResult) -> Reward {
     let d = dungeon(r.dungeon_id).expect("dungeon");
     let half = if r.cleared { 1.0 } else { 0.5 };
     let xp = ((r.time_sec * 0.4 + r.kills * 0.6 + if r.cleared { 250.0 } else { 0.0 }) * d.xp * r.reward_mul * half * mutator_xp(r.mutator)).floor();
-    let coins = ((r.coins_picked + r.kills * 0.1 + if r.cleared { 60.0 } else { 0.0 }) * d.xp * r.reward_mul * half * (1.0 + curse_bonus(r.curses))).floor();
+    let coins = ((r.coins_picked + r.kills * 0.1 + if r.cleared { 60.0 } else { 0.0 }) * d.xp * r.reward_mul * half * (1.0 + curse_bonus(r.curses)) * mutator_coins(r.mutator)).floor();
     Reward { xp: xp as i64, coins: coins as i64 }
 }
 
@@ -660,6 +660,7 @@ fn apply_mods(m: &mut crate::sim::Mods, c: &crate::data::CurseMods) {
 // ---- weekly mutator (port of shared/meta.js mutatorOf / runMods / weekNumber / weeklyMutator) ----
 pub fn mutator_of(id: &str) -> Option<&'static crate::data::Mutator> { data().mutators.iter().find(|m| m.id == id) }
 pub fn mutator_xp(id: &str) -> f64 { mutator_of(id).and_then(|m| m.xp).unwrap_or(1.0) }
+pub fn mutator_coins(id: &str) -> f64 { mutator_of(id).and_then(|m| m.coins).unwrap_or(1.0) }
 /// the curse mods with the mutator's mods on top (the same as curse_mods when the mutator is "")
 pub fn run_mods(ids: &[String], mutator: &str) -> crate::sim::Mods {
     let mut m = curse_mods(ids);
@@ -846,8 +847,9 @@ mod mutator_tests {
         assert_eq!(weekly_mutator(4), "glass");   // week 1 -> index 1
         assert_eq!(weekly_mutator(10), "glass");  // Sunday 1970-01-11 is the same week
         assert_eq!(weekly_mutator(11), "nohl");   // Monday after
-        assert_eq!(weekly_mutator(4 + 7 * 4), "upir");    // week 5 -> index 5 of 8 (the cycle is now 8 weeks; the new ones come after the old four)
-        assert_eq!(weekly_mutator(4 + 7 * 8), "glass");   // the cycle repeats every 8 weeks
+        assert_eq!(weekly_mutator(4 + 7 * 4), "upir");    // week 5 -> index 5 of 11 (v1.2 added three: the cycle is 11 weeks)
+        assert_eq!(weekly_mutator(4 + 7 * 8), "obrnenci"); // week 9 -> index 9 (was glass under the 8-week cycle)
+        assert_eq!(weekly_mutator(4 + 7 * 11), "glass");   // the cycle repeats every 11 weeks
     }
 
     #[test]
@@ -871,6 +873,12 @@ mod mutator_tests {
         assert!((run_mods(&[], "lehka").pspd - 1.6).abs() < 1e-9);
         assert!(run_mods(&[], "elitni").elite_rush && run_mods(&[], "elitni").spawn == 1.0);
         assert!(!run_mods(&[], "glass").elite_rush && run_mods(&[], "glass").k_heal == 0.0);
+        // v1.2: zlatokop (fragile, coins x1.6 on the reward only), obrnenci (slow, tanky), mekke (enemy damage x0.75)
+        let z = run_mods(&[], "zlatokop");
+        assert!((z.php - 0.8).abs() < 1e-9 && r("zlatokop").xp == r("").xp && r("zlatokop").coins > r("").coins);
+        let o = run_mods(&[], "obrnenci");
+        assert!((o.spd - 0.8).abs() < 1e-9 && (o.hp - 1.2).abs() < 1e-9);
+        assert!((run_mods(&[], "mekke").dmg - 0.75).abs() < 1e-9);
     }
 }
 

@@ -6008,6 +6008,26 @@
    "mods": {
     "eliteRush": true
    }
+  },
+  {
+   "id": "zlatokop",
+   "mods": {
+    "php": 0.8
+   },
+   "coins": 1.6
+  },
+  {
+   "id": "obrnenci",
+   "mods": {
+    "spd": 0.8,
+    "hp": 1.2
+   }
+  },
+  {
+   "id": "mekke",
+   "mods": {
+    "dmg": 0.75
+   }
   }
  ],
  "evolutions": [

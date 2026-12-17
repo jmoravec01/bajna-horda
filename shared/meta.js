@@ -154,9 +154,9 @@ export function runMods(curses, mutator) {
 
 // what a finished run pays (rewardMul > 1 for players carried by stronger friends)
 export function runReward({ timeSec, kills, coinsPicked, cleared, dungeonId, rewardMul = 1, curses = [], mutator = '' }) {
-  const d = DUNGEON[dungeonId], half = cleared ? 1 : 0.5, xpMul = mutatorOf(mutator)?.xp ?? 1;
+  const d = DUNGEON[dungeonId], half = cleared ? 1 : 0.5, xpMul = mutatorOf(mutator)?.xp ?? 1, coinMul = mutatorOf(mutator)?.coins ?? 1;
   const xp = Math.floor((timeSec * 0.4 + kills * 0.6 + (cleared ? 250 : 0)) * d.xp * rewardMul * half * xpMul);
-  const coins = Math.floor((coinsPicked + kills * 0.1 + (cleared ? 60 : 0)) * d.xp * rewardMul * half * (1 + curseBonus(curses)));
+  const coins = Math.floor((coinsPicked + kills * 0.1 + (cleared ? 60 : 0)) * d.xp * rewardMul * half * (1 + curseBonus(curses)) * coinMul);
   return { xp, coins };
 }
 
