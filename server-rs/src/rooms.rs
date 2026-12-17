@@ -21,7 +21,7 @@ struct Chest { items: Vec<String>, members: Vec<u64>, by: Option<String>, born: 
 const CHEST_SECS: u64 = 120;
 const RECONNECT_SECS: u64 = 30;   // a dropped player keeps the slot in a running co-op run this long
 struct Room {
-    code: String, owner_id: i64, owner_name: String, members: Vec<u64>, running: bool, dun: String, sim: Option<Sim>, evbuf: Vec<Ev>, last: Instant, acc: f64, gen: u64, solo: bool, daily: bool, mutator: String, paused: bool, curses: Vec<String>, start: Value,
+    code: String, owner_id: i64, owner_name: String, members: Vec<u64>, running: bool, dun: String, sim: Option<Sim>, evbuf: Vec<Ev>, last: Instant, acc: f64, gen: u64, solo: bool, daily: bool, mutator: String, paused: bool, curses: Vec<String>, start: Value, public: bool,
 }
 #[derive(Default)]
 struct State { ip_miss: HashMap<String, (u32, Instant)>, rooms: HashMap<String, Room>, members: HashMap<u64, Member>, by_user: HashMap<i64, u64>, next_id: u64, next_gen: u64, chests: HashMap<u64, Chest>, next_chest: u64, last_open: HashMap<u64, Instant> }
@@ -36,6 +36,14 @@ impl Hub {
     fn lock(&self) -> std::sync::MutexGuard<'_, State> { self.st.lock().unwrap_or_else(|e| e.into_inner()) }
 
     pub fn stats(&self) -> (usize, usize) { let s = self.lock(); (s.rooms.len(), s.rooms.values().map(|r| r.members.len()).sum()) }
+
+    /// The Co-op tab's list: public lobbies only (not running, not solo). Host name, dungeon, players, code; no ids, tokens or addresses.
+    pub fn public_rooms(&self) -> Vec<Value> {
+        let s = self.lock();
+        let mut rooms: Vec<&Room> = s.rooms.values().filter(|r| r.public && !r.running && !r.solo).collect();
+        rooms.sort_by(|a, b| a.code.cmp(&b.code));
+        rooms.into_iter().map(|r| json!({"code": r.code, "host": r.owner_name, "dun": r.dun, "players": r.members.len(), "max": data().consts.max_players})).collect()
+    }
 
     pub fn connect(&self, tx: Sender<Out>, who: Who) -> u64 {
         let mut s = self.lock();
@@ -176,6 +184,14 @@ impl Hub {
                 if let Some(m) = s.members.get_mut(&id) { m.ready = v; }
                 self.broadcast(&s, &code);
             }
+            "public" => {     // host lists the lobby in the Co-op tab (default private); lobby only
+                let Some(code) = room_code else { return };
+                let Some(room) = s.rooms.get(&code) else { return };
+                if room.running || room.solo || !self.is_host(&s, room, id) { return; }
+                let v = d.get("v").and_then(|v| v.as_bool()).unwrap_or(false);
+                s.rooms.get_mut(&code).unwrap().public = v;
+                self.broadcast(&s, &code);
+            }
             "kick" => {       // host removes a member from the lobby
                 let Some(code) = room_code else { return };
                 let Some(room) = s.rooms.get(&code) else { return };
@@ -209,7 +225,7 @@ impl Hub {
     fn room_msg(&self, s: &State, room: &Room, me: u64) -> Value {
         let unlocked = self.db.load_profile(room.owner_id).map(|p| p.multi).unwrap_or(1);
         let members: Vec<Value> = room.members.iter().filter_map(|m| s.members.get(m)).filter_map(|x| x.ch.as_ref().map(|c| json!({"id": x.id, "name": x.name, "cls": c.cls, "level": c.level, "power": power(c), "charId": c.id, "ready": x.ready}))).collect();
-        json!({"t": "room", "code": room.code, "hostName": room.owner_name, "hostId": self.host_id(s, room), "you": me, "state": if room.running { "run" } else { "lobby" }, "dun": room.dun, "unlocked": unlocked, "members": members})
+        json!({"t": "room", "code": room.code, "hostName": room.owner_name, "hostId": self.host_id(s, room), "you": me, "state": if room.running { "run" } else { "lobby" }, "dun": room.dun, "unlocked": unlocked, "public": room.public, "members": members})
     }
     fn broadcast(&self, s: &State, code: &str) {
         let Some(room) = s.rooms.get(code) else { return };
@@ -230,7 +246,7 @@ impl Hub {
         let code = (0..200).map(|_| (0..3).map(|_| (b'A' + (rng.next_u32() % 12) as u8) as char).collect::<String>()).find(|c| !s.rooms.contains_key(c));
         let Some(code) = code else { return err(s, "full_world") };
         s.next_gen += 1; let gen = s.next_gen;
-        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: "m1".into(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: false, daily: false, mutator: String::new(), paused: false, curses: vec![], start: Value::Null });
+        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: "m1".into(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: false, daily: false, mutator: String::new(), paused: false, curses: vec![], start: Value::Null, public: false });
         s.members.get_mut(&id).unwrap().room = Some(code.clone());
         self.broadcast(s, &code);
     }
@@ -246,7 +262,7 @@ impl Hub {
         if !ok { return err(s, "bad"); }
         s.next_gen += 1; let gen = s.next_gen;
         let code = format!("~{id}");
-        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: dun.to_string(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: true, daily, mutator: if daily { crate::meta::weekly_mutator(crate::meta::day_number()).to_string() } else { String::new() }, paused: false, curses, start: Value::Null });
+        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: dun.to_string(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: true, daily, mutator: if daily { crate::meta::weekly_mutator(crate::meta::day_number()).to_string() } else { String::new() }, paused: false, curses, start: Value::Null, public: false });
         s.members.get_mut(&id).unwrap().room = Some(code.clone());
         self.start_run(s, &code);
     }
@@ -544,6 +560,39 @@ mod tests {
         let b2 = hub.connect(tx, Who { user_id: Some(ub), name: "Bara".into(), cls: "perun".into(), char_id: 0, ip: "t".into() });
         { let s = hub.lock(); assert_eq!(s.members[&b2].pid, pid); assert!(!s.members.contains_key(&b)); assert_eq!(s.rooms[&code].members.iter().filter(|m| **m == b2).count(), 1); }
         assert_eq!(texts(&mut rx2)[0]["t"].as_str(), Some("start"));
+    }
+
+    #[test]
+    fn public_list_shows_only_public_lobbies_and_no_secrets() {
+        let db = Arc::new(Db::open(":memory:").unwrap()); let hub = Hub::new(db.clone());
+        let (a, _, _ra) = player(&hub, &db, "Anna"); let (b, _, _rb) = player(&hub, &db, "Bara");
+        hub.handle(a, r#"{"t":"open"}"#);
+        let code = hub.lock().members[&a].room.clone().unwrap();
+        assert!(hub.public_rooms().is_empty(), "a new room is private");
+        hub.handle(b, r#"{"t":"public","v":true}"#); hub.handle(b, &format!(r#"{{"t":"join","code":"{code}"}}"#));
+        hub.handle(b, r#"{"t":"public","v":true}"#);
+        assert!(hub.public_rooms().is_empty(), "only the host may list the room");
+        hub.handle(a, r#"{"t":"public","v":true}"#);
+        let list = hub.public_rooms();
+        assert_eq!(list.len(), 1);
+        assert_eq!((list[0]["code"].as_str(), list[0]["host"].as_str(), list[0]["dun"].as_str()), (Some(code.as_str()), Some("Anna"), Some("m1")));
+        assert_eq!((list[0]["players"].as_u64(), list[0]["max"].as_u64()), (Some(2), Some(crate::data::data().consts.max_players as u64)));
+        let keys: Vec<&str> = list[0].as_object().unwrap().keys().map(|k| k.as_str()).collect();
+        let mut keys = keys; keys.sort();
+        assert_eq!(keys, vec!["code", "dun", "host", "max", "players"], "no ids, tokens or addresses in the list");
+        // a running run is not listed; the lobby comes back when the run ends
+        hub.lock().rooms.get_mut(&code).unwrap().running = true;
+        assert!(hub.public_rooms().is_empty(), "running rooms are hidden");
+        hub.lock().rooms.get_mut(&code).unwrap().running = false;
+        assert_eq!(hub.public_rooms().len(), 1);
+        // the host can take the room back to private
+        hub.handle(a, r#"{"t":"public","v":false}"#);
+        assert!(hub.public_rooms().is_empty());
+        // the guest leaves: the room stays listed for the host alone, and is gone once empty
+        hub.handle(b, r#"{"t":"leave"}"#); hub.handle(a, r#"{"t":"public","v":true}"#);
+        assert_eq!(hub.public_rooms().len(), 1);
+        hub.handle(a, r#"{"t":"leave"}"#);
+        assert!(hub.public_rooms().is_empty(), "an emptied room is gone");
     }
 
     #[tokio::test]

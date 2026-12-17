@@ -117,6 +117,23 @@ test('co-op: host + guest + friend, run, snapshots, rewards, leaving', async () 
   H.ws.close(); F.ws.close();
 });
 
+test('co-op: a host lists the lobby as public; GET /api/rooms shows it without secrets', async () => {
+  const h = await reg('Lister'); await api('POST', 'chars', { name: 'Stul', cls: 'perun' }, h.token);
+  const hid = (await api('GET', 'me', null, h.token)).j.profile.chars[0].id;
+  const H = await wsc(`token=${h.token}&char=${hid}`); H.send({ t: 'open' });
+  const r = await H.next((m) => m.t === 'room'); assert.equal(r.public, false, 'private by default');
+  assert.deepEqual((await api('GET', 'rooms')).j.rooms, []);
+  H.send({ t: 'public', v: true });
+  const pub = await H.next((m) => m.t === 'room' && m.public === true);
+  const list = (await api('GET', 'rooms')).j.rooms;
+  assert.deepEqual(list, [{ code: pub.code, host: 'Lister', dun: 'm1', players: 1, max: list[0].max }]);
+  assert.ok(!JSON.stringify(list).includes(h.token) && !JSON.stringify(list).includes(String(hid)), 'no token or ids in the list');
+  H.send({ t: 'public', v: false });
+  await H.next((m) => m.t === 'room' && m.public === false);
+  assert.deepEqual((await api('GET', 'rooms')).j.rooms, []);
+  H.ws.close();
+});
+
 test('lobby: ready flag, host kick, kicked player gets the err', async () => {
   const h = await reg('Lobbyh'), f = await reg('Lobbyf');
   await api('POST', 'chars', { name: 'Aaa', cls: 'krakonos' }, h.token); await api('POST', 'chars', { name: 'Bbb', cls: 'perun' }, f.token);

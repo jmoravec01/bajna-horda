@@ -136,6 +136,7 @@ async fn api(app: &Arc<App>, method: &Method, path: &str, headers: &HeaderMap, a
             // the board is per UTC day, and a day always has the same weekly mutator: the board is per week+mutator too
             Ok(json!({"day": day, "dun": dun, "mutator": meta::weekly_mutator(day), "top": top}))
         }
+        ("GET", "rooms") => Ok(json!({"rooms": app.hub.public_rooms()})),   // public lobbies for the Co-op tab (no secrets)
         ("GET", "me") => { let u = app.need(headers)?; Ok(json!({"user": u.name, "room": u.room, "profile": App::profile_json(&app.profile(u.id)?)})) }
         ("POST", "chars") => {
             let u = app.need(headers)?; let b = read_json(body).await?;
