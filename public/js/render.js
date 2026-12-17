@@ -12,6 +12,8 @@ import { weatherFor, drawWeather } from './weather.js';
 import { particleKindOf } from './biome.js';
 import { drawActorShadow } from './actor-shadow.js';
 import { drawPickupGlow } from './pickup-glow.js';
+import { groundVarPattern } from './ground-var.js';
+import { heroPoolTint } from './hero-light.js';
 export const view = { res: 1, low: false };     // res 2 = HD: a 2x canvas, camera and sprites move in half-pixel steps; low = no weather layer (set from the graphics setting)
 import { drawArena, arenaTrack, arenaHint, drawArenaHint, bossWarn } from './arena.js';
 import { t, nm, t as tr, EMO } from './i18n.js';
@@ -208,6 +210,8 @@ export function render(ctx, W, H, sc, now, lastDir) {
   ctx.fillStyle = gp; ctx.translate(-((camX % gp.size) + gp.size) % gp.size, -((camY % gp.size) + gp.size) % gp.size);
   ctx.fillRect(0, 0, W + gp.size, H + gp.size);
   ctx.restore();
+  const vp = groundVarPattern(ctx, d?.id, prefs.gfx);   // HD only: sparse light and dark patches over the floor
+  if (vp) { ctx.save(); ctx.fillStyle = vp; ctx.translate(-((camX % gp.size) + gp.size) % gp.size, -((camY % gp.size) + gp.size) % gp.size); ctx.fillRect(0, 0, W + gp.size, H + gp.size); ctx.restore(); }
   drawDecals(ctx, camX, camY, W, H, d?.deco, now);
   const sx = (x) => Math.round((x - camX) * R) / R, sy = (y) => Math.round((y - camY) * R) / R;
   const vis = (x, y, m = 20) => x > camX - m && x < camX + W + m && y > camY - m && y < camY + H + m;
@@ -545,7 +549,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
   const hx = sc.spectate ? Math.round(W / 2) : sx(lerp(pme[1], me[1], a)), hy = sc.spectate ? Math.round(H / 2) : sy(lerp(pme[2], me[2], a));
   // s10 peat: standing in a pool fogs the screen, clear within 120 px of the hero
   if ((c.hz || []).some((h) => h[5] === 2 && (me[1] - h[1]) ** 2 + (me[2] - h[2]) ** 2 < h[3] * h[3])) { const fg = fogLayer(W, H); ctx.drawImage(fg, Math.round(hx - fg.width / 2), Math.round(hy - fg.height / 2)); }
-  const lt = lightLayer(d, gp, W, H); ctx.drawImage(lt, Math.round(hx - lt.width / 2), Math.round(hy - lt.height / 2));      // vignette + hero light: one drawImage
+  const lt = lightLayer(d, gp, W, H, prefs.gfx === 'hd'); ctx.drawImage(lt, Math.round(hx - lt.width / 2), Math.round(hy - lt.height / 2));      // vignette + hero light: one drawImage
   if (d?.mech === 'night') { const nl = nightLayer(W, H); ctx.drawImage(nl, Math.round(hx - nl.width / 2), Math.round(hy - nl.height / 2)); }   // s20: only the lantern circle round the hero is lit
   // hit feedback: crit star-bursts and the low-HP pulse
   drawHitFeedback(ctx, camX, camY, W, H, now, prefs);
@@ -591,14 +595,20 @@ function nightLayer(W, H) {
 // A soft darkness, tinted with the dungeon's own ground colour, with a clear pool of light around the hero.
 // Cached per dungeon and canvas size; darker dungeons get a stronger vignette.
 const lightCache = new Map();
-function lightLayer(d, gp, W, H) {
-  const key = `${d.id}:${W}x${H}`; let cv = lightCache.get(key);
+function lightLayer(d, gp, W, H, hd = false) {
+  const key = `${d.id}:${W}x${H}:${hd ? 'hd' : 'base'}`; let cv = lightCache.get(key);
   if (cv) return cv;
   const [r, g, b] = groundAvg(d, gp), lum = (r * 0.3 + g * 0.59 + b * 0.11) / 255, dark = lum < 0.28;
   const S = Math.ceil(Math.hypot(W, H) * 1.3) * 2, h = S / 2, rad = Math.min(W, H) * (dark ? 0.42 : 0.62);
   cv = document.createElement('canvas'); cv.width = cv.height = S;
   const x = cv.getContext('2d'), tint = `${Math.round(r * 0.25)},${Math.round(g * 0.25)},${Math.round(b * 0.3)}`, edge = dark ? 0.62 : 0.34;
+  const warm = heroPoolTint(hd ? 'hd' : null);
   if (x.createRadialGradient) {      // the unit-test canvas stub has no gradients
+    if (warm) {                      // HD: a faint warm pool under the hero, inside the clear disc (drawn first, the vignette goes over it)
+      const [wr, wg, wb] = warm.rgb, wgr = x.createRadialGradient(h, h, 0, h, h, rad);
+      wgr.addColorStop(0, `rgba(${wr},${wg},${wb},${warm.a})`); wgr.addColorStop(1, `rgba(${wr},${wg},${wb},0)`);
+      x.fillStyle = wgr; x.fillRect(0, 0, S, S);
+    }
     const gr = x.createRadialGradient(h, h, rad, h, h, Math.max(W, H) * 0.9);
     gr.addColorStop(0, `rgba(${tint},0)`); gr.addColorStop(1, `rgba(${tint},${edge})`);
     x.fillStyle = gr; x.fillRect(0, 0, S, S);

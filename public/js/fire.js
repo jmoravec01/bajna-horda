@@ -96,9 +96,17 @@ function glow(ctx, px, py) {
   ctx.globalAlpha = 1;
 }
 
+// HD only: a faint warm pool of light on the floor under the flame. The alpha breathes slowly; reduced motion holds it still.
+export const TORCH_POOL_A = 0.09, TORCH_POOL_AMP = 0.015, TORCH_POOL_RX = 20, TORCH_POOL_RY = 7;
+export function torchPoolAlpha(now, reduce) { return reduce ? TORCH_POOL_A : TORCH_POOL_A + TORCH_POOL_AMP * Math.sin(now / 170); }
+function floorPool(ctx, px, py, now) {
+  ctx.globalAlpha = 1; ctx.fillStyle = `rgba(255,154,58,${torchPoolAlpha(now, prefs.reduce).toFixed(3)})`;
+  ctx.beginPath(); ctx.ellipse(px, py, TORCH_POOL_RX, TORCH_POOL_RY, 0, 0, Math.PI * 2); ctx.fill();
+}
+
 // one torch standing on the floor at (px, py) (canvas px, the base): a dark pole, an iron bowl, the burn-flame sheet on the bowl
 function drawTorch(ctx, px, py, now, phase, hd) {
-  if (hd) glow(ctx, px, py - 12);
+  if (hd) { floorPool(ctx, px, py, now + phase); glow(ctx, px, py - 12); }
   ctx.fillStyle = '#3a2614'; ctx.fillRect(px - 1, py - 9, 2, 9);             // the pole
   ctx.fillStyle = '#1a1a20'; ctx.fillRect(px - 3, py - 11, 7, 3);             // the bowl
   ctx.fillStyle = '#5a5a66'; ctx.fillRect(px - 3, py - 11, 7, 1);             // its rim catches the light

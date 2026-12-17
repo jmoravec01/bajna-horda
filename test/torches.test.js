@@ -18,7 +18,7 @@ const recorder = () => {
   return {
     calls, fills,
     fillStyle: '', globalAlpha: 1,
-    save() {}, restore() {}, translate() {}, rotate() {},
+    save() {}, restore() {}, translate() {}, rotate() {}, beginPath() {}, fill() {}, ellipse() {},   // the floor pool (hd) is an ellipse fill
     fillRect(...a) { fills.push([this.fillStyle, this.globalAlpha, ...a]); },
     drawImage(...a) { calls.push(a); },
   };
