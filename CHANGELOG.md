@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-17 (mutator tuning)
+- Hejno (weekly): twice the monsters, now 90 % hp (was half hp; too strong, clear rate about 85 % on s1). Elitni (elite rush): the elite stream is 0.14x the ordinary rate (was 0.08x). Measured bot clear rates, mean of s1/s2/s3/s11: hejno +16 points over base, elitni -10 points. Sim in parity (shared/sim.js, server-rs/src/sim.rs); the elite-rush checksum was re-pinned.
+
 ## 2026-12-17 (per-dungeon boards)
 - Per-dungeon board: the fastest solo clear of each dungeon, top 10. Accounts' solo clears are recorded (new table `dungeon_best`, created empty on old databases); guests can read it. Shown on the dungeon screen and the result screen, your own row highlighted. Endpoint `GET /api/board/<dun>`.
 - Relic achievements: five (first relic, five relics, all 16, a run ending with three relics worn, a clear wearing three), 30 to 400 coins. The relic counters live in the profile stats.

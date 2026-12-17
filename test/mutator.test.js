@@ -70,14 +70,14 @@ test('the cycle is eight weeks and the new mutators sit after the old four', () 
   assert.equal(weeklyMutator(4 + 7 * 8), 'glass'); // index 1 again after eight weeks
 });
 
-test('hejno: twice the monsters and half the hp (the same spawns otherwise)', () => {
+test('hejno: twice the monsters and 90 % hp (the same spawns otherwise)', () => {
   const mods = runMods([], 'hejno');
-  assert.equal(mods.spawn, 2); assert.equal(mods.hp, 0.5);
+  assert.equal(mods.spawn, 2); assert.equal(mods.hp, 0.9);
   const plain = new Sim({ seed: 5, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1 }] });
   const hejno = new Sim({ seed: 5, dungeonId: 's1', mods, players: [{ ...newChar(1, 't', 'bohatyr'), level: 1 }] });
   assert.ok(Math.abs(hejno.dun.spawn / DUNGEON.s1.spawn - 2) < 1e-9);
   const a = plain.spawn([plain.players[0]], 0), b = hejno.spawn([hejno.players[0]], 0);
-  assert.ok(Math.abs(b.maxHp / a.maxHp - 0.5) < 1e-9);
+  assert.ok(Math.abs(b.maxHp / a.maxHp - 0.9) < 1e-9);
 });
 
 test('upir: a kill heals its hero by 2 % of max hp, and no heart drops', () => {
@@ -108,7 +108,7 @@ test('lehke strely: the hero shots fly 1.6x faster', () => {
 });
 
 // the elite rush run: the same fold as the glass test, with the elitni mutator
-const ELITE_CHECKSUM = 885810080;
+const ELITE_CHECKSUM = 823988075;   // re-pinned with the elite-rush stream at 0.14 (was 885810080 at 0.08)
 test('the elite rush run gives the pinned snapshot fold and spawns no ordinary monsters', () => {
   const R = (v) => Math.floor(v * 100 + 0.5);
   const sim = new Sim({ seed: 11, dungeonId: 's1', mods: runMods([], 'elitni'), players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });

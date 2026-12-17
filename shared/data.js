@@ -577,7 +577,7 @@ export const MUTATORS = [
   { id: 'nohl',  mods: { noHeal: true } },             // no heart drops
   { id: 'slow',  mods: {}, xp: 0.5 },                  // half XP (the coins stay)
   // appended in v1.1 (the order above keeps the old weeks): the cycle is now 8 weeks
-  { id: 'hejno', mods: { spawn: 2, hp: 0.5 } },         // Hejno: twice as many monsters, half hp (bosses too)
+  { id: 'hejno', mods: { spawn: 2, hp: 0.9 } },         // Hejno: twice as many monsters, 90 % hp (bosses too)
   { id: 'upir',  mods: { noHeal: true, kHeal: 0.02 } }, // Upír: 2 % max hp back per kill, no heart drops
   { id: 'lehka', mods: { pspd: 1.6 } },                 // Lehké střely: hero shots fly 1.6x faster (and so reach 1.6x farther)
   { id: 'elitni', mods: { eliteRush: true } },          // Elitní příval: no ordinary monsters, elites (and their relic chests) come in their place

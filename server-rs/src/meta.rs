@@ -865,7 +865,7 @@ mod mutator_tests {
         assert_eq!(r("slow").coins, r("").coins);
         assert_eq!(r("glass").xp, r("").xp);
         // v1.1: hejno, upir, lehka, elitni (appended after the old four)
-        assert!((run_mods(&[], "hejno").spawn - 2.0).abs() < 1e-9 && (run_mods(&[], "hejno").hp - 0.5).abs() < 1e-9);
+        assert!((run_mods(&[], "hejno").spawn - 2.0).abs() < 1e-9 && (run_mods(&[], "hejno").hp - 0.9).abs() < 1e-9);
         let upir = run_mods(&[], "upir");
         assert!(upir.no_heal && (upir.k_heal - 0.02).abs() < 1e-9);
         assert!((run_mods(&[], "lehka").pspd - 1.6).abs() < 1e-9);
