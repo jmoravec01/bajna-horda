@@ -144,7 +144,11 @@ export function runMods(curses, mutator) {
   const base = curses?.length ? curseMods(curses) : null;
   if (!mu) return base;
   const m = { pdmg: 1, ...(base || curseMods([])) };
-  for (const [k, v] of Object.entries(mu.mods)) { if (typeof v === 'boolean') m[k] = m[k] || v; else m[k] *= v; }
+  for (const [k, v] of Object.entries(mu.mods)) {
+    if (typeof v === 'boolean') m[k] = m[k] || v;
+    else if (k === 'kHeal') m[k] = v;                  // a set value (0 when absent), not a multiplier
+    else m[k] = (m[k] ?? 1) * v;                       // pspd and the others: multipliers (1 when absent)
+  }
   return m;
 }
 

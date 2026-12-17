@@ -325,13 +325,13 @@ struct Shrine { x: f64, y: f64, prog: f64, held: bool }
 
 /// Custom-run multipliers on top of the dungeon numbers (1.0 = a normal run), kept in the 0.5..3.0 slider range.
 #[derive(Clone, Copy)]
-pub struct Mods { pub hp: f64, pub dmg: f64, pub spd: f64, pub spawn: f64, pub php: f64, pub pdmg: f64, pub no_heal: bool }
+pub struct Mods { pub hp: f64, pub dmg: f64, pub spd: f64, pub spawn: f64, pub php: f64, pub pdmg: f64, pub no_heal: bool, pub pspd: f64, pub k_heal: f64, pub elite_rush: bool }
 impl Mods {
     #[cfg(test)]
-    pub fn new(hp: f64, dmg: f64, spd: f64, spawn: f64) -> Self { Mods { hp, dmg, spd, spawn, php: 1.0, pdmg: 1.0, no_heal: false }.fixed() }
-    pub fn fixed(mut self) -> Self { let f = |v: f64| v.clamp(0.5, 3.0); self.hp = f(self.hp); self.dmg = f(self.dmg); self.spd = f(self.spd); self.spawn = f(self.spawn); self.php = f(self.php); self.pdmg = f(self.pdmg); self }
+    pub fn new(hp: f64, dmg: f64, spd: f64, spawn: f64) -> Self { Mods { hp, dmg, spd, spawn, php: 1.0, pdmg: 1.0, no_heal: false, pspd: 1.0, k_heal: 0.0, elite_rush: false }.fixed() }
+    pub fn fixed(mut self) -> Self { let f = |v: f64| v.clamp(0.5, 3.0); self.hp = f(self.hp); self.dmg = f(self.dmg); self.spd = f(self.spd); self.spawn = f(self.spawn); self.php = f(self.php); self.pdmg = f(self.pdmg); self.pspd = f(self.pspd); self.k_heal = self.k_heal.clamp(0.0, 0.2); self }
 }
-impl Default for Mods { fn default() -> Self { Mods { hp: 1.0, dmg: 1.0, spd: 1.0, spawn: 1.0, php: 1.0, pdmg: 1.0, no_heal: false } } }
+impl Default for Mods { fn default() -> Self { Mods { hp: 1.0, dmg: 1.0, spd: 1.0, spawn: 1.0, php: 1.0, pdmg: 1.0, no_heal: false, pspd: 1.0, k_heal: 0.0, elite_rush: false } } }
 
 impl Sim {
     pub fn new(seed: u32, dungeon_id: &str, players: Vec<SimPlayerIn>, mods: Mods) -> Sim {
@@ -610,6 +610,7 @@ impl Sim {
         self.emit(Ev::Die(r1(x), r1(y), if boss { 2 } else if elite || mini { 1 } else { 0 }));
         let kid = self.enemies[ei].kid.clone();
         if let Some(pi) = owner { self.players[pi].kills += 1; *self.players[pi].kinds.entry(kid).or_insert(0) += 1; }
+        if let Some(pi) = owner { let p = &mut self.players[pi]; if self.mods.k_heal > 0.0 && p.hp > 0.0 { p.hp = (p.hp + p.max_hp * self.mods.k_heal).min(p.max_hp); } }   // Upír: a kill heals its hero (no rnd, as in shared/sim.js)
         if boss {
             let eid = self.enemies[ei].id;
             self.aura = None;
@@ -1037,12 +1038,13 @@ impl Sim {
             self.hazard(x, y, STORM_R, STORM_FUSE, STORM_DMG, AOE, HazardExtra { bolt: true, stun: STORM_STUN, ..Default::default() });
         }
         let ramp = tp.min(if self.endless { 1200.0 } else { 480.0 }) / 60.0;
-        let rate = (0.7 + 0.9 * ramp) * self.c_mul * self.dun.spawn * self.mods.spawn * if self.enemies.iter().any(|e| e.boss && !e.dead) { 0.0 } else { 1.0 };   // no ordinary monsters while a boss lives: it brings its own helpers
+        let rate = (0.7 + 0.9 * ramp) * self.c_mul * self.dun.spawn * self.mods.spawn * if self.enemies.iter().any(|e| e.boss && !e.dead) { 0.0 } else { 1.0 } * if self.mods.elite_rush { 0.08 } else { 1.0 };   // no ordinary monsters while a boss lives: it brings its own helpers
         let cap = js_round((60.0 + 22.0 * ramp) * (1.0 + 0.5 * (n as f64 - 1.0))) as usize;
         self.spawn_acc += rate * dt;
         while self.spawn_acc >= 1.0 {
             self.spawn_acc -= 1.0;
             if self.enemies.len() >= cap { continue; }
+            if self.mods.elite_rush { self.spawn(alive, 5); continue; }   // Elitní příval: the stream is elites only (as in shared/sim.js)
             let d = self.dun;
             let avail: Vec<usize> = (0..d.roster.len()).filter(|&i| t * d.pace >= d.roster[i].at).collect();
             let tot: f64 = avail.iter().map(|&i| d.roster[i].weight).sum();
@@ -2030,13 +2032,14 @@ impl Sim {
         for wi in 0..self.players[pi].weapons.len() {
             let (wix, lvl) = { let w = &self.players[pi].weapons[wi]; (w.wix, w.lvl) };
             let d = &data().weapons[wix];
-            let st = weapon_stats(wix, lvl, extra);
+            let mut st = weapon_stats(wix, lvl, extra);
             let dmg = st.dmg * dm;
             self.cw = Some(wix);
             if d.kind == "orbit" { self.orbit(pi, wi, &st, wix, dmg, t); continue; }
             self.players[pi].weapons[wi].cd -= dt;
             if self.players[pi].weapons[wi].cd > 0.0 { continue; }
             let cd = st.cd * cm;
+            if self.mods.pspd != 1.0 && st.speed != 0.0 { st.speed *= self.mods.pspd; }   // Lehké střely: every hero shot flies faster (as in shared/sim.js)
             let (px, py) = (self.players[pi].x, self.players[pi].y);
             let mut fa: Option<f64> = None;                    // the direction of the shot, when the weapon has one (the 'f' event)
             match d.kind.as_str() {
@@ -5119,6 +5122,58 @@ mod curse_parity_tests {
         }
         assert_eq!(h, 975_011_611);   // the same number as GLASS_CHECKSUM in test/mutator.test.js
         assert!((sim.players[0].max_hp - 55.0).abs() <= 1.0);
+    }
+
+    #[test]
+    fn the_elite_rush_run_as_the_js_sim() {
+        // test/mutator.test.js: the same fold as the glass run, with the elitni mutator (elites only)
+        let r = |v: f64| (v * 100.0 + 0.5).floor() as i64;
+        let mut sim = Sim::new(11, "s1", vec![bohatyr()], crate::meta::run_mods(&[], "elitni"));
+        let mut h = 0i64;
+        let push = |h: &mut i64, v: i64| *h = (*h * 31 + v) % 1_000_000_007;
+        for i in 1..=(20 * 60) {
+            sim.set_input(1, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp;
+            sim.step();
+            if i % 40 == 0 {
+                let p = &sim.players[0];
+                let sum: f64 = sim.enemies.iter().filter(|e| !e.dead).map(|e| e.hp).sum();
+                for v in [r(p.hp), r(p.max_hp), sim.picks.len() as i64, sim.picks.iter().filter(|g| g.tier == 4).count() as i64, sim.enemies.iter().filter(|e| !e.dead).count() as i64, r(sum)] { push(&mut h, v); }
+            }
+        }
+        assert!(sim.enemies.iter().all(|e| e.elite || e.boss || e.mini || e.child), "no ordinary monsters");
+        assert!(sim.enemies.iter().any(|e| e.elite), "elites come");
+        assert_eq!(h, 885_810_080);   // the same number as ELITE_CHECKSUM in test/mutator.test.js
+    }
+
+    #[test]
+    fn upir_a_kill_heals_the_hero_by_two_percent_and_a_plain_kill_does_not() {
+        let mut sim = Sim::new(5, "s1", vec![bohatyr()], crate::meta::run_mods(&[], "upir"));
+        let id = sim.spawn(&[0], 0);
+        let ei = sim.enemies.iter().position(|e| e.id == id).unwrap();
+        let mx = sim.players[0].max_hp;
+        sim.players[0].hp = mx * 0.5;
+        sim.kill(ei, Some(0));
+        assert!((sim.players[0].hp - (mx * 0.5 + mx * 0.02)).abs() < 1e-9);
+        let mut plain = Sim::new(5, "s1", vec![bohatyr()], Mods::default());
+        let id = plain.spawn(&[0], 0);
+        let ei = plain.enemies.iter().position(|e| e.id == id).unwrap();
+        plain.players[0].hp = mx * 0.5;
+        plain.kill(ei, Some(0));
+        assert!((plain.players[0].hp - mx * 0.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn lehke_strely_fly_one_and_a_half_times_faster() {
+        let first = |mods: Mods| {
+            let mut sim = Sim::new(11, "s1", vec![bohatyr()], mods);
+            for _ in 0..600 {
+                if sim.objs.iter().any(|o| o.kind == OK::P) { break; }
+                sim.set_input(1, 0.0, 0.0); sim.step();
+            }
+            sim.objs.iter().find(|o| o.kind == OK::P).map(|o| (o.vx * o.vx + o.vy * o.vy).sqrt())
+        };
+        let (a, b) = (first(Mods::default()).unwrap(), first(crate::meta::run_mods(&[], "lehka")).unwrap());
+        assert!((b / a - 1.6).abs() < 1e-9);
     }
 
     #[test]

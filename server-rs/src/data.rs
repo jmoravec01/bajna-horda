@@ -341,7 +341,7 @@ pub fn move_params(id: &str, ov: &Value) -> MoveParams {
 }
 
 #[derive(Deserialize, Debug)]
-pub struct CurseMods { pub hp: Option<f64>, pub dmg: Option<f64>, pub spd: Option<f64>, pub spawn: Option<f64>, pub php: Option<f64>, pub pdmg: Option<f64>, #[serde(rename = "noHeal")] pub no_heal: Option<bool> }
+pub struct CurseMods { pub hp: Option<f64>, pub dmg: Option<f64>, pub spd: Option<f64>, pub spawn: Option<f64>, pub php: Option<f64>, pub pdmg: Option<f64>, #[serde(rename = "noHeal")] pub no_heal: Option<bool>, pub pspd: Option<f64>, #[serde(rename = "kHeal")] pub k_heal: Option<f64>, #[serde(rename = "eliteRush")] pub elite_rush: Option<bool> }
 #[derive(Deserialize, Debug)]
 pub struct Curse { pub id: String, pub mods: CurseMods, pub bonus: f64 }
 #[derive(Deserialize, Debug)]

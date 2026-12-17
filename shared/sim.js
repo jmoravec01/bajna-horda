@@ -83,12 +83,15 @@ export class Sim {
     this.rnd = mulberry32(seed);
     this.dun = DUNGEON[dungeonId];
     this.spdMod = 1; this.endless = false; this.endlessT = 0; this.won = false;     // endless starts when the last boss dies (no end); the time after that is the score
-    this.php = 1; this.noHeal = false; this.pdmg = 1;
+    this.php = 1; this.noHeal = false; this.pdmg = 1; this.kHeal = 0; this.pspd = 1; this.eliteRush = false;
     if (mods) {
       const m = (v) => Math.min(3, Math.max(0.5, +v || 1));
       this.spdMod = m(mods.spd);
       this.php = m(mods.php);
       this.pdmg = m(mods.pdmg);
+      this.pspd = m(mods.pspd);                                  // Lehké střely: hero shots (and their reach) x pspd
+      this.kHeal = Math.min(0.2, Math.max(0, +mods.kHeal || 0)); // Upír: the owner heals this share of max hp per kill
+      this.eliteRush = !!mods.eliteRush;                         // Elitní příval: elites instead of ordinary monsters
       this.noHeal = !!mods.noHeal;
       this.dun = { ...this.dun, diff: this.dun.diff * m(mods.hp), hit: this.dun.hit * m(mods.dmg), spawn: this.dun.spawn * m(mods.spawn) };
     }
@@ -291,6 +294,7 @@ export class Sim {
     e.dead = true;
     this.emit('d', r1(e.x), r1(e.y), e.boss ? 2 : e.elite || e.mini ? 1 : 0);
     if (p) { p.kills++; p.kinds[e.kid] = (p.kinds[e.kid] || 0) + 1; }
+    if (p && this.kHeal && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * this.kHeal);   // Upír: a kill heals its hero (no rnd)
     if (e.boss) {
       this.aura = null;
       if (this.bossArena && this.bossArena.owner === e.id) this.bossArena = null;   // the arena closes with its boss
@@ -607,12 +611,13 @@ export class Sim {
       this.hazard(x, y, STORM_R, STORM_FUSE, STORM_DMG, 'aoe', { bolt: true, stun: STORM_STUN });
     }
     const ramp = Math.min(Tp, this.endless ? 1200 : 480) / 60;
-    let rate = (0.7 + 0.9 * ramp) * this.cMul * d.spawn * (this.enemies.some((e) => e.boss && !e.dead) ? 0 : 1)   // no ordinary monsters while a boss lives: it brings its own helpers;
+    let rate = (0.7 + 0.9 * ramp) * this.cMul * d.spawn * (this.enemies.some((e) => e.boss && !e.dead) ? 0 : 1) * (this.eliteRush ? 0.08 : 1)   // no ordinary monsters while a boss lives: it brings its own helpers; elite rush: a slow stream of elites
     const cap = Math.round((60 + 22 * ramp) * (1 + 0.5 * (n - 1)));
     this.spawnAcc += rate * DT;
     while (this.spawnAcc >= 1) {
       this.spawnAcc -= 1;
       if (this.enemies.length >= cap) continue;
+      if (this.eliteRush) { this.spawn(alive, 5, true); continue; }   // Elitní příval: the stream is elites only (one spawn, as the roster pick below)
       let tot = 0; const avail = [];
       for (const [i, r] of d.roster.entries()) if (Tp >= r[2]) { avail.push(i); tot += d.roster[i][3] * (i === avail.length - 1 && 1); }
       let x = this.rnd() * tot, idx = avail[0];
@@ -1227,6 +1232,7 @@ export class Sim {
       if (d.kind === 'orbit') { this.orbit(p, w, st, wi, wix, dmg, T); continue; }
       if ((w.cd -= DT) > 0) continue;
       const cd = st.cd * cm;
+      if (this.pspd !== 1 && st.speed) st.speed *= this.pspd;   // Lehké střely: every hero shot flies faster (orbit and the rest return above)
       let fa = null;                                          // the direction of the shot, when the weapon has one
       switch (d.kind) {
         case 'proj': {

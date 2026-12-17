@@ -5715,6 +5715,32 @@
    "id": "slow",
    "mods": {},
    "xp": 0.5
+  },
+  {
+   "id": "hejno",
+   "mods": {
+    "spawn": 2,
+    "hp": 0.5
+   }
+  },
+  {
+   "id": "upir",
+   "mods": {
+    "noHeal": true,
+    "kHeal": 0.02
+   }
+  },
+  {
+   "id": "lehka",
+   "mods": {
+    "pspd": 1.6
+   }
+  },
+  {
+   "id": "elitni",
+   "mods": {
+    "eliteRush": true
+   }
   }
  ],
  "evolutions": [

@@ -654,6 +654,7 @@ pub fn curse_mods(ids: &[String]) -> crate::sim::Mods {
 fn apply_mods(m: &mut crate::sim::Mods, c: &crate::data::CurseMods) {
     m.hp *= c.hp.unwrap_or(1.0); m.dmg *= c.dmg.unwrap_or(1.0); m.spd *= c.spd.unwrap_or(1.0); m.spawn *= c.spawn.unwrap_or(1.0);
     m.php *= c.php.unwrap_or(1.0); m.pdmg *= c.pdmg.unwrap_or(1.0); m.no_heal |= c.no_heal.unwrap_or(false);
+    m.pspd *= c.pspd.unwrap_or(1.0); if let Some(k) = c.k_heal { m.k_heal = k; } m.elite_rush |= c.elite_rush.unwrap_or(false);   // kHeal is a set value (a mutator), the rest multiply or switch on
 }
 
 // ---- weekly mutator (port of shared/meta.js mutatorOf / runMods / weekNumber / weeklyMutator) ----
@@ -845,7 +846,8 @@ mod mutator_tests {
         assert_eq!(weekly_mutator(4), "glass");   // week 1 -> index 1
         assert_eq!(weekly_mutator(10), "glass");  // Sunday 1970-01-11 is the same week
         assert_eq!(weekly_mutator(11), "nohl");   // Monday after
-        assert_eq!(weekly_mutator(4 + 7 * 4), "glass");   // the cycle repeats every 4 weeks
+        assert_eq!(weekly_mutator(4 + 7 * 4), "upir");    // week 5 -> index 5 of 8 (the cycle is now 8 weeks; the new ones come after the old four)
+        assert_eq!(weekly_mutator(4 + 7 * 8), "glass");   // the cycle repeats every 8 weeks
     }
 
     #[test]
@@ -862,6 +864,13 @@ mod mutator_tests {
         assert_eq!(r("slow").xp, r("").xp / 2);
         assert_eq!(r("slow").coins, r("").coins);
         assert_eq!(r("glass").xp, r("").xp);
+        // v1.1: hejno, upir, lehka, elitni (appended after the old four)
+        assert!((run_mods(&[], "hejno").spawn - 2.0).abs() < 1e-9 && (run_mods(&[], "hejno").hp - 0.5).abs() < 1e-9);
+        let upir = run_mods(&[], "upir");
+        assert!(upir.no_heal && (upir.k_heal - 0.02).abs() < 1e-9);
+        assert!((run_mods(&[], "lehka").pspd - 1.6).abs() < 1e-9);
+        assert!(run_mods(&[], "elitni").elite_rush && run_mods(&[], "elitni").spawn == 1.0);
+        assert!(!run_mods(&[], "glass").elite_rush && run_mods(&[], "glass").k_heal == 0.0);
     }
 }
 

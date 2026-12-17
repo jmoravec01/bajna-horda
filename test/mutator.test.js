@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sim } from '../shared/sim.js';
-import { MUTATORS } from '../shared/data.js';
+import { MUTATORS, DUNGEON } from '../shared/data.js';
 import { weekNumber, weeklyMutator, runMods, curseMods, runReward, newChar } from '../shared/meta.js';
 
 test('the weekly mutator rotates by Monday-based UTC week and repeats every MUTATORS.length weeks', () => {
@@ -60,4 +60,68 @@ test('the glass cannon run gives the pinned snapshot fold', () => {
     }
   }
   assert.equal(h, GLASS_CHECKSUM);
+});
+
+// v1.1: four more mutators (appended, so the first four weeks keep their mutator); each one changes the sim in one place
+test('the cycle is eight weeks and the new mutators sit after the old four', () => {
+  assert.equal(MUTATORS.length, 8);
+  assert.deepEqual(MUTATORS.slice(0, 4).map((m) => m.id), ['fast', 'glass', 'nohl', 'slow']);
+  assert.equal(weeklyMutator(4 + 7 * 4), 'upir');   // week 5 -> index 5
+  assert.equal(weeklyMutator(4 + 7 * 8), 'glass'); // index 1 again after eight weeks
+});
+
+test('hejno: twice the monsters and half the hp (the same spawns otherwise)', () => {
+  const mods = runMods([], 'hejno');
+  assert.equal(mods.spawn, 2); assert.equal(mods.hp, 0.5);
+  const plain = new Sim({ seed: 5, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1 }] });
+  const hejno = new Sim({ seed: 5, dungeonId: 's1', mods, players: [{ ...newChar(1, 't', 'bohatyr'), level: 1 }] });
+  assert.ok(Math.abs(hejno.dun.spawn / DUNGEON.s1.spawn - 2) < 1e-9);
+  const a = plain.spawn([plain.players[0]], 0), b = hejno.spawn([hejno.players[0]], 0);
+  assert.ok(Math.abs(b.maxHp / a.maxHp - 0.5) < 1e-9);
+});
+
+test('upir: a kill heals its hero by 2 % of max hp, and no heart drops', () => {
+  const mods = runMods([], 'upir');
+  assert.equal(mods.kHeal, 0.02); assert.equal(mods.noHeal, true);
+  const sim = new Sim({ seed: 5, dungeonId: 's1', mods, players: [{ ...newChar(1, 't', 'bohatyr'), level: 1 }] });
+  const p = sim.players[0];
+  p.hp = p.maxHp * 0.5; const before = p.hp;
+  const e = sim.spawn([p], 0, false);
+  sim.kill(e, p);
+  assert.ok(Math.abs(p.hp - (before + p.maxHp * 0.02)) < 1e-9);
+  p.hp = p.maxHp; sim.kill(sim.spawn([p], 0, false), p);
+  assert.equal(p.hp, p.maxHp);                     // never above max
+  const plain = new Sim({ seed: 5, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1 }] });
+  const q = plain.players[0]; q.hp = q.maxHp * 0.5; plain.kill(plain.spawn([q], 0, false), q);
+  assert.equal(q.hp, q.maxHp * 0.5);               // a plain run has no kill heal
+});
+
+test('lehke strely: the hero shots fly 1.6x faster', () => {
+  const first = (mods) => {
+    const sim = new Sim({ seed: 11, dungeonId: 's1', mods, players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
+    for (let i = 0; i < 600 && !sim.objs.some((o) => o.kind === 'p'); i++) { sim.setInput(1, 0, 0); sim.step(); }
+    return sim.objs.find((o) => o.kind === 'p');
+  };
+  const a = first(null), b = first(runMods([], 'lehka'));
+  assert.ok(a && b, 'both runs fire a shot');
+  assert.ok(Math.abs(Math.hypot(b.vx, b.vy) / Math.hypot(a.vx, a.vy) - 1.6) < 1e-9);
+});
+
+// the elite rush run: the same fold as the glass test, with the elitni mutator
+const ELITE_CHECKSUM = 885810080;
+test('the elite rush run gives the pinned snapshot fold and spawns no ordinary monsters', () => {
+  const R = (v) => Math.floor(v * 100 + 0.5);
+  const sim = new Sim({ seed: 11, dungeonId: 's1', mods: runMods([], 'elitni'), players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
+  let h = 0; const push = (v) => { h = (h * 31 + v) % 1000000007; };
+  for (let i = 1; i <= 20 * 60; i++) {
+    sim.setInput(1, 0, 0); sim.players[0].hp = sim.players[0].maxHp;
+    sim.step();
+    if (i % 40 === 0) {
+      const p = sim.players[0];
+      for (const v of [R(p.hp), R(p.maxHp), sim.picks.length, sim.picks.filter((g) => g.tier === 4).length, sim.enemies.filter((e) => !e.dead).length, R(sim.enemies.reduce((a, e) => a + (e.dead ? 0 : e.hp), 0))]) push(v);
+    }
+  }
+  assert.equal(sim.enemies.filter((e) => !e.elite && !e.boss && !e.mini && !e.child).length, 0);
+  assert.ok(sim.enemies.some((e) => e.elite), 'elites come');
+  assert.equal(h, ELITE_CHECKSUM);
 });
