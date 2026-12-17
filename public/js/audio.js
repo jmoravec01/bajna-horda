@@ -44,10 +44,10 @@ function noise(dur, vol = 0.2, hp = 800, dest, delay = 0) {
   s.buffer = b; f.type = 'highpass'; f.frequency.value = hp; g.gain.value = vol; s.connect(f); f.connect(g); g.connect(dest || master); s.start(ctx.currentTime + delay);
 }
 const SFX = {
-  hit: () => tone(220, 0.05, 'square', 0.07, -80),
-  kill: () => noise(0.08, 0.08, 600),
-  gem: () => tone(880, 0.06, 'triangle', 0.12, 400),
-  coin: () => { tone(1200, 0.05, 'square', 0.1); tone(1600, 0.08, 'square', 0.1, 0, 0.05); },
+  hit: () => tone(220, 0.05, 'square', 0.045, -80),
+  kill: () => noise(0.08, 0.05, 600),
+  gem: () => tone(880, 0.06, 'triangle', 0.08, 400),
+  coin: () => { tone(1200, 0.05, 'square', 0.07); tone(1600, 0.08, 'square', 0.07, 0, 0.05); },
   heart: () => tone(500, 0.2, 'triangle', 0.2, 500),
   level: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.14, 'square', 0.14, 0, i * 0.08)),
   hurt: () => { tone(160, 0.18, 'sawtooth', 0.2, -100); noise(0.1, 0.12, 300); },
@@ -72,11 +72,19 @@ const SFX = {
   win: () => [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.18, 'square', 0.15, 0, i * 0.1)),
   lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.25, 'triangle', 0.18, 0, i * 0.15)),
 };
-export function sfx(name) {
-  const now = performance.now();
-  if (last[name] && now - last[name] < (name === 'hit' ? 70 : name === 'kill' ? 50 : 30)) return;
-  last[name] = now; SFX[name]?.();
+// the constant background sounds of a swarm: a minimum gap per kind, and one shared gap so they never pile into a buzz
+const MINOR_GAP = { hit: 200, kill: 150, gem: 120, coin: 120 }, MINOR_ANY = 90;
+let lastMinor = -1e9;
+export function allowed(name, now) {   // also books the call when it is allowed
+  const gap = MINOR_GAP[name];
+  if (!gap) { if (last[name] && now - last[name] < 30) return false; }
+  else {
+    if (now - (last[name] ?? -1e9) < gap || now - lastMinor < MINOR_ANY) return false;
+    if (name !== 'hit') lastMinor = now;   // hits are the cheapest sound: they yield to kills and pickups and never block them
+  }
+  last[name] = now; return true;
 }
+export function sfx(name) { if (allowed(name, performance.now())) SFX[name]?.(); }
 
 // music: each place plays its own score (score.js), scheduled a little ahead on the audio clock so the timing does not drift
 let song = null, pos = 0, nextT = 0, tempo = 1;
