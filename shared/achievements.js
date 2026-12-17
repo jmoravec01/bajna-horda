@@ -1,5 +1,5 @@
 // Bestiary kill counters and achievements. Pure functions shared by the browser (guests) and the Rust server (accounts, meta.rs).
-import { ACHIEVEMENTS, ARCH, CLASS, DUNGEONS } from './data.js';
+import { ACHIEVEMENTS, ARCH, CLASS, DUNGEONS, MAX_RELICS } from './data.js';
 import { classUnlocked } from './meta.js';
 
 const BOSS_KEYS = [...DUNGEONS.single, ...DUNGEONS.multi].map((d) => 'b:' + d.id);
@@ -27,7 +27,17 @@ export function achStats(profile, evo = 0) {
     types: monTypes(kills), biome: DUNGEONS.single.some((d) => d.roster.every((r) => monDone(kills, r[0]))) ? 1 : 0,
     runs: profile.stats?.runs || 0, coop: profile.stats?.coop || 0, evos: profile.stats?.evos || 0, endless: profile.stats?.endless || 0,
     classes: Object.keys(CLASS).filter((c) => classUnlocked(profile, c)).length,
+    relics: (profile.stats?.relics || []).length, relic3: profile.stats?.relic3 || 0, relic3clear: profile.stats?.relic3clear || 0,
   };
+}
+
+// relic counters after one finished run (Rust meta.rs record_relics mirrors this): the relics the hero ended with are found;
+// wearing MAX_RELICS at the end is a relic3 run, and a clear while wearing them is relic3clear
+export function recordRelics(profile, worn = [], cleared = false) {
+  const s = (profile.stats ??= { runs: 0, coop: 0, evos: 0, endless: 0 });
+  s.relics ??= [];
+  for (const id of worn) if (!s.relics.includes(id)) s.relics.push(id);
+  if (worn.length >= MAX_RELICS) { s.relic3 = (s.relic3 || 0) + 1; if (cleared) s.relic3clear = (s.relic3clear || 0) + 1; }
 }
 
 // grants every achievement the account now meets and was not granted yet; returns the ids granted now (coins are credited)

@@ -274,7 +274,7 @@ pub enum Ev {
     Chest(u32, bool),      // C: the owner's chest pickup; true when the chest holds an evolution
 }
 
-pub struct OverPlayer { pub kills: u32, pub kinds: BTreeMap<String, u32>, pub evo: u32, pub coins: f64, pub reward: f64, pub dmg: f64, pub taken: f64, pub revs: u32 }
+pub struct OverPlayer { pub kills: u32, pub kinds: BTreeMap<String, u32>, pub evo: u32, pub coins: f64, pub reward: f64, pub dmg: f64, pub taken: f64, pub revs: u32, pub relics: Vec<String> }
 pub struct Over { pub cleared: bool, pub time: f64, pub endless: f64, pub players: Vec<OverPlayer> }
 
 pub struct SimPlayerIn { pub name: String, pub cls: String, pub level: u32, pub equip: crate::meta::Equip, pub arms: std::collections::BTreeMap<String, u32>, pub held: String, pub talents: std::collections::BTreeMap<String, u32>, pub companion: String }
@@ -914,7 +914,7 @@ impl Sim {
     fn finish(&mut self, cleared: bool) {
         let cleared = cleared || self.won;   // a run quit after the last boss is still a clear
         // time = when the dungeon was cleared (the boss death, for an endless run); endless = seconds survived after it (the score)
-        self.over = Some(Over { cleared, time: if self.endless { self.endless_t } else { self.now() }, endless: if self.endless { self.now() - self.endless_t } else { 0.0 }, players: self.players.iter().map(|p| OverPlayer { kills: p.kills, kinds: p.kinds.clone(), evo: p.weapons.iter().filter(|w| w.lvl > data().consts.max_item_lvl).count() as u32, coins: p.coins, reward: p.reward, dmg: p.dmg_done.round(), taken: p.dmg_taken.round(), revs: p.revs }).collect() });
+        self.over = Some(Over { cleared, time: if self.endless { self.endless_t } else { self.now() }, endless: if self.endless { self.now() - self.endless_t } else { 0.0 }, players: self.players.iter().map(|p| OverPlayer { kills: p.kills, kinds: p.kinds.clone(), evo: p.weapons.iter().filter(|w| w.lvl > data().consts.max_item_lvl).count() as u32, coins: p.coins, reward: p.reward, dmg: p.dmg_done.round(), taken: p.dmg_taken.round(), revs: p.revs, relics: p.relics.clone() }).collect() });
     }
 
     // ---------- shrines ----------

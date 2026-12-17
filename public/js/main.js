@@ -23,6 +23,14 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const REC = { s1: 100, s2: 190, s3: 300, s4: 450, s5: 700, s6: 780, s7: 880, s8: 960, s9: 1050, s10: 1150, s11: 1250, s12: 1350, s13: 1450, s14: 1550, s15: 1650, s16: 1750, s17: 1850, s18: 1950, s19: 2050, s20: 2150, s21: 2250, s22: 2350, s23: 2450, s24: 2550, m1: 130, m2: 230, m3: 340, m4: 520, r1: 600, m5: 650, r2: 750, r3: 900, r4: 1050 };      // recommended power
 const S = { daily: false, screen: 'title', run: null, net: null, room: null, pick: 'bohatyr', msg: '', chest: null, wantDun: null, curses: [], mods: null, custDun: null };
 const mutLine = (id) => `<b>${t('mutator')}: ${t('mut_' + id)}</b> · ${t('mut_' + id + '_d')}`;   // the weekly mutator of the daily run
+// the per-dungeon board (GET board/<dun>): top 10 fastest solo clears; the caller's own place is highlighted (me, logged in only)
+const boardRow = (rank, n, sec, me) => `<div class="brow${me ? ' me' : ''}"><span>${rank}.</span><b>${esc(n)}</b><i>${mmss(sec)}</i></div>`;
+const boardRows = (j) => {
+  const top = j.top || [], rows = top.map(([n, sec], i) => boardRow(i + 1, n, sec, j.me?.rank === i + 1));
+  if (j.me && j.me.rank > top.length) rows.push(`<div class="brow sep">…</div>${boardRow(j.me.rank, j.me.name, j.me.secs, true)}`);
+  return rows.length ? rows.join('') : `<p class="note">${t('board_none')}</p>`;
+};
+const fillBoard = (dun, screen) => profile.board(dun).then((j) => { const el = $app.querySelector('[data-brd]'); if (el && S.screen === screen) el.innerHTML = boardRows(j); }).catch(() => { const el = $app.querySelector('[data-brd]'); if (el) el.innerHTML = ''; });
 const MODS = [['hp', 'mod_hp'], ['dmg', 'mod_dmg'], ['spd', 'mod_spd'], ['spawn', 'mod_spawn']];   // custom-run sliders: key → label
 const perkText = (w, pl) => { const v = w.perkVal * (1 + pl / MAX_PLUS), k = { hp: 1, spd: 0.5, cd: 1, magnet: 3 }[w.perk]; return w.perk ? `+${(v * k * 100).toFixed(1).replace('.0', '')} % ${t('perk_' + w.perk)}` : t('perk_none'); };
 const wTile = (id, plus = 0) => `<div class="atile t${ARM[id].tier}">${armCv(id, plus, 3)}<small>${esc(nm(ARM[id]))}</small></div>`;      // a weapon icon with its name
@@ -310,6 +318,7 @@ const SCREENS = {
     S.args = []; const c = activeChar(), pw = power(c);
     const cards = DUNGEONS.single.map((d) => dunCard(d, unlocked(profile.p, d), pw, t('locked'))).join('');
     view(`<div class="screen single fit">${topbar('home')}<h2>${t('single')}: ${t('dungeons')}</h2><div class="grow">${charCard(c, true)}<div class="duns">${cards}</div>
+      <div class="card brdbox"><h3>${t('board_title')} · ${esc(nm(lastDun()))}</h3><div class="brd" data-brd>${OFFLINE ? '' : t('board_loading')}</div></div>
       <div class="curses"><span>📅 ${t('daily')}</span><button class="chip${S.daily ? ' on' : ''}" data-daily="1">${t('daily_seed')}</button></div>
       <div class="dailybd">${S.daily ? `${t('daily_d')}<br>${mutLine(weeklyMutator())}` : ''}</div>
       <div class="curses"><span>☠ ${t('curses')}</span>${CURSES.map((c) => `<button class="chip${S.curses.includes(c.id) ? ' on' : ''}" data-curse="${c.id}"${!S.curses.includes(c.id) && S.curses.length >= MAX_CURSES ? ' disabled' : ''}>${t('curse_' + c.id)} +${Math.round(c.bonus * 100)}%</button>`).join('')}</div>
@@ -318,6 +327,7 @@ const SCREENS = {
       const k = e.target.closest('[data-curse]'); if (k) { const i = S.curses.indexOf(k.dataset.curse); if (i >= 0) S.curses.splice(i, 1); else if (S.curses.length < MAX_CURSES) S.curses.push(k.dataset.curse); sfx('click'); return SCREENS.single(); }
       const d = e.target.closest('[data-d]'); if (d) { S.msg = ''; withHelp(() => startSingle(d.dataset.d)); }
     }));
+    if (!OFFLINE) fillBoard(lastDun().id, 'single');
     if (S.daily && !profile.isGuest && !OFFLINE) profile.daily(lastDun().id).then((j) => { const el = $app.querySelector('.dailybd'); if (el && S.screen === 'single') el.innerHTML = `${t('daily_d')}<br>${mutLine(j.mutator || weeklyMutator())}<br><b>${t('daily_board')} · ${esc(lastDun().id)}</b>` + (j.top.length ? j.top.map(([n, sec], i) => `<br>${i + 1}. ${esc(n)} · ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`).join('') : '<br>—'); }).catch(() => {});
 
   },
@@ -502,6 +512,7 @@ const SCREENS = {
       <div class="grow"><div class="card stats"><div><span>${t('time')}</span><b>${mmss(res.time)}</b></div>${bestRow}${endRow}<div><span>${t('kills')}</span><b>${res.kills ?? 0}</b></div>${buildBox}
       ${res.custom ? `<div><span>${t('mods')}</span><b>${esc(modList)}</b></div><p class="note">${t('custom_note')}</p>` : `<div><span>${t('coins')}</span><b>+${rw.coins ?? 0}<i class="coinic"></i></b></div><div><span>${t('xp')}</span><b>+${rw.xp ?? 0}</b></div>`}
       ${res.drops?.length ? `<div class="loot"><span>${t('boss_drops')}</span>${res.drops.map((id) => wTile(id)).join('')}</div>` : ''}${res.carry > 1.05 ? `<div><span>${t('carry')}</span><b>×${res.carry.toFixed(1)}</b></div>` : ''}${res.levelUp > 0 ? `<div class="up"><span>${t('lvlup')}</span><b>${res.level}</b></div>` : ''}</div>
+      ${!res.custom && !res.multi ? `<div class="card brdbox"><h3>${t('board_title')}</h3><div class="brd" data-brd>${OFFLINE ? '' : t('board_loading')}</div></div>` : ''}
       ${teamBox(res.team)}${res.chest ? chestBox() : ''}</div><div class="acts">${res.multi ? `<button class="btn big" data-act="back">${t('back')}</button>` : `<button class="btn big" data-act="again">${t('again')}</button>${nxt ? `<button class="btn alt" data-act="next">${t('next_dun')}: ${esc(nm(nxt))}</button>` : ''}<button class="btn ghost" data-act="back">${t('menu')}</button>`}
       <button class="btn alt" data-act="share">↗ ${t('share')}</button></div></div>`, (root) => wire(root, (e) => {
       if (e.target.closest('[data-act=again]')) { if (!leaveOk()) return; if (res.custom) return go('custom'); return startSingle(res.dun); }   // 'again' in a custom run goes back to the modifiers
@@ -512,6 +523,7 @@ const SCREENS = {
       if (!res.multi) { const n = S.net; S.net = null; n?.close(); }      // a single run kept its connection only for the chest
       if (res.multi && S.net?.open) { S.room ? go('lobby') : go('home'); } else go(res.multi ? 'multi' : 'home');
     }));
+    if (!res.custom && !res.multi && !OFFLINE) fillBoard(res.dun, 'result');
     music('menu'); sfx(res.cleared ? 'win' : 'lose');
     resultFx($app.querySelector('.screen.result'), res.cleared);   // confetti on a win, a quiet fade on a loss (resultfx.js)
   },
@@ -636,7 +648,7 @@ async function startSingle(dunId) {
   // guest / offline: the run is simulated here and the result stays in this browser
   S.run = new Run({ root: $app, mode: 'single', dun: dunId, seed: S.daily ? dailySeed(dunId) : undefined, curses: [...S.curses], mutator: S.daily ? weeklyMutator() : '', tips: !store.d.tipsDone, onTips: () => { store.d.tipsDone = 1; store.save(); }, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, comp: profile.p.companion, skin: profile.p.skins?.sel || '', char: { ...c, talents: profile.p.talents, companion: profile.p.companion }, onEnd: (over, st) => {
     S.run = null;
-    const j = profile.runFinishLocal(c.id, { dungeonId: dunId, kills: st.kills, coinsPicked: st.coinsPicked, timeSec: st.timeSec, cleared: st.cleared, curses: S.curses, mutator: S.daily ? weeklyMutator() : '', kinds: st.kinds, evo: st.evo, endless: st.endless });
+    const j = profile.runFinishLocal(c.id, { dungeonId: dunId, kills: st.kills, coinsPicked: st.coinsPicked, timeSec: st.timeSec, cleared: st.cleared, curses: S.curses, mutator: S.daily ? weeklyMutator() : '', kinds: st.kinds, evo: st.evo, endless: st.endless, relics: st.relics });
     toastAch(j.ach);
     go('result', { dun: dunId, cleared: st.cleared, time: st.timeSec, endless: st.endless, kills: st.kills, reward: j.reward, levelUp: j.levelUp, level: activeChar().level, party: [{ name: c.name, cls: c.cls, level: c.level }] });
   } });

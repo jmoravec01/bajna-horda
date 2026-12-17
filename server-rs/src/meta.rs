@@ -310,6 +310,7 @@ pub fn ach_stats(p: &Profile, evo: u32) -> BTreeMap<&'static str, u64> {
         ("evo", (evo > 0) as u64), ("talent", p.talents.values().any(|l| *l > 0) as u64), ("companion", (!p.companion.is_empty()) as u64),
         ("types", mon_types(p)), ("biome", biome as u64),
         ("runs", p.stats.runs as u64), ("coop", p.stats.coop as u64), ("evos", p.stats.evos as u64), ("endless", p.stats.endless as u64),
+        ("relics", p.stats.relics.len() as u64), ("relic3", p.stats.relic3 as u64), ("relic3clear", p.stats.relic3clear as u64),
         ("classes", data().classes.iter().filter(|c| class_unlocked(p, &c.id)).count() as u64),
     ])
 }
@@ -336,9 +337,10 @@ pub struct Weekly { pub w: i64, pub prog: BTreeMap<String, i64>, pub got: Vec<St
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Skins { pub own: Vec<String>, pub sel: String }
 
-/// Run counters the achievements read: finished runs, co-op runs, evolved weapons, best endless seconds.
+/// Run counters the achievements read: finished runs, co-op runs, evolved weapons, best endless seconds,
+/// relics found (distinct ids, account-wide), runs ending with 3 relics worn (`relic3`), cleared runs wearing 3 (`relic3clear`).
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct RunStats { pub runs: i64, pub coop: i64, pub evos: i64, pub endless: i64 }
+pub struct RunStats { pub runs: i64, pub coop: i64, pub evos: i64, pub endless: i64, pub relics: Vec<String>, pub relic3: i64, pub relic3clear: i64 }
 
 /// What a finished run tells the weekly goals and the counters (JS: the object passed to weeklyRun / recordRun).
 pub struct RunInfo<'a> { pub cleared: bool, pub dun: &'a str, pub time_sec: f64, pub kills: i64, pub coins: i64, pub level: u32, pub kinds: &'a BTreeMap<String, u32>, pub coop: bool, pub evo: u32, pub endless: f64 }
@@ -381,7 +383,18 @@ pub fn clean_weekly(v: &Value) -> Weekly {
 /// Clean stats from a saved value: missing or bad counters start at 0 (JS newProfile defaults).
 pub fn clean_stats(v: &Value) -> RunStats {
     let n = |k: &str| v.get(k).and_then(|x| x.as_i64()).filter(|x| *x >= 0).unwrap_or(0);
-    RunStats { runs: n("runs"), coop: n("coop"), evos: n("evos"), endless: n("endless") }
+    let mut relics: Vec<String> = vec![];
+    for id in v.get("relics").and_then(|x| x.as_array()).into_iter().flatten().filter_map(|x| x.as_str()) {
+        if !relics.iter().any(|r| r == id) { relics.push(id.to_string()); }
+    }
+    RunStats { runs: n("runs"), coop: n("coop"), evos: n("evos"), endless: n("endless"), relics, relic3: n("relic3"), relic3clear: n("relic3clear") }
+}
+
+/// Relic counters after one finished run (JS shared/achievements.js recordRelics): the relics the hero ended with are found;
+/// wearing all max_relics at the end counts as relic3, and a clear while wearing them as relic3clear.
+pub fn record_relics(p: &mut Profile, worn: &[String], cleared: bool) {
+    for id in worn { if !p.stats.relics.contains(id) { p.stats.relics.push(id.clone()); } }
+    if worn.len() >= data().max_relics { p.stats.relic3 += 1; if cleared { p.stats.relic3clear += 1; } }
 }
 
 /// The stored week is replaced when the week has changed; unclaimed goals of the old week lapse (JS weeklyFix).
@@ -938,9 +951,9 @@ mod weekly_tests {
         let mut p = new_profile();
         let none = BTreeMap::new();
         record_run(&mut p, &RunInfo { cleared: false, dun: "s1", time_sec: 0.0, kills: 0, coins: 0, level: 1, kinds: &none, coop: true, evo: 2, endless: 95.7 });
-        assert_eq!(p.stats, RunStats { runs: 1, coop: 1, evos: 2, endless: 95 });
+        assert_eq!(p.stats, RunStats { runs: 1, coop: 1, evos: 2, endless: 95, ..Default::default() });
         assert_eq!(ach_stats(&p, 0)["classes"], 14, "fourteen classes are open on a fresh account");
-        p.stats = RunStats { runs: 50, coop: 10, evos: 5, endless: 180 };
+        p.stats = RunStats { runs: 50, coop: 10, evos: 5, endless: 180, ..Default::default() };
         let got = check_achievements(&mut p, 0);
         for id in ["runs_50", "coop_1", "coop_10", "evo_5", "endless_1", "endless_3"] { assert!(got.contains(&id.to_string()), "{id}"); }
         assert!(!got.contains(&"classes_17".to_string()));
@@ -950,7 +963,7 @@ mod weekly_tests {
 
     #[test]
     fn the_stats_and_weekly_columns_round_trip_through_the_json_shape() {
-        let s = RunStats { runs: 4, coop: 1, evos: 0, endless: 61 };
+        let s = RunStats { runs: 4, coop: 1, evos: 0, endless: 61, ..Default::default() };
         assert_eq!(clean_stats(&serde_json::json!({"runs": 4, "coop": 1, "evos": 0, "endless": 61})), s);
         assert_eq!(clean_stats(&serde_json::json!({"runs": -3})), RunStats::default());
     }
@@ -996,5 +1009,41 @@ mod skin_tests {
         assert_eq!(skin_error(&mut p, "sell", "zlaty"), Some("bad"));
         assert_eq!(p.coins, 9999);
         assert_eq!(p.skins, Skins::default());
+    }
+}
+
+#[cfg(test)]
+mod relic_board_tests {
+    use super::*;
+    // the same sequence as test/relic-achievements.test.js (parity)
+    #[test]
+    fn relic_counters_and_achievements_match_the_js_recordrelics() {
+        let mut p = new_profile();
+        record_relics(&mut p, &["ember".to_string()], false);
+        record_relics(&mut p, &["ember".to_string(), "swift".to_string(), "bulwark".to_string()], true);
+        record_relics(&mut p, &["swift".to_string()], true);
+        assert_eq!(p.stats.relics.len(), 3);
+        assert_eq!(p.stats.relic3, 1);
+        assert_eq!(p.stats.relic3clear, 1);
+        let st = ach_stats(&p, 0);
+        assert_eq!((st["relics"], st["relic3"], st["relic3clear"]), (3, 1, 1));
+        let got = check_achievements(&mut p, 0);
+        assert!(got.contains(&"relic_1".to_string()) && got.contains(&"relic_wear3".to_string()) && got.contains(&"relic_clear3".to_string()));
+        assert!(!got.contains(&"relic_5".to_string()) && !got.contains(&"relic_all".to_string()));
+        assert_eq!(p.coins, 30 + 150 + 200);
+    }
+    #[test]
+    fn a_loss_with_three_worn_is_relic3_but_not_relic3clear() {
+        let mut p = new_profile();
+        record_relics(&mut p, &["ember".to_string(), "swift".to_string()], true);
+        record_relics(&mut p, &["ember".to_string(), "swift".to_string(), "bulwark".to_string()], false);
+        assert_eq!((p.stats.relic3, p.stats.relic3clear, p.stats.relics.len()), (1, 0, 3));
+    }
+    #[test]
+    fn clean_stats_drops_duplicate_and_non_text_relic_ids() {
+        let v = serde_json::json!({"relics": ["ember", "ember", 7, "swift"], "relic3": 2, "relic3clear": 1});
+        let s = clean_stats(&v);
+        assert_eq!(s.relics, vec!["ember".to_string(), "swift".to_string()]);
+        assert_eq!((s.relic3, s.relic3clear), (2, 1));
     }
 }

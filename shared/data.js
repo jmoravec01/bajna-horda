@@ -760,6 +760,12 @@ export const ACHIEVEMENTS = [
   { id: 'classes_all', coins: 1000, need: { classes: 20 },  cs: 'Všechny rody', en: 'All kin', cs_d: 'Odemkni všechny třídy.', en_d: 'Unlock every class.' },
   { id: 'boss_5',      coins: 250,  need: { bosses: 5 },    cs: 'Lovec pěti bestií', en: 'Five beasts', cs_d: 'Poraz pět bossů.', en_d: 'Defeat five bosses.' },
   { id: 'boss_15',     coins: 600,  need: { bosses: 15 },   cs: 'Zkrotitel bestií', en: 'Beast tamer', cs_d: 'Poraz patnáct bossů.', en_d: 'Defeat fifteen bosses.' },
+  // relics (RELICS below): counted from the run's held relics; stats.relics = distinct relics found, relic3 = runs ending with 3 worn, relic3clear = clears with 3 worn
+  { id: 'relic_1',     coins: 30,   need: { relics: 1 },      cs: 'První relikvie', en: 'First relic', cs_d: 'Najdi první relikvii.', en_d: 'Find your first relic.' },
+  { id: 'relic_5',     coins: 120,  need: { relics: 5 },      cs: 'Sběratel relikvií', en: 'Relic collector', cs_d: 'Najdi pět různých relikvií.', en_d: 'Find five different relics.' },
+  { id: 'relic_all',   coins: 400,  need: { relics: 16 },     cs: 'Muzeum pověr', en: 'Museum of lore', cs_d: 'Najdi všech 16 relikvií.', en_d: 'Find all 16 relics.' },
+  { id: 'relic_wear3', coins: 150,  need: { relic3: 1 },      cs: 'Plná výbava', en: 'Full kit', cs_d: 'Dokonči run se třemi relikviemi nasazenými zároveň.', en_d: 'Finish a run wearing three relics at once.' },
+  { id: 'relic_clear3', coins: 200, need: { relic3clear: 1 }, cs: 'Tři amulety', en: 'Three amulets', cs_d: 'Vyčisti dungeon se třemi relikviemi.', en_d: 'Clear a dungeon wearing three relics.' },
 ];
 
 // weekly goals: 3 per ISO-UTC week (shared/weekly.js picks them), pool of 12. kind = what a finished run adds to the goal:

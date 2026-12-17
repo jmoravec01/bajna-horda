@@ -10,8 +10,8 @@ import { ACHIEVEMENTS, BESTIARY, BOSS_LORE, DUNGEONS, ARCH, MAX_ITEM_LVL } from 
 const BOSS_KEYS = [...DUNGEONS.single, ...DUNGEONS.multi].map((d) => 'b:' + d.id);
 
 test('achievements: ids are unique and every need key is one the stats provide', () => {
-  assert.equal(ACHIEVEMENTS.length, 25);   // v3 added 10 (meta-weekly)
-  assert.equal(new Set(ACHIEVEMENTS.map((a) => a.id)).size, 25);
+  assert.equal(ACHIEVEMENTS.length, 30);   // v3 added 10 (meta-weekly); relics added 5 (per-dungeon-boards)
+  assert.equal(new Set(ACHIEVEMENTS.map((a) => a.id)).size, 30);
   const keys = Object.keys(achStats(newProfile()));
   for (const a of ACHIEVEMENTS) {
     assert.ok(a.cs && a.en && a.cs_d && a.en_d, a.id + ' has cs/en titles and descriptions');

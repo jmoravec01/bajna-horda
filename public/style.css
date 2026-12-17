@@ -518,3 +518,8 @@ img, canvas { -webkit-user-drag: none; }
 
 /* hero skins (Heroes screen): a colour dot on each palette tile */
 .skins .skinsw { display: inline-block; width: 14px; height: 14px; margin-right: 4px; vertical-align: middle; }
+
+/* per-dungeon board: top 10 fastest clears, own row highlighted */
+.brd { font-size: 13px; } .brdbox h3 { margin: 0 0 4px; font-size: 15px; }
+.brow { display: flex; gap: 6px; align-items: baseline; padding: 1px 4px; } .brow span { width: 28px; color: var(--dim); } .brow b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .brow i { font-style: normal; color: var(--gold); }
+.brow.me { background: #3d2f5c; box-shadow: inset 3px 0 0 var(--green); } .brow.me span, .brow.me i { color: var(--green); } .brow.sep { color: var(--dim); }

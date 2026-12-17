@@ -1,6 +1,6 @@
 // Server API + WebSocket client + local (guest) profile. Everything the UI needs to talk to a profile lives here.
 import { newProfile, createChar, upgradeEquip, applyRun, armError, fixArms, talentError, companionError, skinError } from '../shared/meta.js';
-import { recordKills, checkAchievements } from '../shared/achievements.js';
+import { recordKills, checkAchievements, recordRelics } from '../shared/achievements.js';
 import { cleanWeekly, weeklyClaim, weeklyRun, recordRun } from '../shared/weekly.js';
 
 const META = document.querySelector('meta[name="horde-api"]')?.content || '';
@@ -31,6 +31,7 @@ export const publicRooms = () => call('GET', 'rooms');
 export const profile = {
   p: null, room: null, user: null,
   daily(dun) { return call('GET', 'daily/' + encodeURIComponent(dun)); },
+  board(dun) { return call('GET', 'board/' + encodeURIComponent(dun)); },   // per-dungeon top 10 (guests can read it)
   // public lobbies for the Co-op tab: {rooms: [{code, host, dun, players, max}]}
 
   get isGuest() { return !store.d.token; },
@@ -95,7 +96,7 @@ export const profile = {
     const rew = applyRun(this.p, charId, r); recordKills(this.p, r.kinds);
     const level = this.p.chars.find((c) => c.id === charId).level;
     const run = { cleared: r.cleared, dun: r.dungeonId, timeSec: r.timeSec, kills: r.kills, coins: rew.coins, level, kinds: r.kinds, coop: false, evo: r.evo, endless: r.endless };
-    recordRun(this.p, run); weeklyRun(this.p, run);
+    recordRun(this.p, run); weeklyRun(this.p, run); recordRelics(this.p, r.relics || [], r.cleared);
     const ach = checkAchievements(this.p, r.evo); store.save();
     return { reward: rew, levelUp: level - before, ach };
   },

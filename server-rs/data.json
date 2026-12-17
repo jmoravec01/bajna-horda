@@ -6173,6 +6173,41 @@
    "need": {
     "bosses": 15
    }
+  },
+  {
+   "id": "relic_1",
+   "coins": 30,
+   "need": {
+    "relics": 1
+   }
+  },
+  {
+   "id": "relic_5",
+   "coins": 120,
+   "need": {
+    "relics": 5
+   }
+  },
+  {
+   "id": "relic_all",
+   "coins": 400,
+   "need": {
+    "relics": 16
+   }
+  },
+  {
+   "id": "relic_wear3",
+   "coins": 150,
+   "need": {
+    "relic3": 1
+   }
+  },
+  {
+   "id": "relic_clear3",
+   "coins": 200,
+   "need": {
+    "relic3clear": 1
+   }
   }
  ],
  "weekly": [

@@ -30,7 +30,7 @@ pub fn skins_from(v: &serde_json::Value) -> crate::meta::Skins {
         sel: v.get("sel").and_then(|x| x.as_str()).unwrap_or("").to_string(),
     }
 }
-pub fn stats_json(s: &crate::meta::RunStats) -> serde_json::Value { serde_json::json!({"runs": s.runs, "coop": s.coop, "evos": s.evos, "endless": s.endless}) }
+pub fn stats_json(s: &crate::meta::RunStats) -> serde_json::Value { serde_json::json!({"runs": s.runs, "coop": s.coop, "evos": s.evos, "endless": s.endless, "relics": s.relics, "relic3": s.relic3, "relic3clear": s.relic3clear}) }
 
 pub fn sha256_hex(s: &str) -> String { hex(&Sha256::digest(s.as_bytes())) }
 fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{:02x}", x)).collect() }
@@ -94,6 +94,23 @@ impl Db {
         let Ok(mut st) = c.prepare("SELECT name, secs FROM daily WHERE day = ?1 AND dun = ?2 ORDER BY secs ASC, user_id ASC LIMIT ?3") else { return vec![] };
         st.query_map(rusqlite::params![day, dun, limit], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))).map(|it| it.flatten().collect()).unwrap_or_default()
     }
+    /// A cleared solo run: keeps the account's fastest clear of this dungeon (the per-dungeon board).
+    pub fn dungeon_best_record(&self, dun: &str, user_id: i64, name: &str, secs: i64) {
+        let _ = self.c().execute("INSERT INTO dungeon_best (dun, user_id, name, secs) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(dun, user_id) DO UPDATE SET secs = MIN(secs, excluded.secs), name = excluded.name", rusqlite::params![dun, user_id, name, secs]);
+    }
+    /// The top `limit` fastest clears of a dungeon, and the caller's own place (rank, name, secs) when they have one.
+    /// Ties sort by account id, like the daily board.
+    pub fn dungeon_board(&self, dun: &str, me: Option<i64>, limit: i64) -> (Vec<(String, i64)>, Option<(i64, String, i64)>) {
+        let c = self.c();
+        let top: Vec<(String, i64)> = c.prepare("SELECT name, secs FROM dungeon_best WHERE dun = ?1 ORDER BY secs ASC, user_id ASC LIMIT ?2")
+            .and_then(|mut st| st.query_map(rusqlite::params![dun, limit], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))).map(|it| it.flatten().collect()))
+            .unwrap_or_default();
+        let mine = me.and_then(|uid| c.query_row("SELECT name, secs FROM dungeon_best WHERE dun = ?1 AND user_id = ?2", rusqlite::params![dun, uid], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))).optional().ok().flatten().map(|(n, s)| (uid, n, s)));
+        let rank = mine.as_ref().map(|(uid, _, s)| {
+            c.query_row("SELECT COUNT(*) FROM dungeon_best WHERE dun = ?1 AND (secs < ?2 OR (secs = ?2 AND user_id < ?3))", rusqlite::params![dun, s, uid], |r| r.get::<_, i64>(0)).unwrap_or(0) + 1
+        });
+        (top, mine.zip(rank).map(|((_, n, s), r)| (r, n, s)))
+    }
     pub fn alive(&self) -> bool { self.c().query_row("SELECT 1", [], |r| r.get::<_, i64>(0)).is_ok() }
     pub fn open(path: &str) -> rusqlite::Result<Db> {
         let c = Connection::open(path)?;
@@ -145,6 +162,13 @@ impl Db {
             wid TEXT NOT NULL,
             evolution_level INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY (user_id, char_id, wid)
+          );
+        ")?;
+        // per-dungeon board: each account's fastest solo clear per dungeon (new table, old databases just gain it empty)
+        c.execute_batch("
+          CREATE TABLE IF NOT EXISTS dungeon_best (
+            dun TEXT NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, secs INTEGER NOT NULL,
+            PRIMARY KEY (dun, user_id)
           );
         ")?;
         Ok(Db { conn: Mutex::new(c), write: Mutex::new(()) })
@@ -253,6 +277,31 @@ mod daily_tests {
 }
 
 #[cfg(test)]
+mod board_tests {
+    use super::*;
+    #[test]
+    fn the_dungeon_board_keeps_each_players_fastest_clear_and_reports_my_rank() {
+        let db = Db::open(":memory:").unwrap();
+        let (a, b, c) = (db.create_user("Ana", "x").unwrap(), db.create_user("Bob", "x").unwrap(), db.create_user("Cyril", "x").unwrap());
+        db.dungeon_best_record("s1", a, "Ana", 300); db.dungeon_best_record("s1", b, "Bob", 250);
+        db.dungeon_best_record("s1", a, "Ana", 280); db.dungeon_best_record("s1", a, "Ana", 400);   // slower: ignored
+        db.dungeon_best_record("s2", a, "Ana", 100);                                               // other dungeon
+        let (top, me) = db.dungeon_board("s1", Some(a), 10);
+        assert_eq!(top, vec![("Bob".to_string(), 250), ("Ana".to_string(), 280)]);
+        assert_eq!(me, Some((2, "Ana".to_string(), 280)));
+        // a player without a clear: no rank, but the top still comes back (limited)
+        let (top, me) = db.dungeon_board("s1", Some(c), 1);
+        assert_eq!(top.len(), 1);
+        assert_eq!(me, None);
+        // a tie: the lower account id ranks first
+        db.dungeon_best_record("s1", c, "Cyril", 280);
+        assert_eq!(db.dungeon_board("s1", Some(c), 10).1, Some((3, "Cyril".to_string(), 280)));
+        assert_eq!(db.dungeon_board("s1", None, 10).1, None);
+        assert!(db.dungeon_board("s3", None, 10).0.is_empty());
+    }
+}
+
+#[cfg(test)]
 mod talent_db_tests {
     use super::*;
     #[test]
@@ -341,7 +390,7 @@ mod weekly_db_tests {
         weekly_run(&mut p, &info, 20432);
         db.save_profile(uid, &p).unwrap();
         let q = db.load_profile(uid).unwrap();
-        assert_eq!(q.stats, RunStats { runs: 1, coop: 1, evos: 1, endless: 70 });
+        assert_eq!(q.stats, RunStats { runs: 1, coop: 1, evos: 1, endless: 70, ..Default::default() });
         assert_eq!(q.weekly, p.weekly);
         assert!(!q.weekly.prog.is_empty());
         let _ = std::fs::remove_file(&path);

@@ -110,7 +110,7 @@ test('run counters: runs, co-op runs, evolved weapons and the best endless secon
   recordRun(p, { coop: false, evo: 0, endless: 0 });
   recordRun(p, { coop: true, evo: 2, endless: 95.7 });
   recordRun(p, { coop: true, evo: 1, endless: 30 });
-  assert.deepEqual(p.stats, { runs: 3, coop: 2, evos: 3, endless: 95 });
+  assert.deepEqual(p.stats, { runs: 3, coop: 2, evos: 3, endless: 95, relics: [], relic3: 0, relic3clear: 0 });
   assert.equal(achStats(p).runs, 3);
   assert.equal(achStats(p).evos, 3);
   assert.equal(achStats(p).endless, 95);
@@ -119,7 +119,7 @@ test('run counters: runs, co-op runs, evolved weapons and the best endless secon
 test('achievements v3: 10 new entries, unique ids, each need reads a counter achStats gives', () => {
   const ids = new Set(ACHIEVEMENTS.map((a) => a.id));
   assert.equal(ids.size, ACHIEVEMENTS.length);
-  assert.equal(ACHIEVEMENTS.length, 25);
+  assert.equal(ACHIEVEMENTS.length, 30);   // + 5 relic achievements
   const st = achStats(newProfile());
   for (const a of ACHIEVEMENTS) for (const k of Object.keys(a.need)) assert.ok(k in st, `${a.id} needs ${k}`);
 });

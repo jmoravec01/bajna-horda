@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-17 (per-dungeon boards)
+- Per-dungeon board: the fastest solo clear of each dungeon, top 10. Accounts' solo clears are recorded (new table `dungeon_best`, created empty on old databases); guests can read it. Shown on the dungeon screen and the result screen, your own row highlighted. Endpoint `GET /api/board/<dun>`.
+- Relic achievements: five (first relic, five relics, all 16, a run ending with three relics worn, a clear wearing three), 30 to 400 coins. The relic counters live in the profile stats.
+- Sim unchanged (the end-of-run report now lists the worn relics). Not seen on a real device yet.
+
 ## 2026-12-17 (meta-weekly)
 - Weekly goals: three per ISO week (UTC, Monday start), picked from a pool of twelve, shown on the home hub with a claim button; 50 to 120 coins each. Progress counts finished runs (kills, clears, fast clears, level, coins, bosses, co-op, most kinds in a run). Saved with the profile (accounts on the server, guests in the browser). Sim untouched.
 - Achievements v3: ten new (runs 50, co-op 1 and 10, five evolutions, endless 1 and 3 minutes, 17 classes, 20 classes, 5 and 15 bosses) on the run counters the profile now keeps. Names in Czech mythology, cs/en.

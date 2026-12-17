@@ -136,6 +136,16 @@ async fn api(app: &Arc<App>, method: &Method, path: &str, headers: &HeaderMap, a
             // the board is per UTC day, and a day always has the same weekly mutator: the board is per week+mutator too
             Ok(json!({"day": day, "dun": dun, "mutator": meta::weekly_mutator(day), "top": top}))
         }
+        ("GET", p) if p.starts_with("board/") => {
+            // per-dungeon board: the fastest solo clears of one dungeon (top 10); `me` is the caller's own place when logged in
+            let dun: String = p[6..].chars().take(8).collect();
+            if crate::data::dungeon(&dun).is_none() { return Err(ApiErr(404, "nodun")); }
+            let me = app.auth(headers, None).map(|u| u.id);
+            let (top, mine) = app.db.dungeon_board(&dun, me, 10);
+            let top: Vec<Value> = top.into_iter().map(|(n, t)| json!([n, t])).collect();
+            let me = mine.map(|(rank, name, secs)| json!({"rank": rank, "name": name, "secs": secs})).unwrap_or(Value::Null);
+            Ok(json!({"dun": dun, "top": top, "me": me}))
+        }
         ("GET", "rooms") => Ok(json!({"rooms": app.hub.public_rooms()})),   // public lobbies for the Co-op tab (no secrets)
         ("GET", "me") => { let u = app.need(headers)?; Ok(json!({"user": u.name, "room": u.room, "profile": App::profile_json(&app.profile(u.id)?)})) }
         ("POST", "chars") => {

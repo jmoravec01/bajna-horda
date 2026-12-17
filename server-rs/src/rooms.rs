@@ -1,7 +1,7 @@
 // Co-op rooms (port of server/rooms.js). Every account owns one room (its code); friends connect to it over a WebSocket.
 use crate::data::{data, dungeon};
 use crate::db::Db;
-use crate::meta::{add_to_bag, apply_run, auto_sell_drop, boss_drops, check_achievements, chest_items, new_char, power, record_kills, record_run, valid_name, weekly_run, Char, RunInfo, RunResult};
+use crate::meta::{add_to_bag, apply_run, auto_sell_drop, boss_drops, check_achievements, chest_items, new_char, power, record_kills, record_relics, record_run, valid_name, weekly_run, Char, RunInfo, RunResult};
 use crate::sim::{Ev, Sim, SimPlayerIn};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -463,6 +463,7 @@ impl Hub {
                         let before = prof.chars.iter().find(|q| q.id == c.id).map(|q| q.level as i64).unwrap_or(1);
                         let cleared = over.cleared && r.kills > 0;     // an idle alt does not get the clear
                         if daily && cleared { self.db.daily_record(crate::meta::day_number(), &dun, uid, &s.members[&mid].name, over.time.round() as i64); }
+                        if !coop && !daily && cleared { self.db.dungeon_best_record(&dun, uid, &s.members[&mid].name, over.time.round() as i64); }   // the per-dungeon board: solo clears only
                         if let Some(rw) = apply_run(&mut prof, c.id, &RunResult { dungeon_id: &dun, kills: r.kills as f64, coins_picked: r.coins, time_sec: over.time, cleared, reward_mul: r.reward, curses: &curses, mutator: &mutator }) {
                             reward = json!({"xp": rw.xp, "coins": rw.coins});
                             if cleared { drops = boss_drops(d); for w in &drops { if !auto_sell_drop(&mut prof, w) { add_to_bag(&mut prof, w); } } }
@@ -470,6 +471,7 @@ impl Hub {
                             let char_level = prof.chars.iter().find(|q| q.id == c.id).map(|q| q.level).unwrap_or(1);
                             let info = RunInfo { cleared, dun: &dun, time_sec: over.time.floor(), kills: r.kills as i64, coins: rw.coins, level: char_level, kinds: &r.kinds, coop, evo: r.evo, endless: over.endless };
                             record_run(&mut prof, &info);
+                            record_relics(&mut prof, &r.relics, cleared);
                             weekly_run(&mut prof, &info, crate::meta::day_number());
                             ach = check_achievements(&mut prof, r.evo);
                             if self.db.save_profile(uid, &prof).is_ok() {
@@ -881,7 +883,7 @@ mod tests {
         hub.handle(w, &format!(r#"{{"t":"spectate","code":"{code}"}}"#)); let _ = texts(&mut rw);
         { let mut s = hub.lock();
           s.rooms.get_mut(&code).unwrap().sim.as_mut().unwrap().over = Some(crate::sim::Over { cleared: true, time: 61.0, endless: 0.0,
-              players: vec![crate::sim::OverPlayer { kills: 7, kinds: Default::default(), evo: 0, coins: 12.0, reward: 1.0, dmg: 0.0, taken: 0.0, revs: 0 }] });
+              players: vec![crate::sim::OverPlayer { kills: 7, kinds: Default::default(), evo: 0, coins: 12.0, reward: 1.0, dmg: 0.0, taken: 0.0, revs: 0, relics: vec![] }] });
           hub.end_run(&mut s, &code); }
         let ended = texts(&mut rw);
         assert_eq!(ended.last().unwrap()["code"], "ended", "the watch ends with the run");
@@ -950,7 +952,7 @@ mod tests {
             { let mut s = hub.lock();
               let room = s.rooms.get_mut(&code).unwrap();
               room.sim.as_mut().unwrap().over = Some(crate::sim::Over { cleared: true, time: 61.0, endless: 0.0,     // the last boss is down: the run counts as cleared
-                  players: vec![crate::sim::OverPlayer { kills: 7, kinds: Default::default(), evo: 0, coins: 12.0, reward: 1.0, dmg: 0.0, taken: 0.0, revs: 0 }] });
+                  players: vec![crate::sim::OverPlayer { kills: 7, kinds: Default::default(), evo: 0, coins: 12.0, reward: 1.0, dmg: 0.0, taken: 0.0, revs: 0, relics: vec![] }] });
               hub.end_run(&mut s, &code);
             }
             let after = db.load_profile(uid).unwrap();
