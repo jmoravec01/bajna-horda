@@ -199,10 +199,11 @@ pub struct Player {
     pub weapons: Vec<PWeapon>,
     pub passives: Vec<(usize, u32)>,
     pub pending: Vec<Vec<Choice>>,
-    rr: u32, bn: u32, banned: Vec<String>,
+    rr: u32, last_hurt: f64, bn: u32, banned: Vec<String>,
     blink_cd: f64, freeze_cd: f64, aura_acc: f64, gate_cd: f64,
     lure_cd: f64, mn: Option<Minion>,   // Hejkal's call timer; Utopenec's minion (None until it is first summoned)
     anvil_cd: f64, mark_cd: f64,        // Svarožič's anvil timer; Leší's mark timer
+    mend_cd: f64, brew_cd: f64,         // Mokoš's thread timer; Ježibaba's brew timer
     pub relics: Vec<String>, relic_shield: u32, relic_cd: u32,   // relics held (MAX_RELICS); bulwark: a charge (1 = up) and the ticks toward the next one
     pub gone: bool,
     pub reward: f64,
@@ -363,7 +364,7 @@ impl Sim {
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
         let rerolls = 2 + talent_fx(&c.talents).reroll as u32;
         let mut p = Player { id, cl, st: char_stats(&ch, &c.talents, &c.companion), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
-            root_at: -1e9, mk: false, stun_until: 0.0, inv: 0.0, th_acc: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), anvil_cd: cl.anvil.map(|a| a.every).unwrap_or(0.0), mark_cd: cl.mark.map(|m| m.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0 };
+            root_at: -1e9, mk: false, stun_until: 0.0, inv: 0.0, th_acc: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, last_hurt: -9.0, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), anvil_cd: cl.anvil.map(|a| a.every).unwrap_or(0.0), mark_cd: cl.mark.map(|m| m.every).unwrap_or(0.0), mend_cd: cl.mend.map(|m| m.every).unwrap_or(0.0), brew_cd: cl.brew.map(|b| b.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         let held_id = arm_of(&ch).0.id.trim_end_matches(|c: char| c.is_ascii_digit()).to_string();   // the main-hand attack of the weapon in the hero's hand
         p.weapons.push(PWeapon { wix: weapon_idx(&format!("h_{}", held_id)), lvl: 1, cd: 0.7, ang: 0.0 });
@@ -398,6 +399,8 @@ impl Sim {
     fn dmg_mul(&self, pi: usize) -> f64 {
         let p = &self.players[pi];
         let mut m = p.st.dmg * p.cl.dmg * (1.0 + 0.1 * Self::pl(p, "sila") as f64) * (1.0 + 0.08 * self.held() as f64) * self.mods.pdmg * Self::relic_mul(p, "ember", 1.08);   // every held shrine: +8 % damage for the team; pdmg: the weekly mutator's glass cannon
+        if Self::rel(p, "vlkodlak") && p.hp < 0.3 * p.max_hp { m *= 1.15; }   // vlkodlak: +15 % below 30 % hp
+        if Self::rel(p, "lektvar") { m *= 1.0 + (0.005 * (self.tick as f64 * data().consts.dt - p.last_hurt.max(0.0)).max(0.0)).min(0.15); }   // jezibaba: +0.5 % a second without a hit taken, cap 15 %
         if p.cl.ramp != 0.0 {
             let s = self.tick as f64 * data().consts.dt;
             m *= if s < 120.0 { 0.7 } else { 0.7 + 0.9 * ((s - 120.0) / 360.0).min(1.0) };
@@ -624,6 +627,7 @@ impl Sim {
         if self.enemies[ei].em == "plague" { self.hazard(x, y, 40.0, 0.0, 3.0, ZONE, HazardExtra { life: 4.0, every: 0.5, ..Default::default() }); }   // Morová: a plague pool for 4 s where it fell
         let kid = self.enemies[ei].kid.clone();
         if let Some(pi) = owner { self.players[pi].kills += 1; *self.players[pi].kinds.entry(kid).or_insert(0) += 1; }
+        if let Some(pi) = owner { if Self::rel(&self.players[pi], "zmok") && self.players[pi].kills % 10 == 0 && self.players[pi].hp > 0.0 { let p = &mut self.players[pi]; p.hp = (p.hp + 3.0).min(p.max_hp); } }   // zmok: every 10th kill heals 3 hp (no rnd)
         if let Some(pi) = owner { let p = &mut self.players[pi]; if self.mods.k_heal > 0.0 && p.hp > 0.0 { p.hp = (p.hp + p.max_hp * self.mods.k_heal).min(p.max_hp); } }   // Upír: a kill heals its hero (no rnd, as in shared/sim.js)
         if boss {
             let eid = self.enemies[ei].id;
@@ -643,7 +647,8 @@ impl Sim {
         if self.dun.mech == "piles" { let rp = self.rnd.next(); if rp < 0.15 && self.piles.len() < 6 { self.piles.push(Pile { x, y, t: 5.0 }); } }   // s11 Sedlec: a bone pile may rise where it fell
         if self.enemies[ei].beh == "split" && !self.enemies[ei].child { self.brood(ei, 0.3, 0.8, 1.15); }      // a swarm breaks into two swarmlings (no rnd)
         if self.enemies[ei].beh == "zmok" && !self.enemies[ei].child { self.brood(ei, 0.25, 0.6, 1.2); }   // a žmolek breaks into two tiny ones (a quarter of its hp, 0.6x damage, 1.2x speed)
-        if elite || mini { self.relic_roll(oi, mini); self.drop(x + 4.0, y, 6, 0.0); return; }   // a mini-boss drops a chest too
+        // dub: an elite or mini-boss kill heals 10 % max hp
+        if elite || mini { if Self::rel(&self.players[oi], "dub") && self.players[oi].hp > 0.0 { let p = &mut self.players[oi]; p.hp = (p.hp + p.max_hp * 0.1).min(p.max_hp); } self.relic_roll(oi, mini); self.drop(x + 4.0, y, 6, 0.0); return; }   // a mini-boss drops a chest too
         let r = self.rnd.next();
         let luck = self.heart_luck(oi);   // vila: hearts drop 1.5x as often
         if r < 0.10 { self.drop(x + 3.0, y + 3.0, 3, 1.0); }
@@ -701,6 +706,32 @@ impl Sim {
                     for ei in hit {
                         self.hurt_enemy(ei, dm * a.dmg, Some(pi), true);
                         if !self.enemies[ei].boss { self.knock(ei, px, py, a.knock); }
+                    }
+                }
+            }
+            if let Some(mc) = self.players[pi].cl.mend {      // Mokoš's thread (as in shared/sim.js): every 10 s every hero within r (herself too) is mended by f of his max hp
+                self.players[pi].mend_cd -= dt;
+                if self.players[pi].mend_cd <= 0.0 {
+                    self.players[pi].mend_cd = mc.every;
+                    let (px, py) = (self.players[pi].x, self.players[pi].y);
+                    self.emit(Ev::Ring(r1(px), r1(py), mc.r, 3));
+                    for q in self.players.iter_mut() { if !q.dead && dist2(q.x, q.y, px, py) < mc.r * mc.r { q.hp = (q.hp + q.max_hp * mc.f).min(q.max_hp); } }
+                }
+            }
+            if let Some(bc) = self.players[pi].cl.brew {      // Ježibaba's brew (as in shared/sim.js): a poison pool (the zone kind) under the nearest non-boss foe within r
+                self.players[pi].brew_cd -= dt;
+                if self.players[pi].brew_cd <= 0.0 {
+                    self.players[pi].brew_cd = bc.every;
+                    let (px, py) = (self.players[pi].x, self.players[pi].y);
+                    let mut best: Option<usize> = None;
+                    let mut bd = bc.r * bc.r;
+                    for (ei, e) in self.enemies.iter().enumerate() { if e.dead || e.boss || e.under { continue; } let d = dist2(e.x, e.y, px, py); if d < bd { bd = d; best = Some(ei); } }
+                    if let Some(ei) = best {
+                        let (tx, ty) = (self.enemies[ei].x, self.enemies[ei].y);
+                        let dmg = self.dmg_mul(pi) * bc.dmg;
+                        let id = self.nid; self.nid += 1;
+                        let kotel = data().weapons.iter().position(|w| w.id == "kotel").unwrap_or(0);
+                        self.objs.push(Obj { id, kind: OK::Z, wix: kotel, x: tx, y: ty, r: bc.area, life: bc.dur, tick: 0.0, every: bc.tick, dmg, slow: 0.0, owner: pi, louze: false, ..Default::default() });
                     }
                 }
             }
@@ -782,8 +813,9 @@ impl Sim {
         let dmg = match self.mark { Some((pid, until)) if pid == self.players[pi].id && self.now() < until => dmg * 1.3, _ => dmg };   // r2: the marked player takes 30 % more
         let dmg = if self.players[pi].mk { dmg * 1.3 } else { dmg };   // doktor faust's contract: 30 % more until this hero dies
         let dmg = dmg * or1(self.players[pi].cl.armor) * Self::relic_mul(&self.players[pi], "kikimora", 0.92) * self.tank_synergy(pi);   // armor first, then kikimora's -8 %, then the co-op synergy (same order as shared/sim.js)
+        let lt = self.tick as f64 * data().consts.dt;
         let p = &mut self.players[pi];
-        p.dmg_taken += dmg; p.hp -= dmg; p.inv = 0.5;
+        p.dmg_taken += dmg; p.hp -= dmg; p.inv = 0.5; p.last_hurt = lt;
         let id = p.id;
         let died = p.hp <= 0.0;
         if died { p.hp = 0.0; p.dead = true; p.rev = 0.0; p.mk = false; }
@@ -829,6 +861,7 @@ impl Sim {
                 if self.dun.mech == "flood" && (px0 * px0 + py0 * py0).sqrt() > flood_r(t) { sp *= 1.0 - FLOOD_SLOW; }   // s22: outside the water a hero is slowed
             }
             if self.dun.mech == "thorns" && thorns().iter().any(|&(tx, ty)| dist2(self.players[pi].x, self.players[pi].y, tx, ty) < THORN_HURT * THORN_HURT) { sp *= 1.0 - THORN_SLOW; }   // s19: the thorns slow
+            if Self::rel(&self.players[pi], "hastrman") && self.players[pi].hp < self.players[pi].max_hp / 2.0 { sp *= 1.2; }   // hastrman: +20 % move speed below half hp
             if self.players[pi].stun_until > self.now() { sp = 0.0; }   // wave G: a lightning pulse stuns (0.5 s): no walking
             {
                 let p = &mut self.players[pi];
@@ -1914,6 +1947,11 @@ impl Sim {
                 let base = (tpy - by).datan2(tpx - bx);
                 for k in 0..n { let a = base + if n > 1 { k as f64 / (n - 1) as f64 - 0.5 } else { 0.0 } * m.arc; self.eb(bx, by, a, m.speed, f, col); }
             }
+            "beam" => {                                                   // r5 sun-ray: the boss points at the nearest hero for the fuse, then the line sweeps from that angle (as in shared/sim.js)
+                let (px, py) = (self.players[tp].x, self.players[tp].y);
+                let ang = (py - self.enemies[i].y).atan2(px - self.enemies[i].x);
+                self.enemies[i].mv = Some(MvState { id: id.to_string(), m, drive: true, t: m.fuse, left: m.dur, ang, ..Default::default() });
+            }
             "spiral" => {                                                 // arms fire every 0.08 s, the base angle turns 0.35 rad per shot
                 let ang = self.rnd.next() * 6.283;
                 self.enemies[i].mv = Some(MvState { id: id.to_string(), m, left: m.dur, acc: 0.0, ang, ..Default::default() });
@@ -1989,6 +2027,23 @@ impl Sim {
                 }
                 clear = left <= 0.0;
                 mv.left = left; mv.acc = acc; mv.ang = ang;
+            }
+            "beam" => {                                                   // r5 sun-ray: stands and points for the fuse, then the line sweeps (om rad/s) for dur s; a hero inside (len x w) takes f every 0.5 s
+                self.enemies[i].spd = 0.0; mv.dx = 0.0; mv.dy = 0.0;
+                if mv.t > 0.0 { mv.t -= dt; } else {
+                    mv.left -= dt; mv.ang += m.om * dt;
+                    if self.tick % 10 == 0 {
+                        let f = bdmg * m.f;
+                        let (c, s) = (mv.ang.dcos(), mv.ang.dsin());
+                        for pi in 0..self.players.len() {
+                            if self.players[pi].dead { continue; }
+                            let (dx, dy) = (self.players[pi].x - bx, self.players[pi].y - by);
+                            let (along, perp) = (dx * c + dy * s, -dx * s + dy * c);
+                            if along > 0.0 && along < m.len && perp.abs() < m.w { self.players[pi].inv = 0.0; self.hurt_player(pi, f, bx, by); }
+                        }
+                    }
+                    if mv.left <= 0.0 { mv.done = true; }
+                }
             }
             "charge" => {                                                 // stands still for the windup, then runs dist units at spd x the normal boss speed
                 mv.t -= dt;
@@ -2120,7 +2175,8 @@ impl Sim {
             self.players[pi].weapons[wi].cd -= dt;
             if self.players[pi].weapons[wi].cd > 0.0 { continue; }
             let cd = st.cd * cm;
-            if self.mods.pspd != 1.0 && st.speed != 0.0 { st.speed *= self.mods.pspd; }   // Lehké střely: every hero shot flies faster (as in shared/sim.js)
+            if self.mods.pspd != 1.0 && st.speed != 0.0 { st.speed *= self.mods.pspd; }
+            if Self::rel(&self.players[pi], "vodnik") && st.speed != 0.0 { st.speed *= 1.2; }   // vodnik: hero shots fly 20 % faster   // Lehké střely: every hero shot flies faster (as in shared/sim.js)
             let (px, py) = (self.players[pi].x, self.players[pi].y);
             let mut fa: Option<f64> = None;                    // the direction of the shot, when the weapon has one (the 'f' event)
             match d.kind.as_str() {
@@ -2428,7 +2484,7 @@ impl Sim {
                 self.emit(Ev::Personal('g', pid));
             }
             3 => { let m = or1(self.players[pi].cl.coins) * self.players[pi].st.coin * Self::relic_mul(&self.players[pi], "zlatovlas", 1.2); self.players[pi].coins += g.v * m; self.emit(Ev::Personal('$', pid)); }
-            4 => { let p = &mut self.players[pi]; p.hp = (p.hp + p.max_hp * 0.25).min(p.max_hp); self.emit(Ev::Personal('+', pid)); }
+            4 => { let p = &mut self.players[pi]; p.hp = (p.hp + p.max_hp * (if Self::rel(p, "vrana") { 0.375 } else { 0.25 })).min(p.max_hp); self.emit(Ev::Personal('+', pid)); }   // vrana: hearts heal 1.5x
             5 => { self.emit(Ev::Personal('M', pid)); return true; }
             6 => { self.players[pi].coins += 15.0; let c = self.choices(pi, true); let evo = c.iter().any(|x| x.2 > data().consts.max_item_lvl); self.players[pi].pending.push(c); let id = self.players[pi].id; self.emit(Ev::Chest(id, evo)); }
             _ => {}
@@ -2456,6 +2512,7 @@ impl Sim {
         let p = &mut self.players[pi];
         p.relics.push(id.to_string());
         if id == "bulwark" { p.relic_shield = 1; p.relic_cd = 0; }
+        if id == "skritek" { p.rr += 1; }   // skritek: one more level-up reroll for the run
         Self::recalc(p, php);
     }
     fn add_xp(&mut self, pi: usize, v: f64) {
@@ -2607,6 +2664,10 @@ impl Sim {
         if fog { let (fx, fy) = fog_at(now); s["fg"] = json!([r1(fx), r1(fy), FOG_R]); }   // s17: the murk disc (x, y, radius)
         if self.dun.mech == "gates" { s["gt"] = json!([[GATES[0].0, GATES[0].1], [GATES[1].0, GATES[1].1]]); }
         if self.dun.mech == "gravity" { s["gw"] = json!(grav_wells(now).iter().map(|w| json!([r1(w.0), r1(w.1)])).collect::<Vec<_>>()); }   // s24: the two wells, for the client to draw
+        if let Some(bw) = self.enemies.iter().find(|e| e.boss && !e.dead && e.mv.as_ref().map_or(false, |v| v.id == "beam" && v.t <= 0.0 && v.left > 0.0)) {   // r5: the sun-ray (x, y, angle, len), only while it sweeps
+            let v = bw.mv.as_ref().unwrap();
+            s["bw"] = json!([r1(bw.x), r1(bw.y), r1(v.ang), v.m.len]);
+        }
         if let ("chain", Some((a, b, until))) = (self.dun.mech.as_str(), self.chain) {   // r4: the chain between the linked pair (cn), only while it holds
             let ia = self.players.iter().position(|p| p.id == a && !p.dead);
             let ib = self.players.iter().position(|p| p.id == b && !p.dead);
@@ -2663,7 +2724,9 @@ mod tests {
     #[test]
     fn the_new_weapons_are_appended_to_the_weapon_table() {
         let w = &data().weapons;
-        assert_eq!(w.len(), 43);                              // 23 offered weapons (the Šumař's pisen, the Svarožič's kovadlo and the Leší's stopa are last) + 20 main-hand attacks
+        assert_eq!(w.len(), 45);                              // 25 offered weapons (the Šumař's pisen, the Svarožič's kovadlo and the Leší's stopa, then the Mokoš's vreteno and the Ježibaba's kotel) + 20 main-hand attacks
+        assert_eq!(w[43].id, "vreteno"); assert_eq!(w[43].kind, "orbit");
+        assert_eq!(w[44].id, "kotel"); assert_eq!(w[44].kind, "bomb");
         assert_eq!(w.iter().filter(|x| x.held).count(), 20);
         assert_eq!(w[40].id, "pisen"); assert_eq!(w[40].kind, "sweep");   // the Šumař's song, appended
         assert_eq!(w[41].id, "kovadlo"); assert_eq!(w[41].kind, "sweep");
@@ -3274,9 +3337,10 @@ mod tests {
     fn every_boss_move_fires() {
         let none = boss_move_run(&[], 20, 7);
         let keys: Vec<String> = data().boss_moves.keys().cloned().collect();
-        assert_eq!(keys.len(), 18);   // wave G adds heads (zmej) and sweep (morena); batch 3 adds bats (dracula) and flame (dracula's fire aura)
+        assert_eq!(keys.len(), 19);   // wave G adds heads (zmej) and sweep (morena); batch 3 adds bats (dracula) and flame (dracula's fire aura); r5 adds the sun-ray (beam)
         for id in &keys {
             let r = boss_move_run(&[(id.as_str(), json!({}))], 20, 7);
+            if id == "beam" { assert!(r.sim.players.iter().any(|p| p.dmg_taken > 0.0), "the sun-ray hurt nobody"); continue; }   // r5: a sun-ray hurts directly, no hazard or bullet
             assert!(r.hz.len() > none.hz.len() || r.bul.len() > none.bul.len(), "{id} produced nothing");
             assert!(r.sim.over.is_none() || r.sim.over.as_ref().unwrap().cleared, "{id} killed the run");
         }
@@ -4025,7 +4089,7 @@ mod tests {
                 assert!(seen.insert(key), "duplicate move set in dungeon {}", d.id);
             }
         }
-        assert_eq!(count, 99, "should have 99 boss stages");
+        assert_eq!(count, 102, "should have 102 boss stages");
     }
 
     /// The same scripted run as test/sim.test.js `weapons send a cast event per shot...`: seed 7, s1, a bohatyr and five more
@@ -4149,12 +4213,12 @@ mod tests {
     fn close(a: f64, b: f64) -> bool { (a - b).abs() < 1e-9 }
 
     #[test]
-    fn relic_pool_is_sixteen_with_a_cap_of_three() {
-        assert_eq!(data().relics.len(), 16);
+    fn relic_pool_is_twenty_four_with_a_cap_of_three() {
+        assert_eq!(data().relics.len(), 24);
         assert_eq!(data().max_relics, 3);
         let mut ids: Vec<&str> = data().relics.iter().map(|r| r.id.as_str()).collect();
         ids.sort(); ids.dedup();
-        assert_eq!(ids.len(), 16);
+        assert_eq!(ids.len(), 24);
         assert!(relic_sim(7).players[0].relics.is_empty());
     }
 
@@ -4317,11 +4381,11 @@ mod tests {
             if i >= 1700 && i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
         let relics = sim.players[0].relics.join(",");
-        assert_eq!(relics, "keen", "the mini-boss at 1:30 is sure to drop one");
+        assert_eq!(relics, "quick", "the mini-boss at 1:30 is sure to drop one (the pool is 24 now)");
         for c in relics.chars() { h = (h * 31 + c as i64) % MOD; }
         assert_eq!(h, RELIC_CHECKSUM);
     }
-    const RELIC_CHECKSUM: i64 = 612_879_674;   // the same number as RELIC_CHECKSUM in test/relics.test.js
+    const RELIC_CHECKSUM: i64 = 5_291_153;   // the same number as RELIC_CHECKSUM in test/relics.test.js
 
     /// The long relic scene of test/det-drift.test.js: the relic scene run to 130 s (2600 ticks), past the point where the sims used to
     /// drift apart a few seconds after the mini-boss death (the cause was the one-ulp gap of Math.sin/cos, see det.rs). Pinned by the same number.
@@ -4341,9 +4405,9 @@ mod tests {
             if i >= 1700 && i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
         let relics = sim.players[0].relics.join(",");
-        assert_eq!(relics, "keen");
+        assert_eq!(relics, "quick");
         for c in relics.chars() { h = (h * 31 + c as i64) % MOD; }
-        assert_eq!(h, 914_130_727);   // the same number as LONG_SCENE_CHECKSUM in test/det-drift.test.js
+        assert_eq!(h, 866_954_751);   // the same number as LONG_SCENE_CHECKSUM in test/det-drift.test.js
     }
 
     /// The boss phase scene of test/boss-phases.test.js (`phaseChecksum`): s1, the hero standing still; the first boss is set to
@@ -5721,3 +5785,60 @@ mod r4_tests {
     }
 }
 
+
+/// r5 parity scenes (test/parity-r5.test.js): the same three numbers as the JS sim, folded the same way (mod 1e9+7, js_round).
+#[cfg(test)]
+mod r5_parity {
+    use super::*;
+    use crate::meta::Equip;
+    fn input(cls: &str, level: u32) -> SimPlayerIn {
+        let mut e = Equip::new();
+        let k = (1 + level / 6).min(20);
+        e.armor = k; e.ring = k; e.boots = k;
+        let held = if level > 1 { format!("sword{}", (1 + level / 20).min(4)) } else { "staff1".to_string() };
+        SimPlayerIn { name: "bot".into(), cls: cls.into(), level, equip: if level > 1 { e } else { Equip::new() }, arms: std::collections::BTreeMap::from([(held.clone(), (k - 1).min(9))]), held, talents: Default::default(), companion: String::new() }
+    }
+    const MOD: i64 = 1_000_000_007;
+    fn fold(h: i64, v: f64) -> i64 { let r = js_round(v) as i64; (h * 31 + ((r % MOD) + MOD) % MOD) % MOD }
+
+    #[test]
+    fn r5_parity_mokos_mend_scene() {
+        let mut sim = Sim::new(7, "s1", vec![input("mokos", 1), input("bohatyr", 1), input("bohatyr", 1)], Mods::default());
+        sim.spawn_acc = -1e9;
+        sim.players[0].x = 0.0; sim.players[0].y = 0.0;
+        sim.players[1].x = 100.0; sim.players[1].y = 0.0;
+        sim.players[2].x = 400.0; sim.players[2].y = 0.0;
+        for p in sim.players.iter_mut() { p.hp = p.max_hp * 0.5; }
+        for _ in 0..205 { sim.set_input(0, 0.0, 0.0); sim.step(); sim.enemies.clear(); }
+        let h = sim.players.iter().fold(0i64, |h, p| fold(h, p.hp * 1000.0));
+        assert_eq!(h, 53790400, "mend scene (JS R5_MEND)");
+    }
+
+    #[test]
+    fn r5_parity_jezibaba_brew_scene() {
+        let mut sim = Sim::new(7, "s1", vec![input("jezibaba", 1)], Mods::default());
+        sim.spawn_acc = -1e9;
+        sim.enemies.clear();
+        for _ in 0..150 { sim.set_input(0, 0.0, 0.0); sim.step(); }
+        sim.spawn(&[0], 0);
+        for _ in 0..60 { sim.set_input(0, 0.0, 0.0); sim.step(); }
+        let kotel = data().weapons.iter().position(|w| w.id == "kotel").unwrap();
+        let mut h = 0i64;
+        for o in sim.objs.iter().filter(|o| o.kind == OK::Z && o.wix == kotel) { h = fold(h, o.x * 1000.0); h = fold(h, o.y * 1000.0); h = fold(h, o.life * 1000.0); h = fold(h, o.r * 1000.0); h = fold(h, o.dmg * 1000.0); }
+        assert_eq!(h, 789278512, "brew scene (JS R5_BREW)");
+    }
+
+    #[test]
+    fn r5_parity_relic_scene() {
+        let mut h = 0i64;
+        for id in ["vodnik", "hastrman", "zmok", "vlkodlak", "lektvar", "skritek", "dub", "vrana"] {
+            let mut sim = Sim::new(7, "s1", vec![input("bohatyr", 1)], Mods::default());
+            sim.gain_relic(0, id);
+            h = fold(h, sim.dmg_mul(0) * 1e6);
+            h = fold(h, sim.players[0].spd * 1e6);
+            h = fold(h, sim.players[0].rr as f64);
+            h = fold(h, sim.players[0].max_hp);
+        }
+        assert_eq!(h, 634524439, "relic scene (JS R5_RELICS)");
+    }
+}

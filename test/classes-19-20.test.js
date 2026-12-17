@@ -12,7 +12,7 @@ const foe = (sim, x, y, extra = {}) => {
 const rings = (sim) => sim.ev.filter((e) => e[0] === 'r');
 
 test('the Svarožič and the Leší are classes 19 and 20: traits, weapons, starters, unlocks', () => {
-  assert.equal(CLASSES.length, 20);
+  assert.equal(CLASSES.length, 22);
   assert.equal(CLASSES[18].id, 'svarozic'); assert.equal(CLASSES[19].id, 'lesij');
   const s = CLASS.svarozic, l = CLASS.lesij;
   assert.deepEqual(s.anvil, { every: 8, r: 70, dmg: 12, knock: 4 });

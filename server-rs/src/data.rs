@@ -81,6 +81,8 @@ pub struct Class {
     pub song: Option<SongCfg>,       // Šumař: his song (own share, and the share of the allies within r), see Sim::song_mul
     pub anvil: Option<AnvilCfg>,     // Svarožič: a ring round him hurts and knocks back the foes inside, every `every` s
     pub mark: Option<MarkCfg>,       // Leší: marks the nearest foe within r for dur s; hits on a marked foe take +f
+    pub mend: Option<MendCfg>,       // Mokoš: every `every` s the hero's thread mends every hero within r by f of max hp
+    pub brew: Option<BrewCfg>,       // Ježibaba: every `every` s a poison pool (area, dur, tick, dmg) under the nearest non-boss foe within r
 }
 
 #[derive(Deserialize, Debug, Clone, Copy, Default)]
@@ -90,6 +92,14 @@ pub struct AnvilCfg { pub every: f64, pub r: f64, pub dmg: f64, pub knock: f64 }
 #[derive(Deserialize, Debug, Clone, Copy, Default)]
 #[serde(default)]
 pub struct MarkCfg { pub every: f64, pub r: f64, pub dur: f64, pub f: f64 }
+
+#[derive(Deserialize, Debug, Clone, Copy, Default)]
+#[serde(default)]
+pub struct MendCfg { pub every: f64, pub r: f64, pub f: f64 }
+
+#[derive(Deserialize, Debug, Clone, Copy, Default)]
+#[serde(default)]
+pub struct BrewCfg { pub every: f64, pub r: f64, pub area: f64, pub dur: f64, pub tick: f64, pub dmg: f64 }
 
 #[derive(Deserialize, Debug, Clone, Copy, Default)]
 #[serde(default)]
@@ -178,6 +188,7 @@ pub struct MoveParams {
     pub arms: f64, pub dur: f64, pub windup: f64, pub dist: f64, pub spd: f64,
     pub r: f64, pub fuse: f64, pub ring: f64, pub spread: f64, pub pull: f64,
     pub life: f64, pub tick: f64, pub gap: f64, pub inner: f64, pub off: f64,
+    pub len: f64, pub w: f64, pub om: f64,   // r5 beam: the sun-ray length and half-width, its sweep speed (rad/s)
 }
 
 /// Boss arena numbers (ARENA in shared/data.js, a dungeon may override any key): radius r, grow s, grace s, base/slope/cap per second.

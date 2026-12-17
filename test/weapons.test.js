@@ -32,13 +32,13 @@ const ringR = (r, d, now) => Math.round(r * Math.min(1, now / d * 2.2));    // h
 const IDLE = () => painted(frame([]));
 const fakeEl = () => { const e = { hidden: false, html: '', classList: { toggle() {} }, querySelectorAll: () => [] }; Object.defineProperty(e, 'innerHTML', { get: () => e.html, set: (v) => { e.html = v; } }); return e; };
 
-test('all 43 in-run weapons (23 offered + 20 main-hand) have an icon that paints pixels', () => {
+test('all 45 in-run weapons (23 offered + 20 main-hand) have an icon that paints pixels', () => {
   for (const w of WEAPONS) {
     const s = objSprite(WEAPON_IDX[w.id]);
     assert.ok(s, `objSprite(${WEAPON_IDX[w.id]}) missing for ${w.id}`);
     assert.ok(painted(s) >= 8, `${w.id} icon paints only ${painted(s)} px`);
   }
-  assert.equal(WEAPONS.filter((w) => !w.held).length, 23); assert.equal(WEAPONS.filter((w) => w.held).length, 20);   // the Šumař's pisen is the 21st offered weapon; the Svarožič's kovadlo and the Leší's stopa the 22nd and 23rd
+  assert.equal(WEAPONS.filter((w) => !w.held).length, 25); assert.equal(WEAPONS.filter((w) => w.held).length, 20);   // the Šumař's pisen is the 21st offered weapon; the Svarožič's kovadlo and the Leší's stopa the 22nd and 25rd
 });
 
 test('the new icons are 5..12 px art and are cached', () => {

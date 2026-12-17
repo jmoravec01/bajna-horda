@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-17 (r5, classes, relics 24)
+- Raid r5 Dažbogův kruh (Dazhbog's Wheel): three Slavic bosses, a new boss move, the sun-ray (boss move beam: the boss points at the nearest hero, then a line sweeps round for 4 s and hurts every hero in it, 0.5 s cadence). Legendary: Slunečný krumpáč Dažboga (pick, slot 7). Last raid, after r4.
+- Two classes: Mokoš (goddess of spinning; every 10 s her thread mends heroes within 150 px by 4 % max hp, herself included; unlocks s23 or 10000 coins) and Ježibaba (witch; every 10 s a poison pool under the nearest foe within 240 px; unlocks s24 or 10500 coins). Own weapons Vřeteno (spindle, orbit) and Kotel (cauldron, bomb), own sprites and icons.
+- Relics 16 -> 24: Vodník (shots 20 % faster), Hastrman (+20 % move speed below half hp), Zmok (every 10th kill heals 3 hp), Vlkodlak (+15 % damage below 30 % hp), Ježibabí lektvar (+0.5 % damage a second without a hit, up to +15 %), Skřítek (+1 level-up reroll), Dub (an elite or mini-boss kill heals 10 %), Vrána (hearts heal 1.5x). The relic achievement for all relics now needs 24.
+- JS and Rust in parity: new scenes in test/parity-r5.test.js and server-rs r5_parity_* (mend, brew, relic effects). Pins moved (see notes/r5-classes-relics.md).
+
 ## 2026-12-17 (mutator tuning)
 - Hejno (weekly): twice the monsters, now 90 % hp (was half hp; too strong, clear rate about 85 % on s1). Elitni (elite rush): the elite stream is 0.14x the ordinary rate (was 0.08x). Measured bot clear rates, mean of s1/s2/s3/s11: hejno +16 points over base, elitni -10 points. Sim in parity (shared/sim.js, server-rs/src/sim.rs); the elite-rush checksum was re-pinned.
 

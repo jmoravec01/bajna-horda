@@ -11,7 +11,7 @@ const foe = (sim, x, y, extra = {}) => {
 };
 
 test('the two new classes are in the data with their traits, unlocks and starters', () => {
-  assert.equal(CLASSES.length, 20);   // 18 + the Svarožič and the Leší (classes 19 and 20)
+  assert.equal(CLASSES.length, 22);   // 18 + the Svarožič and the Leší (classes 19 and 22)
   const u = CLASS.utopenec, h = CLASS.hejkal;
   assert.deepEqual(u.minion, { hp: 60, dmg: 8, cd: 0.9, range: 110, speed: 150, bite: 3, respawn: 10 });
   assert.deepEqual(h.lure, { every: 6, r: 120, pull: 24 });

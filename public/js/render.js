@@ -277,6 +277,13 @@ export function render(ctx, W, H, sc, now, lastDir) {
     const [ax, ay, bx, by] = c.cn;
     for (let i = 0; i <= 16; i += 2) { const f = i / 16; ctx.fillStyle = '#c8d0e0'; ctx.fillRect(Math.round(sx(ax + (bx - ax) * f)), Math.round(sy(ay + (by - ay) * f)), 1, 1); }
   }
+  // r5 sun-ray (bw = x, y, angle, len): a pale gold line from the boss through the sweep, drawn on top of the arena
+  if (c.bw) {
+    const [bx, by, ba, bl] = c.bw;
+    ctx.globalAlpha = 0.55; ctx.fillStyle = '#ffe27a';
+    for (let i = 0; i <= bl; i += 4) { const x = bx + Math.cos(ba) * i, y = by + Math.sin(ba) * i; ctx.fillRect(Math.round(sx(x)) - 2, Math.round(sy(y)) - 2, 5, 5); }
+    ctx.globalAlpha = 1;
+  }
   // s12 gust: white streaks drift with the wind across the screen while it blows (wd = [vx, vy, left])
   if (c.wd) {
     const [wx, wy] = c.wd;

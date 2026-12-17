@@ -73,7 +73,13 @@ export const CLASSES = [
   // mark: every 4 s he marks the nearest foe within 220 px for 5 s; every hit on a marked foe (from any hero) deals +30 %
   { id: 'lesij', cs: 'Leší', en: 'Leshy', weapon: 'stopa', arm: 'bow', hp: 0.95, spd: 1.1, dmg: 0.95, crit: 0.1, mark: { every: 4, r: 220, dur: 5, f: 0.3 }, need: { dun: 's21', coins: 9500 }, col: '#3f6e3a',
     cs_d: 'Lesní lovec. Každé 4 s označí nejbližšího nepřítele v dosahu 220 px; zásahy do označeného nepřítele (od kohokoli) dělají +30 % poškození.', en_d: 'Forest hunter. Every 4 s he marks the nearest foe within 220 px; hits on a marked foe (from anyone) deal +30 % damage.' },
-];
+
+  // mend: every 10 s her thread mends every hero within 150 px (herself too) by 4 % of max hp (Mokoš, the first healer class)
+  { id: 'mokos', cs: 'Mokoš', en: 'Mokosh', weapon: 'vreteno', arm: 'staff', hp: 1.0, spd: 1.0, dmg: 0.9, mend: { every: 10, r: 150, f: 0.04 }, need: { dun: 's23', coins: 10000 }, col: '#8a6fb0',
+    cs_d: 'Slovanská bohyně předení. Každých 10 s její nit zahojí všechny hrdiny v dosahu 150 px o 4 % max. života (i ji samu).', en_d: 'Slavic goddess of spinning. Every 10 s her thread mends every hero within 150 px by 4 % of max hp (herself too).' },
+  // brew: every 10 s a poison pool (40 px, 4 s, a hit every 0.5 s) under the nearest non-boss foe within 240 px (Ježibaba)
+  { id: 'jezibaba', cs: 'Ježibaba', en: 'Witch', weapon: 'kotel', arm: 'wand', hp: 0.9, spd: 1.0, dmg: 1.0, xp: 1.05, brew: { every: 10, r: 240, area: 40, dur: 4, tick: 0.5, dmg: 6 }, need: { dun: 's24', coins: 10500 }, col: '#4f7a3a',
+    cs_d: 'Lesní čarodějka. Každých 10 s uvaří lektvar: jedovatý kruh 40 px pod nejbližším nepřítelem do 240 px drží 4 s a každou půl sekundu zraní.', en_d: 'Forest witch. Every 10 s she brews: a 40 px poison pool under the nearest foe within 240 px lasts 4 s and hurts every 0.5 s.' },];
 export const CLASS = Object.fromEntries(CLASSES.map((c) => [c.id, c]));
 
 // ---- weapons ----
@@ -129,7 +135,11 @@ export const WEAPONS = [
   { id: 'kovadlo', kind: 'sweep', cs: 'Kovadlina', en: 'Anvil', dmg: 11, cd: 1.2, area: 38, knock: 3, grow: ['area'], d_cs: 'Těžký úder kladivem v půlkruhu před tebou, odhodí nepřátele.', d_en: 'A heavy hammer blow in a half-circle in front of you that knocks enemies back.' },
   // index 42 (the Leší's first spell): a slow orb that turns toward the nearest foe, a track he follows
   { id: 'stopa', kind: 'homing', cs: 'Stopa', en: 'Track', dmg: 7, cd: 1.1, count: 1, speed: 90, dur: 2.6, pierce: 0, area: 5, grow: ['count'], d_cs: 'Lesní střela, která pomalu zatáčí za nejbližším nepřítelem.', d_en: 'A forest bolt that slowly turns after the nearest enemy.' },
-];
+
+  // index 43 (the Mokoš's first spell): two spindles circle her and hit what they touch
+  { id: 'vreteno', kind: 'orbit', cs: 'Vřeteno', en: 'Spindle', dmg: 6, cd: 0, count: 2, area: 20, speed: 2.2, grow: ['count'], d_cs: 'Dvě vřetena krouží kolem tebe a zasahují nepřátele.', d_en: 'Two spindles circle you and hit the enemies.' },
+  // index 44 (the Ježibaba's first spell): a brew thrown from the cauldron, it bursts on the foe it lands on
+  { id: 'kotel', kind: 'bomb', cs: 'Kotel', en: 'Cauldron', dmg: 14, cd: 2.4, count: 1, area: 24, dur: 0.7, burn: 0, grow: ['count', 'area'], d_cs: 'Lektvar z kotle, který se rozbije o nepřítele.', d_en: 'A brew from the cauldron that bursts on the enemy.' },];
 export const WEAPON = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
 export const heldAttack = (armId) => 'h_' + armId.replace(/\d+$/, '');   // armory id 'bow3' -> in-run main-hand attack 'h_bow'
 export const WEAPON_IDX = Object.fromEntries(WEAPONS.map((w, i) => [w.id, i]));
@@ -378,6 +388,10 @@ export const DUNGEONS = {
     dun({ id: 'r4', mode: 'multi', raid: true, cs: 'Moraniny okovy', en: "Morana's Shackles", diff: 3.8, xp: 5, spawn: 1.62, hit: 2.8, pace: 1.0, shrines: 4, mech: 'chain', bg: ['#2a2e36', '#22262e', '#363c48', '#171a20'], deco: 'graves',
       roster: [['skel', ['#c8d0d8', '#4a5260', '#8ef'], 0, 5], ['ghost', ['#b8c0d0', '#3a4250', '#fff'], 0, 4], ['wolf', ['#5a6070', '#20242c', '#8ef'], 40, 3], ['spider', ['#4a5060', '#181c24', '#bdf'], 90, 3], ['boar', ['#5a6070', '#20242c', '#fff'], 150, 2.5], ['ogre', ['#6a7080', '#262a36', '#ff0'], 220, 1.5]],
       elite: ['ogre', ['#7a8090', '#2a2e3a', '#ff0']], boss: { arch: 'ogre', pal: ['#c8d0e0', '#343a4a', '#8ef'], names: ['Okovan', 'Mrazomil', 'Svorad'], designs: ['kostnik', 'vlk', 'zmej'], hp: 35000, scale: 3.5, moves: [[['gapring', { n: 24, gap: 0.55, speed: 42, cd: 5, col: 4 }], ['blink', { dist: 90, cd: 8, col: 2 }]], [['vortex', { pull: 30, dur: 1.6, col: 2 }], ['fan', { n: 9, arc: 0.9, cd: 4, speed: 60, col: 0 }]], [['mines', { n: 7, cd: 7, col: 3 }], ['leap', { r: 26, cd: 8, f: 1.7, col: 0 }], ['rain', { n: 14, r: 14, spread: 110, cd: 5, f: 1.4, col: 1 }]]] } }),
+    // r5 Dažbogův kruh (raid, Dec 2026 plan): no field mechanic; the boss sweeps a sun-ray that burns the heroes in its line (boss move 'beam')
+    dun({ id: 'r5', mode: 'multi', raid: true, cs: 'Dažbogův kruh', en: "Dazhbog's Wheel", diff: 4.0, xp: 5.3, spawn: 1.65, hit: 2.9, pace: 1.0, shrines: 4, bg: ['#3e3420', '#372e1b', '#4f4228', '#221c0f'], deco: 'castle',
+      roster: [['ghost', ['#f0d890', '#7a5a20', '#fff'], 0, 5], ['imp', ['#d08a2a', '#5a3010', '#ff0'], 0, 4], ['wolf', ['#7a5a30', '#2a1a08', '#fd0'], 40, 3], ['spider', ['#8a6a2a', '#2a1c08', '#fc0'], 90, 3], ['boar', ['#7a5a30', '#2a1a08', '#fff'], 150, 2.5], ['ogre', ['#8a6a3a', '#3a2a10', '#ff0'], 220, 1.5]],
+      elite: ['ogre', ['#a0782a', '#4a3010', '#ff0']], boss: { arch: 'ogre', pal: ['#f8e0a0', '#5a4010', '#ff0'], names: ['Světozar', 'Velimír', 'Bolemír'], designs: ['medved', 'orel', 'zmije'], hp: 36000, scale: 3.6, moves: [[['gapring', { n: 28, gap: 0.5, speed: 46, cd: 4, col: 4 }], ['mines', { n: 5, cd: 9, col: 3 }]], [['beam', { fuse: 1.0, dur: 4, len: 260, w: 12, om: 0.9, cd: 9, f: 0.8, col: 2 }], ['fan', { n: 11, arc: 1.0, cd: 4, speed: 62, col: 0 }]], [['rain', { n: 10, r: 16, spread: 90, cd: 6, f: 1.2, col: 1 }], ['leap', { r: 30, cd: 9, f: 1.5, col: 0 }]]] } }),
   ],
 };
 export const DUNGEON = Object.fromEntries([...DUNGEONS.single, ...DUNGEONS.multi].map((d) => [d.id, d]));
@@ -431,6 +445,7 @@ export const BOSS_MOVES = {
   vortex:  { pull: 28, dur: 1.6, r: 120, cd: 12, f: 1.2, col: 2 },
   trail:   { dur: 5, r: 9, life: 4, tick: 0.5, cd: 12, f: 0.5, col: 3 },
   blink:   { fuse: 0.6, dist: 55, cd: 9, f: 0.6, col: 0 },
+  beam:    { fuse: 1.0, dur: 4, len: 260, w: 12, om: 0.9, cd: 9, f: 0.8, col: 2 },   // r5: a sun-ray from the boss, sweeping at 0.9 rad/s for 4 s
   mines:   { n: 5, r: 10, fuse: 2.5, cd: 10, f: 1.0, col: 3 },
   gapring: { n: 22, gap: 0.55, speed: 42, cd: 6, f: 0.6, col: 4 },
   heads:   { n: 3, arc: 0.5, speed: 58, cd: 4, f: 0.6, col: 1 },      // wave G: zmej, three heads fire at once (a fan of three)
@@ -528,6 +543,7 @@ const LEGENDS = [
   ['s23', 'hammer', 3.75, 0.16, 22500, 'Kladivo bouřkového mraku', 'Storm Cloud Hammer', 7],
   ['s24', 'sword', 3.80, 0.16, 23000, 'Čepel závratné propasti', 'Vertigo Abyss Blade', 7],
   ['r4', 'whip', 3.85, 0.16, 23500, 'Bič Moraniných okovů', "Morana's Shackle Whip", 7],
+  ['r5', 'pick', 3.90, 0.16, 24000, 'Slunečný krumpáč Dažboga', "Dazhbog's Sun Pick", 7],
 ];
 // the id digit is the sprite slot: 5 for the first legend of a type, 6 when a type already has one (s14-16 reuse club, hammer, sword); tier stays 5 for cost and need
 for (const [dun, type, dmg, perkVal, price, cs, en, slot = 5] of LEGENDS) ARMS.push({ id: type + slot, type, tier: 5, legend: dun, cs, en, dmg, perk: ARM_TYPES[type].perk, perkVal, need: 1, price });
@@ -566,6 +582,14 @@ export const RELICS = [
   { id: 'mora', col: '#6b2d5c', g: '☾' },         // +12 % damage to elites, mini-bosses and bosses
   { id: 'vila', col: '#f48fb1', g: '❀' },         // hearts drop 1.5x as often
   { id: 'bludicka', col: '#a8e6a1', g: '✦' },     // each hit of the hero slows the monster 15 % for 1 s
+  { id: 'vodnik', col: '#2f7fb8', g: '∿' },       // hero shots fly 20 % faster
+  { id: 'hastrman', col: '#4b6b5a', g: '⇑' },     // +20 % move speed below half hp
+  { id: 'zmok', col: '#7d8fa6', g: '✚' },         // every 10th kill heals 3 hp
+  { id: 'vlkodlak', col: '#7a5c8a', g: '✱' },     // +15 % hero damage below 30 % hp
+  { id: 'lektvar', col: '#8bb84a', g: '❖' },      // +0.5 % damage per second without a hit taken, up to +15 %
+  { id: 'skritek', col: '#c77d3a', g: '⚑' },      // one more level-up reroll for the run
+  { id: 'dub', col: '#6e8b3d', g: '♣' },         // each elite or mini-boss kill heals 10 % max hp
+  { id: 'vrana', col: '#2b2d42', g: '✜' },       // hearts heal 1.5x
 ];
 export const MAX_RELICS = 3;   // held relics per hero
 
@@ -761,6 +785,7 @@ export const BOSS_LORE = {
   r1:  { cs: 'Pán Navie, který sedí na trůnu z kostí. Padne, až padnou všechny svatyně.', en: 'The lord of Navia, seated on a throne of bones. He falls only when all the shrines have fallen.' },
   r2:  { cs: 'Vůdce Divokého lovu na černém koni. Žene svou kořist až do konce.', en: 'The leader of the Wild Hunt on a black horse. He chases his prey to the very end.' },
   r4:  { cs: 'Pán okovů, který váže hrdiny řetězem. Kdo se od svého druha vzdálí příliš, ten je strhnut zpět.', en: 'The lord of the shackles, who binds the heroes with a chain. Whoever strays too far from his partner is dragged back.' },
+  r5:  { cs: 'Dažbog, bůh slunce, jehož kruh se otáčí nad bojištěm. Jeho paprsek pálí každého, kdo stojí v jeho dráze.', en: 'Dazhbog, the sun god whose wheel turns over the battlefield. His ray burns whoever stands in its path.' },
   r3:  { cs: 'Pán čtyř křížů. Štít padá jen tehdy, když všechny čtyři svatyně drží čtyři hráči najednou.', en: 'The lord of the four crosses. His shield falls only when four players hold all four shrines at the same moment.' },
 };
 // achievements: `need` is checked against the account's stats (shared/achievements.js achStats); each one grants `coins` once
@@ -793,7 +818,7 @@ export const ACHIEVEMENTS = [
   // relics (RELICS below): counted from the run's held relics; stats.relics = distinct relics found, relic3 = runs ending with 3 worn, relic3clear = clears with 3 worn
   { id: 'relic_1',     coins: 30,   need: { relics: 1 },      cs: 'První relikvie', en: 'First relic', cs_d: 'Najdi první relikvii.', en_d: 'Find your first relic.' },
   { id: 'relic_5',     coins: 120,  need: { relics: 5 },      cs: 'Sběratel relikvií', en: 'Relic collector', cs_d: 'Najdi pět různých relikvií.', en_d: 'Find five different relics.' },
-  { id: 'relic_all',   coins: 400,  need: { relics: 16 },     cs: 'Muzeum pověr', en: 'Museum of lore', cs_d: 'Najdi všech 16 relikvií.', en_d: 'Find all 16 relics.' },
+  { id: 'relic_all',   coins: 400,  need: { relics: 24 },     cs: 'Muzeum pověr', en: 'Museum of lore', cs_d: 'Najdi všech 24 relikvií.', en_d: 'Find all 24 relics.' },
   { id: 'relic_wear3', coins: 150,  need: { relic3: 1 },      cs: 'Plná výbava', en: 'Full kit', cs_d: 'Dokonči run se třemi relikviemi nasazenými zároveň.', en_d: 'Finish a run wearing three relics at once.' },
   { id: 'relic_clear3', coins: 200, need: { relic3clear: 1 }, cs: 'Tři amulety', en: 'Three amulets', cs_d: 'Vyčisti dungeon se třemi relikviemi.', en_d: 'Clear a dungeon wearing three relics.' },
 ];

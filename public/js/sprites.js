@@ -321,6 +321,10 @@ const HERO = {
   svarozic: { skin: '#d9a27a', plain: true, hat: [[3, 1, 6, 2, '#2b2b2b'], [2, 2, 8, 1, '#2b2b2b']], extra: [[3, 11, 6, 1, '#5a3a1a'], [9, 6, 1, 5, '#6a4a2a'], [8, 5, 3, 2, '#9aa0a8']] },
   // the Leší is drawn without the dark outline: a green hood, a bow on his left
   lesij: { skin: '#b9c9a0', plain: true, hat: [[3, 0, 6, 3, '#3f6e3a'], [2, 2, 1, 2, '#2f5a2a'], [9, 2, 1, 2, '#2f5a2a']], extra: [[3, 11, 6, 1, '#2a4a24'], [1, 5, 1, 7, '#6a4a2a'], [0, 6, 1, 1, '#6a4a2a']] },
+  // Mokoš is drawn without the dark outline: a violet kerchief, a spindle with a gold whorl held on her right
+  mokos: { skin: '#e8c8a8', plain: true, hat: [[3, 1, 6, 2, '#8a6fb0'], [2, 2, 8, 1, '#5e4a7a']], extra: [[3, 11, 6, 1, '#5e4a7a'], [9, 5, 1, 6, '#c8b8d8'], [8, 3, 3, 2, '#f2c94c']] },
+  // Ježibaba is drawn without the dark outline: a pointed green-black hat and a little cauldron at her side
+  jezibaba: { skin: '#9ab88a', plain: true, hat: [[3, 0, 6, 2, '#2b2b3a'], [2, 1, 8, 1, '#2b2b3a'], [1, 2, 10, 1, '#2b2b3a']], extra: [[3, 11, 6, 1, '#3a2a1a'], [8, 8, 3, 3, '#3b3b3b'], [9, 7, 1, 1, '#7fd96a']] },
 };
 const shade = (hex, k) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k))).toString(16).padStart(2, '0')).join('');
 export const heroSkin = (cls) => HERO[cls].skin || SKIN;
@@ -484,7 +488,10 @@ const O = {
   40: () => fromArt(['...nn', '...nn', '...n.', '...n.', '...n.', 'nnnn.', 'nnnnn'], { n: '#e8b84a' }),   // pisen: a music note
   // index 41 (Svarožič's first spell): the anvil; index 42 (Leší's first spell): a green tracking arrow
   41: () => fromArt(['.wwwwww.', 'wwwwwwww', '.wwwwww.', '..wwww..', '..wwww..', '.wwwwww.', 'wwwwwwww', 'dddddddd'], { w: '#9aa0a8', d: '#4a4f58' }),   // kovadlo: an anvil
-  42: () => fromArt(['...g....', '..gg....', '.gggggg.', 'gggggggg', '.gggggg.', '..gg....', '...g....'], { g: '#7fbf5a' }),   // stopa: a tracking arrow
+  42: () => fromArt(['...g....', '..gg....', '.gggggg.', 'gggggggg', '.gggggg.', '..gg....', '...g....'], { g: '#7fbf5a' }),
+  // index 43 (Mokoš's first spell): a spindle with a whorl; index 44 (Ježibaba's first spell): a cauldron with a green brew
+  43: () => fromArt(['...www..', '..wwwww.', '...www..', '....s...', '....s...', '....s...', '...sss..', '..sssss.'], { w: '#f2c94c', s: '#c8b8d8' }),
+  44: () => fromArt(['.f.f.f..', '..ffff..', '.dddddd.', 'dddddddd', 'dddddddd', 'dddddddd', '.dddddd.', '..d..d..'], { d: '#3b3b3b', f: '#7fd96a' }),   // stopa: a tracking arrow
 };
 // main-hand attacks (held weapons): thrown ones reuse a flying sprite, the rest show the armory weapon itself
 const HELD_FLIES = { bow: 13, javelin: 15, spear: 15, trident: 15, staff: 14, wand: 14 };

@@ -260,6 +260,44 @@
     "dun": "s21",
     "coins": 9500
    }
+  },
+  {
+   "id": "mokos",
+   "weapon": "vreteno",
+   "arm": "staff",
+   "hp": 1,
+   "spd": 1,
+   "dmg": 0.9,
+   "mend": {
+    "every": 10,
+    "r": 150,
+    "f": 0.04
+   },
+   "need": {
+    "dun": "s23",
+    "coins": 10000
+   }
+  },
+  {
+   "id": "jezibaba",
+   "weapon": "kotel",
+   "arm": "wand",
+   "hp": 0.9,
+   "spd": 1,
+   "dmg": 1,
+   "xp": 1.05,
+   "brew": {
+    "every": 10,
+    "r": 240,
+    "area": 40,
+    "dur": 4,
+    "tick": 0.5,
+    "dmg": 6
+   },
+   "need": {
+    "dun": "s24",
+    "coins": 10500
+   }
   }
  ],
  "weapons": [
@@ -908,6 +946,32 @@
    "area": 5,
    "grow": [
     "count"
+   ]
+  },
+  {
+   "id": "vreteno",
+   "kind": "orbit",
+   "dmg": 6,
+   "cd": 0,
+   "count": 2,
+   "area": 20,
+   "speed": 2.2,
+   "grow": [
+    "count"
+   ]
+  },
+  {
+   "id": "kotel",
+   "kind": "bomb",
+   "dmg": 14,
+   "cd": 2.4,
+   "count": 1,
+   "area": 24,
+   "dur": 0.7,
+   "burn": 0,
+   "grow": [
+    "count",
+    "area"
    ]
   }
  ],
@@ -5338,6 +5402,140 @@
      ]
     ]
    }
+  },
+  {
+   "id": "r5",
+   "em": "plague",
+   "mini": [
+    225,
+    435
+   ],
+   "mode": "multi",
+   "diff": 4,
+   "xp": 5.3,
+   "secs": 600,
+   "shrines": 4,
+   "pace": 1,
+   "spawn": 1.65,
+   "hit": 2.9,
+   "raid": true,
+   "mech": "",
+   "stages": "team",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
+   "roster": [
+    {
+     "arch": "ghost",
+     "at": 0,
+     "weight": 5
+    },
+    {
+     "arch": "imp",
+     "at": 0,
+     "weight": 4
+    },
+    {
+     "arch": "wolf",
+     "at": 40,
+     "weight": 3
+    },
+    {
+     "arch": "spider",
+     "at": 90,
+     "weight": 3
+    },
+    {
+     "arch": "boar",
+     "at": 150,
+     "weight": 2.5
+    },
+    {
+     "arch": "ogre",
+     "at": 220,
+     "weight": 1.5
+    }
+   ],
+   "elite": "ogre",
+   "boss": {
+    "arch": "ogre",
+    "hp": 36000,
+    "scale": 3.6,
+    "moves": [
+     [
+      [
+       "gapring",
+       {
+        "n": 28,
+        "gap": 0.5,
+        "speed": 46,
+        "cd": 4,
+        "col": 4
+       }
+      ],
+      [
+       "mines",
+       {
+        "n": 5,
+        "cd": 9,
+        "col": 3
+       }
+      ]
+     ],
+     [
+      [
+       "beam",
+       {
+        "fuse": 1,
+        "dur": 4,
+        "len": 260,
+        "w": 12,
+        "om": 0.9,
+        "cd": 9,
+        "f": 0.8,
+        "col": 2
+       }
+      ],
+      [
+       "fan",
+       {
+        "n": 11,
+        "arc": 1,
+        "cd": 4,
+        "speed": 62,
+        "col": 0
+       }
+      ]
+     ],
+     [
+      [
+       "rain",
+       {
+        "n": 10,
+        "r": 16,
+        "spread": 90,
+        "cd": 6,
+        "f": 1.2,
+        "col": 1
+       }
+      ],
+      [
+       "leap",
+       {
+        "r": 30,
+        "cd": 9,
+        "f": 1.5,
+        "col": 0
+       }
+      ]
+     ]
+    ]
+   }
   }
  ],
  "boss_stages": {
@@ -5496,6 +5694,16 @@
    "f": 0.6,
    "col": 0
   },
+  "beam": {
+   "fuse": 1,
+   "dur": 4,
+   "len": 260,
+   "w": 12,
+   "om": 0.9,
+   "cd": 9,
+   "f": 0.8,
+   "col": 2
+  },
   "mines": {
    "n": 5,
    "r": 10,
@@ -5589,7 +5797,8 @@
   "s22": "trident6",
   "s23": "hammer7",
   "s24": "sword7",
-  "r4": "whip7"
+  "r4": "whip7",
+  "r5": "pick7"
  },
  "slots": [
   "armor",
@@ -5688,6 +5897,30 @@
   },
   {
    "id": "bludicka"
+  },
+  {
+   "id": "vodnik"
+  },
+  {
+   "id": "hastrman"
+  },
+  {
+   "id": "zmok"
+  },
+  {
+   "id": "vlkodlak"
+  },
+  {
+   "id": "lektvar"
+  },
+  {
+   "id": "skritek"
+  },
+  {
+   "id": "dub"
+  },
+  {
+   "id": "vrana"
   }
  ],
  "max_relics": 3,
@@ -6218,7 +6451,7 @@
    "id": "relic_all",
    "coins": 400,
    "need": {
-    "relics": 16
+    "relics": 24
    }
   },
   {
@@ -7464,6 +7697,16 @@
    "need": 1,
    "price": 23500,
    "legend": "r4"
+  },
+  {
+   "id": "pick7",
+   "tier": 5,
+   "dmg": 3.9,
+   "perk": "hp",
+   "perk_val": 0.16,
+   "need": 1,
+   "price": 24000,
+   "legend": "r5"
   }
  ]
 }

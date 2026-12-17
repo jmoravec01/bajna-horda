@@ -6,7 +6,7 @@
 export const BIOME_OF = {
   s1: 'meadow', s6: 'meadow', s19: 'meadow',
   s2: 'crypt', s8: 'crypt', s11: 'crypt', r1: 'crypt', r4: 'crypt',   // r4 Morana's shackles
-  s5: 'stone', s15: 'stone', r3: 'stone',
+  s5: 'stone', s15: 'stone', r3: 'stone', r5: 'stone',   // r5 Dažbogův kruh
   s3: 'volcanic', s13: 'volcanic', s18: 'volcanic',
   s4: 'forest', s17: 'forest',
   s7: 'peak', s16: 'peak',

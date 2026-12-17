@@ -255,10 +255,10 @@ test('meta: rewards, levels, unlocks, equipment, character limits', () => {
   assert.ok(xpNeed(50) > xpNeed(10));
 });
 
-test('armory: 80 shop weapons + 33 legendary, unique ids, buy / equip / upgrade to +9, stronger weapon = stronger hero', () => {
-  assert.equal(ARMS.length, 113); assert.equal(new Set(ARMS.map((w) => w.id)).size, 113); assert.equal(ARMS.filter((w) => !w.legend).length, 80);
+test('armory: 80 shop weapons + 34 legendary, unique ids, buy / equip / upgrade to +9, stronger weapon = stronger hero', () => {
+  assert.equal(ARMS.length, 114); assert.equal(new Set(ARMS.map((w) => w.id)).size, 114); assert.equal(ARMS.filter((w) => !w.legend).length, 80);
   assert.ok(CLASSES.every((k) => ARM[starterOf(k.id)]?.tier === 1));                  // every class has a tier-1 starter
-  assert.equal(new Set(CLASSES.map((k) => starterOf(k.id))).size, CLASSES.length - 5);   // Strzyga and Licho share dagger with Zbojník; Hejkal and Šumař share gusle; Svarožič shares hammer with Krakonoš, Leší bow with Rarášek (15 distinct)
+  assert.equal(new Set(CLASSES.map((k) => starterOf(k.id))).size, CLASSES.length - 7);   // Mokoš shares staff with Morana, Ježibaba shares wand with Vedma (r5); Strzyga and Licho share dagger with Zbojník; Hejkal and Šumař share gusle; Svarožič shares hammer with Krakonoš, Leší bow with Rarášek (15 distinct)
   assert.equal(starterOf('krakonos'), 'hammer1');                                     // the tank is not given a wooden staff
   const p = newProfile(); createChar(p, 'Kuba', 'perun', 1); const c = p.chars[0];
   assert.deepEqual([c.held, c.arms], ['axe1', { axe1: 0 }]);
@@ -290,7 +290,7 @@ test('the armory appends five new types (20 items) and keeps the old 48 untouche
   assert.deepEqual(types.slice(12, 17), NEW_ARM_TYPES);                                   // appended, nothing reordered
   assert.deepEqual(ARMS.filter((w) => !w.legend).map((w) => w.id).slice(0, 48), types.slice(0, 12).flatMap((t) => [1, 2, 3, 4].map((i) => t + i)));
   assert.deepEqual(ARMS.filter((w) => !w.legend).map((w) => w.id).slice(48, 68), NEW_ARM_IDS);
-  assert.deepEqual(CLASSES.map((c) => starterOf(c.id)), ['hammer1', 'dagger1', 'axe1', 'spear1', 'sword1', 'wand1', 'flail1', 'scythe1', 'mace1', 'bow1', 'staff1', 'club1', 'trident1', 'dagger1', 'dagger1', 'whip1', 'gusle1', 'gusle1', 'hammer1', 'bow1']);   // the Šumař and Hejkal take the gusle; the Svarožič takes the hammer and the Leší the bow (shared with Krakonoš and Rarášek)
+  assert.deepEqual(CLASSES.map((c) => starterOf(c.id)), ['hammer1', 'dagger1', 'axe1', 'spear1', 'sword1', 'wand1', 'flail1', 'scythe1', 'mace1', 'bow1', 'staff1', 'club1', 'trident1', 'dagger1', 'dagger1', 'whip1', 'gusle1', 'gusle1', 'hammer1', 'bow1', 'staff1', 'wand1']);   // the Šumař and Hejkal take the gusle; the Svarožič takes the hammer and the Leší the bow (shared with Krakonoš and Rarášek); the Mokoš takes the staff and the Ježibaba the wand (shared with Morana and Vedma)
   assert.equal(types.length, 20); assert.equal(types[19], 'javelin');                    // r2's javelin: the 20th type, appended last
   assert.deepEqual(ARMS.filter((w) => !w.legend).map((w) => w.id).slice(76, 80), ['javelin1', 'javelin2', 'javelin3', 'javelin4']);
   for (const T of NEW_ARM_TYPES) {                                                    // the planned damage factor, perk and material
@@ -381,18 +381,18 @@ test('team dungeons: 10-minute runs with three shielded bosses, the raid is a mu
   for (const d of DUNGEONS.single) { assert.equal(d.secs, 300); assert.equal(d.shrines, 0); }
   const raid = DUNGEON.r1; assert.ok(raid.raid && raid.shrines === 4 && raid.diff > 1.0 * DUNGEON.m3.diff && raid.spawn > DUNGEON.m3.spawn);
   assert.equal(DUNGEONS.multi[4], raid);                                                      // after the four ordinary ones (m5 opens after the raid)
-  assert.equal(DUNGEONS.multi.at(-1), DUNGEON.r4);                                            // the raid's sequels open last: m1..m4, r1, m5, r2, r3, r4
+  assert.equal(DUNGEONS.multi.at(-1), DUNGEON.r5);   // r5 is the last raid (after r4)                                            // the raid's sequels open last: m1..m4, r1, m5, r2, r3, r4
 });
 
-test('every boss has its own Czech first name, three per dungeon (33 dungeons)', () => {
+test('every boss has its own Czech first name, three per dungeon (34 dungeons)', () => {
   const all = Object.values(DUNGEON).flatMap((d) => { assert.equal(d.boss.names.length, d.stages.length); return d.boss.names; });
-  assert.equal(all.length, 99); assert.equal(new Set(all).size, 99); assert.ok(all.every((n) => /^\p{Lu}\p{L}+$/u.test(n)));
+  assert.equal(all.length, 102); assert.equal(new Set(all).size, 102); assert.ok(all.every((n) => /^\p{Lu}\p{L}+$/u.test(n)));
 });
 
-test('every boss has an animal design from the art; the s17-s24 and r4 bosses reuse the older designs (64 designs in use, 99 bosses)', async () => {
+test('every boss has an animal design from the art; the s17-s24 and r4 bosses reuse the older designs (designs in use: see the count, 102 bosses)', async () => {
   const { BOSS_DESIGNS } = { BOSS_DESIGNS: [...(await import('node:fs')).readFileSync(new URL('../public/js/bosses.js', import.meta.url), 'utf8').matchAll(/^  (\w+): \[\[/gm)].map((m) => m[1]) };
   const all = Object.values(DUNGEON).flatMap((d) => d.boss.designs);
-  assert.equal(all.length, 99); assert.equal(new Set(all).size, 64);   // s17-s20 reuse designs; wave G put zmej and morena on s7 and s12, wave G batch 3 puts dracula on s13 and the kostlivy kral on s2 (their six old designs stay in the art, unused by bosses); every design is still in the art
+  assert.equal(all.length, 102); assert.equal(new Set(all).size, 65);   // s17-s20 reuse designs; wave G put zmej and morena on s7 and s12, wave G batch 3 puts dracula on s13 and the kostlivy kral on s2 (their six old designs stay in the art, unused by bosses); every design is still in the art
   // Original 21 designs have sprite implementations; the 9 new ones (A2) are string IDs only, art in A4
   const newDesigns = ['jelen', 'rosomak', 'zubr', 'orel', 'pes', 'bazilisek', 'jezevec', 'krysa', 'krtek'];
   for (const id of all) {
@@ -462,10 +462,10 @@ test('every dungeon boss has a move table for its three stages', () => {
 
 test('every boss move fires, and nothing goes NaN', () => {
   const none = bossMoveRun([]);
-  assert.equal(ALL_MOVES.length, 18);   // wave G adds heads (zmej) and sweep (morena); batch 3 adds bats (dracula) and flame (dracula's fire aura)
+  assert.equal(ALL_MOVES.length, 19);   // r5 adds the sun-ray (beam)   // wave G adds heads (zmej) and sweep (morena); batch 3 adds bats (dracula) and flame (dracula's fire aura)
   for (const id of ALL_MOVES) {
     const r = bossMoveRun(moveSet(id));
-    assert.ok(r.hz.size > none.hz.size || r.bul.size > none.bul.size, id + ' produced neither a hazard nor a bullet batch');
+    assert.ok(id === 'beam' ? r.hurt : (r.hz.size > none.hz.size || r.bul.size > none.bul.size), id + ' produced neither a hazard nor a bullet batch');   // beam (r5): a sun-ray hurts directly, no hazard
     for (const k of r.kinds) assert.ok(k === 'aoe' || k === 'zone', id + ' kind ' + k);
     assert.ok(r.sim.over === null, id + ' ended the run early');
   }
@@ -646,7 +646,7 @@ test('boss moves fire on their own timer: 4 s after the spawn, a second move wai
   assert.ok(clusters[3][0] >= clusters[1][0] + 199 && clusters[3][0] <= clusters[1][0] + 203 && clusters[3][1] === 5, 'mines again 10 s later');
 });
 
-test('all 99 boss stages have pairwise different move sets (ids + params)', () => {
+test('all 102 boss stages have pairwise different move sets (ids + params)', () => {
   const allMoves = [];
   for (const d of Object.values(DUNGEON)) {
     for (const stage of d.boss.moves) {
@@ -654,7 +654,7 @@ test('all 99 boss stages have pairwise different move sets (ids + params)', () =
       allMoves.push({ dungeon: d.id, stage: d.boss.moves.indexOf(stage), key });
     }
   }
-  assert.equal(allMoves.length, 99, 'should have 99 boss stages');
+  assert.equal(allMoves.length, 102, 'should have 102 boss stages');
   const seen = new Set();
   for (const m of allMoves) {
     assert.ok(!seen.has(m.key), `duplicate move set: ${m.dungeon} stage ${m.stage} -> ${m.key}`);

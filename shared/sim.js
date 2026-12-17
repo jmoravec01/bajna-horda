@@ -118,7 +118,7 @@ export class Sim {
   makePlayer(id, c) {
     const cl = CLASS[c.cls], st = charStats(c, c.talents, c.companion);
     const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0, gateCd: 0,
-      rootAt: -1e9, inv: 0, thAcc: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, anvilCd: cl.anvil ? cl.anvil.every : 0, markCd: cl.mark ? cl.mark.every : 0, mn: null, relics: [], relShield: 0, relCd: 0, mk: false };   // relics: the held ids (MAX_RELICS); relShield: a bulwark charge (1 = up), relCd: ticks toward the next one   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
+      rootAt: -1e9, inv: 0, thAcc: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, anvilCd: cl.anvil ? cl.anvil.every : 0, markCd: cl.mark ? cl.mark.every : 0, mendCd: cl.mend ? cl.mend.every : 0, brewCd: cl.brew ? cl.brew.every : 0, mn: null, relics: [], relShield: 0, relCd: 0, mk: false };   // relics: the held ids (MAX_RELICS); relShield: a bulwark charge (1 = up), relCd: ticks toward the next one   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
     p.weapons.push({ id: cl.weapon, lvl: 1, cd: 0.4, ang: 0 });
     p.weapons.push({ id: heldAttack(armOf(c)[0].id), lvl: 1, cd: 0.7, ang: 0 });   // the main-hand attack of the weapon in the hero's hand
     this.recalc(p); p.hp = p.maxHp;
@@ -145,6 +145,8 @@ export class Sim {
   // ---------- helpers ----------
   dmgMul(p) {
     let m = p.st.dmg * p.cl.dmg * (1 + 0.1 * this.pl(p, 'sila')) * this.pdmg * (this.rel(p, 'ember') ? 1.08 : 1);
+    if (this.rel(p, 'vlkodlak') && p.hp < 0.3 * p.maxHp) m *= 1.15;   // vlkodlak: +15 % below 30 % hp
+    if (this.rel(p, 'lektvar')) m *= 1 + Math.min(0.15, 0.005 * Math.max(0, this.tick * DT - Math.max(0, p.lastHurt)));   // jezibaba: +0.5 % a second without a hit taken, cap 15 %
     if (p.cl.ramp) { const s = this.tick * DT; m *= s < 120 ? 0.7 : 0.7 + 0.9 * Math.min(1, (s - 120) / 360); }
     return m * this.songMul(p);
   }
@@ -302,6 +304,7 @@ export class Sim {
     if (e.em === 'splitter') this.brood(e, 0.25, 0.6, 1.0);   // Rozštěpená: breaks into two swarms, a quarter of its life each
     if (e.em === 'plague') this.hazard(e.x, e.y, 40, 0, 3, 'zone', { life: 4, every: 0.5 });   // Morová: a plague pool for 4 s where it fell
     if (p) { p.kills++; p.kinds[e.kid] = (p.kinds[e.kid] || 0) + 1; }
+    if (p && this.rel(p, 'zmok') && p.kills % 10 === 0 && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + 3);   // zmok: every 10th kill heals 3 hp (no rnd)
     if (p && this.kHeal && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * this.kHeal);   // Upír: a kill heals its hero (no rnd)
     if (e.boss) {
       this.aura = null;
@@ -319,7 +322,8 @@ export class Sim {
     if (this.dun.mech === 'piles') { const rp = this.rnd(); if (rp < 0.15 && this.piles.length < 6) this.piles.push({ x: e.x, y: e.y, t: 5 }); }   // s11 Sedlec: a bone pile may rise where it fell
     if (e.beh === 'split' && !e.child) this.brood(e);      // a swarm breaks into two swarmlings (no rnd)
     if (e.beh === 'zmok' && !e.child) this.brood(e, 0.25, 0.6, 1.2);   // a žmolek breaks into two tiny ones (a quarter of its hp, 0.6x damage, 1.2x speed)
-    if (e.elite || e.mini) { this.relicRoll(e, owner); this.drop(e.x + 4, e.y, 6, 0); return; }   // a mini-boss drops a chest too
+    // dub: an elite or mini-boss kill heals 10 % max hp
+    if (e.elite || e.mini) { if (this.rel(owner, 'dub') && owner.hp > 0) owner.hp = Math.min(owner.maxHp, owner.hp + owner.maxHp * 0.1); this.relicRoll(e, owner); this.drop(e.x + 4, e.y, 6, 0); return; }   // a mini-boss drops a chest too
     const r = this.rnd();
     if (r < 0.10) this.drop(e.x + 3, e.y + 3, 3, 1);
     else if (r < 0.10 + 0.012 * this.heartLuck(owner)) { if (!this.noHeal) this.drop(e.x, e.y, 4, 0); }
@@ -339,6 +343,7 @@ export class Sim {
   gainRelic(p, id) {
     p.relics.push(id);
     if (id === 'bulwark') { p.relShield = 1; p.relCd = 0; }
+    if (id === 'skritek') p.rr += 1;   // skritek: one more level-up reroll for the run
     this.recalc(p);
   }
   // the brood splits on death: two swarmlings, 30 % of its max HP, 80 % damage, 60 % size, 1.15x speed; they do not split again (a žmolek passes its own shares)
@@ -388,6 +393,29 @@ export class Sim {
           this.emit('r', r1(p.x), r1(p.y), A.r, 6);
           const hit = this.enemies.filter((e) => !e.dead && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < (A.r + e.r) ** 2);
           for (const e of hit) { this.hurtEnemy(e, this.dmgMul(p) * A.dmg, p, true); if (!e.boss) this.knock(e, p.x, p.y, A.knock); }
+        }
+      }
+      if (p.cl.mend) {                                    // Mokoš's thread: every 10 s every hero within r (herself too) is mended by f of his max hp
+        const M = p.cl.mend;
+        p.mendCd -= DT;
+        if (p.mendCd <= 0) {
+          p.mendCd = M.every;
+          this.emit('r', r1(p.x), r1(p.y), M.r, 3);
+          for (const q of this.players) if (!q.dead && (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < M.r * M.r) q.hp = Math.min(q.maxHp, q.hp + q.maxHp * M.f);
+        }
+      }
+      if (p.cl.brew) {                                    // Ježibaba's brew: a poison pool (the zone kind) under the nearest non-boss foe within r
+        const B = p.cl.brew;
+        p.brewCd -= DT;
+        if (p.brewCd <= 0) {
+          p.brewCd = B.every;
+          let best = null, bd = B.r * B.r;
+          for (const e of this.enemies) {
+            if (e.dead || e.boss || e.under) continue;
+            const d = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
+            if (d < bd) { bd = d; best = e; }
+          }
+          if (best) this.objs.push({ id: this.nid++, kind: 'z', wid: 'kotel', wix: WEAPON_IDX.kotel, x: best.x, y: best.y, r: B.area, life: B.dur, tick: 0, every: B.tick, dmg: this.dmgMul(p) * B.dmg, slow: 0, owner: p });
         }
       }
       if (p.cl.mark) {                                    // Leší's mark: the nearest non-boss foe within r gets +f for dur s (the first one at the lowest distance wins)
@@ -494,6 +522,7 @@ export class Sim {
       if (this.aura && (p.x - this.aura.x) ** 2 + (p.y - this.aura.y) ** 2 < this.aura.r * this.aura.r) sp *= 1 - this.aura.f;   // morena's cold
       if (this.dun.mech === 'thorns' && THORNS.some(([x, y]) => (p.x - x) ** 2 + (p.y - y) ** 2 < THORN_HURT * THORN_HURT)) sp *= 1 - THORN_SLOW;
       if (this.dun.mech === 'flood' && Math.sqrt(p.x * p.x + p.y * p.y) > floodR(T)) sp *= 1 - FLOOD_SLOW;   // s22: outside the water a hero is slowed
+      if (this.rel(p, 'hastrman') && p.hp < p.maxHp / 2) sp *= 1.2;   // hastrman: +20 % move speed below half hp
       if (p.stunUntil > this.tick * DT) sp = 0;   // a lightning pulse stuns: no walking until it passes (0.5 s)
       p.x += p.dx * sp * DT; p.y += p.dy * sp * DT;
       if (this.dun.mech === 'gates') {          // s13: a gate sends the player to the other one, then 2.5 s of rest
@@ -1111,6 +1140,7 @@ export class Sim {
       }
       case 'flame': this.hazard(e.x, e.y, m.r, 0, f, 'zone', { life: m.life, every: 0.5, fire: true }); break;   // dracula's fire aura under him: heroes inside hurt every 0.5 s, and he is slowed inside it
       case 'spiral': e.mv = { id, m, left: m.dur, acc: 0, ang: this.rnd() * 6.283 }; break;   // arms fire every 0.08 s, the base angle turns 0.35 rad per shot
+      case 'beam': e.mv = { id, m, dx: 0, dy: 0, drive: true, t: m.fuse, left: m.dur, ang: datan2(tp.y - e.y, tp.x - e.x) }; break;   // r5: the boss points at the nearest hero for the fuse, then a sun-ray sweeps from that angle
       case 'gapring': {      // full ring with one gap, the gap points somewhere random
         const n = m.n | 0, off = this.rnd() * 6.283, span = 6.283 - m.gap;
         for (let i = 0; i < n; i++) this.eb(e.x, e.y, off + i / n * span, m.speed, f, m.col);
@@ -1174,6 +1204,21 @@ export class Sim {
         while (mv.acc >= 0.08 && mv.left > 0) {
           mv.acc -= 0.08; mv.ang += 0.35;
           for (let i = 0; i < m.arms; i++) this.eb(e.x, e.y, mv.ang + i / m.arms * 6.283, m.speed, f, m.col);
+        }
+        if (mv.left <= 0) mv.done = true;
+        return;
+      }
+      case 'beam': {           // r5 sun-ray: the boss stands and points for the fuse, then the line sweeps (om rad/s) for dur s; a hero inside it (len x w) takes f every 0.5 s
+        mv.dx = 0; mv.dy = 0; e.spd = 0;
+        if (mv.t > 0) { mv.t -= DT; return; }
+        mv.left -= DT; mv.ang += m.om * DT;
+        if (this.tick % 10 === 0) {
+          const f = e.dmg * (m.f || 0), c = dcos(mv.ang), s = dsin(mv.ang);
+          for (const p of this.players) {
+            if (p.dead) continue;
+            const dx = p.x - e.x, dy = p.y - e.y, along = dx * c + dy * s, perp = -dx * s + dy * c;
+            if (along > 0 && along < m.len && Math.abs(perp) < m.w) { p.inv = 0; this.hurtPlayer(p, f, e.x, e.y); }
+          }
         }
         if (mv.left <= 0) mv.done = true;
         return;
@@ -1263,6 +1308,7 @@ export class Sim {
       if ((w.cd -= DT) > 0) continue;
       const cd = st.cd * cm;
       if (this.pspd !== 1 && st.speed) st.speed *= this.pspd;   // Lehké střely: every hero shot flies faster (orbit and the rest return above)
+      if (this.rel(p, 'vodnik') && st.speed) st.speed *= 1.2;   // vodnik: hero shots fly 20 % faster
       let fa = null;                                          // the direction of the shot, when the weapon has one
       switch (d.kind) {
         case 'proj': {
@@ -1480,7 +1526,7 @@ export class Sim {
         this.emit('g', p.id); break;
       }
       case 3: p.coins += g.v * ((p.cl.coins || 1) * p.st.coin * (this.rel(p, 'zlatovlas') ? 1.2 : 1)); this.emit('$', p.id); break;   // zlatovlas: +20 % coins
-      case 4: p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.25); this.emit('+', p.id); break;
+      case 4: p.hp = Math.min(p.maxHp, p.hp + p.maxHp * (this.rel(p, 'vrana') ? 0.375 : 0.25)); this.emit('+', p.id); break;   // vrana: hearts heal 1.5x
       case 5: for (const o of this.picks) if (o.tier <= 3) o.mag = true; this.emit('M', p.id); break;
       case 6: { p.coins += 15; const offer = this.choices(p, true); p.pending.push(offer); const evo = offer.some((c) => c[2] > MAX_ITEM_LVL); this.emit('C', p.id, ...(evo ? [1] : [])); break; }   // 1: the chest holds an evolution (the rare one)
     }
@@ -1554,6 +1600,8 @@ export class Sim {
     if (this.dun.mech === 'tide') s.tr = Math.round(this.arenaR(this.tick * DT));
     if (this.dun.mech === 'flood') s.tr = Math.round(floodR(T));   // s22: the water line, drawn like the m5 shore
     if (this.dun.mech === 'gravity') s.gw = gravWells(T).map(([x, y]) => [r1(x), r1(y)]);   // s24: the two wells, for the client to draw
+    const bw = this.enemies.find((e) => e.boss && !e.dead && e.mv && e.mv.id === 'beam' && e.mv.t <= 0 && e.mv.left > 0);
+    if (bw) s.bw = [r1(bw.x), r1(bw.y), r1(bw.mv.ang), bw.mv.m.len];   // r5: the sun-ray (x, y, angle, len), only while it sweeps
     if (this.dun.mech === 'chain' && this.chain && T < this.chain.until) {   // r4: the chain between the linked pair (cn = ax, ay, bx, by), only while it holds
       const a = this.players.find((p) => p.id === this.chain.a), b = this.players.find((p) => p.id === this.chain.b);
       if (a && b && !a.dead && !b.dead) s.cn = [r1(a.x), r1(a.y), r1(b.x), r1(b.y)];

@@ -10,8 +10,8 @@ const ch = (cls, level = 1) => ({ ...newChar(1, 't', cls), level, held: 'staff1'
 const keepAll = (sim) => { for (const p of sim.players) p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.setInput(2, 0, 0); };
 const two = (dun = 'r4') => { const sim = new Sim({ seed: 7, dungeonId: dun, players: [ch('bohatyr'), ch('bohatyr')] }); for (const p of sim.players) p.weapons.length = 0; return sim; };
 
-test('r4 is the last raid: a team dungeon after r3, unlocked once r3 is cleared', () => {
-  assert.equal(DUNGEONS.multi.at(-1).id, 'r4');
+test('r4 is a team dungeon after r3 (r5 follows it), unlocked once r3 is cleared', () => {
+  assert.equal(DUNGEONS.multi[DUNGEONS.multi.indexOf(DUNGEON.r4) + 1].id, 'r5');   // r5 follows r4 (r5 is the last raid now)
   const d = DUNGEON.r4;
   assert.equal(d.mode, 'multi'); assert.equal(d.raid, true); assert.equal(d.mech, 'chain'); assert.equal(d.shrines, 4);
   assert.ok(d.cs && d.en, 'names');
@@ -29,7 +29,7 @@ test('r4 legendary: a whip of the seventh slot, stronger than the s24 blade, and
   assert.equal(ARM.whip7.legend, 'r4');
   assert.ok(ARM.whip7.dmg > ARM.sword7.dmg, 'above the s24 blade');
   assert.equal(new Set(ARMS.map((w) => w.id)).size, ARMS.length);
-  assert.equal(ARMS.filter((w) => w.legend).length, 33);
+  assert.equal(ARMS.filter((w) => w.legend).length, 34);
 });
 
 test('r4 bosses: three Czech names, three move sets not used by any other stage', () => {
