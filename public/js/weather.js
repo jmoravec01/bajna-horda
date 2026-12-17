@@ -16,7 +16,7 @@ export const WEATHER = {
 };
 export const weatherFor = (dunId) => WEATHER[dunId] || null;
 // how many particles each layer draws
-const N = { snow: 46, blizzard: 80, rain: 56, fireflies: 12, godrays: 5, fog: 4, ash: 24, spores: 20, stars: 18, wind: 14 };   // biome particles (ash, spores) stay under the 60-particle cap per frame
+const N = { snow: 46, blizzard: 80, rain: 56, fireflies: 12, godrays: 5, fog: 4, ash: 24, spores: 20, stars: 18, wind: 14, dust: 16, pebbles: 2, mist: 3, ripples: 6 };   // biome particles stay under the 60-rect cap per frame
 
 const mod = (a, m) => ((a % m) + m) % m;
 
@@ -81,6 +81,35 @@ export function drawWeather(ctx, kind, now, W, H, gate = fxAllowed) {
       const len = 3 + (i % 4), x = mod(i * 97.1 - t * (90 + (i % 3) * 25), W + 12) - 6, y = mod(i * 59.3 + t * 4, H);
       ctx.globalAlpha = Math.min(MAX_ALPHA, 0.1 + ((i * 3) % 4) * 0.04);
       ctx.fillRect(Math.round(x), Math.round(y), len, 1);
+    }
+  } else if (kind === 'dust') {                         // stone: dust motes sinking and swaying, a pebble falls now and then
+    ctx.fillStyle = '#c9bfa8';
+    for (let i = 0; i < N.dust; i++) {
+      const x = mod(i * 67.1 + Math.sin(t * 0.4 + i) * 5, W), y = mod(i * 41.3 + t * 5, H + 8) - 4;
+      ctx.globalAlpha = Math.min(MAX_ALPHA, 0.08 + ((i * 3) % 4) * 0.04);
+      ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+    }
+    ctx.fillStyle = '#8a8478';
+    for (let k = 0; k < N.pebbles; k++) {                // each slot: a 7-9 s cycle, falling in its first 40 %, then still
+      const P = 7 + k * 2, s = t + k * 3.1, ph = mod(s, P) / P;
+      if (ph >= 0.4) continue;
+      const x = mod(Math.floor(s / P) * 83.7 + k * 40, W - 2), y = (ph / 0.4) * H * 0.85;
+      ctx.globalAlpha = MAX_ALPHA * 0.8;
+      ctx.fillRect(Math.round(x), Math.round(y), 2, 2);
+    }
+  } else if (kind === 'mist') {                         // lake: slow pale wisps drifting across, ripples that widen and fade
+    ctx.fillStyle = '#cfe9f5';
+    for (let i = 0; i < N.mist; i++) {
+      const w = 24 + (i % 2) * 16, x = mod(i * 131.7 + t * (4 + i), W + w) - w, y = H * (0.25 + 0.25 * i) + Math.sin(t * 0.2 + i) * 6;
+      ctx.globalAlpha = Math.min(MAX_ALPHA, 0.11 + 0.05 * Math.sin(t * 0.3 + i * 2.1));
+      ctx.fillRect(Math.round(x), Math.round(y), w, 1 + (i % 2));
+    }
+    for (let i = 0; i < N.ripples; i++) {                // a fixed spot per ripple; its 1 px dash widens and fades on its own cycle
+      const P = 4 + (i % 3) * 1.5, ph = mod(t + i * 1.7, P) / P;
+      const cx = mod(i * 97.9, W - 8) + 4, cy = H * 0.3 + mod(i * 53.3, H * 0.6);
+      const len = 1 + Math.round(ph * 5);
+      ctx.globalAlpha = Math.min(MAX_ALPHA, 0.2 * (1 - ph));
+      ctx.fillRect(Math.round(cx - len / 2), Math.round(cy), len, 1);
     }
   } else if (kind === 'godrays') {
     ctx.fillStyle = '#fff3c4';

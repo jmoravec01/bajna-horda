@@ -9,7 +9,7 @@ const { drawWeather, weatherFor } = await import('../public/js/weather.js');
 const { DUNGEONS, DUNGEON } = await import('../shared/data.js');
 
 const ALL = [...DUNGEONS.single, ...DUNGEONS.multi].map((d) => d.id);
-const KINDS = new Set(['fireflies', 'ash', 'spores', 'snow', 'rain', 'blizzard', 'fog', 'godrays', 'stars', 'wind']);
+const KINDS = new Set(['fireflies', 'ash', 'spores', 'snow', 'rain', 'blizzard', 'fog', 'godrays', 'stars', 'wind', 'dust', 'mist']);
 
 test('biome: every dungeon id maps to a biome that has a speck colour', () => {
   assert.equal(ALL.length, 34);
@@ -44,8 +44,44 @@ test('biome: forest fireflies, volcanic ash, swamp and cave spores, frozen snow'
   assert.equal(weatherFor('s20'), null, 'night has no weather layer, so the stars show');
 });
 
+test('biome: stone dungeons get dust and pebbles, the lake dungeon gets mist and ripples', () => {
+  for (const id of ['s5', 's15', 's24', 'r3', 'r5']) assert.equal(particleKindOf(id), 'dust', id);
+  assert.equal(particleKindOf('s22'), 'mist');
+  assert.equal(particleKindOf('m5'), 'mist', 'm5 is lake too; render.js uses its rain weather first (weatherFor)');
+  assert.equal(weatherFor('m5'), 'rain');
+  assert.equal(weatherFor('s22'), null, 'the lake dungeon has no weather layer, so the mist shows');
+  for (const id of ['s5', 's15', 's24', 'r3', 'r5', 's22']) assert.equal(weatherFor(id), null, `${id} has no weather`);
+});
+
+test('biome: dust and mist stay on the canvas, pebbles fall from the top, every frame under the cap', () => {
+  const W = 160, H = 90;
+  for (const kind of ['dust', 'mist']) {
+    let max = 0;
+    for (let ms = 0; ms < 20000; ms += 137) {
+      const calls = [];
+      const ctx = { globalAlpha: 1, fillStyle: '', save() {}, restore() {}, fillRect(x, y, w, h) { calls.push({ x, y, w, h, a: this.globalAlpha }); } };
+      drawWeather(ctx, kind, ms, W, H, () => true);
+      assert.ok(calls.length > 0 && calls.length <= 60, `${kind} at ${ms}: ${calls.length} rects`);
+      max = Math.max(max, calls.length);
+      for (const c of calls) assert.ok(c.a <= 0.25 + 1e-9, `${kind} alpha ${c.a}`);
+    }
+    assert.ok(max > 0, kind);
+  }
+});
+
+test('biome: pebbles on stone fall from the top', () => {
+  const W = 160, H = 90;
+  const ys = [];
+  for (let ms = 0; ms < 9000; ms += 50) {
+    const ctx = { globalAlpha: 1, fillStyle: '', save() {}, restore() {}, fillRect(x, y, w, h) { if (w === 2 && h === 2) ys.push(y); } };
+    drawWeather(ctx, 'dust', ms, W, H, () => true);
+  }
+  assert.ok(ys.length > 0, 'a pebble is drawn within 9 s');
+  assert.ok(Math.min(...ys) < 5 && Math.max(...ys) > H * 0.5, `pebble travels from the top (${Math.min(...ys)}..${Math.max(...ys)})`);
+});
+
 test('biome: a particle layer draws at most 60 pixels a frame and nothing when gated off', () => {
-  for (const kind of ['ash', 'spores', 'fireflies', 'stars', 'wind']) {
+  for (const kind of ['ash', 'spores', 'fireflies', 'stars', 'wind', 'dust', 'mist']) {
     const calls = [];
     const ctx = { globalAlpha: 1, fillStyle: '', save() {}, restore() {}, fillRect() { calls.push(1); } };
     drawWeather(ctx, kind, 5000, 160, 90, () => true);
