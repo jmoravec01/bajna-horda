@@ -2065,7 +2065,7 @@ function waveG4Checksum() {
   h = waveG2Run(h, 's17', (s) => s.spawn([hero(s)], rosterIdx('s17', 'medved_kouzelny'), false), 12, 20, 200);                      // the bear: the wind-up and the charge
   return h;
 }
-const WAVE_G4_CHECKSUM = 745991781;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_g4_checksum_as_the_js_sim
+const WAVE_G4_CHECKSUM = 449084073;   // re-pinned 2026-12-17 for the elite modifiers (s13 haste, s15 bounty elites); was 745991781   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_g4_checksum_as_the_js_sim
 
 test('the wave-G4 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveG4Checksum(), WAVE_G4_CHECKSUM);

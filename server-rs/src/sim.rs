@@ -227,6 +227,7 @@ pub struct Enemy {
     em: String, shield: f64, enraged: bool, summoned: bool, mini: bool, open: bool,
     faded: bool, sum: u8,   // wave G batch 3: bubak is faded this tick (no bite); a king's skeleton thresholds passed (0, 1 or 2)
     woke: bool,
+    hit_t: f64, hits: u32, rage: u32, once: bool, rush_until: f64,   // elite modifiers' clocks and counters (elite_tick, hurt_enemy; as in shared/sim.js)
     echo: bool,   // s21: a copy from an echo (flag 2048 in the snapshot)   // wave G batch 4: a strasak has woken (a hero came within 180 px) and stays awake
     // a rakev's lid is up (wave C); an elite's modifier (shield, summon, enrage), its shield left, whether it has enraged, a summoner's add
 }
@@ -537,6 +538,8 @@ impl Sim {
     }
     fn hurt_enemy(&mut self, ei: usize, dmg: f64, owner: Option<usize>, quiet: bool) {
         if self.enemies[ei].dead || self.enemies[ei].under || (self.enemies[ei].boss && self.shielded(self.enemies[ei].stage)) { return; }   // a mole under the ground cannot be hit
+        if self.enemies[ei].em == "ghost" { self.enemies[ei].hits += 1; if self.enemies[ei].hits % 3 == 0 { return; } }   // Duchová: every third hit passes right through
+        self.enemies[ei].hit_t = self.now();   // when it was last hit (regen waits for quiet)
         let mut dmg = dmg;
         let mut bf = 0u8;          // what this hit was: 1 = the weapon's type bonus, 2 = a critical hit
         if let (Some(pi), Some(cw)) = (owner, self.cw) { let (d, f) = self.held_bonus(ei, dmg, pi, cw); dmg = d; bf = f; }
@@ -564,11 +567,20 @@ impl Sim {
             let e = &self.enemies[ei];
             if e.beh == "word" { let (px, py) = (self.players[pi].x, self.players[pi].y); if (px - e.x) * e.fx + (py - e.y) * e.fy < 0.0 { dmg *= 1.5; } }
         }
+        if self.enemies[ei].em == "armour" && self.enemies[ei].hp > self.enemies[ei].max_hp * 0.5 { dmg *= 0.5; }   // Pancéřová: half damage while above half its life
+        if self.enemies[ei].em == "guard" {   // Strážná: half damage with two or more monsters within 150 px
+            let (ex, ey) = (self.enemies[ei].x, self.enemies[ei].y);
+            let mut g = 0;
+            for (o, q) in self.enemies.iter().enumerate() { if o == ei || q.dead || q.boss { continue; } if (q.x - ex) * (q.x - ex) + (q.y - ey) * (q.y - ey) < 22500.0 { g += 1; } }
+            if g >= 2 { dmg *= 0.5; }
+        }
+        if self.enemies[ei].em == "rage" && self.enemies[ei].rage < 15 { let e = &mut self.enemies[ei]; e.rage += 1; e.spd *= 1.04; }   // Stoupající: each hit speeds it up 4 %, up to 15 hits
         let e = &mut self.enemies[ei];
         let sh = e.shield.min(dmg); e.shield -= sh;   // an elite's shield takes the first hits (as in shared/sim.js)
         e.hp -= dmg - sh; e.flash = 2;
         let (x, y) = (r1(e.x), r1(e.y));
         if self.enemies[ei].beh == "frost" && dmg > 0.0 { self.frost(ei); }   // a mrazík chills the ground round him on every hit (as in shared/sim.js)
+        if let (Some(pi), false) = (owner, quiet) { if self.enemies[ei].em == "reflect" { let (ex, ey) = (self.enemies[ei].x, self.enemies[ei].y); self.hurt_player(pi, dmg * 0.3, ex, ey); } }   // Zrcadlová: 30 % of the hit goes back to the hero
         if let Some(pi) = owner {
             self.players[pi].dmg_done += dmg;
             if Self::rel(&self.players[pi], "leech") { let p = &mut self.players[pi]; p.hp = (p.hp + dmg * 0.02).min(p.max_hp); }   // leech: 2 % of the damage dealt comes back as hp
@@ -608,6 +620,8 @@ impl Sim {
         self.enemies[ei].dead = true;
         let (x, y, boss, stage, elite, mini, exp) = { let e = &self.enemies[ei]; (e.x, e.y, e.boss, e.stage, e.elite, e.mini, e.xp) };
         self.emit(Ev::Die(r1(x), r1(y), if boss { 2 } else if elite || mini { 1 } else { 0 }));
+        if self.enemies[ei].em == "splitter" { self.brood(ei, 0.25, 0.6, 1.0); }   // Rozštěpená: breaks into two swarms, a quarter of its life each
+        if self.enemies[ei].em == "plague" { self.hazard(x, y, 40.0, 0.0, 3.0, ZONE, HazardExtra { life: 4.0, every: 0.5, ..Default::default() }); }   // Morová: a plague pool for 4 s where it fell
         let kid = self.enemies[ei].kid.clone();
         if let Some(pi) = owner { self.players[pi].kills += 1; *self.players[pi].kinds.entry(kid).or_insert(0) += 1; }
         if let Some(pi) = owner { let p = &mut self.players[pi]; if self.mods.k_heal > 0.0 && p.hp > 0.0 { p.hp = (p.hp + p.max_hp * self.mods.k_heal).min(p.max_hp); } }   // Upír: a kill heals its hero (no rnd, as in shared/sim.js)
@@ -1122,6 +1136,8 @@ impl Sim {
             t: self.rnd.next() * 3.0, boss, elite, mini, big: arch.r * scale >= 8.0, arch_spd: arch.spd,
             hunt: self.mark.is_some_and(|(_, until)| t < until) && idx < d.roster.len() && d.roster[idx].arch == "wolf", em: if elite { d.em.clone() } else { String::new() }, shield: if elite && d.em == "shield" { hp * 0.25 } else { 0.0 }, ..Default::default() };   // a hound that comes during the mark hunts the marked player
         if arch.beh == "pack" { e.st = 0.7; e.dash_x = -a.dcos(); e.dash_y = -a.dsin(); }   // a vlčí mládě dashes at the hero from its spawn spot for 0.7 s
+        if elite && d.em == "haste" { e.spd *= 1.5; e.hp = hp * 0.75; e.max_hp = hp * 0.75; }   // Ukvapená: a quarter less life, half again as fast
+        if elite && d.em == "bounty" { e.xp *= 3.0; }   // Lakomá: three times the experience
         if boss {
             e.beh = "boss".to_string(); e.bt = 3.0; e.bs = 2.0; e.xp = 0.0; e.stage = idx - 6;
             e.mlist = d.boss.moves.get(e.stage).map(|l| l.iter().map(|(id, ov)| (id.clone(), move_params(id, ov))).collect()).unwrap_or_default();
@@ -1185,6 +1201,69 @@ impl Sim {
         let (ex, ey) = (self.enemies[ei].x, self.enemies[ei].y);
         for dx in [30.0, -30.0] { let _ = self.spawn(alive, 0); let m = self.enemies.last_mut().unwrap(); m.x = ex + dx; m.y = ey; m.child = true; m.summoned = true; }
     }
+    /// The elite modifiers that act on a clock or a count, once per tick (as in shared/sim.js eliteTick): no rnd of their own; the summons keep their spawn rnd.
+    fn elite_tick(&mut self, ei: usize, now: f64, alive: &[usize], tp: usize, dist: f64, ux: f64, uy: f64) {
+        let dt = data().consts.dt;
+        let em = self.enemies[ei].em.clone();
+        if em.is_empty() { return; }
+        let et = self.enemies[ei].t;
+        match em.as_str() {
+            "summon" => { if et % 7.0 < dt { self.summon(ei, alive); } }   // Přivolávací: two small adds every 7 s
+            "teleport" => {   // Přeskakující: blinks to a spot 150 px from the nearest hero
+                if et % 9.0 < dt {
+                    let (tpx, tpy) = (self.players[tp].x, self.players[tp].y);
+                    let (x, y) = self.bound(tpx + et.dcos() * 150.0, tpy + et.dsin() * 150.0, self.arena_r(now));
+                    let e = &mut self.enemies[ei]; e.x = x; e.y = y;
+                }
+            }
+            "pack" => {   // Smečková: below half its life, four helpers at once (the summon cap holds)
+                if !self.enemies[ei].once && self.enemies[ei].hp < self.enemies[ei].max_hp * 0.5 { self.enemies[ei].once = true; self.summon(ei, alive); self.summon(ei, alive); }
+            }
+            "regen" => {   // Obrozená: 2 % of its life a second once nobody has hit it for 3 s
+                let e = &mut self.enemies[ei];
+                if now - e.hit_t > 3.0 && e.hp < e.max_hp { e.hp = (e.hp + e.max_hp * 0.02 * dt).min(e.max_hp); }
+            }
+            "pull" => {   // Háčková: every 6 s pulls the nearest hero 50 px toward it
+                if et % 6.0 < dt && dist < 260.0 { let p = &mut self.players[tp]; p.x -= ux * 50.0; p.y -= uy * 50.0; }
+            }
+            "stun" => {   // Omračující: every 7 s a stun ring round it (0.4 s fuse)
+                if et % 7.0 < dt && dist < 200.0 { let (ex, ey, dmg) = { let e = &self.enemies[ei]; (e.x, e.y, e.dmg * 0.5) }; self.hazard(ex, ey, 60.0, 0.4, dmg, AOE, HazardExtra { stun: 0.5, ..Default::default() }); }
+            }
+            "dash" => {   // Nabíjející: every 6 s a charge, three times faster for 0.6 s
+                if et % 6.0 < dt && dist < 300.0 { self.enemies[ei].rush_until = now + 0.6; }
+            }
+            "healer" => {   // Léčivá: 1 % of their life a second to every monster within 120 px
+                let (ex, ey) = (self.enemies[ei].x, self.enemies[ei].y);
+                for o in 0..self.enemies.len() {
+                    if o == ei || self.enemies[o].dead || self.enemies[o].boss { continue; }
+                    let (ox, oy) = (self.enemies[o].x, self.enemies[o].y);
+                    if (ox - ex) * (ox - ex) + (oy - ey) * (oy - ey) < 14400.0 { let q = &mut self.enemies[o]; q.hp = (q.hp + q.max_hp * 0.01 * dt).min(q.max_hp); }
+                }
+            }
+            "thorn" => {   // Trnitá: a thorn jab every half second within 35 px
+                if et % 0.5 < dt {
+                    for &p in alive {
+                        let (ex, ey, d) = { let e = &self.enemies[ei]; (e.x, e.y, e.dmg * 0.4) };
+                        let (px, py) = (self.players[p].x, self.players[p].y);
+                        if (px - ex) * (px - ex) + (py - ey) * (py - ey) < 1225.0 { self.players[p].inv = 0.0; self.hurt_player(p, d, ex, ey); }
+                    }
+                }
+            }
+            "spitter" => {   // Plivající: six blobs all round it every 4 s
+                if et % 4.0 < dt && dist < 260.0 {
+                    let (ex, ey, d) = { let e = &self.enemies[ei]; (e.x, e.y, e.dmg * 0.4) };
+                    for i in 0..6 { self.eb(ex, ey, i as f64 / 6.0 * 6.283, 60.0, d, 3); }
+                }
+            }
+            "storm" => {   // Bouřková: a bolt on the nearest hero's spot, 1 s fuse
+                if et % 5.0 < dt && dist < 300.0 { let (px, py, d) = { let p = &self.players[tp]; (p.x, p.y, self.enemies[ei].dmg * 0.8) }; self.hazard(px, py, 16.0, 1.0, d, AOE, HazardExtra::default()); }
+            }
+            "frost" => {   // Mrazivá: a frozen patch under the nearest hero for 3 s, half speed
+                if et % 6.0 < dt && dist < 300.0 { let (px, py) = (self.players[tp].x, self.players[tp].y); self.hazard(px, py, 40.0, 0.0, 0.0, ZONE, HazardExtra { life: 3.0, every: 0.5, slow: 0.5, ..Default::default() }); }
+            }
+            _ => {}
+        }
+    }
     fn update_enemies(&mut self, t: f64, alive: &[usize]) {
         let dt = data().consts.dt;
         let odd = (self.tick & 1) as i64;
@@ -1218,7 +1297,7 @@ impl Sim {
             let mut sp = { let e = &self.enemies[i]; e.spd * if e.slow_until > t { 1.0 - e.slow_f } else { 1.0 } };
             let (mut mx, mut my) = (ux, uy);
             self.enemies[i].t += dt;
-            if self.enemies[i].em == "summon" && self.enemies[i].t % 7.0 < dt { self.summon(i, alive); }   // summoner elite: two small adds every 7 s
+            self.elite_tick(i, t, alive, tp, dist, ux, uy);   // the elite modifiers on a clock (summoner, teleport, pull, ...)
             let beh = self.enemies[i].beh.clone();
             match beh.as_str() {
                 "zig" => { let w = (self.enemies[i].t * 5.0).dsin() * 0.8; mx = ux - uy * w; my = uy + ux * w; }
@@ -1655,6 +1734,7 @@ impl Sim {
                 }
                 _ => {}
             }
+            if self.enemies[i].rush_until > t { sp *= 3.0; }   // Nabíjející: three times faster while its charge lasts
             if let Some(mv) = &self.enemies[i].mv { if mv.drive { mx = mv.dx; my = mv.dy; } }   // charge / leap / vortex / blink steer the boss themselves
             { let e = &mut self.enemies[i]; e.x += mx * sp * dt; e.y += my * sp * dt; }
             if self.dun.mech == "gravity" && !self.enemies[i].boss { let (gx, gy) = grav_step(self.enemies[i].x, self.enemies[i].y, t, dt); let e = &mut self.enemies[i]; e.x += gx; e.y += gy; }   // s24: the wells pull the monsters too
@@ -1683,6 +1763,7 @@ impl Sim {
                         self.hurt_player(p, edmg, ex, ey);
                         if self.enemies[i].boss && self.dun.boss.arch == "dracula" && self.players[p].hp < hp0 { let got = hp0 - self.players[p].hp; let e = &mut self.enemies[i]; e.hp = (e.hp + got * 0.5).min(e.max_hp); }   // dracula: every bite heals him half of what it took
                         if self.enemies[i].beh == "flit" { let e = &mut self.enemies[i]; e.hp = (e.hp + edmg * 0.25 * dt).min(e.max_hp); }   // a strzyga heals a quarter of its bite
+                        if self.enemies[i].em == "vampire" && self.players[p].hp < hp0 { let got = hp0 - self.players[p].hp; let e = &mut self.enemies[i]; e.hp = (e.hp + got * 0.2).min(e.max_hp); }   // Upírská: a fifth of what the bite took comes back to it
                         if self.enemies[i].beh == "drain" && self.players[p].hp < hp0 {   // a vampyr drains half of what the bite took, then dives back for 0.6 s
                             let got = hp0 - self.players[p].hp;
                             let (px, py) = (self.players[p].x, self.players[p].y);
@@ -4030,9 +4111,20 @@ mod tests {
             enrage.step();
             if i % 40 == 0 { fp_snapshot(&mut h, &enrage.snapshot(1, None)); }
         }
+        for n in 1..=24 {   // then one elite of every single dungeon (s1..s24), hit for 30 at 3 s, 12 s each
+            let id = format!("s{}", n);
+            let mut sim = Sim::new(7, &id, vec![input("bohatyr", 1)], Mods::default());
+            let eid = place(&mut sim, 40.0);
+            for i in 1..=(20 * 12) {
+                sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0);
+                if i == 60 { if let Some(ei) = at(&sim, eid) { sim.hurt_enemy(ei, 30.0, None, false); } }
+                sim.step();
+                if i % 40 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
+            }
+        }
         assert_eq!(h, ELITE_VARIANTS_CHECKSUM);   // the same number as ELITE_CHECKSUM in test/elite-variants.test.js
     }
-    const ELITE_VARIANTS_CHECKSUM: i64 = 810_442_322;
+    const ELITE_VARIANTS_CHECKSUM: i64 = 984_257_032;
     /// The scripted mini-boss scene of test/mini-bosses.test.js (`miniChecksum`): s1 for 110 s, the hero standing still,
     /// the mini-boss (1:30) hit for 30 at 92.5 s. Pinned by the same number as MINI_CHECKSUM there.
     #[test]
@@ -4916,7 +5008,7 @@ mod tests {
         wave_g2_run(&mut h, "s15", roster_idx("s15", "cernokneznik_faust"), 12, 20, 120.0, false);
         wave_g2_run(&mut h, "s19", roster_idx("s19", "strasak"), 12, 20, 150.0, false);
         wave_g2_run(&mut h, "s17", roster_idx("s17", "medved_kouzelny"), 12, 20, 200.0, false);
-        assert_eq!(h, 745_991_781);   // the same number as WAVE_G4_CHECKSUM in test/monsters-per-map.test.js
+        assert_eq!(h, 449_084_073);   // the same number as WAVE_G4_CHECKSUM in test/monsters-per-map.test.js (re-pinned for the elite modifiers)
     }
 
     // the wave-G5 scene (as waveG5Checksum in test/monsters-per-map.test.js): mara in s20's bat slot (150 px: she walks in and stops at 40 px, her circle drains); seed 7

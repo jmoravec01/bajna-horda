@@ -1766,7 +1766,7 @@
   },
   {
    "id": "s4",
-   "em": "shield",
+   "em": "teleport",
    "mini": [
     90,
     210
@@ -1864,7 +1864,7 @@
   },
   {
    "id": "s5",
-   "em": "summon",
+   "em": "reflect",
    "mini": [
     90,
     210
@@ -1974,7 +1974,7 @@
   },
   {
    "id": "s6",
-   "em": "enrage",
+   "em": "pack",
    "mini": [
     90,
     210
@@ -2096,7 +2096,7 @@
   },
   {
    "id": "s7",
-   "em": "shield",
+   "em": "regen",
    "mini": [
     90,
     210
@@ -2218,7 +2218,7 @@
   },
   {
    "id": "s8",
-   "em": "summon",
+   "em": "vampire",
    "mini": [
     90,
     210
@@ -2355,7 +2355,7 @@
   },
   {
    "id": "s9",
-   "em": "enrage",
+   "em": "splitter",
    "mini": [
     90,
     210
@@ -2478,7 +2478,7 @@
   },
   {
    "id": "s10",
-   "em": "shield",
+   "em": "plague",
    "mini": [
     90,
     210
@@ -2592,7 +2592,7 @@
   },
   {
    "id": "s11",
-   "em": "summon",
+   "em": "pull",
    "mini": [
     90,
     210
@@ -2700,7 +2700,7 @@
   },
   {
    "id": "s12",
-   "em": "enrage",
+   "em": "stun",
    "mini": [
     90,
     210
@@ -2829,7 +2829,7 @@
   },
   {
    "id": "s13",
-   "em": "shield",
+   "em": "haste",
    "mini": [
     90,
     210
@@ -2941,7 +2941,7 @@
   },
   {
    "id": "s14",
-   "em": "summon",
+   "em": "armour",
    "mini": [
     90,
     210
@@ -3050,7 +3050,7 @@
   },
   {
    "id": "s15",
-   "em": "enrage",
+   "em": "bounty",
    "mini": [
     90,
     210
@@ -3169,7 +3169,7 @@
   },
   {
    "id": "s16",
-   "em": "shield",
+   "em": "dash",
    "mini": [
     90,
     210
@@ -3286,7 +3286,7 @@
   },
   {
    "id": "s17",
-   "em": "summon",
+   "em": "guard",
    "mini": [
     90,
     210
@@ -3409,7 +3409,7 @@
   },
   {
    "id": "s18",
-   "em": "enrage",
+   "em": "healer",
    "mini": [
     90,
     210
@@ -3536,7 +3536,7 @@
   },
   {
    "id": "s19",
-   "em": "shield",
+   "em": "rage",
    "mini": [
     90,
     210
@@ -3659,7 +3659,7 @@
   },
   {
    "id": "s20",
-   "em": "summon",
+   "em": "ghost",
    "mini": [
     90,
     210
@@ -3785,7 +3785,7 @@
   },
   {
    "id": "s21",
-   "em": "enrage",
+   "em": "thorn",
    "mini": [
     90,
     210
@@ -3909,7 +3909,7 @@
   },
   {
    "id": "s22",
-   "em": "shield",
+   "em": "spitter",
    "mini": [
     90,
     210
@@ -4036,7 +4036,7 @@
   },
   {
    "id": "s23",
-   "em": "enrage",
+   "em": "storm",
    "mini": [
     90,
     210
@@ -4160,7 +4160,7 @@
   },
   {
    "id": "s24",
-   "em": "shield",
+   "em": "frost",
    "mini": [
     90,
     210
@@ -4283,7 +4283,7 @@
   },
   {
    "id": "m1",
-   "em": "summon",
+   "em": "shield",
    "mini": [
     225,
     435
@@ -4379,7 +4379,7 @@
   },
   {
    "id": "m2",
-   "em": "enrage",
+   "em": "summon",
    "mini": [
     225,
     435
@@ -4474,7 +4474,7 @@
   },
   {
    "id": "m3",
-   "em": "shield",
+   "em": "enrage",
    "mini": [
     225,
     435
@@ -4586,7 +4586,7 @@
   },
   {
    "id": "m4",
-   "em": "summon",
+   "em": "teleport",
    "mini": [
     225,
     435
@@ -4699,7 +4699,7 @@
   },
   {
    "id": "r1",
-   "em": "enrage",
+   "em": "reflect",
    "mini": [
     225,
     435
@@ -4831,7 +4831,7 @@
   },
   {
    "id": "m5",
-   "em": "shield",
+   "em": "pack",
    "mini": [
     225,
     435
@@ -4952,7 +4952,7 @@
   },
   {
    "id": "r2",
-   "em": "summon",
+   "em": "regen",
    "mini": [
     225,
     435
@@ -5074,7 +5074,7 @@
   },
   {
    "id": "r3",
-   "em": "enrage",
+   "em": "vampire",
    "mini": [
     225,
     435
@@ -5204,7 +5204,7 @@
   },
   {
    "id": "r4",
-   "em": "shield",
+   "em": "splitter",
    "mini": [
     225,
     435

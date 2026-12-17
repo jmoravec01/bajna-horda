@@ -1,5 +1,5 @@
 // Screens and navigation.
-import { CURSES, MAX_CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf, WEAPONS, PASSIVE, TALENTS, COMPANIONS, BESTIARY, BOSS_LORE, ACHIEVEMENTS, SKINS, SKIN } from '../shared/data.js';
+import { CURSES, MAX_CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf, WEAPONS, PASSIVE, TALENTS, COMPANIONS, BESTIARY, BOSS_LORE, ELITE_MODS, ELITE_LORE, ACHIEVEMENTS, SKINS, SKIN } from '../shared/data.js';
 import { dailySeed, weeklyMutator, curseBonus, charStats, power, xpNeed, upgradeCost, unlocked, classUnlocked, validName, armOf, armDmg, armUpCost, armSell, talentCost, skinUnlocked } from '../shared/meta.js';
 import { t, nm, ds, setLang, getLang, detectLang, errText } from './i18n.js';
 import { MON_GOAL, MON_CAP, monTypes, monCoinMul } from '../shared/achievements.js';
@@ -441,8 +441,9 @@ const SCREENS = {
       const n = kills['b:' + d.id] || 0;
       return `<div class="talnode bes ${n ? 'on' : 'locked'}"><canvas data-boss="${d.id}"></canvas><b>${n ? d.boss.names.join(' · ') : '???'}</b>${n ? `<small>${nm(d)} · ${t('bes_kills')}: ${n}</small><small>${nm(BOSS_LORE[d.id])}</small>` : `<small>${t('bes_unknown')}</small>`}</div>`;
     }).join('');
+    const elites = ELITE_MODS.map((m) => `<div class="talnode on"><b>${t('elite_' + m)}</b><small>${nm(ELITE_LORE[m])}</small></div>`).join('');   // the elite modifiers: always shown, no kill needed
     const achs = ACHIEVEMENTS.map((a) => `<div class="talnode ${got.has(a.id) ? 'on' : ''}"><b>${nm(a)}</b><small>${nm({ cs: a.cs_d, en: a.en_d })}</small><small>${got.has(a.id) ? t('ach_done') : t('ach_todo')} · +${a.coins} <i class="coinic"></i></small></div>`).join('');
-    const body = tab === 'ach' ? `<div class="talgrid">${achs}</div>` : `${bonus}<h3>${t('bes_mon')}</h3><div class="talgrid">${mons}</div><h3>${t('bes_boss')}</h3><div class="talgrid">${bosses}</div>`;
+    const body = tab === 'ach' ? `<div class="talgrid">${achs}</div>` : `${bonus}<h3>${t('bes_mon')}</h3><div class="talgrid">${mons}</div><h3>${t('bes_boss')}</h3><div class="talgrid">${bosses}</div><h3>${t('bes_elite')}</h3><div class="talgrid">${elites}</div>`;
     view(`<div class="screen talents fit bestiary">${topbar('home')}<h2>${t('bes_title')}</h2><div class="row">${tabs}</div><div class="grow">${body}</div></div>`, (root) => {
       for (const c of root.querySelectorAll('canvas[data-mon]')) drawSprite(c, enemySprite(c.dataset.mon, monPal(c.dataset.mon))[0], 3, (kills[c.dataset.mon] || 0) > 0);
       for (const c of root.querySelectorAll('canvas[data-boss]')) { const d = DUNGEON[c.dataset.boss]; drawSprite(c, bossSprite(d.boss.designs.at(-1))[0], 2, (kills['b:' + d.id] || 0) > 0); }

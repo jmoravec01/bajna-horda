@@ -261,6 +261,8 @@ export class Sim {
   }
   hurtEnemy(e, dmg, p, quiet) {
     if (e.dead || e.under) return;     // a mole under the ground cannot be hit
+    if (e.em === 'ghost' && ++e.hits % 3 === 0) return;   // Duchová: every third hit passes right through
+    e.hitT = this.tick * DT;           // when it was last hit (regen waits for quiet)
     this.bf = 0;            // what this hit was: 1 type bonus, 2 critical, 4 bleed, 8 stun, 16 heal
     if (p && this.cw >= 0) dmg = this.heldBonus(e, dmg, p);
     if (e.markUntil > this.tick * DT) dmg *= 1 + e.markF;   // Leší's mark: +30 % from every hero while it lasts
@@ -272,9 +274,13 @@ export class Sim {
     if (p && e.beh === 'shield' && (p.x - e.x) * e.fx + (p.y - e.y) * e.fy > 0) dmg *= 0.3;   // a knight's shield takes 70 % off a hit from the side it faces
     if (p && e.beh === 'helma') { if ((p.x - e.x) * e.fx + (p.y - e.y) * e.fy > 0) dmg *= 0.3; else dmg *= 1.3; }   // a strasidlo's armour takes 70 % off from the front and adds 30 % from behind
     if (p && e.beh === 'word' && (p.x - e.x) * e.fx + (p.y - e.y) * e.fy < 0) dmg *= 1.5;   // a golem's word on its back: a hit from behind its facing takes 1.5x
+    if (e.em === 'armour' && e.hp > e.maxHp * 0.5) dmg *= 0.5;   // Pancéřová: half damage while above half its life
+    if (e.em === 'guard') { let g = 0; for (const o of this.enemies) if (o !== e && !o.dead && !o.boss && (o.x - e.x) * (o.x - e.x) + (o.y - e.y) * (o.y - e.y) < 22500) g++; if (g >= 2) dmg *= 0.5; }   // Strážná: half damage with two or more monsters within 150 px
+    if (e.em === 'rage' && e.rage < 15) { e.rage++; e.spd *= 1.04; }   // Stoupající: each hit speeds it up 4 %, up to 15 hits
     const sh = Math.min(e.shield || 0, dmg); e.shield = (e.shield || 0) - sh;   // an elite's shield takes the first hits (its ring stays up while it holds)
     e.hp -= dmg - sh; e.flash = 2;
     if (e.beh === 'frost' && dmg > 0) this.frost(e);   // a mrazík chills the ground round him on every hit
+    if (p && !quiet && e.em === 'reflect') this.hurtPlayer(p, dmg * 0.3, e.x, e.y);   // Zrcadlová: 30 % of the hit goes back to the hero
     if (p) p.dmgDone += dmg;
     if (p && this.rel(p, 'leech')) p.hp = Math.min(p.maxHp, p.hp + dmg * 0.02);   // leech: 2 % of the damage dealt comes back as hp
     if (p && !quiet && this.rel(p, 'bludicka')) this.slow(e, 0.15, 1);   // bludicka: a hit of the hero slows the monster 15 % for 1 s
@@ -293,6 +299,8 @@ export class Sim {
     if (e.beh === 'kostej' && !e.risen) { e.risen = true; e.hp = e.maxHp * 0.3; return; }   // a kostějův sluha gets up once at 30 % hp, no sinking
     e.dead = true;
     this.emit('d', r1(e.x), r1(e.y), e.boss ? 2 : e.elite || e.mini ? 1 : 0);
+    if (e.em === 'splitter') this.brood(e, 0.25, 0.6, 1.0);   // Rozštěpená: breaks into two swarms, a quarter of its life each
+    if (e.em === 'plague') this.hazard(e.x, e.y, 40, 0, 3, 'zone', { life: 4, every: 0.5 });   // Morová: a plague pool for 4 s where it fell
     if (p) { p.kills++; p.kinds[e.kid] = (p.kinds[e.kid] || 0) + 1; }
     if (p && this.kHeal && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * this.kHeal);   // Upír: a kill heals its hero (no rnd)
     if (e.boss) {
@@ -669,7 +677,10 @@ export class Sim {
       hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : idx >= 10 && idx !== HUT_IMP ? 1.4 : mini ? 1.2 : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit * em * nd, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12) * this.spdMod, r: arch.r * scale, xp: arch.xp * (elite || mini ? 6 : idx >= 10 && idx !== HUT_IMP ? 4 : 1),
       kx: 0, ky: 0, t: this.rnd() * 3, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss, elite, mini, big: arch.r * scale >= 8,
       em: elite ? d.em : '', shield: elite && d.em === 'shield' ? hp * 0.25 : 0, enraged: false, summoned: false, st: 0, dashX: 0, dashY: 0, under: false, child: false, risen: false, fx: 0, fy: 0, faded: false, sum: 0, woke: false,
+      hitT: 0, hits: 0, rage: 0, once: false, rushUntil: 0,   // elite modifiers' clocks and counters (see eliteTick, hurtEnemy)
       hunt: !!(this.mark && T < this.mark.until && idx < d.roster.length && d.roster[idx][0] === 'wolf') };   // a hound that comes during the mark hunts the marked player
+    if (elite && d.em === 'haste') { e.spd *= 1.5; e.hp = e.maxHp = hp * 0.75; }   // Ukvapená: a quarter less life, half again as fast
+    if (elite && d.em === 'bounty') e.xp *= 3;   // Lakomá: three times the experience
     if (arch.beh === 'pack') { e.st = 0.7; e.dashX = -dcos(a); e.dashY = -dsin(a); }   // a vlčí mládě dashes at the hero from its spawn spot for 0.7 s
     if (boss) {
       e.beh = 'boss'; e.bt = 3; e.bs = 2; e.xp = 0; e.stage = idx - 6; e.ph2 = false;
@@ -712,6 +723,23 @@ export class Sim {
     if (this.enemies.filter((x) => x.summoned && !x.dead).length >= 6) return;
     for (const dx of [30, -30]) { const m = this.spawn(alive, 0, false); m.x = e.x + dx; m.y = e.y; m.child = true; m.summoned = true; }
   }
+  // the elite modifiers that act on a clock or a count, once per tick (the Rust twin is elite_tick; none draws an rnd of its own, the summons keep their spawn rnd)
+  eliteTick(e, T, alive, tp, dist, ux, uy) {
+    const t = e.t, em = e.em;
+    if (!em) return;
+    if (em === 'summon' && t % 7 < DT) this.summon(e, alive);   // Přivolávací: two small adds every 7 s
+    if (em === 'teleport' && t % 9 < DT) [e.x, e.y] = this.bound(tp.x + dcos(t) * 150, tp.y + dsin(t) * 150, T);   // Přeskakující: blinks to a spot 150 px from the nearest hero
+    if (em === 'pack' && !e.once && e.hp < e.maxHp * 0.5) { e.once = true; this.summon(e, alive); this.summon(e, alive); }   // Smečková: below half its life, four helpers at once (the summon cap holds)
+    if (em === 'regen' && T - e.hitT > 3 && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.02 * DT);   // Obrozená: 2 % of its life a second once nobody has hit it for 3 s
+    if (em === 'pull' && t % 6 < DT && dist < 260) { tp.x -= ux * 50; tp.y -= uy * 50; }   // Háčková: every 6 s pulls the nearest hero 50 px toward it
+    if (em === 'stun' && t % 7 < DT && dist < 200) this.hazard(e.x, e.y, 60, 0.4, e.dmg * 0.5, 'aoe', { stun: 0.5 });   // Omračující: every 7 s a stun ring round it (0.4 s fuse)
+    if (em === 'dash' && t % 6 < DT && dist < 300) e.rushUntil = T + 0.6;   // Nabíjející: every 6 s a charge, three times faster for 0.6 s
+    if (em === 'healer') for (const o of this.enemies) if (o !== e && !o.dead && !o.boss && (o.x - e.x) * (o.x - e.x) + (o.y - e.y) * (o.y - e.y) < 14400) o.hp = Math.min(o.maxHp, o.hp + o.maxHp * 0.01 * DT);   // Léčivá: 1 % of their life a second to every monster within 120 px
+    if (em === 'thorn' && t % 0.5 < DT) for (const p of alive) if ((p.x - e.x) * (p.x - e.x) + (p.y - e.y) * (p.y - e.y) < 1225) { p.inv = 0; this.hurtPlayer(p, e.dmg * 0.4, e.x, e.y); }   // Trnitá: a thorn jab every half second within 35 px
+    if (em === 'spitter' && t % 4 < DT && dist < 260) for (let i = 0; i < 6; i++) this.eb(e.x, e.y, i / 6 * 6.283, 60, e.dmg * 0.4, 3);   // Plivající: six blobs all round it every 4 s
+    if (em === 'storm' && t % 5 < DT && dist < 300) this.hazard(tp.x, tp.y, 16, 1.0, e.dmg * 0.8, 'aoe', {});   // Bouřková: a bolt on the nearest hero's spot, 1 s fuse
+    if (em === 'frost' && t % 6 < DT && dist < 300) this.hazard(tp.x, tp.y, 40, 0, 0, 'zone', { life: 3, every: 0.5, slow: 0.5 });   // Mrazivá: a frozen patch under the nearest hero for 3 s, half speed
+  }
 
   updateEnemies(T, alive) {
     const odd = this.tick & 1;
@@ -733,7 +761,7 @@ export class Sim {
       if (dist > 340 && !e.boss) { const a = this.rnd() * 6.283; e.x = tp.x + dcos(a) * 245; e.y = tp.y + dsin(a) * 245; if (this.bossArena) [e.x, e.y] = this.inArena(e.x, e.y, e.r); continue; }
       let sp = e.spd * (e.slowUntil > T ? 1 - e.slowF : 1), mx = ux, my = uy;
       e.t += DT;
-      if (e.em === 'summon' && e.t % 7 < DT) this.summon(e, alive);   // summoner elite: two small adds every 7 s
+      this.eliteTick(e, T, alive, tp, dist, ux, uy);   // the elite modifiers on a clock (summoner, teleport, pull, ...)
       switch (e.beh) {
         case 'zig': { const w = dsin(e.t * 5) * 0.8; mx = ux - uy * w; my = uy + ux * w; break; }
         case 'shoot':
@@ -945,6 +973,7 @@ export class Sim {
           break;
         case 'boss': this.bossAI(e, T, tp, ux, uy, dist); sp = e.spd * (e.slowUntil > T ? 1 - e.slowF * 0.4 : 1); if (this.dun.boss.arch === 'dracula' && this.inFire(e)) sp *= 0.5; break;   // dracula is slowed to half inside a fire aura
       }
+      if (e.rushUntil > T) sp *= 3;   // Nabíjející: three times faster while its charge lasts
       if (e.mv && e.mv.drive) { mx = e.mv.dx; my = e.mv.dy; }   // charge / leap / vortex / blink steer the boss themselves
       e.x += mx * sp * DT; e.y += my * sp * DT;
       if (this.dun.mech === 'gravity' && !e.boss) { const [gx, gy] = gravStep(e.x, e.y, T); e.x += gx; e.y += gy; }   // s24: the wells pull the monsters too
@@ -963,6 +992,7 @@ export class Sim {
           const hp0 = p.hp;
           this.hurtPlayer(p, e.dmg, e.x, e.y);
           if (e.beh === 'flit') e.hp = Math.min(e.maxHp, e.hp + e.dmg * 0.25 * DT);   // a strzyga heals a quarter of its bite
+          if (e.em === 'vampire' && p.hp < hp0) e.hp = Math.min(e.maxHp, e.hp + (hp0 - p.hp) * 0.2);   // Upírská: a fifth of what the bite took comes back to it
           if (e.boss && this.dun.boss.arch === 'dracula' && p.hp < hp0) e.hp = Math.min(e.maxHp, e.hp + (hp0 - p.hp) * 0.5);   // dracula: every bite heals him half of what it took
           if (e.beh === 'drain' && p.hp < hp0) {   // a vampyr drains half of what the bite took, then dives back for 0.6 s
             e.hp = Math.min(e.maxHp, e.hp + (hp0 - p.hp) * 0.5);

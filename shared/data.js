@@ -381,14 +381,39 @@ export const DUNGEONS = {
   ],
 };
 export const DUNGEON = Object.fromEntries([...DUNGEONS.single, ...DUNGEONS.multi].map((d) => [d.id, d]));
-// each dungeon's elite has one modifier, by its place in the list (single, then team): shield, summoner, enrage in turn
-export const ELITE_MODS = ['shield', 'summon', 'enrage'];
+// each dungeon's elite has one modifier, by its place in the list (single s1..s24 first, then the team dungeons): 24 modifiers, one per single dungeon, in this order
+export const ELITE_MODS = ['shield', 'summon', 'enrage', 'teleport', 'reflect', 'pack', 'regen', 'vampire', 'splitter', 'plague', 'pull', 'stun', 'haste', 'armour', 'bounty', 'dash', 'guard', 'healer', 'rage', 'ghost', 'thorn', 'spitter', 'storm', 'frost'];
+// the bestiary lore of each elite modifier (the names are the i18n keys elite_<mod>)
+export const ELITE_LORE = {
+  shield: { cs: 'Štít z ledové mlhy pohltí první čtvrtinu jejího života. Dokud drží, kolem ní svítí modrý kruh.', en: 'A veil of frost soaks up the first quarter of its life. While it holds, a blue ring glows around it.' },
+  summon: { cs: 'Každých sedm vteřin zavolá dva pomocníky po stranách. Naráz jich žije nejvýš šest.', en: 'Every seven seconds it calls two helpers to its sides. At most six are alive at once.' },
+  enrage: { cs: 'Pod třetinou životů zuří: běhá o třetinu rychleji a bije silněji.', en: 'Below a third of its life it rages: faster and harder-hitting.' },
+  teleport: { cs: 'Každých devět vteřin se přesune na místo 150 px od tebe.', en: 'Every nine seconds it blinks to a spot 150 px from you.' },
+  reflect: { cs: 'Třicet procent každé rány vrací zpět tomu, kdo ji zasadil.', en: 'Thirty percent of every hit it takes goes back to whoever struck it.' },
+  pack: { cs: 'Pod polovinou životů zavolá celou smečku: čtyři pomocníky naráz.', en: 'Below half its life it calls the whole pack: four helpers at once.' },
+  regen: { cs: 'Když tři vteřiny nikdo nezasáhne, každou vteřinu se léčí o dvě procenta životů.', en: 'If nobody hits it for three seconds, it heals two percent of its life each second.' },
+  vampire: { cs: 'Pětinu toho, co ti ubere, si přidá zpět k vlastním životům.', en: 'A fifth of what it bites off you goes back into its own life.' },
+  splitter: { cs: 'Když padne, rozpadne se na dva roje, každý s čtvrtinou sil.', en: 'When it falls it breaks into two swarms, each with a quarter of its strength.' },
+  plague: { cs: 'Při pádu zanechá morovou louži: čtyři vteřiny jedu pro každého, kdo v ní stojí.', en: 'Leaves a plague pool when it falls: four seconds of poison for anyone standing in it.' },
+  pull: { cs: 'Každých šest vteřin tě háčkem přitáhne o kus blíž k sobě.', en: 'Every six seconds it hooks you and pulls you a step closer.' },
+  stun: { cs: 'Každých sedm vteřin udeří hromem do okolí. Kdo ho schytá, na půl vteřiny stojí.', en: 'Every seven seconds it strikes a ring around it. Whoever is hit stands still for half a second.' },
+  haste: { cs: 'Má o čtvrtinu méně životů, ale běhá o polovinu rychleji.', en: 'A quarter less life, but half again as fast.' },
+  armour: { cs: 'Dokud má víc než polovinu životů, bere o polovinu menší rány.', en: 'While it has more than half its life, it takes half damage.' },
+  bounty: { cs: 'Za padlou elitu tři krát víc zkušeností. Na tvoje krystaly má oko.', en: 'Three times the experience when it falls. It has its eye on your gems.' },
+  dash: { cs: 'Každých šest vteřin se na půl vteřiny rozběhne na tebe třikrát rychleji.', en: 'Every six seconds it charges at you three times faster for half a second.' },
+  guard: { cs: 'Má-li kolem sebe dva a víc příšer, bere polovinu zásahů.', en: 'With two or more monsters around it, it takes half damage.' },
+  healer: { cs: 'Léčí každou příšeru v okruhu 120 px o jedno procento životů za vteřinu.', en: 'Heals every monster within 120 px by one percent of its life per second.' },
+  rage: { cs: 'Každý zásah ji zrychlí o čtyři procenta, nejvíc o šedesát.', en: 'Every hit speeds it up by four percent, up to sixty.' },
+  ghost: { cs: 'Každý třetí zásah jí projde skrz.', en: 'Every third hit passes right through it.' },
+  thorn: { cs: 'Kdo stojí blízko, dostává každou půl vteřinu bodec.', en: 'Whoever stands close gets a thorn jab every half second.' },
+  spitter: { cs: 'Každé čtyři vteřiny vychrlí kolem sebe šest plivanců.', en: 'Every four seconds it spits six blobs all around.' },
+  storm: { cs: 'Každých pět vteřin přivolá blesk na místo, kde stojíš.', en: 'Every five seconds it calls lightning on the spot where you stand.' },
+  frost: { cs: 'Každých šest vteřin zmrazí zem pod tebou na tři vteřiny a zpomalí tě na polovinu.', en: 'Every six seconds it freezes the ground under you for three seconds: half speed.' },
+};
 // mini-bosses: a tougher roster monster at fixed times between the stage bosses (single: 1:30 and 3:30 between 1:00/3:00/5:00; team: 3:45 and 7:15 between 2:00/5:30/9:00); its death drops a chest
 export const MINI_AT = { single: [90, 210], team: [225, 435] };
-// the elite mod follows the place in the list, but s23 and s24 were added after the others, so they are not counted: an older dungeon keeps its mod
-const EM_LATE = { s23: 'enrage', s24: 'shield' };   // [guess] the taste pick for the two late dungeons
-let emOld = 0;
-[...DUNGEONS.single, ...DUNGEONS.multi].forEach((d) => { d.em = EM_LATE[d.id] ?? ELITE_MODS[emOld++ % 3]; d.mini = d.stages === BOSS_STAGES ? MINI_AT.single : MINI_AT.team; });
+// the 24 single dungeons (s1..s24, first in the list) each get their own modifier; the team dungeons (m1..m5, r1..r4) cycle through the same list [guess]
+[...DUNGEONS.single, ...DUNGEONS.multi].forEach((d, i) => { d.em = ELITE_MODS[i % ELITE_MODS.length]; d.mini = d.stages === BOSS_STAGES ? MINI_AT.single : MINI_AT.team; });
 
 // ---- boss moves ----
 // catalog id -> default params; a dungeon's boss.moves holds [id, {param overrides}] per stage.
