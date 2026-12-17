@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-17 (evolutions 12)
+- Weapon evolutions: the pool grows from four to twelve (a chest offers the second form of a maxed weapon with its partner passive). Eight new pairs: peklo (Žhavý popel / Hot ash), kyj (Hromobití / Thunderclap), jed (Mor / Plague), cepice (Vichr / Whirlwind), chaloupka (Baba Jaga / Baba Yaga), duch (Běsnící duše / Wild souls), zvon (Umíráček / Death knell), led (Morozko). Every in-run weapon kind has one now.
+- Client: the evolution suffix follows the language (cs / en); the four old ones got English names (Harvest, Thicket, Spirit, Storm).
+- Sim (JS and Rust): same numbers, the evolved form uses the existing rules; the pinned checksums did not change.
+
 ## 2026-12-17 (relics)
 - Relics: the pool grows from eight to sixteen (same drops: an elite 25 %, the first mini-boss of a run sure; three per hero, no duplicates). Eight new passives: domovoj (+10 % max hp), zlatovlas (+20 % coins picked up), perun (critical hits deal 2.5× instead of 2×), kikimora (−8 % damage taken), rusalka (+0.5 hp per second), mora (+12 % damage to elites, mini-bosses and bosses), vila (hearts drop 1.5× as often), bludicka (each hit of the hero slows the monster 15 % for 1 s). Same numbers in the JS and Rust sims; the relic checksum and the long relic scene were re-pinned (the bigger pool changes the pick).
 

@@ -406,7 +406,7 @@ export class Run {
         const w = WEAPONS[WEAPON_IDX[id]]; name = nm(w); lv = lvl;
         // evolution visual: tint overlay and name suffix
         const evo = applyEvolution(id, lvl);
-        const evoSuffix = evo ? evo.nameSuffix : '';
+        const evoSuffix = evo ? nm({ cs: evo.nameSuffix, en: evo.nameSuffixEn }) : '';
         const evoTint = evo ? evo.tint : null;
         const ndps = weaponDps(id, lvl);
         if (lvl > 1) {

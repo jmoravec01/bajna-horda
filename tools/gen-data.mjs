@@ -19,7 +19,7 @@ const out = {
   max_relics: D.MAX_RELICS,
   mutators: D.MUTATORS,
   evolutions: D.EVOLUTIONS,
-  evolution_configs: Object.fromEntries(Object.entries(D.EVOLUTION_CONFIG).map(([k, v]) => [k, { level: v.level, tint: v.tint, name_suffix: v.nameSuffix }])),
+  evolution_configs: Object.fromEntries(Object.entries(D.EVOLUTION_CONFIG).map(([k, v]) => [k, { level: v.level, tint: v.tint, name_suffix: v.nameSuffix, name_suffix_en: v.nameSuffixEn }])),
   talents: D.TALENTS,
   talent_cost: D.TALENT_COST,
   companions: D.COMPANIONS,

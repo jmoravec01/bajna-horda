@@ -138,6 +138,7 @@ pub struct EvolutionStats {
     pub base: WStats,
     pub tint: String,
     pub name_suffix: String,
+    pub name_suffix_en: String,
     pub evolved: bool,
 }
 
@@ -169,6 +170,7 @@ pub fn apply_evolution(weapon_id: &str, level: u32) -> Option<EvolutionStats> {
         base,
         tint: cfg.tint.clone(),
         name_suffix: cfg.name_suffix.clone(),
+        name_suffix_en: cfg.name_suffix_en.clone(),
         evolved: true,
     })
 }
@@ -2729,7 +2731,31 @@ mod tests {
         assert_eq!(evo.name_suffix, ": Bouře");
         // non-evolved weapon returns None
         assert!(apply_evolution("kosa", max).is_none(), "not at evolution level");
-        assert!(apply_evolution("led", evo_lvl).is_none(), "led has no evolution");
+        assert!(apply_evolution("kopi", evo_lvl).is_none(), "kopi has no evolution");
+    }
+
+    #[test]
+    fn the_twelve_evolutions_are_configured_and_offered() {
+        let max = data().consts.max_item_lvl;
+        assert_eq!(data().evolutions.len(), 12);
+        let mut kinds: Vec<String> = data().weapons.iter().filter(|w| !w.held).map(|w| w.kind.clone()).collect();
+        kinds.sort(); kinds.dedup();
+        let mut covered: Vec<String> = data().evolutions.iter().map(|e| data().weapons[weapon_idx(&e.w)].kind.clone()).collect();
+        covered.sort(); covered.dedup();
+        assert_eq!(kinds.len(), 10);
+        assert_eq!(covered, kinds, "every in-run kind has an evolution");
+        for e in data().evolutions.iter() {
+            let evo = apply_evolution(&e.w, max + 1).expect("every pair evolves at max+1");
+            assert!(evo.evolved && evo.tint.starts_with('#') && evo.tint.len() == 7);
+            assert!(evo.name_suffix.starts_with(": ") && evo.name_suffix_en.starts_with(": "));
+            assert!(apply_evolution(&e.w, max).is_none());
+            let mut sim = Sim::new(3, "s1", vec![input("bohatyr", 1)], Mods::default());
+            let pk = data().passives.iter().position(|x| *x == e.p).expect("partner passive");
+            sim.players[0].weapons = vec![PWeapon { wix: weapon_idx(&e.w), lvl: max, cd: 0.3, ang: 0.0 }];
+            sim.players[0].passives = vec![(pk, 1)];
+            let c = sim.choices(0, true);
+            assert_eq!((c[0].0, c[0].1.as_str(), c[0].2), ('w', e.w.as_str(), max + 1), "{} offered first", e.w);
+        }
     }
 
     #[test]

@@ -5733,28 +5733,112 @@
   {
    "w": "blesk",
    "p": "spech"
+  },
+  {
+   "w": "peklo",
+   "p": "sila"
+  },
+  {
+   "w": "kyj",
+   "p": "srdce"
+  },
+  {
+   "w": "jed",
+   "p": "moudrost"
+  },
+  {
+   "w": "cepice",
+   "p": "boty"
+  },
+  {
+   "w": "chaloupka",
+   "p": "magnet"
+  },
+  {
+   "w": "duch",
+   "p": "spech"
+  },
+  {
+   "w": "zvon",
+   "p": "moudrost"
+  },
+  {
+   "w": "led",
+   "p": "boty"
   }
  ],
  "evolution_configs": {
   "kosa": {
    "level": 9,
    "tint": "#8b0000",
-   "name_suffix": ": Žatva"
+   "name_suffix": ": Žatva",
+   "name_suffix_en": ": Harvest"
   },
   "valaska": {
    "level": 9,
    "tint": "#ff4500",
-   "name_suffix": ": Křoví"
+   "name_suffix": ": Křoví",
+   "name_suffix_en": ": Thicket"
   },
   "hul": {
    "level": 9,
    "tint": "#4b0082",
-   "name_suffix": ": Duch"
+   "name_suffix": ": Duch",
+   "name_suffix_en": ": Spirit"
   },
   "blesk": {
    "level": 9,
    "tint": "#ffff00",
-   "name_suffix": ": Bouře"
+   "name_suffix": ": Bouře",
+   "name_suffix_en": ": Storm"
+  },
+  "peklo": {
+   "level": 9,
+   "tint": "#ff5a1f",
+   "name_suffix": ": Žhavý popel",
+   "name_suffix_en": ": Hot ash"
+  },
+  "kyj": {
+   "level": 9,
+   "tint": "#7a8ea6",
+   "name_suffix": ": Hromobití",
+   "name_suffix_en": ": Thunderclap"
+  },
+  "jed": {
+   "level": 9,
+   "tint": "#3f9b2a",
+   "name_suffix": ": Mor",
+   "name_suffix_en": ": Plague"
+  },
+  "cepice": {
+   "level": 9,
+   "tint": "#c2a0ff",
+   "name_suffix": ": Vichr",
+   "name_suffix_en": ": Whirlwind"
+  },
+  "chaloupka": {
+   "level": 9,
+   "tint": "#4a3b2a",
+   "name_suffix": ": Baba Jaga",
+   "name_suffix_en": ": Baba Yaga"
+  },
+  "duch": {
+   "level": 9,
+   "tint": "#7fd4ff",
+   "name_suffix": ": Běsnící duše",
+   "name_suffix_en": ": Wild souls"
+  },
+  "zvon": {
+   "level": 9,
+   "tint": "#d4af37",
+   "name_suffix": ": Umíráček",
+   "name_suffix_en": ": Death knell"
+  },
+  "led": {
+   "level": 9,
+   "tint": "#bfe9ff",
+   "name_suffix": ": Morozko",
+   "name_suffix_en": ": Morozko"
   }
  },
  "talents": [

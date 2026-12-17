@@ -326,4 +326,4 @@ pub struct Mutator { pub id: String, pub mods: CurseMods, pub xp: Option<f64> }
 pub struct Evolution { pub w: String, pub p: String }
 #[derive(Deserialize, Debug)]
 #[allow(dead_code)]   // read by apply_evolution (sim.rs), which the binary currently only reaches through tests
-pub struct EvolutionConfig { pub level: u32, pub tint: String, pub name_suffix: String }
+pub struct EvolutionConfig { pub level: u32, pub tint: String, pub name_suffix: String, pub name_suffix_en: String }

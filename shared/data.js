@@ -554,19 +554,36 @@ export const MUTATORS = [
 ];
 
 // ---- weapon evolutions: a chest offers level MAX_ITEM_LVL + 1 for a maxed weapon whose partner passive is owned ----
+// one pair per in-run weapon kind (orbit, proj, chain, sweep, bomb, pulse x2, zone, boomerang, turret, homing)
 export const EVOLUTIONS = [
-  { w: 'kosa', p: 'magnet' },     // Žatva
-  { w: 'valaska', p: 'sila' },
-  { w: 'hul', p: 'srdce' },
-  { w: 'blesk', p: 'spech' },
+  { w: 'kosa', p: 'magnet' },     // Žatva (sweep)
+  { w: 'valaska', p: 'sila' },    // Křoví (proj)
+  { w: 'hul', p: 'srdce' },       // Duch (orbit)
+  { w: 'blesk', p: 'spech' },     // Bouře (chain)
+  { w: 'peklo', p: 'sila' },      // Žhavý popel (bomb)
+  { w: 'kyj', p: 'srdce' },       // Hromobití (pulse)
+  { w: 'jed', p: 'moudrost' },    // Mor (zone)
+  { w: 'cepice', p: 'boty' },     // Vichr (boomerang)
+  { w: 'chaloupka', p: 'magnet' },// Baba Jaga (turret)
+  { w: 'duch', p: 'spech' },      // Běsnící duše (homing)
+  { w: 'zvon', p: 'moudrost' },   // Umíráček (pulse)
+  { w: 'led', p: 'boty' },        // Morozko (proj)
 ];
 
-// evolution config per weapon: level at which it evolves, visual tint, and name suffix
+// evolution config per weapon: level at which it evolves, visual tint, and name suffix (cs, en)
 export const EVOLUTION_CONFIG = {
-  kosa:     { level: MAX_ITEM_LVL + 1, tint: '#8b0000', nameSuffix: ': Žatva' },      // dark red
-  valaska:  { level: MAX_ITEM_LVL + 1, tint: '#ff4500', nameSuffix: ': Křoví' },      // orange red
-  hul:      { level: MAX_ITEM_LVL + 1, tint: '#4b0082', nameSuffix: ': Duch' },        // indigo
-  blesk:    { level: MAX_ITEM_LVL + 1, tint: '#ffff00', nameSuffix: ': Bouře' },      // yellow
+  kosa:      { level: MAX_ITEM_LVL + 1, tint: '#8b0000', nameSuffix: ': Žatva', nameSuffixEn: ': Harvest' },          // dark red
+  valaska:   { level: MAX_ITEM_LVL + 1, tint: '#ff4500', nameSuffix: ': Křoví', nameSuffixEn: ': Thicket' },         // orange red
+  hul:       { level: MAX_ITEM_LVL + 1, tint: '#4b0082', nameSuffix: ': Duch', nameSuffixEn: ': Spirit' },           // indigo
+  blesk:     { level: MAX_ITEM_LVL + 1, tint: '#ffff00', nameSuffix: ': Bouře', nameSuffixEn: ': Storm' },           // yellow
+  peklo:     { level: MAX_ITEM_LVL + 1, tint: '#ff5a1f', nameSuffix: ': Žhavý popel', nameSuffixEn: ': Hot ash' },    // ember orange
+  kyj:       { level: MAX_ITEM_LVL + 1, tint: '#7a8ea6', nameSuffix: ': Hromobití', nameSuffixEn: ': Thunderclap' },  // steel blue
+  jed:       { level: MAX_ITEM_LVL + 1, tint: '#3f9b2a', nameSuffix: ': Mor', nameSuffixEn: ': Plague' },            // sick green
+  cepice:    { level: MAX_ITEM_LVL + 1, tint: '#c2a0ff', nameSuffix: ': Vichr', nameSuffixEn: ': Whirlwind' },       // lavender
+  chaloupka: { level: MAX_ITEM_LVL + 1, tint: '#4a3b2a', nameSuffix: ': Baba Jaga', nameSuffixEn: ': Baba Yaga' },    // hut brown
+  duch:      { level: MAX_ITEM_LVL + 1, tint: '#7fd4ff', nameSuffix: ': Běsnící duše', nameSuffixEn: ': Wild souls' }, // pale blue
+  zvon:      { level: MAX_ITEM_LVL + 1, tint: '#d4af37', nameSuffix: ': Umíráček', nameSuffixEn: ': Death knell' },    // gold
+  led:       { level: MAX_ITEM_LVL + 1, tint: '#bfe9ff', nameSuffix: ': Morozko', nameSuffixEn: ': Morozko' },         // frost white
 };
 
 // ---- shrine talents: account-wide perks bought with coins (the late-coin sink). Three branches of four nodes; a node

@@ -58,7 +58,7 @@ test('applyEvolution returns evolved stats with tint and nameSuffix for configur
   assert.equal(evo4.nameSuffix, EVOLUTION_CONFIG.blesk.nameSuffix);
   // non-evolved weapon returns null
   assert.equal(applyEvolution('kosa', MAX_ITEM_LVL), null, 'not at evolution level');
-  assert.equal(applyEvolution('led', evoLvl), null, 'led has no evolution');
+  assert.equal(applyEvolution('kopi', evoLvl), null, 'kopi has no evolution');
 });
 
 test('integration: a chest offers the evolution, choosing it applies the evolved form', () => {

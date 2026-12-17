@@ -73,7 +73,7 @@ export function applyEvolution(weaponId, level) {
   const cfg = EVOLUTION_CONFIG[weaponId];
   if (!cfg || level !== cfg.level) return null;
   const base = weaponStats(weaponId, level);
-  return { ...base, tint: cfg.tint, nameSuffix: cfg.nameSuffix, evolved: true };
+  return { ...base, tint: cfg.tint, nameSuffix: cfg.nameSuffix, nameSuffixEn: cfg.nameSuffixEn, evolved: true };
 }
 
 export class Sim {
