@@ -8,7 +8,7 @@ globalThis.document ??= { documentElement: {} };   // setLang sets the html lang
 const { t, setLang, getLang, nextLang, detectLang } = await import('../public/js/i18n.js');
 
 const src = readFileSync(new URL('../public/js/i18n.js', import.meta.url), 'utf8');
-const skBlock = src.slice(src.indexOf('  sk: {'), src.indexOf('\n  },\n};'));
+const skBlock = src.slice(src.indexOf('  sk: {'), src.indexOf('\n  },\n  de: {'));
 const skKeys = [...skBlock.matchAll(/(?:^|[\s,{])([a-z_0-9]+): '/g)].map((m) => m[1]);
 
 test('the sk block has keys and every one exists in the Czech dictionary', () => {
@@ -40,11 +40,12 @@ test('placeholders of every translated key match the Czech text', () => {
   setLang('cs');
 });
 
-test('the one-tap language button cycles cs -> en -> sk -> cs', () => {
+test('the one-tap language button cycles cs -> en -> sk -> de -> cs', () => {
   assert.equal(nextLang('cs'), 'en');
   assert.equal(nextLang('en'), 'sk');
-  assert.equal(nextLang('sk'), 'cs');
-  setLang('sk'); setLang(nextLang(getLang()));
+  assert.equal(nextLang('sk'), 'de');
+  assert.equal(nextLang('de'), 'cs');
+  setLang('de'); setLang(nextLang(getLang()));
   assert.equal(getLang(), 'cs');
 });
 

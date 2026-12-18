@@ -156,7 +156,7 @@ const D = {
   sk: {
     sub: 'Pixelová horda do vrecka', login: 'Prihlásiť', register: 'Registrovať', guest: 'Hrať ako hosť', nick: 'Prezývka', pass: 'Heslo (min. 6 znakov)', logout: 'Odhlásiť',
     guest_note: 'Hosť: postup sa ukladá len v tomto prehliadači.', offline_note: 'Offline verzia: postup sa ukladá len v tomto prehliadači, bez multiplayeru.',
-    lang: 'CS', sound: 'Zvuk', tip_lang: 'Jazyk / Language', tip_snd: 'Zvuk a hudba', snd_on: '♪ Zvuk', snd_off: '♪ Vypnuté',
+    lang: 'DE', sound: 'Zvuk', tip_lang: 'Jazyk / Language', tip_snd: 'Zvuk a hudba', snd_on: '♪ Zvuk', snd_off: '♪ Vypnuté',
     single: 'Sám', multi: 'Multiplayer', chars: 'Postavy', coins: 'Mince', level: 'Lv', power: 'Sila', back: 'Späť', ok: 'OK', menu: 'Menu',
     newchar: 'Nová postava', create: 'Vytvoriť', go_play: 'Ísť hrať', del: 'Zmazať', confirm_del: 'Zmazať postavu? Nedá sa to vrátiť.', name: 'Meno postavy', pick_class: 'Vyber triedu', active: 'Aktívna', select: 'Vybrať',
     dungeons: 'Dungeony', locked: 'Zamknuté: dokonči predchádzajúci', recommended: 'Odporúčaná sila', start: 'Štart', cleared: 'Dokončené',
@@ -184,9 +184,41 @@ const D = {
     hint_move: 'Ťahaj prstom na pohyb. Zbrane strieľajú samy.', hint_move_kb: 'WASD alebo šípky = pohyb. Zbrane strieľajú samy. Esc = pauza.',
     sr_levelup: 'Level up. Vyber vylepšenie, možnosti: {n}. {list}.', sr_boss: 'Prichádza boss {k} z {n}: {name}.', sr_win: 'Víťazstvo. Čas {time}, zabitia {kills}.', sr_lose: 'Koniec hry. Čas {time}, zabitia {kills}.',
   },
+  // German (added 2026-12-19): the same core set as Slovak. Any key not listed here falls back to the Czech text (t() reads D.cs).
+  de: {
+    sub: 'Pixel-Horde für die Tasche', login: 'Anmelden', register: 'Registrieren', guest: 'Als Gast spielen', nick: 'Spielername', pass: 'Passwort (min. 6 Zeichen)', logout: 'Abmelden',
+    guest_note: 'Gast: Fortschritt wird nur in diesem Browser gespeichert.', offline_note: 'Offline-Version: Fortschritt wird nur in diesem Browser gespeichert, ohne Mehrspieler.',
+    lang: 'CS', sound: 'Ton', tip_lang: 'Sprache / Language', tip_snd: 'Ton und Musik', snd_on: '♪ Ton', snd_off: '♪ Aus',
+    single: 'Allein', multi: 'Mehrspieler', chars: 'Helden', coins: 'Münzen', level: 'Lv', power: 'Stärke', back: 'Zurück', ok: 'OK', menu: 'Menü',
+    newchar: 'Neuer Held', create: 'Erstellen', go_play: 'Spielen', del: 'Löschen', confirm_del: 'Helden löschen? Das lässt sich nicht rückgängig machen.', name: 'Name des Helden', pick_class: 'Klasse wählen', active: 'Aktiv', select: 'Wählen',
+    dungeons: 'Dungeons', locked: 'Gesperrt: schließe den vorherigen ab', recommended: 'Empfohlene Stärke', start: 'Start', cleared: 'Abgeschlossen',
+    tab_heroes: 'Helden', tab_shop: 'Laden', tab_coop: 'Koop',
+    ready: 'Bereit', not_ready: 'Nicht bereit', kick: 'Rauswerfen', players: 'Spieler', waiting: 'Warten auf den Gastgeber…', host: 'Gastgeber', leave: 'Verlassen', host_only: 'Der Gastgeber startet', mychar: 'Mein Held', connecting: 'Verbinde…', lost: 'Verbindung unterbrochen.',
+    ob_title: 'Führer', ob_1: 'Das ist dein Held. Mit Wischen nach oben und unten wählst du einen anderen.', ob_2: 'Der Reiter „Spielen“ unten öffnet die Dungeon-Karte. Wähle einen Dungeon und tippe darauf.', ob_3: 'Im Lauf bewegst du dich mit den Pfeilen oder WASD, am Handy durch Ziehen auf dem Spielfeld. Waffen schießen von selbst.', ob_4: 'Münzen gibst du im Laden (Reiter unten) und im Schrein aus: dauerhafte Verbesserungen für alle Helden.', ob_next: 'Weiter', ob_done: 'Fertig', ob_skip: 'Überspringen',
+    tut_move: 'Zieh mit dem Daumen und bewege den Helden.', tut_fight: 'Der Held schießt selbst. Bleib nah bei den Gegnern.', tut_cards: 'Level-Up: wähle eine Karte, eine neue Waffe oder eine Verbesserung.', tut_boss: 'Ein Boss kommt: die Zeile unter der Leiste zeigt seinen nächsten Angriff.', tut_skip: 'tippen = überspringen',
+    settings: 'Einstellungen', grp_sound: 'Ton', grp_lang: 'Sprache', grp_feel: 'Spiel und Rückmeldung', grp_colour: 'Farben und Grafik', grp_screen: 'Anzeige', controls: 'Steuerung', controls_d: 'Tasten, Gamepad, Pings und Emotes. Änderungen werden sofort gespeichert.',
+    vol_master: 'Gesamtlautstärke', vol_sfx: 'Lautstärke der Effekte', vol_music: 'Lautstärke der Musik', hide_mute: 'Stummschalten, wenn der Tab verlassen wird',
+    gfx: 'Grafik', gfx_low: 'Niedrig', gfx_std: 'Standard', gfx_hd: 'HD', shake: 'Bildschirmwackeln', reduce_motion: 'Weniger Bewegung (ohne Wackeln und Blitze)',
+    haptics: 'Vibration (Treffer, Level, Boss)', dmg_numbers: 'Schadenszahlen über Gegnern', show_cd: 'Waffen-Abklingzeiten im HUD', minimap: 'Minikarte in der Ecke', hi_contrast: 'Hoher Kontrast', ui_scale: 'Größe der Oberfläche', folk_frame: 'Volksrahmen', install_app: 'App installieren', install_app_d: 'Legt Horde als App auf den Startbildschirm (ohne Browserleiste).',
+    ctl_up: 'Oben', ctl_down: 'Unten', ctl_left: 'Links', ctl_right: 'Rechts', ctl_pause: 'Pause', ctl_pick: 'Karte wählen', ctl_reset: 'Standard wiederherstellen',
+    pause: 'Pause', resume: 'Weiter', quit: 'Lauf beenden', levelup: 'Level-Up!', choose: 'Verbesserung wählen', reroll: 'Neu würfeln', banish: 'Dauerhaft entfernen', new: 'NEU', reconnecting: 'Verbindung wird wiederhergestellt…',
+    revive: 'Stell dich zu einem gefallenen Freund, um ihn zu beleben', dead: 'Du bist tot…',
+    win: 'Sieg!', lose: 'Spielende', time: 'Zeit', best: 'Bestzeit', new_best: 'Neuer Rekord', kills: 'Abschüsse', xp: 'Erfahrung', carry: 'Bonus für schwereres Spiel', lvlup: 'Held ist auf Level gestiegen', saving: 'Speichere…',
+    play: 'Spielen', again: 'Nochmal', to_lobby: 'Zurück zur Lobby', next_dun: 'Nächster Dungeon', replay: 'Abspielen', open_rep: 'Replay öffnen',
+    boss: 'BOSS', boss_down: 'besiegt', phase2: 'Phase 2!', boss_p1: 'Phase 1', boss_p2: 'Phase 2', ind_boss: 'BOSS', ind_elite: 'ELITE', mini_boss: 'Miniboss', lv: 'Lv',
+    err_x: 'Etwas ist schiefgelaufen.', err_offline: 'Der Server ist nicht erreichbar.', err_taken: 'Diesen Namen hat schon jemand.', err_badlogin: 'Falscher Name oder falsches Passwort.', err_name: 'Name: 2–16 Buchstaben, Ziffern, Leerzeichen . _ -', err_pass: 'Das Passwort braucht mindestens 6 Zeichen.', err_rate: 'Zu viele Versuche, warte kurz.', err_poor: 'Du hast nicht genug Münzen.', err_full: 'Du hast die maximale Anzahl Helden.', err_unauthorized: 'Die Anmeldung ist abgelaufen.', err_locked: 'Diese Klasse ist noch gesperrt.',
+    armory: 'Waffenkammer', armory_d: 'Waffe in der Hand, Kauf und Verbesserung bis +9', buy: 'Kaufen', equip: 'In die Hand nehmen', held: 'In der Hand', owned: 'Besitzt', need_lvl: 'Du brauchst Level', dmg_mul: 'Schaden',
+    t1: 'Gewöhnlich', t2: 'Gut', t3: 'Selten', t4: 'Episch', t5: 'Legendär',
+    type_sword: 'Schwert', type_dagger: 'Dolch', type_axe: 'Axt', type_hammer: 'Hammer', type_mace: 'Keule', type_spear: 'Speer', type_staff: 'Stab', type_wand: 'Zauberstab', type_bow: 'Bogen',
+    sell: 'Verkaufen', sell_all: 'Alles verkaufen (ohne legendäre)', bag: 'Rucksack', bag_empty: 'Der Rucksack ist leer. Waffen von Bossen und Truhen landen hier.', merchant: 'Händler', inventory: 'Inventar und Händler',
+    chest: 'Truhe', chest_open: 'Truhe öffnen!', boss_drops: 'Vom Boss gefallen',
+    help_title: 'Steuerung und Ziel', help_touch: 'Handy / Tablet', help_touch_d: 'Zieh den Finger irgendwo über den Bildschirm: der Held folgt dem Finger. Waffen schießen von selbst, du musst nichts drücken.', help_kb: 'Tastatur', help_kb_d: 'WASD oder Pfeile = Bewegung. Esc = Pause (dort siehst du Waffen und Verbesserungen). Waffen schießen von selbst.', help_go: 'Verstanden, los geht’s',
+    hint_move: 'Zieh den Finger zum Bewegen. Waffen schießen von selbst.', hint_move_kb: 'WASD oder Pfeile = Bewegung. Waffen schießen von selbst. Esc = Pause.',
+    sr_levelup: 'Level-Up. Wähle eine Verbesserung, Auswahl: {n}. {list}.', sr_boss: 'Boss {k} von {n} ist da: {name}.', sr_win: 'Sieg. Zeit {time}, Abschüsse {kills}.', sr_lose: 'Spielende. Zeit {time}, Abschüsse {kills}.',
+  },
 };
 let lang = 'cs';
-const LANGS = ['cs', 'en', 'sk'];          // the order of the one-tap language button
+const LANGS = ['cs', 'en', 'sk', 'de'];     // the order of the one-tap language button
 export const nextLang = (l) => LANGS[(LANGS.indexOf(l) + 1) % LANGS.length];
 export function setLang(l) { lang = LANGS.includes(l) ? l : 'cs'; document.documentElement.lang = lang; }
 export const getLang = () => lang;
