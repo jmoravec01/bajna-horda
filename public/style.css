@@ -608,6 +608,8 @@ img, canvas { -webkit-user-drag: none; }
 .dbg-tog { background: #7a2a6a; font-weight: 700; }
 .dbg-body { display: flex; flex-direction: column; gap: 4px; background: rgba(10, 8, 20, 0.85); padding: 6px; border-radius: 6px; width: min(210px, 46vw); }
 .dbg-body[hidden] { display: none; }
+/* the level-up cards own the screen while they are open (a 360-wide phone overlapped them): the debug box steps aside until they close */
+.play:has(> .sheet.lvlup:not([hidden])) .dbg { visibility: hidden; pointer-events: none; }
 .dbg-row { display: flex; gap: 4px; }
 .dbg-row select { flex: 1; min-width: 0; }
 .dbg-note, .dbg-state { margin: 0; color: #ffd; }

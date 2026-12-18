@@ -516,7 +516,8 @@ const P = [
   () => make(7, 6, (x) => rects(x, [[0, 0, 3, 3, K('#e33')], [4, 0, 3, 3, K('#e33')], [1, 2, 5, 2, K('#e33')], [2, 4, 3, 1, K('#e33')], [3, 5, 1, 1, K('#e33')], [1, 1, 1, 1, K('#fcc')]]), false, true),
   () => make(7, 7, (x) => rects(x, [[0, 0, 2, 5, K('#bbb')], [5, 0, 2, 5, K('#bbb')], [0, 5, 7, 2, K('#bbb')], [0, 0, 2, 2, K('#e33')], [5, 0, 2, 2, K('#38f')]]), false, true),
   () => make(9, 8, (x) => rects(x, [[0, 2, 9, 6, K('#c8803a')], [0, 0, 9, 3, K('#e09a4a')], [4, 3, 1, 3, K('#fff04a')], [3, 3, 3, 1, K('#fff04a')]]), false, true),
-  () => make(9, 9, (x) => rects(x, [[0, 1, 9, 1, K('#d8d8d8')], [0, 2, 1, 4, K('#d8d8d8')], [8, 2, 1, 4, K('#d8d8d8')], [2, 6, 5, 1, K('#d8d8d8')], [3, 3, 3, 3, K('#8ff0d0')], [4, 4, 1, 1, K('#f4fff9')]]), false, true),   // 7: the amulet chest (a chain and a stone)
+  // 7: the amulet chest (mint): 13x11 now (was 9x9), a lit lid over a darker body, a gold clasp and the mint stone; no outline
+  () => make(13, 11, (x) => rects(x, [[0, 0, 13, 4, K('#8ff0d0')], [1, 1, 11, 1, K('#f4fff9')], [0, 4, 13, 1, K('#2d7a66')], [0, 5, 13, 6, K('#5fb89c')], [1, 6, 11, 4, K('#8ff0d0')], [5, 4, 3, 4, K('#fff04a')], [6, 6, 1, 2, K('#f4fff9')]]), false, true),
 ];
 const pickCaches = new Map();   // palette object -> sprites (null palette = pickCache)
 export function pickSprite(tier, pal = null) {

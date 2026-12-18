@@ -390,7 +390,8 @@ export class Run {
         case '$': sfx('coin'); if (me) { addStreak(v[1], v[2], me[1], me[2], '#ffd23f'); addPop(v[1], v[2], '#ffd23f'); } break;
         case 'k': if (me) { const hit = (snap.e || []).find((q) => Math.abs(q[2] - v[1]) < 12 && Math.abs(q[3] - v[2]) < 12); addCritBurst(v[1], v[2], !hit ? 1 : hit[1] >= 6 ? 3 : hit[1] === 5 ? 2 : 1); } break;
         case '+': sfx('heart'); break;
-        case 'L': case 'C': case 'A': sfx('level'); if (me) addShock(me[1], me[2], false); break;
+        case 'L': case 'C': sfx('level'); if (me) addShock(me[1], me[2], false); break;
+        case 'A': sfx('level'); if (me) addShock(me[1], me[2], false); if (v[1] === this.meId && snap.me?.am) this.toast(`${t('amulet_got')} ${t('amulet_' + snap.me.am)}`); break;   // the amulet chest: my hero got an amulet (name in the toast)
         case 'x': sfx('die'); break;
         case 'u': sfx('hurt'); if (v[1] === this.meId) { shake(2, 150); if (prefs.haptic && !prefs.reduce) navigator.vibrate?.(40); flash(120, 'rgba(255,0,0,0.25)'); } break;   // my own hit: a small shake and a red vignette
         case 'd': {
