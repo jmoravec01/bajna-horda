@@ -273,6 +273,8 @@ button.card.evolved .ct { align-items: center; }
 .card:not(button)::before, .lvpanel::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 8px; background: var(--kroj) repeat-x 0 0 / 16px 8px; image-rendering: pixelated; pointer-events: none; }
 .lvpanel, .popup .card, .card.detail, .sharebox .card { padding-top: var(--fpt); }
 .nofolk { --fpt: 10px; }
+/* high contrast (Settings > Colours and graphics, prefs.hc): light frame edges instead of the near-black ones, lifted dim text */
+.hicontrast { --edge: #e9e1f7; --dim: #d8cfea; }
 .nofolk .card:not(button)::before, .nofolk .lvpanel::before, .nofolk .orn::before, .nofolk .orn::after, .nofolk .sheet h2::after, .nofolk .result h1::after { display: none; }
 .grp { color: var(--gold); font-size: 14px; letter-spacing: .5px; text-transform: uppercase; margin: 6px 2px 0; text-align: left; }
 .popup .card { background: var(--parchment); color: #2a1a00; } .popup .card h3 { color: #8a2a10; } .popup .card p { color: #2a1a00; }
