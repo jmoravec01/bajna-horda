@@ -546,6 +546,23 @@ img, canvas { -webkit-user-drag: none; }
 /* hero skins (Heroes screen): a colour dot on each palette tile */
 .skins .skinsw { display: inline-block; width: 14px; height: 14px; margin-right: 4px; vertical-align: middle; }
 
+/* single-player dungeon map (dunmap.js): serpentine path, fixed px sizes so edges stay pixel-crisp */
+.dmap { position: relative; width: 100%; flex-shrink: 0; container-type: inline-size; margin: 4px 0 8px; }
+.dmap .trail { position: absolute; width: 4px; height: 4px; margin: -2px 0 0 -2px; background: #5a4a30; }
+.dmap .trail.done { background: var(--gold); }
+.dnode { position: absolute; width: 44px; height: 44px; margin: 0 0 0 -22px; padding: 0; border: 0; color: #fff; font: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge); }
+.dnode b { font-size: 15px; }
+.dnode.cleared { box-shadow: 0 -3px 0 var(--gold), 0 3px 0 var(--gold), -3px 0 0 var(--gold), 3px 0 0 var(--gold); }
+.dnode.locked { filter: grayscale(1) brightness(.55); cursor: default; }
+.dnode .star { position: absolute; right: -7px; top: -9px; color: var(--gold); font-size: 14px; line-height: 1; }
+.dnode .star.tw { animation: dtw 1.2s steps(2) infinite; }
+.dnode .padlk { position: absolute; right: -6px; bottom: -6px; font-size: 12px; line-height: 1; }
+.dnode .dlab { position: absolute; top: 48px; left: calc(22px - 8cqw); width: calc(16cqw - 2px); text-align: center; font-size: 11px; line-height: 13px; color: var(--text); max-height: 26px; overflow: hidden; }
+.dnode.locked .dlab { color: var(--gold); }
+.dmap.still .star.tw { animation: none; }
+@keyframes dtw { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .dnode .star.tw { animation: none; } }
+
 /* per-dungeon board: top 10 fastest clears, own row highlighted */
 .brd { font-size: 13px; } .brdbox h3 { margin: 0 0 4px; font-size: 15px; }
 .brow { display: flex; gap: 6px; align-items: baseline; padding: 1px 4px; } .brow span { width: 28px; color: var(--dim); } .brow b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .brow i { font-style: normal; color: var(--gold); }

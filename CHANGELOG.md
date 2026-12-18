@@ -4,6 +4,8 @@
 - Settings > Controls: every key (move, pause, level-up card 1-3, pings 1-5, emotes 6-9) can be rebound; a key already in use swaps with the other action. Esc and the arrows always work; Tab and the browser keys are refused.
 - Gamepad (Gamepad API): left stick = move with the touch stick's dead zone (0.12); buttons for pause, pick the highlighted card (d-pad up/down moves the highlight), four emotes. Buttons are rebindable too.
 - Bindings are stored in prefs and validated on load (bad or clashing values fall back to the defaults). Client only, no sim change.
+## 2026-12-18 (dungeon map)
+- Single-player dungeon select is a map: 28 nodes on a serpentine path. Cleared dungeons show a gold star, the open one is plain, locked ones are greyed with a 'Clear: <previous dungeon>' hint. Tap a node to start it, as before. Client only (public/js/dunmap.js, public/js/main.js, style.css); no sim change.
 
 ## 2026-12-18 (s27 Kolovratova dráha, s28 Rozštěpená skála)
 - Dungeon s27 Kolovratova dráha (Kolovrat Track, boss Svantovít / Rujevít / Čtyřhlav): a sun-wheel with four 240 px arms turns round the centre at 0.4 rad/s; a hero an arm touches takes 4.

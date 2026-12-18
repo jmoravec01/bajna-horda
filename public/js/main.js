@@ -14,6 +14,7 @@ import { bossSprite } from './bosses.js';
 import { drawHeld, generateResultImage } from './render.js';
 import { prefs, loadPrefs } from './fx.js';
 import { keyName, bindableKey, assignKey, assignPad, DEFAULT_KEYS, DEFAULT_PAD, KEY_ACTIONS, PAD_ACTIONS } from './controls.js';
+import { nodeStates, mapPositions, mapDots, mapRows, unlockFrom, MAP_ROW_H } from './dunmap.js';
 import { dunModifiers, modIcon } from './dunmods.js';
 import { resultFx } from './resultfx.js';
 import { sfx, music, setMuted, isMuted, setVolumes } from './audio.js';
@@ -103,6 +104,17 @@ function dunCard(d, open, pw, lockText) {
   return `<button class="dun ${open ? '' : 'lock'} ${d.raid ? 'raid' : ''}" data-d="${d.id}" ${open ? '' : 'disabled'}><b>${esc(nm(d))}${d.raid ? ` · ${t('raid')}` : ''}</b><span class="mods">${dunModifiers(d).map((m) => `<i class="mod">${modIcon(m)} ${t('mod_' + m)}</i>`).join('')}</span>${open
     ? `<small>⏱ ${m}:${s}${profile.p.best?.[d.id] ? ` · 🏆 ${mmss(profile.p.best[d.id])}` : ''} · ☠ ${d.stages.length} ${t('bosses')} · ${t('recommended')}: ${REC[d.id]}</small><span class="dl"><i class="badge ${lv}">${t('diff_' + lv)}</i>${lg ? `${armCv(lg.id, 0, 2)}<small>${esc(nm(lg))}</small>` : ''}</span>`
     : `<small>${lockText}</small>`}<span class="bg bg-${d.deco}"></span></button>`;
+}
+// single-player dungeon map: nodes on a serpentine path, ★ on cleared, greyed + hint when locked (dunmap.js holds the layout)
+function dunMap() {
+  const st = nodeStates(DUNGEONS.single, profile.p), pos = mapPositions(st.length), still = prefs.gfx === 'low' || prefs.reduce;
+  const trail = mapDots(st).map((d) => `<i class="trail${d.done ? ' done' : ''}" style="left:calc(${d.x.toFixed(2)}% + ${d.px}px);top:${d.y.toFixed(1)}px"></i>`).join('');
+  const nodes = st.map((s, i) => {
+    const d = DUNGEONS.single[i], p = pos[i], lk = s.state === 'locked', prev = unlockFrom(st, i);
+    const label = lk ? t('map_hint').replace('{d}', nm(DUNGEONS.single.find((x) => x.id === prev) || d)) : nm(d);
+    return `<button class="dnode ${s.state}" data-d="${d.id}" ${lk ? 'disabled' : ''} aria-label="${esc(nm(d))}" title="${esc(nm(d))}" style="left:${p.x.toFixed(2)}%;top:${p.y.toFixed(1)}px;background:${d.bg[0]}"><b>${i + 1}</b>${s.state === 'cleared' ? `<span class="star${still ? '' : ' tw'}">★</span>` : ''}${lk ? '<span class="padlk">🔒</span>' : ''}<span class="dlab">${esc(label)}</span></button>`;
+  }).join('');
+  return `<div class="dmap${still ? ' still' : ''}" style="height:${mapRows(st.length) * MAP_ROW_H}px">${trail}${nodes}</div>`;
 }
 const topbar = (back, streak = 0) => `<div class="top">${back ? `<button class="icon-btn" data-go="${back}">‹</button>` : streak ? `<span class="streak" title="${t('streak_d')}">${t('streak_n').replace('{n}', streak)}</span>` : '<span></span>'}<span class="who">${profile.user ? esc(profile.user) : (OFFLINE || !profile.user ? 'Host' : '')}</span><span class="coins">${profile.p ? Math.floor(profile.p.coins) : 0}<i class="coinic"></i></span><button class="icon-btn" data-go="help">?</button><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>`;
 function wire(root, extra) {
@@ -405,9 +417,8 @@ const SCREENS = {
   },
 
   single() {
-    S.args = []; const c = activeChar(), pw = power(c);
-    const cards = DUNGEONS.single.map((d) => dunCard(d, unlocked(profile.p, d), pw, t('locked'))).join('');
-    view(`<div class="screen single fit">${topbar('home')}<h2>${t('single')}: ${t('dungeons')}</h2><div class="grow">${charCard(c, true)}<div class="duns">${cards}</div>
+    S.args = []; const c = activeChar();
+    view(`<div class="screen single fit">${topbar('home')}<h2>${t('single')}: ${t('dungeons')}</h2><div class="grow">${charCard(c, true)}${dunMap()}
       <div class="card brdbox"><h3>${t('board_title')} · ${esc(nm(lastDun()))}</h3><div class="brd" data-brd>${OFFLINE ? '' : t('board_loading')}</div></div>
       <div class="curses"><span>📅 ${t('daily')}</span><button class="chip${S.daily ? ' on' : ''}" data-daily="1">${t('daily_seed')}</button></div>
       <div class="dailybd">${S.daily ? `${t('daily_d')}<br>${mutLine(weeklyMutator())}` : ''}</div>
