@@ -1,5 +1,6 @@
 // One run on screen: canvas, joystick, HUD, level-up cards. Single player steps its own Sim; co-op is fed snapshots by the server.
-import { Sim, weaponStats, applyEvolution } from '../shared/sim.js';
+import { weaponStats, applyEvolution } from '../shared/sim.js';
+import { runMeta, makeSim, Recorder, Replayer } from '../shared/replay.js';
 import { DT, DUNGEON, WEAPONS, PASSIVE, WEAPON_IDX, MAX_ITEM_LVL, RELICS } from '../shared/data.js';
 import { runMods, curseBonus, mutatorOf } from '../shared/meta.js';
 import { Scene, render } from './render.js';
@@ -127,10 +128,14 @@ export class Run {
     initHud(this.root);
     music(this.dunData.id);
     banner([[nm(this.dunData), true]], 2000, prefs.reduce ? 'dunintro still' : 'dunintro');   // 2 s name banner; reduced motion: shown still, no fade
-    if (this.mode === 'single') {
-      this.sim = new Sim({ seed: this.seed ?? ((Math.random() * 2 ** 31) | 0), dungeonId: this.dun, players: [this.char], mods: this.mods || runMods(this.curses, this.mutator) });
-      this.push(this.sim.snapshot(1));
+    if (this.mode === 'single' && this.replay) {          // a replay: the sim comes from the log, the hint says so
+      this.rp = new Replayer(this.replay); this.sim = this.rp.sim;
+      const h0 = this.q('.hint'); if (h0) { h0.textContent = t('replay_badge'); h0.classList.remove('gone'); }
+    } else if (this.mode === 'single') {
+      const meta = runMeta({ seed: this.seed ?? ((Math.random() * 2 ** 31) | 0), dun: this.dun, char: this.char, mods: this.mods || runMods(this.curses, this.mutator), skin: this.skin, comp: this.comp });
+      this.sim = makeSim(meta); this.rec = new Recorder(meta);   // the input log of this run (seed, hero, mods, moves, picks)
     }
+    if (this.mode === 'single') this.push(this.sim.snapshot(1));
     this.raf = requestAnimationFrame((n) => this.frame(n));
     loadPixelFx().catch(() => {});                 // pixel effects: without them the run is the same, just plainer
     setTimeout(() => this.q('.hint')?.classList.add('gone'), this.dunData.shrines ? 10000 : 6000);
@@ -300,9 +305,18 @@ export class Run {
       if (!this.paused) {
         const me = this.sim.players[0];
         this.acc += dt;
-        while (this.acc >= DT) {
+        if (this.rp) {                                       // replay: the log's moves and picks, no live input, no pick sheet
+          while (this.acc >= DT) {
+            this.acc -= DT;
+            if (!this.rp.next()) return this.endReplay();
+            this.push(this.sim.snapshot(1), now);
+            if (this.sim.over) return this.endReplay();
+          }
+        }
+        while (!this.rp && this.acc >= DT) {
           this.acc -= DT;
           if (me.pending.length) { this.acc = 0; break; }
+          this.rec?.dir(this.sim.tick, dir[0], dir[1]);
           this.sim.setInput(1, dir[0], dir[1]); this.sim.step(); this.push(this.sim.snapshot(1), now);
           if (this.sim.over) { this.finishRun(this.sim.over); return; }
         }
@@ -450,7 +464,7 @@ export class Run {
   levelCards(m) {
     if (this.spectate) return;                 // a watcher never gets the upgrade sheet (player 1's choice is not theirs)
     const box = this.q('.lvlup'), key = m.ch ? JSON.stringify(m.ch) : null;
-    if (!key || key === this.picked) { box.hidden = true; this.shown = null; return; }
+    if (!key || key === this.picked || this.rp) { box.hidden = true; this.shown = null; return; }
     if (this.shown === key) return;
     this.shown = key; box.hidden = false; box.classList.toggle('mp', this.mode === 'multi');
     const ownedWeapons = (m.w || []).map(([wix]) => WEAPONS[wix].id);
@@ -491,17 +505,20 @@ export class Run {
     for (const s of box.querySelectorAll('.ic')) s.append(iconCanvas(s.dataset.k, s.dataset.id));
   }
   lvAct(act, i) {
-    if (!this.shown) return;
+    if (!this.shown || this.rp) return;
     sfx('click');
-    if (this.mode === 'single') { this.sim[act](1, i); this.push(this.sim.snapshot(1)); }
+    if (this.mode === 'single') { this.rec?.act(this.sim.tick, act, i); this.sim[act](1, i); this.push(this.sim.snapshot(1)); }
     else this.net.send({ t: act, i });
   }
   pick(i) {
-    const key = this.shown; if (!key) return;
+    const key = this.shown; if (!key || this.rp) return;
     sfx('click');
-    if (this.mode === 'single') { this.sim.choose(1, i); this.push(this.sim.snapshot(1)); }
+    if (this.mode === 'single') { this.rec?.act(this.sim.tick, 'choose', i); this.sim.choose(1, i); this.push(this.sim.snapshot(1)); }
     else { this.net.send({ t: 'pick', i }); this.picked = key; this.q('.lvlup').hidden = true; this.shown = null; }
   }
+
+  // a replay ran to its end (the last tick or the death): check the hash, then the same exit as a run
+  endReplay() { this.rp.finish(); this.finishRun(this.sim.over); }
 
   finishRun(over) {
     if (this.ended) return;
@@ -509,7 +526,7 @@ export class Run {
     for (const off of this.offs || []) off();
     const c = this.scene.cur, m = c?.me;
     const mp = this.sim?.players.find((p) => p.id === this.meId);     // the bestiary counts also a run that was quit
-    this.onEnd(over, { kills: m?.kills || 0, coinsPicked: Math.floor(m?.coins || 0), timeSec: Math.floor(over ? over.time : (c?.T || 0)), endless: over?.endless || 0, cleared: !!over?.cleared, build: buildOf(m), kinds: mp?.kinds || {}, evo: mp ? mp.weapons.filter((w) => w.lvl > MAX_ITEM_LVL).length : 0, relics: mp?.relics || [] });
+    this.onEnd(over, { log: this.rec ? this.rec.finish(this.sim) : null, verified: this.rp ? this.rp.ok : null, kills: m?.kills || 0, coinsPicked: Math.floor(m?.coins || 0), timeSec: Math.floor(over ? over.time : (c?.T || 0)), endless: over?.endless || 0, cleared: !!over?.cleared, build: buildOf(m), kinds: mp?.kinds || {}, evo: mp ? mp.weapons.filter((w) => w.lvl > MAX_ITEM_LVL).length : 0, relics: mp?.relics || [] });
   }
   destroy() { this.ended = true; cancelAnimationFrame(this.raf); for (const off of this.offs || []) off(); this.offs = []; }
 }

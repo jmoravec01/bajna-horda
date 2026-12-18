@@ -617,8 +617,9 @@ const SCREENS = {
       ${res.custom ? `<div><span>${t('mods')}</span><b>${esc(modList)}</b></div><p class="note">${t('custom_note')}</p>` : `<div><span>${t('xp')}</span><b>+${rw.xp ?? 0}</b></div>`}
       ${res.drops?.length ? `<div class="loot"><span>${t('boss_drops')}</span>${res.drops.map((id) => wTile(id)).join('')}</div>` : ''}${res.carry > 1.05 ? `<div><span>${t('carry')}</span><b>×${res.carry.toFixed(1)}</b></div>` : ''}${res.levelUp > 0 ? `<div class="up"><span>${t('lvlup')}</span><b>${res.level}</b></div>` : ''}</div>
       ${!res.custom && !res.multi ? `<div class="card brdbox"><h3>${t('board_title')}</h3><div class="brd" data-brd>${OFFLINE ? '' : t('board_loading')}</div></div>` : ''}
-      ${teamBox(res.team)}${res.chest ? chestBox() : ''}</div><div class="acts">${res.multi ? `<button class="btn big" data-act="back">${t('back')}</button>` : `<button class="btn big" data-act="again">${t('again')}</button>${nxt ? `<button class="btn alt" data-act="next">${t('next_dun')}: ${esc(nm(nxt))}</button>` : ''}<button class="btn ghost" data-act="back">${t('menu')}</button>`}
+      ${teamBox(res.team)}${res.chest ? chestBox() : ''}${res.verified != null ? `<p class="note">${res.verified ? t('replay_ok') : t('replay_bad')}</p>` : ''}</div><div class="acts">${res.multi ? `<button class="btn big" data-act="back">${t('back')}</button>` : `<button class="btn big" data-act="again">${t('again')}</button>${res.replay && !res.custom ? `<button class="btn alt" data-act="replay">▶ ${t('replay')}</button>` : ''}${nxt ? `<button class="btn alt" data-act="next">${t('next_dun')}: ${esc(nm(nxt))}</button>` : ''}<button class="btn ghost" data-act="back">${t('menu')}</button>`}
       <button class="btn alt" data-act="share">↗ ${t('share')}</button></div></div>`, (root) => wire(root, (e) => {
+      if (e.target.closest('[data-act=replay]')) return startReplay(res);
       if (e.target.closest('[data-act=again]')) { if (!leaveOk()) return; if (res.custom) return go('custom'); return startSingle(res.dun); }   // 'again' in a custom run goes back to the modifiers
       if (e.target.closest('[data-act=next]')) { if (leaveOk()) startSingle(nxt.id); return; }
       if (e.target.closest('[data-act=loot]')) { S.net?.send({ t: 'loot' }); e.target.closest('button').disabled = true; return; }
@@ -632,6 +633,17 @@ const SCREENS = {
     resultFx($app.querySelector('.screen.result'), res.cleared);   // confetti on a win, a quiet fade on a loss (resultfx.js)
   },
 };
+
+// watch the saved input log of a finished solo run: the same Run screen, fed from the log; back to the result when it ends
+function startReplay(res) {
+  const log = res.replay, c = log.char;
+  S.run = new Run({ root: $app, mode: 'single', dun: log.dun, replay: log, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, comp: log.comp, skin: log.skin, char: c, onEnd: (over, st) => {
+    S.run = null;
+    go('result', { ...res, verified: st.verified });
+  } });
+  setDungeonGrade(log.dun);
+  S.run.start();
+}
 
 // the end chest: everybody sees what is inside, only the first to open it gets it
 function chestBox() {
@@ -754,7 +766,7 @@ async function startSingle(dunId) {
     S.run = null;
     const j = profile.runFinishLocal(c.id, { dungeonId: dunId, kills: st.kills, coinsPicked: st.coinsPicked, timeSec: st.timeSec, cleared: st.cleared, curses: S.curses, mutator: S.daily ? weeklyMutator() : '', kinds: st.kinds, evo: st.evo, endless: st.endless, relics: st.relics });
     toastAch(j.ach);
-    go('result', { dun: dunId, cleared: st.cleared, time: st.timeSec, endless: st.endless, kills: st.kills, reward: j.reward, levelUp: j.levelUp, level: activeChar().level, party: [{ name: c.name, cls: c.cls, level: c.level }] });
+    go('result', { dun: dunId, cleared: st.cleared, time: st.timeSec, endless: st.endless, kills: st.kills, reward: j.reward, levelUp: j.levelUp, level: activeChar().level, party: [{ name: c.name, cls: c.cls, level: c.level }], replay: st.log });
   } });
   setDungeonGrade(dunId);      // per-dungeon colour tint over the game
   S.run.start();

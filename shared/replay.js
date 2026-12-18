@@ -1,0 +1,60 @@
+// Run replay (shared with the browser): the input log of a solo run (seed, dungeon, hero, mods, and the events keyed by sim tick) and the driver
+// that feeds it back into a fresh Sim. The sim is deterministic, so the log is enough; a final state hash proves the replay
+// matched the run. Nothing here touches the profile, XP or coins.
+import { Sim } from './sim.js';
+
+// the Sim arguments of a run; the log keeps the same values (a JSON copy taken before the sim sees the hero)
+export const runMeta = ({ seed, dun, char, mods, skin, comp }) => JSON.parse(JSON.stringify({ v: 1, seed, dun, char, mods: mods || null, skin: skin || '', comp: comp || '' }));
+export const makeSim = (meta) => new Sim({ seed: meta.seed, dungeonId: meta.dun, players: [meta.char], mods: meta.mods });
+
+// FNV-1a (32 bit) over a canonical subset of the state. Only sim numbers go in, so the same run gives the same hash.
+export function stateHash(sim) {
+  const ps = sim.players.map((p) => [p.id, p.x, p.y, p.hp, p.maxHp, p.dead ? 1 : 0, p.inv, p.xp, p.level, p.kills, p.coins, p.dmgDone, p.dmgTaken, p.weapons.map((w) => [w.id, w.lvl, w.cd, w.ang])]);
+  const es = sim.enemies.map((e) => [e.id, e.type, e.x, e.y, e.hp, e.dead ? 1 : 0]);
+  const s = JSON.stringify([sim.tick, sim.over ? sim.over.time : null, ps, es, sim.objs.length, sim.picks.length, sim.ebul.length, sim.hazards.length]);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, '0');
+}
+
+// Records one run as it is played. dir(k, dx, dy): the move passed to setInput before the step from tick k
+// (stored only on change). act(k, name, i): a level-up choice applied at tick k (name: choose | reroll | banish).
+export class Recorder {
+  constructor(meta) { this.meta = meta; this.ev = []; this.last = null; }
+  dir(k, dx, dy) {
+    const l = this.last;
+    if (l && l[0] === dx && l[1] === dy) return;
+    this.last = [dx, dy];
+    this.ev.push([k, 'd', dx, dy]);
+  }
+  act(k, name, i) {
+    const code = name === 'choose' ? 'c' : name === 'reroll' ? 'r' : 'b';
+    this.ev.push(code === 'r' ? [k, 'r'] : [k, code, i]);
+  }
+  finish(sim) { return { ...this.meta, ticks: sim.tick, hash: stateHash(sim), ev: this.ev.map((e) => e.slice()) }; }
+}
+
+// Plays a log back. Call next() once per tick (it applies the events of the tick, then steps); false = the run is over.
+// finish() applies the events after the last step too (a choice made after the death or the quit), then compares the hash.
+export class Replayer {
+  constructor(log) { this.log = log; this.sim = makeSim(log); this.i = 0; this.dx = 0; this.dy = 0; this.ok = null; }
+  apply() {
+    const ev = this.log.ev, t = this.sim.tick;
+    while (this.i < ev.length && ev[this.i][0] <= t) {
+      const e = ev[this.i++];
+      if (e[1] === 'd') { this.dx = e[2]; this.dy = e[3]; }
+      else if (e[1] === 'c') this.sim.choose(1, e[2]);
+      else if (e[1] === 'r') this.sim.reroll(1);
+      else this.sim.banish(1, e[2]);
+    }
+  }
+  done() { return this.sim.over || this.sim.tick >= this.log.ticks; }
+  next() {
+    this.apply();
+    if (this.done()) return false;
+    this.sim.setInput(1, this.dx, this.dy);
+    this.sim.step();
+    return true;
+  }
+  finish() { this.apply(); this.ok = stateHash(this.sim) === this.log.hash; return this.ok; }
+}
