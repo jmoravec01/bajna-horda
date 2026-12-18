@@ -21,6 +21,7 @@ import { addKillDecal, addBossDecal, addStreak, addPop, addShock, addDmg, addCri
 import { initHud, updateHud, cardRarity, cardBadge, cardLevelText } from './ui-polish.js';
 import { t, nm, dd, EMO } from './i18n.js';
 import { announce, bossLine, levelUpLine } from './announce.js';
+import { bossStatusLabel, telegraphSubtitle, subStill, SUB_MS } from './boss-warn.js';
 import { helpDue } from './autohelp.js';
 import { Jitter } from './jitter.js';
 import { OFF_PAD } from './offscreen.js';
@@ -124,8 +125,8 @@ export class Run {
       <div class="hud"><div class="xpcoin" role="img"><b class="lv"></b></div>
         <div class="toprow"><span class="goldcol"><span class="bank"></span><div class="kills" title="${t('kills')}" aria-label="${t('kills')}"><b>0</b><i class="mon"></i></div></span>${this.mutator && mutatorOf(this.mutator) ? `<span class="badge cust" title="${t('mut_' + this.mutator + '_d')}">⚡ ${t('mut_' + this.mutator)}</span>` : ''}${this.mods ? `<span class="badge cust">${t('custom')}</span>` : this.curses?.length ? `<span class="badge cust">☠ +${Math.round(curseBonus(this.curses) * 100)}%</span>` : ''}<button class="icon-btn pbtn" aria-label="${t('pause')}">II</button></div>
         <div class="prog"><i></i><span class="tm"></span>${this.dunData.stages.map((b, n) => `<canvas class="bm" width="20" height="20" data-d="${this.dunData.boss.designs[n]}" style="left:${b.at / this.dunData.secs * 100}%"></canvas>`).join('')}</div>
-        <div class="hpt"><span>♥</span> <b></b></div><div class="relics"></div><div class="wpns" hidden></div>${this.dunData.shrines ? '<div class="shr"></div>' : ''}<div class="bossbar"><i></i><b>${t('boss')}</b></div><div class="team"></div><button class="spec" hidden></button>${this.mode === 'multi' ? `<button class="icon-btn pingbtn" aria-label="${t('ping_title')}">📣</button><div class="pingwheel" hidden>${[0, 1, 2, 3, 4].map((k) => `<button data-mk="${k}" title="${t('ping_' + k)}" aria-label="${t('ping_' + k)}">${EMO.ping[k]}</button>`).join('')}${[0, 1, 2, 3, 4, 5].map((k) => `<button data-say="${k}" class="say" title="${t('say_' + k)}" aria-label="${t('say_' + k)}">${EMO.say[k]}</button>`).join('')}${[0, 1, 2, 3].map((k) => `<button data-emo="${k}" class="emo" title="${EMO.emo[k]} (${k + 6})" aria-label="${EMO.emo[k]}">${EMO.emo[k]}</button>`).join('')}</div>` : ''}
-        <div class="hint">${this.dunData.shrines ? t('hint_team') : matchMedia('(pointer: coarse)').matches ? t('hint_move') : t('hint_move_kb')}</div><div class="toast"></div></div>
+        <div class="hpt"><span>♥</span> <b></b></div><div class="relics"></div><div class="wpns" hidden></div>${this.dunData.shrines ? '<div class="shr"></div>' : ''}<div class="bossbar"><i></i><b>${t('boss')}</b><div class="bbl" aria-hidden="true"></div></div><div class="team"></div><button class="spec" hidden></button>${this.mode === 'multi' ? `<button class="icon-btn pingbtn" aria-label="${t('ping_title')}">📣</button><div class="pingwheel" hidden>${[0, 1, 2, 3, 4].map((k) => `<button data-mk="${k}" title="${t('ping_' + k)}" aria-label="${t('ping_' + k)}">${EMO.ping[k]}</button>`).join('')}${[0, 1, 2, 3, 4, 5].map((k) => `<button data-say="${k}" class="say" title="${t('say_' + k)}" aria-label="${t('say_' + k)}">${EMO.say[k]}</button>`).join('')}${[0, 1, 2, 3].map((k) => `<button data-emo="${k}" class="emo" title="${EMO.emo[k]} (${k + 6})" aria-label="${EMO.emo[k]}">${EMO.emo[k]}</button>`).join('')}</div>` : ''}
+        <div class="hint">${this.dunData.shrines ? t('hint_team') : matchMedia('(pointer: coarse)').matches ? t('hint_move') : t('hint_move_kb')}</div><div class="toast"></div><div class="bsub" aria-hidden="true"></div></div>
       <canvas class="mm" width="96" height="96" aria-hidden="true" ${prefs.minimap ? '' : 'hidden'}></canvas>
       <div class="stick"><div class="knob"></div></div>
       <div class="sheet lvlup" hidden></div><div class="sheet pausebox" hidden></div></div>`;
@@ -418,10 +419,10 @@ export class Run {
           } else { sfx(v[3] ? 'boom' : 'kill'); killFx(this.scene.fx, v[1], v[2], v[3] === 1); addKillDecal(v[1], v[2], this.dunData.deco); }
           break;
         }
-        case 'B': { const n = this.dunData.stages.length, k = v[1] || n; sfx('boss'); sfx('quake'); this.callAt[k] = performance.now(); roar(this.dunData.boss.designs[k - 1], k < n); setTempo(1 + 0.33 * k); this.bossName = this.dunData.boss.names[k - 1]; this.toast(`${t('boss')} ${k}/${n} · ${this.bossName}`); announce(bossLine(k, n, this.bossName), true);
+        case 'B': { const n = this.dunData.stages.length, k = v[1] || n; this.bossPhase2 = false; sfx('boss'); sfx('quake'); this.callAt[k] = performance.now(); roar(this.dunData.boss.designs[k - 1], k < n); setTempo(1 + 0.33 * k); this.bossName = this.dunData.boss.names[k - 1]; this.toast(`${t('boss')} ${k}/${n} · ${this.bossName}`); announce(bossLine(k, n, this.bossName), true);
           const b = (snap.e || []).find((e) => e[1] === 5 + k), bx = b ? b[2] : me ? me[1] : 0, by = b ? b[3] : me ? me[2] : 0;   // the new boss, or the player until it shows up
           const ib = introFx(this.scene.fx, bx, by, k, n, this.bossName, t); if (me) addShock(bx, by, true); bossIntro(this.bossName, `${t('boss')} ${k}/${n}`, prefs.reduce, undefined, ib); break; }
-        case 'P': { sfx('boss'); if (me) addShock(v[1], v[2], true); this.toast(`${t('phase2')} · ${this.bossName || t('boss')}`); break; }   // the boss hit half hp: phase 2
+        case 'P': { this.bossPhase2 = true; sfx('boss'); if (me) addShock(v[1], v[2], true); this.toast(`${t('phase2')} · ${this.bossName || t('boss')}`); break; }   // the boss hit half hp: phase 2
         case 'S': sfx(v[2] ? 'level' : 'boss'); this.toast(`${t(v[2] ? 'shrine_on' : 'shrine_lost')} · ${snap.sh.filter((h) => h[3]).length}/${snap.sh.length}`); break;
         case 'b': sfx('boom'); break; case 'c': sfx('zap'); break; case 'r': case 'M': sfx('pulse'); break;
       }
@@ -444,6 +445,13 @@ export class Run {
   }
   say(m) { if (this.scene) (this.scene.says ||= {})[m.pid] = { k: m.k, at: performance.now() }; }   // bubble over the hero for 3 s
   emo(m) { if (this.scene) (this.scene.emos ||= {})[m.pid] = { k: m.k, at: performance.now() }; }   // emote bubble over the hero for 2 s (cosmetic)
+  // a text line under the boss bar for SUB_MS; reduced motion and gfx low: no animation, the text stays
+  subtitle(s) {
+    const e = this.q('.bsub'); if (!e) return;
+    clearTimeout(this.subT); e.textContent = s; e.classList.toggle('still', subStill(prefs));
+    e.classList.remove('show'); void e.offsetWidth; e.classList.add('show');
+    this.subT = setTimeout(() => e.classList.remove('show'), SUB_MS);
+  }
   toast(s) { const e = this.q('.toast'); if (!e || !s) return; e.textContent = s; e.classList.remove('show'); void e.offsetWidth; e.classList.add('show'); }
 
   updateHud(snap) {
@@ -466,6 +474,9 @@ export class Run {
     const hpRatio = me[4] > 0 ? me[3] / me[4] : 1;
     setLowHp(lowHpOn(prefs, hpRatio), hpRatio);
     set('boss', '.bossbar', m.boss, (e, v) => { e.classList.toggle('on', v > 0); e.querySelector('i').style.width = v + '%'; });
+    set('bbl', '.bbl', m.boss > 0 ? bossStatusLabel(m.bm, this.bossPhase2, t) : '', (e, v) => { e.textContent = v; });   // the next attack or the phase, under the boss bar
+    const sub = m.boss > 0 ? telegraphSubtitle(this.lastBm, m.bm, t) : '';
+    this.lastBm = m.bm || ''; if (sub) this.subtitle(sub);   // a new telegraph: visible text, not only sound
     set('shield', '.bossbar', `${!!m.shield}${this.bossName}`, (e) => { e.classList.toggle('shield', !!m.shield); e.querySelector('b').textContent = m.shield ? t('shield') : this.bossName || t('boss'); });
     if (snap.sh) set('shr', '.shr', snap.sh.filter((h) => h[3]).length, (e, v) => { e.textContent = `⚑ ${v}/${snap.sh.length}`; });
     if (m.dead && snap.p.length > 1) this.toast(t('revive'));

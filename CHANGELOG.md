@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-18 (boss warnings)
+- Boss bar: a short line under it names the move the boss is doing now (or Phase 1 / Phase 2 when idle), cs and en.
+- A telegraph shows as a text subtitle under the bar for 1.6 s (not only sound). Reduced motion and gfx low: same text, no animation.
+- Client only; the sim is unchanged.
+
 ## 2026-12-18 (screen reader)
 - One visually hidden live region announces level-up choices (polite, with the card names), a boss spawn (assertive, stage and name) and the run result (polite: win or lose, time, kills). Cs and en.
 - Client only; the sim is unchanged (no checksum re-pin).

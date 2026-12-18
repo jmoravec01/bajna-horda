@@ -140,6 +140,13 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
 .card.chest { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; } .card.chest.taken { opacity: .9; }
 .shr { top: 62px; left: 136px; text-shadow: 2px 2px 0 #000; font-size: 20px; color: #ffd23f; }
 .bossbar.shield i { background: var(--cb-shield, #3a8ac8); } .bossbar.shield b { color: #bfeaff; }
+/* boss status line under the bar (next attack or phase) and the telegraph subtitle (text, not only sound) */
+.bbl, .bsub { position: absolute; left: -40px; right: -40px; text-align: center; pointer-events: none; text-shadow: 1px 1px 0 #000; }
+.bbl { top: calc(100% + 2px); font-size: 12px; line-height: 14px; color: #ffd23f; }   /* inside the bar: hidden with it, under it */
+.bsub { top: 150px; font-size: 16px; line-height: 20px; color: #fff; opacity: 0; }
+.bsub.show { opacity: 1; }
+.bsub:not(.still).show { animation: bsub-in .18s ease-out; }
+@keyframes bsub-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 .stats .loot { justify-content: center; gap: 22px; }
 /* result hero: time, kills and coins as three tiles above the stats; a record gets a gold frame and a NEW BEST tag */
 .rhero { display: flex; gap: 6px; } .rt { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 9px; background: var(--panel); box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge); }
