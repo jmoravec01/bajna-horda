@@ -139,9 +139,12 @@ export class Run {
     music(this.dunData.id);
     banner([[nm(this.dunData), true]], 2000, prefs.reduce ? 'dunintro still' : 'dunintro');   // 2 s name banner; reduced motion: shown still, no fade
     if (this.mode === 'single' && this.replay) {          // a replay: the sim comes from the log, the hint says so
-      this.rp = new Replayer(this.replay); this.sim = this.rp.sim;
-      const h0 = this.q('.hint'); if (h0) { h0.textContent = t('replay_badge'); h0.classList.remove('gone'); }
-      this.speed = 1; this.mountSpeed();
+      this.rp = new Replayer(this.replay);
+      const wl = this.watchLast;   // { from, killer } for 'watch last 5 s' (null for a plain replay)
+      while (wl && this.rp.sim.tick < wl.from && this.rp.next());   // the same events, no drawing, up to the start tick
+      this.sim = this.rp.sim;
+      const h0 = this.q('.hint'); if (h0) { h0.textContent = wl ? `${t('replay_badge')} · ${t('killed_by')}: ${wl.killer}` : t('replay_badge'); h0.classList.remove('gone'); }
+      this.speed = wl ? 0.5 : 1; this.mountSpeed();   // the watch starts at slow-mo (0.5x)
     } else if (this.mode === 'single') {
       const meta = runMeta({ seed: this.seed ?? ((Math.random() * 2 ** 31) | 0), dun: this.dun, char: this.char, mods: this.mods || runMods(this.curses, this.mutator), skin: this.skin, comp: this.comp });
       this.sim = makeSim(meta); this.rec = new Recorder(meta);   // the input log of this run (seed, hero, mods, moves, picks)
@@ -149,7 +152,7 @@ export class Run {
     if (this.mode === 'single') this.push(this.sim.snapshot(1));
     this.raf = requestAnimationFrame((n) => this.frame(n));
     loadPixelFx().catch(() => {});                 // pixel effects: without them the run is the same, just plainer
-    setTimeout(() => this.q('.hint')?.classList.add('gone'), this.dunData.shrines ? 10000 : 6000);
+    setTimeout(() => { if (!this.watchLast) this.q('.hint')?.classList.add('gone'); }, this.dunData.shrines ? 10000 : 6000);   // a watch keeps the killer's name on the hint
     const h = this.q('.hint');
     if (this.tips && h) {      // first run: a short tip sequence, a tap on the hint skips it
       const T = ['tip_cards', 'tip_gems', 'tip_boss'].flatMap((k, i) => [setTimeout(() => { h.textContent = t(k); h.classList.remove('gone'); }, (14 + i * 14) * 1000), setTimeout(() => h.classList.add('gone'), (22 + i * 14) * 1000)]);
@@ -567,10 +570,10 @@ export class Run {
     else { this.net.send({ t: 'pick', i }); this.picked = key; this.q('.lvlup').hidden = true; this.shown = null; }
   }
 
-  // replay speed buttons (1x, 2x, 4x) in the top row; the log's events stay keyed by tick, so the hash does not change
+  // replay speed buttons (0.5x, 1x, 2x, 4x) in the top row; the log's events stay keyed by tick, so the hash does not change
   mountSpeed() {
     const box = document.createElement('div'); box.className = 'spds'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', t('spd_label'));
-    box.innerHTML = [1, 2, 4].map((s) => `<button class="icon-btn spdbtn" data-spd="${s}" aria-pressed="${s === 1}">${s}×</button>`).join('');
+    box.innerHTML = [0.5, 1, 2, 4].map((s) => `<button class="icon-btn spdbtn" data-spd="${s}" aria-pressed="${s === this.speed}">${s}×</button>`).join('');
     this.q('.toprow').append(box);
     this.on(box, 'click', (e) => {
       const b = e.target.closest('[data-spd]'); if (!b) return;
@@ -588,7 +591,7 @@ export class Run {
     for (const off of this.offs || []) off();
     const c = this.scene.cur, m = c?.me;
     const mp = this.sim?.players.find((p) => p.id === this.meId);     // the bestiary counts also a run that was quit
-    this.onEnd(over, { dbg: !!this.dbgUsed, log: this.rec && !this.dbgUsed ? this.rec.finish(this.sim) : null, verified: this.rp ? this.rp.ok : null, kills: m?.kills || 0, coinsPicked: Math.floor(m?.coins || 0), timeSec: Math.floor(over ? over.time : (c?.T || 0)), endless: over?.endless || 0, cleared: !!over?.cleared, build: buildOf(m), kinds: mp?.kinds || {}, evo: mp ? mp.weapons.filter((w) => w.lvl > MAX_ITEM_LVL).length : 0, relics: mp?.relics || [], amulet: mp?.amulet || '' });
+    this.onEnd(over, { lost: !!over && !over.cleared, dbg: !!this.dbgUsed, log: this.rec && !this.dbgUsed ? this.rec.finish(this.sim) : null, verified: this.rp ? this.rp.ok : null, kills: m?.kills || 0, coinsPicked: Math.floor(m?.coins || 0), timeSec: Math.floor(over ? over.time : (c?.T || 0)), endless: over?.endless || 0, cleared: !!over?.cleared, build: buildOf(m), kinds: mp?.kinds || {}, evo: mp ? mp.weapons.filter((w) => w.lvl > MAX_ITEM_LVL).length : 0, relics: mp?.relics || [], amulet: mp?.amulet || '' });
   }
   destroy() { this.ended = true; cancelAnimationFrame(this.raf); for (const off of this.offs || []) off(); this.offs = []; }
 }

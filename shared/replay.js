@@ -2,6 +2,7 @@
 // that feeds it back into a fresh Sim. The sim is deterministic, so the log is enough; a final state hash proves the replay
 // matched the run. Nothing here touches the profile, XP or coins.
 import { Sim } from './sim.js';
+import { DT } from './data.js';
 
 // the Sim arguments of a run; the log keeps the same values (a JSON copy taken before the sim sees the hero)
 export const runMeta = ({ seed, dun, char, mods, skin, comp }) => JSON.parse(JSON.stringify({ v: 1, seed, dun, char, mods: mods || null, skin: skin || '', comp: comp || '' }));
@@ -59,4 +60,43 @@ export class Replayer {
   // up to n ticks (the speed control: 4x runs four ticks per frame). Same events at the same ticks, so the hash does not depend on n.
   advance(n) { let k = 0; while (k < n && this.next()) k++; return k; }
   finish() { this.apply(); this.ok = stateHash(this.sim) === this.log.hash; return this.ok; }
+}
+
+// ---- the death highlight (client only; the sim is not touched) ----
+// The 'watch last 5 s' view starts LAST_TICKS before the death: 5 s at DT (20 steps a second).
+export const LAST_TICKS = Math.round(5 / DT);
+const HZ_KINDS = ['lava', 'fire', 'poison', 'thicket', 'quake', 'bolt'];   // hazard flags that hurt (names: i18n src_*)
+const SHOT = 300;   // [guess] a monster this near counts as the source when nothing else fits (bullets have no owner)
+
+// The source of a hit, looked at just before a step: a hazard about to hit the hero, else the nearest monster in range, else
+// the tide (a dungeon whose water hurts the heroes outside the shore). The sim keeps no killer, so this is a derivation.
+export function hitSource(sim, p) {
+  for (const h of sim.hazards) {
+    if (!(h.dmg > 0) || (h.fuse || 0) > DT) continue;
+    const d2 = (p.x - h.x) ** 2 + (p.y - h.y) ** 2;
+    if (d2 < h.r * h.r && d2 >= (h.inner || 0) ** 2) return { hz: HZ_KINDS.find((k) => h[k]) || 'any' };
+  }
+  let best = null, bd = SHOT * SHOT;
+  for (const e of sim.enemies) {
+    if (e.dead) continue;
+    const d2 = (p.x - e.x) ** 2 + (p.y - e.y) ** 2;
+    if (d2 < bd) { bd = d2; best = e; }
+  }
+  if (best) return { kid: best.kid, boss: !!best.boss, stage: sim.bossN };
+  return sim.dun.mech === 'tide' ? { hz: 'water' } : null;
+}
+
+// Plays a log (fast, no drawing) to the hero's death. { tick, killer }: tick = the step that killed him (null if he did not die,
+// e.g. a quit), killer = hitSource of the last step that lowered his hp (null = unknown).
+export function deathOf(log) {
+  const rp = new Replayer(log), sim = rp.sim, p = sim.players[0];
+  let killer = null;
+  for (;;) {
+    rp.apply();
+    if (rp.done()) return { tick: null, killer: null };
+    const hp0 = p.hp, src = hitSource(sim, p);
+    sim.setInput(1, rp.dx, rp.dy); sim.step();
+    if (p.hp < hp0) killer = src;
+    if (p.dead) return { tick: sim.tick, killer };
+  }
 }

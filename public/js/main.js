@@ -7,6 +7,7 @@ import { store, profile, Net, OFFLINE, publicRooms } from './net.js';
 import { inviteCode, inviteLink, spectateCode, spectateLink } from './invite.js';
 import { Run, buildOf } from './game.js';
 import { toHorde, openHorde, hordeName, MAX_BYTES } from '../shared/replay-file.js';
+import { deathOf, LAST_TICKS } from '../shared/replay.js';
 import { debugAllowed } from '../shared/debug.js';
 import { mountOnboarding, unmountOnboarding, onbReset, touchStreak, dayKey } from './onboard.js';
 import { initHud, updateHud, initMenus, screenTransition, setDungeonGrade, clearDungeonGrade } from './ui-polish.js';
@@ -734,9 +735,10 @@ const SCREENS = {
       ${res.custom ? `<div><span>${t('mods')}</span><b>${esc(modList)}</b></div><p class="note">${t('custom_note')}</p>` : `<div><span>${t('xp')}</span><b>+${rw.xp ?? 0}</b></div>`}
       ${res.drops?.length ? `<div class="loot"><span>${t('boss_drops')}</span>${res.drops.map((id) => wTile(id)).join('')}</div>` : ''}${res.carry > 1.05 ? `<div><span>${t('carry')}</span><b>×${res.carry.toFixed(1)}</b></div>` : ''}${res.levelUp > 0 ? `<div class="up"><span>${t('lvlup')}</span><b>${res.level}</b></div>` : ''}</div>
       ${!noRec && !res.multi ? `<div class="card brdbox"><h3>${t('board_title')}</h3><div class="brd" data-brd>${OFFLINE ? '' : t('board_loading')}</div></div>` : ''}
-      ${res.debug ? `<p class="note">${t('dbg_result')}</p>` : ''}${teamBox(res.team)}${res.chest ? chestBox() : ''}${res.verified != null ? `<p class="note">${res.verified ? t('replay_ok') : t('replay_bad')}</p>` : ''}</div><div class="acts">${res.multi ? `<button class="btn big" data-act="back">${t('back')}</button>` : `<button class="btn big" data-act="again">${t('again')}</button>${res.replay && !res.custom ? `<button class="btn alt" data-act="replay">▶ ${t('replay')}</button><button class="btn ghost" data-act="dl">⬇ ${t('replay_dl')}</button>` : ''}${nxt ? `<button class="btn alt" data-act="next">${t('next_dun')}: ${esc(nm(nxt))}</button>` : ''}<button class="btn ghost" data-act="back">${t('menu')}</button>`}
+      ${res.debug ? `<p class="note">${t('dbg_result')}</p>` : ''}${teamBox(res.team)}${res.chest ? chestBox() : ''}${res.verified != null ? `<p class="note">${res.verified ? t('replay_ok') : t('replay_bad')}</p>` : ''}</div><div class="acts">${res.multi ? `<button class="btn big" data-act="back">${t('back')}</button>` : `<button class="btn big" data-act="again">${t('again')}</button>${res.replay && !res.custom ? `<button class="btn alt" data-act="replay">▶ ${t('replay')}</button>${res.lost ? `<button class="btn alt" data-act="watch">⏪ ${t('watch_last')}</button>` : ''}<button class="btn ghost" data-act="dl">⬇ ${t('replay_dl')}</button>` : ''}${nxt ? `<button class="btn alt" data-act="next">${t('next_dun')}: ${esc(nm(nxt))}</button>` : ''}<button class="btn ghost" data-act="back">${t('menu')}</button>`}
       <button class="btn alt" data-act="share">↗ ${t('share')}</button></div></div>`, (root) => wire(root, (e) => {
       if (e.target.closest('[data-act=replay]')) return startReplay(res);
+      if (e.target.closest('[data-act=watch]')) return startWatchLast(res);
       if (e.target.closest('[data-act=dl]')) return downloadReplay(res.replay);
       if (e.target.closest('[data-act=again]')) { if (!leaveOk()) return; if (res.custom) return go('custom'); return startSingle(res.dun); }   // 'again' in a custom run goes back to the modifiers
       if (e.target.closest('[data-act=next]')) { if (leaveOk()) startSingle(nxt.id); return; }
@@ -768,15 +770,29 @@ function countUp(root) {
 }
 
 // watch the saved input log of a finished solo run: the same Run screen, fed from the log; back to the result when it ends
-function startReplay(res, onDone) {
+function startReplay(res, onDone, watchLast) {
   const log = res.replay, c = log.char;
-  S.run = new Run({ root: $app, mode: 'single', dun: log.dun, replay: log, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, comp: log.comp, skin: log.skin, char: c, onEnd: (over, st) => {
+  S.run = new Run({ root: $app, mode: 'single', dun: log.dun, replay: log, watchLast, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, comp: log.comp, skin: log.skin, char: c, onEnd: (over, st) => {
     S.run = null;
     if (onDone) return onDone(st);
     go('result', { ...res, verified: st.verified });
   } });
   setDungeonGrade(log.dun);
   S.run.start();
+}
+
+// the last 5 s of a lost run at 0.5x: the sim is run silently to 5 s before the death, then played to it; the killer's name shows on the hint
+function startWatchLast(res) {
+  const log = res.replay, { tick, killer } = deathOf(log);
+  const from = Math.max(0, (tick ?? log.ticks) - LAST_TICKS);
+  startReplay(res, null, { from, killer: killerName(killer, log.dun) });
+}
+// the display name of a derived killer (replay.js hitSource): a monster from the bestiary, a boss by stage, a hazard by its kind
+function killerName(k, dun) {
+  if (!k) return t('src_unknown');
+  if (k.kid?.startsWith('b:')) return DUNGEON[dun].boss.names[Math.max(0, Math.min(DUNGEON[dun].boss.names.length - 1, (k.stage || 1) - 1))];
+  if (k.kid) return nm(BESTIARY[k.kid] || { cs: k.kid, en: k.kid });
+  return t('src_' + (k.hz || 'any'));
 }
 
 // the run log as a .horde file (a download made in this browser, no server)
@@ -922,7 +938,7 @@ async function startSingle(dunId) {
     if (st.dbg) return go('result', { dun: dunId, debug: true, cleared: st.cleared, time: st.timeSec, kills: st.kills, reward: null, party: [{ name: c.name, cls: c.cls, level: c.level }] });
     const j = profile.runFinishLocal(c.id, { dungeonId: dunId, kills: st.kills, coinsPicked: st.coinsPicked, timeSec: st.timeSec, cleared: st.cleared, curses: S.curses, mutator: S.daily ? weeklyMutator() : '', kinds: st.kinds, evo: st.evo, endless: st.endless, relics: st.relics });
     toastAch(j.ach);
-    go('result', { dun: dunId, cleared: st.cleared, time: st.timeSec, endless: st.endless, kills: st.kills, reward: j.reward, levelUp: j.levelUp, level: activeChar().level, party: [{ name: c.name, cls: c.cls, level: c.level }], replay: st.log, build: st.build, relics: st.relics || [], amulet: st.amulet || '' });
+    go('result', { dun: dunId, cleared: st.cleared, lost: st.lost, time: st.timeSec, endless: st.endless, kills: st.kills, reward: j.reward, levelUp: j.levelUp, level: activeChar().level, party: [{ name: c.name, cls: c.cls, level: c.level }], replay: st.log, build: st.build, relics: st.relics || [], amulet: st.amulet || '' });
   } });
   setDungeonGrade(dunId);      // per-dungeon colour tint over the game
   S.run.start();
@@ -1049,7 +1065,7 @@ function onNet(m) {
       const team = (m.team || []).map((q) => ({ ...q, name: run?.players?.find((p) => p.id === q.id)?.name || '#' + q.id }));
       const solo = S.solo; S.chest = m.chest ? { items: m.chest.items, taken: null } : null;
       if (solo) { S.solo = false; if (!S.chest) { const n = S.net; S.net = null; n?.close(); } }      // a chest keeps the connection until it is opened
-      profile.load().catch(() => {}).finally(() => go('result', { multi: !solo, dun: solo ? S.curDun : S.room?.dun, cleared: m.over.cleared, time: m.over.time, endless: m.over.endless, kills: m.kills, team, reward: m.reward, levelUp: m.levelUp || 0, level: m.level, carry: m.carry, drops: m.drops, chest: !!m.chest, replay: solo && m.replay ? m.replay : null, party: (S.room?.members || []).map((q) => ({ name: q.name, cls: q.cls, level: q.level, me: q.id === S.room?.you })) }));
+      profile.load().catch(() => {}).finally(() => go('result', { multi: !solo, dun: solo ? S.curDun : S.room?.dun, cleared: m.over.cleared, lost: !m.over.cleared, time: m.over.time, endless: m.over.endless, kills: m.kills, team, reward: m.reward, levelUp: m.levelUp || 0, level: m.level, carry: m.carry, drops: m.drops, chest: !!m.chest, replay: solo && m.replay ? m.replay : null, party: (S.room?.members || []).map((q) => ({ name: q.name, cls: q.cls, level: q.level, me: q.id === S.room?.you })) }));
       break;
     }
   }
