@@ -56,5 +56,7 @@ export class Replayer {
     this.sim.step();
     return true;
   }
+  // up to n ticks (the speed control: 4x runs four ticks per frame). Same events at the same ticks, so the hash does not depend on n.
+  advance(n) { let k = 0; while (k < n && this.next()) k++; return k; }
   finish() { this.apply(); this.ok = stateHash(this.sim) === this.log.hash; return this.ok; }
 }

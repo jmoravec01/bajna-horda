@@ -138,6 +138,7 @@ export class Run {
     if (this.mode === 'single' && this.replay) {          // a replay: the sim comes from the log, the hint says so
       this.rp = new Replayer(this.replay); this.sim = this.rp.sim;
       const h0 = this.q('.hint'); if (h0) { h0.textContent = t('replay_badge'); h0.classList.remove('gone'); }
+      this.speed = 1; this.mountSpeed();
     } else if (this.mode === 'single') {
       const meta = runMeta({ seed: this.seed ?? ((Math.random() * 2 ** 31) | 0), dun: this.dun, char: this.char, mods: this.mods || runMods(this.curses, this.mutator), skin: this.skin, comp: this.comp });
       this.sim = makeSim(meta); this.rec = new Recorder(meta);   // the input log of this run (seed, hero, mods, moves, picks)
@@ -311,7 +312,7 @@ export class Run {
     if (this.mode === 'single') {
       if (!this.paused) {
         const me = this.sim.players[0];
-        this.acc += dt;
+        this.acc += this.rp ? dt * this.speed : dt;   // replay speed 1x/2x/4x: more ticks per frame, the same events at the same ticks
         if (this.frozen) { this.acc = frozenAcc(true, this.stepReq, DT); this.stepReq = false; }   // debug freeze: no time passes, a step request is one tick
         if (this.rp) {                                       // replay: the log's moves and picks, no live input, no pick sheet
           while (this.acc >= DT) {
@@ -555,6 +556,18 @@ export class Run {
     sfx('click');
     if (this.mode === 'single') { this.rec?.act(this.sim.tick, 'choose', i); this.sim.choose(1, i); this.push(this.sim.snapshot(1)); }
     else { this.net.send({ t: 'pick', i }); this.picked = key; this.q('.lvlup').hidden = true; this.shown = null; }
+  }
+
+  // replay speed buttons (1x, 2x, 4x) in the top row; the log's events stay keyed by tick, so the hash does not change
+  mountSpeed() {
+    const box = document.createElement('div'); box.className = 'spds'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', t('spd_label'));
+    box.innerHTML = [1, 2, 4].map((s) => `<button class="icon-btn spdbtn" data-spd="${s}" aria-pressed="${s === 1}">${s}×</button>`).join('');
+    this.q('.toprow').append(box);
+    this.on(box, 'click', (e) => {
+      const b = e.target.closest('[data-spd]'); if (!b) return;
+      this.speed = +b.dataset.spd; sfx('click');
+      for (const x of box.querySelectorAll('[data-spd]')) x.setAttribute('aria-pressed', String(x === b));
+    });
   }
 
   // a replay ran to its end (the last tick or the death): check the hash, then the same exit as a run

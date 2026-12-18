@@ -6,6 +6,7 @@ import { MON_GOAL, MON_CAP, monTypes, monCoinMul } from '../shared/achievements.
 import { store, profile, Net, OFFLINE, publicRooms } from './net.js';
 import { inviteCode, inviteLink, spectateCode, spectateLink } from './invite.js';
 import { Run, buildOf } from './game.js';
+import { toHorde, openHorde, hordeName, MAX_BYTES } from '../shared/replay-file.js';
 import { debugAllowed } from '../shared/debug.js';
 import { mountOnboarding, unmountOnboarding, onbReset, touchStreak, dayKey } from './onboard.js';
 import { initHud, updateHud, initMenus, screenTransition, setDungeonGrade, clearDungeonGrade } from './ui-polish.js';
@@ -296,9 +297,10 @@ const SCREENS = {
     if (sk.changed) { store.d.streak = { last: sk.last, n: sk.n }; store.save(); }
     view(`<div class="screen home fit">${topbar(undefined, sk.n)}<div class="grow homegrid"><div class="homecol">${card}</div><div class="homecol">
       <button class="btn big playbtn" data-act="play" ${c ? '' : 'disabled'}><i class="ti ti-play"></i>${t('play')}<small>${esc(nm(ld))}</small></button>
-      <div class="row homerow"><button class="btn alt small" data-go="talents"><i class="ti ti-shrine"></i>${t('shrine')}</button><button class="btn alt small" data-go="bestiary"><i class="ti ti-bes"></i>${t('bes_btn')}</button><button class="btn ghost small" data-go="settings"><i class="ti ti-gear"></i>${t('settings')}</button><button class="btn ghost small" data-act="logout">${t('logout')}</button></div>${SCREENS.weeklyPanel()}</div></div>
+      <div class="row homerow"><button class="btn alt small" data-go="talents"><i class="ti ti-shrine"></i>${t('shrine')}</button><button class="btn alt small" data-go="bestiary"><i class="ti ti-bes"></i>${t('bes_btn')}</button><button class="btn alt small" data-act="openrep"><i class="ti ti-play"></i>${t('open_rep')}</button><input type="file" id="rfile" accept=".horde,application/json" style="position:absolute;width:1px;height:1px;opacity:0" aria-label="${t('open_rep')}" tabindex="-1"><button class="btn ghost small" data-go="settings"><i class="ti ti-gear"></i>${t('settings')}</button><button class="btn ghost small" data-act="logout">${t('logout')}</button></div>${SCREENS.weeklyPanel()}</div></div>
       <nav class="tabbar">${tab('single', 'ti-play', t('play'), c)}${tab('chars', 'ti-hero', t('tab_heroes'), true)}${tab('arms', 'ti-arm', t('armory'), c)}${tab('inv', 'coinic', t('tab_shop'), c, bag ? `<b class="tbadge">${bag}</b>` : '')}${tab('multi', 'ti-coop', t('tab_coop'), c && !OFFLINE)}</nav></div>`, (root) => wire(root, async (e) => {
       if (e.target.closest('[data-act=play]')) return withHelp(() => startSingle((activeChar(), ld.id)));
+      if (e.target.closest('[data-act=openrep]')) return root.querySelector('#rfile').click();   // a .horde file from disk (the change listener below)
       if (e.target.closest('[data-act=logout]')) { await profile.logout(); go('title'); }
       const cw = e.target.closest('[data-act=claimw]');
       if (cw) { try { await profile.claimWeekly(cw.dataset.id); sfx('win'); } catch (er) { popup(t('wk_title'), errText(er)); } return SCREENS.home(); }
@@ -706,9 +708,10 @@ const SCREENS = {
       ${res.custom ? `<div><span>${t('mods')}</span><b>${esc(modList)}</b></div><p class="note">${t('custom_note')}</p>` : `<div><span>${t('xp')}</span><b>+${rw.xp ?? 0}</b></div>`}
       ${res.drops?.length ? `<div class="loot"><span>${t('boss_drops')}</span>${res.drops.map((id) => wTile(id)).join('')}</div>` : ''}${res.carry > 1.05 ? `<div><span>${t('carry')}</span><b>×${res.carry.toFixed(1)}</b></div>` : ''}${res.levelUp > 0 ? `<div class="up"><span>${t('lvlup')}</span><b>${res.level}</b></div>` : ''}</div>
       ${!noRec && !res.multi ? `<div class="card brdbox"><h3>${t('board_title')}</h3><div class="brd" data-brd>${OFFLINE ? '' : t('board_loading')}</div></div>` : ''}
-      ${res.debug ? `<p class="note">${t('dbg_result')}</p>` : ''}${teamBox(res.team)}${res.chest ? chestBox() : ''}${res.verified != null ? `<p class="note">${res.verified ? t('replay_ok') : t('replay_bad')}</p>` : ''}</div><div class="acts">${res.multi ? `<button class="btn big" data-act="back">${t('back')}</button>` : `<button class="btn big" data-act="again">${t('again')}</button>${res.replay && !res.custom ? `<button class="btn alt" data-act="replay">▶ ${t('replay')}</button>` : ''}${nxt ? `<button class="btn alt" data-act="next">${t('next_dun')}: ${esc(nm(nxt))}</button>` : ''}<button class="btn ghost" data-act="back">${t('menu')}</button>`}
+      ${res.debug ? `<p class="note">${t('dbg_result')}</p>` : ''}${teamBox(res.team)}${res.chest ? chestBox() : ''}${res.verified != null ? `<p class="note">${res.verified ? t('replay_ok') : t('replay_bad')}</p>` : ''}</div><div class="acts">${res.multi ? `<button class="btn big" data-act="back">${t('back')}</button>` : `<button class="btn big" data-act="again">${t('again')}</button>${res.replay && !res.custom ? `<button class="btn alt" data-act="replay">▶ ${t('replay')}</button><button class="btn ghost" data-act="dl">⬇ ${t('replay_dl')}</button>` : ''}${nxt ? `<button class="btn alt" data-act="next">${t('next_dun')}: ${esc(nm(nxt))}</button>` : ''}<button class="btn ghost" data-act="back">${t('menu')}</button>`}
       <button class="btn alt" data-act="share">↗ ${t('share')}</button></div></div>`, (root) => wire(root, (e) => {
       if (e.target.closest('[data-act=replay]')) return startReplay(res);
+      if (e.target.closest('[data-act=dl]')) return downloadReplay(res.replay);
       if (e.target.closest('[data-act=again]')) { if (!leaveOk()) return; if (res.custom) return go('custom'); return startSingle(res.dun); }   // 'again' in a custom run goes back to the modifiers
       if (e.target.closest('[data-act=next]')) { if (leaveOk()) startSingle(nxt.id); return; }
       if (e.target.closest('[data-act=loot]')) { S.net?.send({ t: 'loot' }); e.target.closest('button').disabled = true; return; }
@@ -725,15 +728,36 @@ const SCREENS = {
 };
 
 // watch the saved input log of a finished solo run: the same Run screen, fed from the log; back to the result when it ends
-function startReplay(res) {
+function startReplay(res, onDone) {
   const log = res.replay, c = log.char;
   S.run = new Run({ root: $app, mode: 'single', dun: log.dun, replay: log, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, comp: log.comp, skin: log.skin, char: c, onEnd: (over, st) => {
     S.run = null;
+    if (onDone) return onDone(st);
     go('result', { ...res, verified: st.verified });
   } });
   setDungeonGrade(log.dun);
   S.run.start();
 }
+
+// the run log as a .horde file (a download made in this browser, no server)
+function downloadReplay(log) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(toHorde(log))], { type: 'application/json' }));
+  const a = document.createElement('a'); a.href = url; a.download = hordeName(log);
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// a .horde file from the home hub: size cap, strict parse and a full replay that must reproduce its hash; then it plays
+async function openReplayFile(input) {
+  const file = input.files?.[0]; input.value = '';
+  if (!file) return;
+  if (file.size > MAX_BYTES) return popup(t('rx_title'), t('rx_size'));
+  let log;
+  try { log = openHorde(await file.text()); }
+  catch (er) { return popup(t('rx_title'), t('rx_' + (['size', 'version', 'mismatch'].includes(er.code) ? er.code : 'bad'))); }
+  startReplay({ replay: log }, () => go('home'));   // an imported replay is not a result: back to the hub when it ends
+}
+document.addEventListener('change', (e) => { if (e.target.id === 'rfile') openReplayFile(e.target); });
 
 // the end chest: everybody sees what is inside, only the first to open it gets it
 function chestBox() {

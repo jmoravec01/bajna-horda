@@ -615,3 +615,8 @@ img, canvas { -webkit-user-drag: none; }
 /* keyboard and gamepad focus: one visible ring on every menu control (game canvases are not in the selector, no outlines on sprites) */
 #app :is(button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #app :is(button, input, select, summary):focus:not(:focus-visible) { outline: none; }
+
+/* replay speed 1x/2x/4x (game.js mountSpeed): the pressed one is gold on a darker panel */
+.spds { display: flex; gap: 4px; }
+.spdbtn { width: auto; min-width: 40px; padding: 0 6px; }
+.spdbtn[aria-pressed="true"] { background: #3d2f5c; color: var(--gold); }
