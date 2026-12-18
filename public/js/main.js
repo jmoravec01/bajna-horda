@@ -1,5 +1,5 @@
 // Screens and navigation.
-import { CURSES, MAX_CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf, WEAPONS, PASSIVE, TALENTS, ASCENSION, MAX_LEVEL, COMPANIONS, BESTIARY, BOSS_LORE, ELITE_MODS, ELITE_LORE, ACHIEVEMENTS, SKINS, SKIN } from '../shared/data.js';
+import { CURSES, MAX_CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf, WEAPONS, PASSIVE, RELICS, TALENTS, ASCENSION, MAX_LEVEL, COMPANIONS, BESTIARY, BOSS_LORE, ELITE_MODS, ELITE_LORE, ACHIEVEMENTS, SKINS, SKIN } from '../shared/data.js';
 import { dailySeed, weeklyMutator, curseBonus, charStats, power, xpNeed, upgradeCost, unlocked, classUnlocked, validName, armOf, armDmg, armUpCost, armSell, talentCost, skinUnlocked, ascPoints } from '../shared/meta.js';
 import { t, nm, ds, setLang, getLang, detectLang, errText } from './i18n.js';
 import { MON_GOAL, MON_CAP, monTypes, monCoinMul } from '../shared/achievements.js';
@@ -10,7 +10,9 @@ import { toHorde, openHorde, hordeName, MAX_BYTES } from '../shared/replay-file.
 import { debugAllowed } from '../shared/debug.js';
 import { mountOnboarding, unmountOnboarding, onbReset, touchStreak, dayKey } from './onboard.js';
 import { initHud, updateHud, initMenus, screenTransition, setDungeonGrade, clearDungeonGrade } from './ui-polish.js';
-import { heroSprite, armSprite, armGlow, ground, enemySprite, wornSkin } from './sprites.js';
+import { heroSprite, armSprite, armGlow, ground, enemySprite, wornSkin, passiveSprite, objSprite } from './sprites.js';
+import { relicInk } from './relic-ink.js';
+import { isNewBest, countAt } from './resultstats.js';
 import { applyCb, CB_MODES } from './cb.js';
 import { FOCUSABLE, pickNeighbour, newlyDown, axisDir, DPAD } from './menu-nav.js';
 import { stickVec } from './controls.js';
@@ -56,6 +58,12 @@ function fillHeroes() {
     c.width = s.width + pad; c.height = s.height + top; c.style.width = c.width * k + 'px'; c.style.height = c.height * k + 'px';
     const x = c.getContext('2d'); x.drawImage(s, 0, top);
     if (held) drawHeld(x, { s: armSprite(held), plus: +c.dataset.plus }, c.dataset.hero === 'golem' ? 13 : 11, top + 12, 0.45, 0);
+  }
+  for (const c of $app.querySelectorAll('canvas[data-pas],canvas[data-wix]')) {      // a weapon or passive icon (the result's build); no art for it: a green tile
+    const s = c.dataset.wix != null ? objSprite(+c.dataset.wix) : passiveSprite(c.dataset.pas), k = +c.dataset.s;
+    c.width = 16; c.height = 16; c.style.width = 16 * k + 'px'; c.style.height = 16 * k + 'px';
+    const x = c.getContext('2d');
+    if (s) x.drawImage(s, 8 - (s.width >> 1), 8 - (s.height >> 1)); else { x.fillStyle = '#3aa86a'; x.fillRect(2, 2, 12, 12); }
   }
   for (const c of $app.querySelectorAll('canvas[data-armid]')) {      // a weapon icon, centred in a 16x16 box; the frame colour shows the upgrade
     const s = armSprite(c.dataset.armid), k = +c.dataset.s;
@@ -695,14 +703,23 @@ const SCREENS = {
     // personal best on every result (win or lose): the fastest clear of this dungeon, or 'no record yet'; a custom or debug run saves nothing, so it has none
     const noRec = !!(res.custom || res.debug);
     const bestOf = profile.p.best?.[res.dun];
-    const newBest = !noRec && res.cleared && bestOf != null && res.time <= bestOf;   // this run is the record (the profile is saved before the result)
+    const newBest = isNewBest({ time: res.time, cleared: res.cleared, best: bestOf, record: !noRec });   // this run is the record (the profile is saved before the result)
     const bestRow = noRec ? '' : `<div><span>${t('best')}</span><b>${bestOf == null ? t('best_none') : `${newBest ? '🏆 ' : ''}${mmss(bestOf)}`}</b></div>`;
-    const hero = `<div class="rhero"><div class="rt${newBest ? ' best' : ''}"><span>${t('time')}</span><b>${mmss(res.time)}</b>${newBest ? `<em class="newbest">${t('new_best')}</em>` : ''}</div><div class="rt"><span>${t('kills')}</span><b>${res.kills ?? 0}</b></div>${res.custom ? '' : `<div class="rt"><span>${t('coins')}</span><b>+${rw.coins ?? 0}<i class="coinic"></i></b></div>`}</div>`;
+    // kills and coins count up from 0 (countUp below); the final numbers are in the markup for reduced motion and screen readers
+    const hero = `<div class="rhero"><div class="rt${newBest ? ' best' : ''}"><span>${t('time')}</span><b>${mmss(res.time)}</b>${newBest ? `<em class="newbest">${t('new_best')}</em>` : ''}</div><div class="rt"><span>${t('kills')}</span><b><span data-count="${res.kills ?? 0}">${res.kills ?? 0}</span></b></div>${res.custom ? '' : `<div class="rt"><span>${t('coins')}</span><b>+<span data-count="${rw.coins ?? 0}">${rw.coins ?? 0}</span><i class="coinic"></i></b></div>`}</div>`;
     // endless: the score is the time survived after the last boss; the best one is kept in this browser (localStorage)
     if (res.endless > 0 && !noRec) { store.d.endlessBest = Math.max(store.d.endlessBest || 0, Math.floor(res.endless)); store.save(); }
     const endRow = res.endless > 0 ? `<div><span>${t('endless_time')}</span><b>${mmss(res.endless)}</b></div><div><span>${t('endless_best')}</span><b>${mmss(store.d.endlessBest || 0)}</b></div>` : '';
     // the build the run ended with: weapons and passives with their levels
-    const bd = res.build, buildBox = bd && (bd.w.length || bd.ps.length) ? `<div class="build"><span>${t('build')}</span><div class="chips">${bd.w.map(([wix, lvl]) => `<i>${esc(nm(WEAPONS[wix]))} ${lvl}</i>`).join('')}${bd.ps.map(([id, lvl]) => `<i>${esc(nm(PASSIVE[id]))} ${lvl}</i>`).join('')}</div></div>` : '';
+    // icons, not words: weapons and passives with their level, then the relics and the amulet (single runs only; the server does not send a build)
+    const bd = res.build, relicList = (res.relics || []).filter((id) => RELICS.some((r) => r.id === id)), amu = res.amulet || '';
+    const bIcons = bd ? [
+      ...bd.w.map(([wix, lvl]) => `<span class="bi" title="${esc(nm(WEAPONS[wix]))} ${lvl}"><canvas class="pascv" data-wix="${wix}" data-s="2"></canvas><small>${lvl}</small></span>`),
+      ...bd.ps.map(([id, lvl]) => `<span class="bi" title="${esc(nm(PASSIVE[id]))} ${lvl}"><canvas class="pascv" data-pas="${id}" data-s="2"></canvas><small>${lvl}</small></span>`),
+    ] : [];
+    const rIcons = relicList.map((id) => { const r = RELICS.find((x) => x.id === id); return `<i class="rel" title="${esc(t('relic_' + id))}" style="background:${r.col};color:${relicInk(r.col)}">${r.g}</i>`; });
+    if (amu) rIcons.push(`<i class="rel amu" title="${esc(t('amulet_' + amu))}">◉</i>`);
+    const buildBox = bIcons.length || rIcons.length ? `<div class="build"><span>${t('build')}</span><div class="bicons">${bIcons.join('')}${rIcons.join('')}</div></div>` : '';
     view(`<div class="screen result fit"><h1 class="${res.cleared ? 'win' : 'lose'}">${res.cleared ? t('win') : t('lose')}</h1>${res.custom ? `<h2 class="crun">${t('custom_run')}</h2>` : ''}
       <div class="grow">${hero}<div class="card stats">${bestRow}${endRow}${buildBox}
       ${res.custom ? `<div><span>${t('mods')}</span><b>${esc(modList)}</b></div><p class="note">${t('custom_note')}</p>` : `<div><span>${t('xp')}</span><b>+${rw.xp ?? 0}</b></div>`}
@@ -723,9 +740,23 @@ const SCREENS = {
     if (!noRec && !res.multi && !OFFLINE) fillBoard(res.dun, 'result');
     music('menu'); sfx(res.cleared ? 'win' : 'lose');
     resultFx($app.querySelector('.screen.result'), res.cleared);   // confetti on a win, a quiet fade on a loss (resultfx.js)
+    countUp($app.querySelector('.screen.result'));
   if (!announcedRes.has(res)) { announcedRes.add(res); announce(resultLine(res)); }
   },
 };
+
+// the result's coins and kills count up from 0 to their values over 0.9 s (resultstats.js); reduced motion shows the values at once
+function countUp(root) {
+  const els = [...(root?.querySelectorAll('[data-count]') || [])];
+  if (!els.length || prefs.reduce || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+  const t0 = performance.now(), dur = 900;
+  for (const e of els) e.textContent = '0';
+  const tick = (now) => {
+    for (const e of els) e.textContent = countAt(+e.dataset.count, now - t0, dur);
+    if (now - t0 < dur && root.isConnected) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
 
 // watch the saved input log of a finished solo run: the same Run screen, fed from the log; back to the result when it ends
 function startReplay(res, onDone) {
@@ -882,7 +913,7 @@ async function startSingle(dunId) {
     if (st.dbg) return go('result', { dun: dunId, debug: true, cleared: st.cleared, time: st.timeSec, kills: st.kills, reward: null, party: [{ name: c.name, cls: c.cls, level: c.level }] });
     const j = profile.runFinishLocal(c.id, { dungeonId: dunId, kills: st.kills, coinsPicked: st.coinsPicked, timeSec: st.timeSec, cleared: st.cleared, curses: S.curses, mutator: S.daily ? weeklyMutator() : '', kinds: st.kinds, evo: st.evo, endless: st.endless, relics: st.relics });
     toastAch(j.ach);
-    go('result', { dun: dunId, cleared: st.cleared, time: st.timeSec, endless: st.endless, kills: st.kills, reward: j.reward, levelUp: j.levelUp, level: activeChar().level, party: [{ name: c.name, cls: c.cls, level: c.level }], replay: st.log });
+    go('result', { dun: dunId, cleared: st.cleared, time: st.timeSec, endless: st.endless, kills: st.kills, reward: j.reward, levelUp: j.levelUp, level: activeChar().level, party: [{ name: c.name, cls: c.cls, level: c.level }], replay: st.log, build: st.build, relics: st.relics || [], amulet: st.amulet || '' });
   } });
   setDungeonGrade(dunId);      // per-dungeon colour tint over the game
   S.run.start();
