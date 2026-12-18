@@ -643,3 +643,10 @@ img, canvas { -webkit-user-drag: none; }
   .spds { position: absolute; top: 36px; right: 0; z-index: 2; pointer-events: auto; }
   .spdbtn { min-width: 36px; height: 30px; }
 }
+
+/* daily chest row on the home hub (above the weekly goals): one line, the button never wraps, 360 px wide ok */
+.streakrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; min-width: 0; }
+.streakrow > div { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 6px; min-width: 0; }
+.streakrow b { font-size: 14px; line-height: 1.2; } .streakrow small { font-size: 11px; opacity: .85; white-space: nowrap; }
+.streakrow .btn { white-space: nowrap; flex: none; min-height: 34px; margin: 0; padding: 6px 10px; }
+.streakic { display: inline-block; width: 1.2em; height: 1em; vertical-align: -.15em; margin-right: 4px; image-rendering: pixelated; background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%238b5a2b' d='M0 3h8v4H0z'/><path fill='%23b5773a' d='M0 1h8v2H0z'/><path fill='%23ffd23f' d='M3 0h2v8H3z'/></svg>") center / contain no-repeat; }

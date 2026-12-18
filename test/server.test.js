@@ -249,3 +249,19 @@ test('settings: auto-sell common is off by default, toggles, survives a re-login
   assert.equal((await api('POST', 'settings', { autoSellCommon: false }, a.token)).j.profile.auto_sell_common, false);
   assert.equal((await api('POST', 'settings', { autoSellCommon: true })).status, 401);       // no session
 });
+
+test('daily chest: one claim per UTC day, the server pays and keeps the streak, needs a session', async () => {
+  const a = await reg('Denni');
+  assert.equal((await api('POST', 'streak/claim')).status, 401);
+  assert.deepEqual(a.profile.streak, { last: -1, n: 0 }, 'a new account has no streak');
+  const c1 = await api('POST', 'streak/claim', null, a.token);
+  assert.equal(c1.status, 200);
+  assert.equal(c1.j.profile.coins, 10);
+  assert.equal(c1.j.profile.streak.n, 1);
+  const again = await api('POST', 'streak/claim', null, a.token);
+  assert.equal(again.status, 400);
+  assert.equal(again.j.error, 'claimed');
+  const me = await api('GET', 'me', null, a.token);
+  assert.deepEqual(me.j.profile.streak, c1.j.profile.streak, 'the streak survives a reload');
+  assert.equal(me.j.profile.coins, 10, 'a refused claim pays nothing');
+});

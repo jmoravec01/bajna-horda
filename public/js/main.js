@@ -28,6 +28,8 @@ import { announce, resultLine } from './announce.js';
 const announcedRes = new WeakSet();   // a result is read out once; SCREENS.result runs again after the profile loads
 import { sfx, music, setMuted, isMuted, setVolumes } from './audio.js';
 import { weekGoals, weeklyFix, weekEndMs } from '../shared/weekly.js';
+import { streakNow, streakPreview } from '../shared/streak.js';
+import { dayNumber } from '../shared/meta.js';
 import './snow.js';
 
 const $app = document.getElementById('app');
@@ -283,6 +285,12 @@ const SCREENS = {
     });
   },
 
+  streakPanel() {                              // the daily chest: the streak as it stands and today's claim (one per UTC day)
+    const s = profile.p.streak || { last: -1, n: 0 }, day = dayNumber(), now = streakNow(s, day), pv = streakPreview(s, day);
+    const info = pv ? `<button class="btn small go" data-act="claimstreak" aria-label="${esc(`${t('ds_claim')} +${pv.coins} · ${t('ds_series').replace('{n}', pv.n)}`)}"><i class="streakic" aria-hidden="true"></i>${t('ds_claim')} +${pv.coins}</button>` : `<small class="wkdone">✓ ${t('ds_wait')}</small>`;
+    const line = now ? t('ds_series').replace('{n}', now) : s.n > 0 ? t('ds_lost') : t('ds_none');
+    return `<div class="card streakrow" role="group" aria-label="${t('ds_title')}"><div><b>${t('ds_title')}</b> <small>${line}</small></div>${info}</div>`;
+  },
   weeklyPanel() {                              // the week's three goals: progress, claim button; the reset countdown is UTC Monday
     const w = weeklyFix(profile.p), ms = weekEndMs(w.w) - Date.now(), h = Math.max(0, Math.floor(ms / 3600000));
     const left = h >= 24 ? `${Math.floor(h / 24)} d ${h % 24} h` : `${h} h`;
@@ -305,11 +313,12 @@ const SCREENS = {
     if (sk.changed) { store.d.streak = { last: sk.last, n: sk.n }; store.save(); }
     view(`<div class="screen home fit">${topbar(undefined, sk.n)}<div class="grow homegrid"><div class="homecol">${card}</div><div class="homecol">
       <button class="btn big playbtn" data-act="play" ${c ? '' : 'disabled'}><i class="ti ti-play"></i>${t('play')}<small>${esc(nm(ld))}</small></button>
-      <div class="row homerow"><button class="btn alt small" data-go="talents"><i class="ti ti-shrine"></i>${t('shrine')}</button><button class="btn alt small" data-go="bestiary"><i class="ti ti-bes"></i>${t('bes_btn')}</button><button class="btn alt small" data-act="openrep"><i class="ti ti-play"></i>${t('open_rep')}</button><input type="file" id="rfile" accept=".horde,application/json" style="position:absolute;width:1px;height:1px;opacity:0" aria-label="${t('open_rep')}" tabindex="-1"><button class="btn ghost small" data-go="settings"><i class="ti ti-gear"></i>${t('settings')}</button><button class="btn ghost small" data-act="logout">${t('logout')}</button></div>${SCREENS.weeklyPanel()}</div></div>
+      <div class="row homerow"><button class="btn alt small" data-go="talents"><i class="ti ti-shrine"></i>${t('shrine')}</button><button class="btn alt small" data-go="bestiary"><i class="ti ti-bes"></i>${t('bes_btn')}</button><button class="btn alt small" data-act="openrep"><i class="ti ti-play"></i>${t('open_rep')}</button><input type="file" id="rfile" accept=".horde,application/json" style="position:absolute;width:1px;height:1px;opacity:0" aria-label="${t('open_rep')}" tabindex="-1"><button class="btn ghost small" data-go="settings"><i class="ti ti-gear"></i>${t('settings')}</button><button class="btn ghost small" data-act="logout">${t('logout')}</button></div>${SCREENS.streakPanel()}${SCREENS.weeklyPanel()}</div></div>
       <nav class="tabbar">${tab('single', 'ti-play', t('play'), c)}${tab('chars', 'ti-hero', t('tab_heroes'), true)}${tab('arms', 'ti-arm', t('armory'), c)}${tab('inv', 'coinic', t('tab_shop'), c, bag ? `<b class="tbadge">${bag}</b>` : '')}${tab('multi', 'ti-coop', t('tab_coop'), c && !OFFLINE)}</nav></div>`, (root) => wire(root, async (e) => {
       if (e.target.closest('[data-act=play]')) return withHelp(() => startSingle((activeChar(), ld.id)));
       if (e.target.closest('[data-act=openrep]')) return root.querySelector('#rfile').click();   // a .horde file from disk (the change listener below)
       if (e.target.closest('[data-act=logout]')) { await profile.logout(); go('title'); }
+      if (e.target.closest('[data-act=claimstreak]')) { try { const c = await profile.claimStreak(); sfx('win'); announce(t('ds_got').replace('{c}', c)); } catch (er) { popup(t('ds_title'), errText(er)); } return SCREENS.home(); }
       const cw = e.target.closest('[data-act=claimw]');
       if (cw) { try { await profile.claimWeekly(cw.dataset.id); sfx('win'); } catch (er) { popup(t('wk_title'), errText(er)); } return SCREENS.home(); }
     }));

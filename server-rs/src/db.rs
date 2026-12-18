@@ -22,6 +22,8 @@ pub struct Row { pub id: i64, pub pass: String }
 
 /// The weekly and stats columns (JSON, same shape the browser profile uses).
 pub fn weekly_json(w: &crate::meta::Weekly) -> serde_json::Value { serde_json::json!({"w": w.w, "prog": w.prog, "got": w.got}) }
+/// The daily chest column (JSON, same shape the browser profile uses).
+pub fn streak_json(s: &crate::meta::Streak) -> serde_json::Value { serde_json::json!({"last": s.last, "n": s.n}) }
 /// The hero skins column (JSON, same shape the browser profile uses): {"own": [...], "sel": "..."}.
 pub fn skins_json(s: &crate::meta::Skins) -> serde_json::Value { serde_json::json!({"own": s.own, "sel": s.sel}) }
 pub fn skins_from(v: &serde_json::Value) -> crate::meta::Skins {
@@ -148,7 +150,7 @@ impl Db {
         if !have_talents { c.execute_batch("ALTER TABLE users ADD COLUMN talents TEXT NOT NULL DEFAULT '{}'")?; }   // shrine talents; old accounts start with none
         let have_asc: bool = c.prepare("PRAGMA table_info(users)")?.query_map([], |r| r.get::<_, String>(1))?.flatten().any(|n| n == "asc");
         if !have_asc { c.execute_batch("ALTER TABLE users ADD COLUMN asc INTEGER NOT NULL DEFAULT 0")?; }   // Ascension points earned (one per ascended hero); old accounts start with none
-        for (col, def) in [("kills", "'{}'"), ("ach", "'[]'"), ("weekly", "'{}'"), ("stats", "'{}'")] {   // bestiary kill counters, granted achievements, weekly goals, run counters; old accounts start with none
+        for (col, def) in [("kills", "'{}'"), ("ach", "'[]'"), ("weekly", "'{}'"), ("stats", "'{}'"), ("streak", "'{}'")] {   // bestiary kill counters, granted achievements, weekly goals, run counters; old accounts start with none
             let have: bool = c.prepare("PRAGMA table_info(users)")?.query_map([], |r| r.get::<_, String>(1))?.flatten().any(|n| n == col);
             if !have { c.execute_batch(&format!("ALTER TABLE users ADD COLUMN {col} TEXT NOT NULL DEFAULT {def}"))?; }
         }
@@ -219,6 +221,8 @@ impl Db {
         p.asc = c.query_row("SELECT asc FROM users WHERE id = ?", [user_id], |r| r.get::<_, i64>(0)).optional().ok().flatten().unwrap_or(0).max(0) as u32;
         let (wk, st): (String, String) = c.query_row("SELECT weekly, stats FROM users WHERE id = ?", [user_id], |r| Ok((r.get(0)?, r.get(1)?))).optional().ok().flatten().unwrap_or_default();
         p.weekly = crate::meta::clean_weekly(&serde_json::from_str(&wk).unwrap_or(serde_json::Value::Null));
+        let sk2: String = c.query_row("SELECT streak FROM users WHERE id = ?", [user_id], |r| r.get(0)).optional().ok().flatten().unwrap_or_default();
+        p.streak = crate::meta::clean_streak(&serde_json::from_str(&sk2).unwrap_or(serde_json::Value::Null));
         let sk: String = c.query_row("SELECT skins FROM users WHERE id = ?", [user_id], |r| r.get(0)).optional().ok().flatten().unwrap_or_default();
         p.skins = skins_from(&serde_json::from_str(&sk).unwrap_or(serde_json::Value::Null));
         p.stats = crate::meta::clean_stats(&serde_json::from_str(&st).unwrap_or(serde_json::Value::Null));
@@ -230,7 +234,7 @@ impl Db {
     pub fn save_profile(&self, user_id: i64, p: &Profile) -> rusqlite::Result<()> {
         let mut c = self.c();
         let tx = c.transaction()?;
-        tx.execute("UPDATE users SET coins = ?, prog_single = ?, prog_multi = ?, bag = ?, best = ?, auto_sell_common = ?, talents = ?, companion = ?, kills = ?, ach = ?, weekly = ?, stats = ?, skins = ?, asc = ? WHERE id = ?", params![p.coins, p.single as i64, p.multi as i64, serde_json::to_string(&p.bag).unwrap_or_default(), serde_json::to_string(&p.best).unwrap_or_default(), p.auto_sell_common, serde_json::to_string(&p.talents).unwrap_or_default(), p.companion, serde_json::to_string(&p.kills).unwrap_or_default(), serde_json::to_string(&p.ach).unwrap_or_default(), weekly_json(&p.weekly).to_string(), stats_json(&p.stats).to_string(), skins_json(&p.skins).to_string(), p.asc as i64, user_id])?;
+        tx.execute("UPDATE users SET coins = ?, prog_single = ?, prog_multi = ?, bag = ?, best = ?, auto_sell_common = ?, talents = ?, companion = ?, kills = ?, ach = ?, weekly = ?, stats = ?, skins = ?, asc = ?, streak = ? WHERE id = ?", params![p.coins, p.single as i64, p.multi as i64, serde_json::to_string(&p.bag).unwrap_or_default(), serde_json::to_string(&p.best).unwrap_or_default(), p.auto_sell_common, serde_json::to_string(&p.talents).unwrap_or_default(), p.companion, serde_json::to_string(&p.kills).unwrap_or_default(), serde_json::to_string(&p.ach).unwrap_or_default(), weekly_json(&p.weekly).to_string(), stats_json(&p.stats).to_string(), skins_json(&p.skins).to_string(), p.asc as i64, streak_json(&p.streak).to_string(), user_id])?;
         for ch in &p.chars {
             tx.execute("UPDATE chars SET level = ?, xp = ?, e_armor = ?, e_ring = ?, e_boots = ?, arms = ?, held = ? WHERE id = ?", params![ch.level, ch.xp, ch.equip.armor, ch.equip.ring, ch.equip.boots, serde_json::to_string(&ch.arms).unwrap_or_default(), ch.held, ch.id])?;
         }
@@ -384,6 +388,21 @@ mod achievement_db_tests {
 mod weekly_db_tests {
     use super::*;
     use crate::meta::{record_run, weekly_run, RunInfo, RunStats};
+    #[test]
+    fn the_daily_chest_survives_a_save_and_load() {
+        let path = std::env::temp_dir().join(format!("horde-streak-{}.db", random_token(6)));
+        let path = path.to_str().unwrap().to_string();
+        let db = Db::open(&path).unwrap();
+        let uid = db.create_user("Kuba", "x").unwrap();
+        let mut p = db.load_profile(uid).unwrap();
+        assert_eq!(p.streak, crate::meta::fresh_streak(), "a new account has no streak");
+        crate::meta::streak_claim(&mut p, 20432);
+        db.save_profile(uid, &p).unwrap();
+        let q = db.load_profile(uid).unwrap();
+        assert_eq!((q.streak, q.coins), (crate::meta::Streak { last: 20432, n: 1 }, 10));
+        let _ = std::fs::remove_file(&path);
+    }
+
     #[test]
     fn weekly_goals_and_run_counters_survive_a_save_and_load() {
         let path = std::env::temp_dir().join(format!("horde-weekly-{}.db", random_token(6)));

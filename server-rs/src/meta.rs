@@ -50,6 +50,7 @@ pub struct Profile {
     pub kills: BTreeMap<String, u64>,   // bestiary: kills per monster archetype or per boss ('b:<dungeon id>'), account-wide
     pub ach: Vec<String>,          // achievements granted (each once)
     pub weekly: Weekly,            // this week's goal progress and claims (shared/weekly.js)
+    pub streak: Streak,            // daily chest: last claim day and the streak length (shared/streak.js)
     pub stats: RunStats,           // run counters for the achievements
     pub skins: Skins,              // hero skins: bought ones and the one worn ('' = the default look)
 }
@@ -63,7 +64,7 @@ pub fn new_char(id: i64, name: &str, cls: &str) -> Char {
         arms: BTreeMap::from([(starter_of(cls), 0)]), held: starter_of(cls) }
 }
 pub fn new_profile() -> Profile {
-    Profile { coins: 0, chars: vec![], single: 1, multi: 1, bag: vec![], best: BTreeMap::new(), auto_sell_common: false, talents: BTreeMap::new(), asc: 0, companion: String::new(), kills: BTreeMap::new(), ach: vec![], weekly: Weekly::default(), stats: RunStats::default(), skins: Skins::default() }
+    Profile { coins: 0, chars: vec![], single: 1, multi: 1, bag: vec![], best: BTreeMap::new(), auto_sell_common: false, talents: BTreeMap::new(), asc: 0, companion: String::new(), kills: BTreeMap::new(), ach: vec![], weekly: Weekly::default(), streak: fresh_streak(), stats: RunStats::default(), skins: Skins::default() }
 }
 
 pub fn valid_name(s: &str) -> bool {
@@ -468,6 +469,43 @@ pub fn weekly_claim(p: &mut Profile, id: &str, day: i64) -> Option<&'static str>
     p.weekly.got.push(id.to_string()); p.coins += g.coins; None
 }
 
+// ---- daily chest (port of shared/streak.js): one claim per UTC day, the streak grows on consecutive days ----
+
+pub const STREAK_CAP: i64 = 7;   // the reward stops growing after this many days in a row
+
+/// `last` = day of the last claim (-1 = never), `n` = streak length at that claim.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Streak { pub last: i64, pub n: i64 }
+
+pub fn fresh_streak() -> Streak { Streak { last: -1, n: 0 } }
+
+/// 10, 15 .. 40 coins: the reward stops growing at day 7.
+pub fn streak_reward(n: i64) -> i64 { 10 + 5 * (n.clamp(1, STREAK_CAP) - 1) }
+
+/// A saved value is kept only where it makes sense (JS cleanStreak).
+pub fn clean_streak(v: &Value) -> Streak {
+    let last = v.get("last").and_then(|x| x.as_i64()).filter(|x| *x >= 0).unwrap_or(-1);
+    if last < 0 { return fresh_streak(); }
+    let n = v.get("n").and_then(|x| x.as_i64()).filter(|x| *x > 0).unwrap_or(0);
+    Streak { last, n }
+}
+
+/// The streak as shown today: 0 after a missed day (JS streakNow).
+pub fn streak_now(s: &Streak, day: i64) -> i64 { if s.n > 0 && s.last >= day - 1 { s.n } else { 0 } }
+
+/// Today's claim as (streak length, coins), or None when today is already claimed (JS streakPreview).
+pub fn streak_preview(s: &Streak, day: i64) -> Option<(i64, i64)> {
+    if s.last >= day { return None; }
+    let n = if s.last == day - 1 { s.n + 1 } else { 1 };
+    Some((n, streak_reward(n)))
+}
+
+/// Claims today's chest: Some("claimed") or None after paying the coins (JS streakClaim).
+pub fn streak_claim(p: &mut Profile, day: i64) -> Option<&'static str> {
+    let Some((n, coins)) = streak_preview(&p.streak, day) else { return Some("claimed") };
+    p.coins += coins; p.streak = Streak { last: day, n }; None
+}
+
 /// A class is open when its dungeon is cleared through to it or its coin price is paid (JS classUnlocked).
 pub fn class_unlocked(p: &Profile, cls: &str) -> bool {
     let Some(cl) = class(cls) else { return false };
@@ -550,6 +588,24 @@ pub fn create_char(p: &mut Profile, name: &str, cls: &str, id: i64) -> Option<&'
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_daily_chest_matches_shared_streak_js() {
+        assert_eq!((1..=9).map(streak_reward).collect::<Vec<_>>(), vec![10, 15, 20, 25, 30, 35, 40, 40, 40]);
+        let mut p = profile(); let day = 20432;
+        assert_eq!(streak_claim(&mut p, day), None);
+        assert_eq!((p.streak.clone(), p.coins), (Streak { last: day, n: 1 }, 10));
+        assert_eq!(streak_claim(&mut p, day), Some("claimed"), "one chest per day");
+        assert_eq!(streak_now(&p.streak, day), 1);
+        assert_eq!(streak_claim(&mut p, day + 1), None);
+        assert_eq!((p.streak.n, p.coins), (2, 25));
+        assert_eq!(streak_now(&p.streak, day + 3), 0, "a missed day shows 0");
+        assert_eq!(streak_claim(&mut p, day + 3), None);
+        assert_eq!((p.streak.n, p.coins), (1, 35), "the streak starts again after a missed day");
+        assert_eq!(clean_streak(&serde_json::json!({"last": 5, "n": 0})), Streak { last: 5, n: 0 });
+        assert_eq!(clean_streak(&serde_json::json!({"last": -4, "n": 3})), fresh_streak());
+        assert_eq!(clean_streak(&serde_json::json!("x")), fresh_streak());
+    }
 
     #[test]
     fn the_daily_seed_matches_shared_meta_js() {
