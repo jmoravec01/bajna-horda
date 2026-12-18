@@ -21,6 +21,7 @@ import { t, nm, dd, EMO } from './i18n.js';
 import { announce, bossLine, levelUpLine } from './announce.js';
 import { helpDue } from './autohelp.js';
 import { Jitter } from './jitter.js';
+import { OFF_PAD } from './offscreen.js';
 import { resolveRes, autoStep, newAuto } from './render-scale.js';
 
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -230,6 +231,11 @@ export class Run {
     const R = resolveRes({ gfx: prefs.gfx, scale: prefs.rscale, auto: this.rauto, reduce }); view.res = R; view.low = prefs.gfx === 'low';
     this.W = W; this.H = H; this.cv.width = W * R; this.cv.height = H * R; this.s = s;
     this.cv.style.width = W * s + 'px'; this.cv.style.height = H * s + 'px';
+    // off-screen chips (render.js): 24 px clear of the top bars (progress bar, top row) and, on touch, of the bottom where the stick lands; in logical px
+    const cvTop = this.cv.getBoundingClientRect().top, bars = [...this.root.querySelectorAll('.toprow, .prog')].map((el) => el.getBoundingClientRect().bottom - cvTop + 8);
+    const topCss = Math.max(OFF_PAD, ...bars), botCss = matchMedia('(pointer: coarse)').matches ? 96 : OFF_PAD;
+    this.offIns = { l: OFF_PAD / s, r: OFF_PAD / s, t: topCss / s, b: botCss / s };
+    if (this.scene) this.scene.offIns = this.offIns;
     this.ctx.imageSmoothingEnabled = false;
     this.cv.style.filter = prefs.gfx !== 'low' ? 'saturate(1.3) contrast(1.08) brightness(1.04)' : '';   // vivid colours (setting), the sim and sprites stay untouched
     const z = wide ? s / 2 : 1;                           // the HUD is CSS-sized: grow it with the pixel scale on a big window

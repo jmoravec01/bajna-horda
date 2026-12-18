@@ -15,6 +15,8 @@ import { drawActorShadow } from './actor-shadow.js';
 import { drawPickupGlow } from './pickup-glow.js';
 import { groundVarPattern } from './ground-var.js';
 import { heroPoolTint } from './hero-light.js';
+import { offChip, drawOffChip, OFF_COL } from './offscreen.js';
+const PARTNER_COL = ['#ffd23f', '#5ab0ff', '#ff7ab8', '#7ee05a'];   // a partner's chip takes the colour of his ping (player id order)
 export const view = { res: 1, low: false };     // res 2 = HD: a 2x canvas, camera and sprites move in half-pixel steps; low = no weather layer (set from the graphics setting)
 import { drawArena, arenaTrack, arenaHint, drawArenaHint, bossWarn } from './arena.js';
 import { t, nm, t as tr, EMO } from './i18n.js';
@@ -217,6 +219,8 @@ export function render(ctx, W, H, sc, now, lastDir) {
   drawDecals(ctx, camX, camY, W, H, d?.deco, now);
   const sx = (x) => Math.round((x - camX) * R) / R, sy = (y) => Math.round((y - camY) * R) / R;
   const vis = (x, y, m = 20) => x > camX - m && x < camX + W + m && y > camY - m && y < camY + H + m;
+  // off-screen chips (chests, shrines, partners): the distance is from my hero (lerped), the clamp box is sc.offIns (set by game.js)
+  const hwx = lerp(pme[1], me[1], a), hwy = lerp(pme[2], me[2], a), offIns = sc.offIns;
   // torches and braziers on the floor of the dark biomes (fire.js): under the sprites, off on graphics low
   drawTorches(ctx, d?.id, camX, camY, W, H, sx, sy, now, prefs.gfx === 'hd');
 
@@ -245,9 +249,8 @@ export function render(ctx, W, H, sc, now, lastDir) {
   for (const h of c.sh || []) {
     const held = h[3], col = held ? '#ffd23f' : '#9fd8ff', px = sx(h[0]), py = sy(h[1]);
     if (!vis(h[0], h[1], 30)) {
-      const a = Math.atan2(py - H / 2, px - W / 2), k = Math.min((W / 2 - 7) / Math.max(1e-3, Math.abs(Math.cos(a))), (H / 2 - 7) / Math.max(1e-3, Math.abs(Math.sin(a))));
-      const ax = Math.round(W / 2 + Math.cos(a) * k), ay = Math.round(H / 2 + Math.sin(a) * k);
-      ctx.globalAlpha = held ? 0.5 : 0.95; ctx.fillStyle = '#000'; ctx.fillRect(ax - 3, ay - 3, 7, 7); ctx.fillStyle = col; ctx.fillRect(ax - 2, ay - 2, 5, 5); ctx.globalAlpha = 1;
+      const ch = prefs.offscreen ? offChip(px, py, W, H, Math.hypot(h[0] - hwx, h[1] - hwy), offIns, held ? 0.5 : 1) : null;
+      if (ch) drawOffChip(ctx, ch, OFF_COL.shrine);
       continue;
     }
     disc(ctx, px, py, 26, col, held ? 0.2 : 0.1); ring(ctx, px, py, 26, col, held ? 0.9 : 0.55);
@@ -255,6 +258,11 @@ export function render(ctx, W, H, sc, now, lastDir) {
     ctx.fillStyle = '#000'; for (let i = 0; i < 7; i++) ctx.fillRect(px + 1, py - 15 + i, 10 - i, 1);
     ctx.fillStyle = col; for (let i = 0; i < 6; i++) ctx.fillRect(px + 1, py - 14 + i, 8 - i, 1);
     if (!held && h[2] > 0) { ctx.fillStyle = '#000'; ctx.fillRect(px - 10, py + 5, 20, 4); ctx.fillStyle = col; ctx.fillRect(px - 9, py + 6, Math.round(18 * h[2] / 100), 2); }
+  }
+  // chests out of view (tiers 6 and 7): a gold chip at the edge; the sim sends the pickups within 290 px of the hero only
+  if (prefs.offscreen) for (const g of c.g) if ((g[1] === 6 || g[1] === 7) && !vis(g[2], g[3], 30)) {
+    const ch = offChip(sx(g[2]), sy(g[3]), W, H, Math.hypot(g[2] - hwx, g[3] - hwy), offIns);
+    if (ch) drawOffChip(ctx, ch, OFF_COL.chest);
   }
   // pickups
   for (const g of c.g) {
@@ -553,15 +561,14 @@ export function render(ctx, W, H, sc, now, lastDir) {
         ctx.fillStyle = '#000'; ctx.fillRect(ax - 5, ay - 5, 11, 11); ctx.fillStyle = col; ctx.fillRect(ax - 4, ay - 4, 9, 9); emo(ctx, EMO.ping[m.k], Math.min(W - 10, Math.max(10, ax)), ay < H / 2 ? ay + 17 : ay - 17, 14); }
       ctx.globalAlpha = 1;
     } }
-  // teammates out of view: an edge marker (green = alive, blue = down and waiting for a revive) with the name
-  for (const p of c.p) {
+  // teammates out of view: a chip in the partner's colour at the edge, with the name (off with the off-screen indicators pref)
+  if (prefs.offscreen) for (const p of c.p) {
     if (p[0] === sc.meId || vis(p[1], p[2], 10)) continue;
-    const col = p[5] ? '#5ab0ff' : '#7ee05a', px = sx(p[1]), py = sy(p[2]);
-    const a0 = Math.atan2(py - H / 2, px - W / 2), k = Math.min((W / 2 - 12) / Math.max(1e-3, Math.abs(Math.cos(a0))), (H / 2 - 12) / Math.max(1e-3, Math.abs(Math.sin(a0))));
-    const ax = Math.round(W / 2 + Math.cos(a0) * k), ay = Math.round(H / 2 + Math.sin(a0) * k);
-    ctx.globalAlpha = 0.95; ctx.fillStyle = '#000'; ctx.fillRect(ax - 3, ay - 3, 7, 7); ctx.fillStyle = col; ctx.fillRect(ax - 2, ay - 2, 5, 5); ctx.globalAlpha = 1;
+    const col = PARTNER_COL[((p[0] - 1) % 4 + 4) % 4], ch = offChip(sx(p[1]), sy(p[2]), W, H, Math.hypot(p[1] - hwx, p[2] - hwy), offIns);
+    if (!ch) continue;
+    drawOffChip(ctx, ch, col);
     const lbl = (sc.players?.find((q) => q.id === p[0])?.name || '').slice(0, 8), lw = textWidth(lbl);
-    if (lbl) text(ctx, lbl, Math.min(W - lw - 2, Math.max(2, ax - (lw >> 1))), ay < H / 2 ? ay + 8 : ay - 14, col);
+    if (lbl) text(ctx, lbl, Math.min(W - lw - 2, Math.max(2, ch.x - (lw >> 1))), ch.y < H / 2 ? ch.y + 8 : ch.y - 14, col);
   }
   const hx = sc.spectate ? Math.round(W / 2) : sx(lerp(pme[1], me[1], a)), hy = sc.spectate ? Math.round(H / 2) : sy(lerp(pme[2], me[2], a));
   // s10 peat: standing in a pool fogs the screen, clear within 120 px of the hero
