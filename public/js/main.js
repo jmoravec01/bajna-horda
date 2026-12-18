@@ -16,7 +16,7 @@ import { relicInk } from './relic-ink.js';
 import { isNewBest, countAt } from './resultstats.js';
 import { applyCb, CB_MODES } from './cb.js';
 import { FOCUSABLE, pickNeighbour, newlyDown, axisDir, DPAD } from './menu-nav.js';
-import { stickVec } from './controls.js';
+import { stickVec, clampDz, DZ_MIN, DZ_MAX, DZ_STEP } from './controls.js';
 
 import { bossSprite } from './bosses.js';
 import { drawHeld, generateResultImage } from './render.js';
@@ -262,7 +262,7 @@ function menuPad() {
     else if (b === prefs.pad.pick) { const el = document.activeElement; if (el && focusables().includes(el)) el.click(); else moveFocus('down'); }
     else if (b === 1) backOrClose();
   }
-  const dir = axisDir(...stickVec(gp.axes[0] ?? 0, gp.axes[1] ?? 0));
+  const dir = axisDir(...stickVec(gp.axes[0] ?? 0, gp.axes[1] ?? 0, prefs.dz));
   if (dir && dir !== menuStick) moveFocus(dir);
   menuStick = dir;
 }
@@ -393,13 +393,14 @@ const SCREENS = {
     const card = (title, body, note = '') => `<div class="card"><h3>${title}</h3>${body}${note}</div>`;
     const tog = (k, l) => card(t(l), `<label class="tog"><input type="checkbox" data-pf="${k}" aria-label="${t(l)}" ${prefs[k] ? 'checked' : ''}><span></span></label>`);
     const slider = (k, l) => card(`${t(l)} <span id="pf-${k}-v">${Math.round(prefs[k] * 100)} %</span>`, `<input type="range" data-vol="${k}" aria-label="${t(l)}" min="0" max="1" step="0.05" value="${prefs[k]}">`);
+    const dzCard = card(`${t('dz_stick')} <span id="pf-dz-v">${Math.round(prefs.dz * 100)} %</span>`, `<input type="range" id="pf-dz" aria-label="${t('dz_stick')}" min="${DZ_MIN}" max="${DZ_MAX}" step="${DZ_STEP}" value="${prefs.dz}">`);
     const shake = card(`${t('shake')} <span id="pf-shake-v">${Math.round(prefs.shake * 100)} %</span>`, `<input type="range" id="pf-shake" aria-label="${t('shake')}" min="0" max="1" step="0.05" value="${prefs.shake}">`);
     const seg = (items, cur, attr) => `<div class="row">${items.map(([v, l]) => `<button class="btn small ${cur === v ? '' : 'ghost'}" ${attr}="${v}" aria-label="${esc(l)}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div>`;
     view(`<div class="screen help fit"><div class="top"><button class="icon-btn" data-go="home">‹</button><span class="who">${t('settings')}</span><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
       <div class="grow">
       ${grp('sound', slider('vsfx', 'vol_sfx') + slider('vmus', 'vol_music'))}
       ${grp('lang', card(t('tip_lang'), seg([['cs', 'Čeština'], ['en', 'English']], getLang(), 'data-setlang')))}
-      ${grp('feel', shake + tog('dmg', 'dmg_numbers') + tog('cdShow', 'show_cd') + tog('offscreen', 'offscreen_ind') + tog('minimap', 'minimap') + tog('reduce', 'reduce_motion') + tog('haptic', 'haptics') + tog('lowHp', 'lowhp_pulse') + tog('autoPause', 'auto_pause') +
+      ${grp('feel', shake + dzCard + tog('dmg', 'dmg_numbers') + tog('cdShow', 'show_cd') + tog('offscreen', 'offscreen_ind') + tog('minimap', 'minimap') + tog('reduce', 'reduce_motion') + tog('haptic', 'haptics') + tog('lowHp', 'lowhp_pulse') + tog('autoPause', 'auto_pause') +
         card(t('auto_sell_common'), `<p>${t('auto_sell_common_d')}</p><label class="tog"><input type="checkbox" id="autoSellCommon" aria-label="${t('auto_sell_common')}" ${store.d.autoSellCommon ? 'checked' : ''}><span></span></label>`))}
       ${grp('colour', card(t('gfx'), seg(['low', 'std', 'hd'].map((v) => [v, t('gfx_' + v)]), prefs.gfx, 'data-gfx') + `<small>${t('gfx_d')}</small>`) + tog('cb', 'cb_bullets') + tog('folk', 'folk_frame') + (prefs.cb ? card(t('cb_type'), seg(CB_MODES.map((v) => [v, t('cb_' + v)]), prefs.cbt, 'data-cbt')) : ''))}
       ${grp('screen', card(t('rscale'), seg(['auto', '1x', '2x'].map((v) => [v, t('rs_' + v)]), prefs.rscale, 'data-rs') + `<small>${t('rscale_d')}</small>`) +
@@ -419,6 +420,7 @@ const SCREENS = {
         const ui = e.target.closest('[data-ui]'); if (ui) { prefs.ui = +ui.dataset.ui; save(); applyUi(); sfx('click'); return SCREENS.settings(); }
         for (const i of root.querySelectorAll('[data-pf]')) i.onchange = () => { prefs[i.dataset.pf] = i.checked; save(); applyCb(prefs); applyFolk(); sfx('click'); if (i.dataset.pf === 'cb') SCREENS.settings(); };   // the type buttons show only with the toggle on
         const sh = root.querySelector('#pf-shake'); if (sh) sh.oninput = () => { prefs.shake = +sh.value; save(); root.querySelector('#pf-shake-v').textContent = Math.round(prefs.shake * 100) + ' %'; };
+        const dz = root.querySelector('#pf-dz'); if (dz) dz.oninput = () => { prefs.dz = clampDz(dz.value); save(); root.querySelector('#pf-dz-v').textContent = Math.round(prefs.dz * 100) + ' %'; };
         const cb = root.querySelector('#autoSellCommon');
         if (cb) {
           cb.onchange = async () => { await profile.setAutoSellCommon(cb.checked); sfx('click'); };

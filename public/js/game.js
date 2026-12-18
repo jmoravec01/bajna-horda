@@ -202,7 +202,7 @@ export class Run {
       if (!this.touch || e.pointerId !== this.touch.id) return;
       let dx = (e.clientX - this.touch.x) / 34, dy = (e.clientY - this.touch.y) / 34; const l = Math.hypot(dx, dy);
       if (l > 1) { dx /= l; dy /= l; }
-      this.dir = l < 0.12 ? [0, 0] : [dx, dy]; knob.style.transform = `translate(${dx * 24}px, ${dy * 24}px)`;
+      this.dir = l < prefs.dz ? [0, 0] : [dx, dy]; knob.style.transform = `translate(${dx * 24}px, ${dy * 24}px)`;
     });
     const up = (e) => { if (this.touch && e.pointerId === this.touch.id) { this.touch = null; this.dir = [0, 0]; stick.classList.remove('on'); } };
     this.on(play, 'pointerup', up); this.on(play, 'pointercancel', up);
@@ -292,7 +292,7 @@ export class Run {
   padFrame() {
     const gp = [...(navigator.getGamepads?.() || [])].find((g) => g && g.connected);
     if (!gp || this.spectate) { this.padDir = [0, 0]; this.padPrev = new Set(); return; }
-    this.padDir = stickVec(gp.axes[0] || 0, gp.axes[1] || 0);
+    this.padDir = stickVec(gp.axes[0] || 0, gp.axes[1] || 0, prefs.dz);
     const now = padPressed(gp, prefs.pad);
     for (const a of now) if (!this.padPrev.has(a)) this.padAct(a);
     this.padPrev = now;

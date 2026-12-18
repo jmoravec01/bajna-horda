@@ -64,6 +64,16 @@ function assign(map, actions, action, value, valid) {
 export const assignKey = (keys, action, key) => assign(keys, KEY_ACTIONS, action, key, keyFor);
 export const assignPad = (pad, action, button) => assign(pad, PAD_ACTIONS, action, button, (a, b) => bindablePad(b));
 
+// the player's dead zone setting (Settings > Feel): 4 to 30 %, step 2 %; the default is the old fixed 12 %
+export const DZ_MIN = 0.04, DZ_MAX = 0.30, DZ_STEP = 0.02;
+// a stored or typed dead zone → a value in range, rounded to the step; anything else gives the default
+export function clampDz(v) {
+  const n = Number(v);
+  if (v === null || v === '' || !Number.isFinite(n)) return STICK_DEADZONE;
+  const r = Math.round((Math.min(DZ_MAX, Math.max(DZ_MIN, n)) - DZ_MIN) / DZ_STEP) * DZ_STEP + DZ_MIN;
+  return Math.round(r * 100) / 100;
+}
+
 // left stick → a move vector: inside the dead zone it is [0, 0], outside it grows linearly to length 1
 export function stickVec(x, y, dz = STICK_DEADZONE) {
   const l = Math.hypot(x, y);
