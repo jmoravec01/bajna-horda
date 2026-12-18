@@ -1,9 +1,13 @@
 // Bot that plays a run headless: flees from enemies, collects gems, picks upgrades. Used for balance checks and tests.
-import { Sim, GATES, gravWells, GRAV_R, floodR, THORNS, THORN_HURT } from '../shared/sim.js';
+import { Sim, GATES, gravWells, GRAV_R, floodR, THORNS, THORN_HURT, SPOKE_W, SPOKE_LEN, SPOKE_HALF } from '../shared/sim.js';
 import { DT, CLASSES, LEGEND_OF, MAX_PLUS } from '../shared/data.js';
 import { newChar } from '../shared/meta.js';
 
 export const ARENA_EDGE = 25;   // the bot walks back in once it is this far from the arena wall
+// bot-crowd (s21+ only, so the s1-s20 controls do not move): crowd escape and the s27/s28 hazard margins
+export const CROWD_R = 120, CROWD_N = 12, CROWD_W = 1.5;   // monsters within 120 px; from 12 up, push away from their centroid
+export const SPOKE_MARGIN = 20;                              // s27: step out of an arm's line within half width + 20 px
+export const QUAKE_MARGIN = 14;                              // s28: keep 14 px more than the fissure circle's radius
 
 // a character with typical gear for its level: every slot at 1 + level/6, a plain sword upgraded as far.
 // With a dungeon id, the bot holds that dungeon's legend weapon at +9 (the REC power of the menu assumes it: a plain sword is ~1/4 of the damage).
@@ -52,6 +56,34 @@ export function botStep(sim, p) {
   if (sim.dun.mech === 'thorns') {                      // s19: a thorn bush hurts and slows within 40 px; flee them like a slow zone
     for (const [tx, ty] of THORNS) {
       const dx = p.x - tx, dy = p.y - ty, d2 = dx * dx + dy * dy, R = THORN_HURT;
+      if (d2 < R * R && d2 > 0.01) { const d = Math.sqrt(d2), w = (R - d) / R; fx += dx / d * w * 2; fy += dy / d * w * 2; }
+    }
+  }
+  // s21+ (bot-crowd): a dense crowd kills faster than the per-monster push above can steer out of it.
+  // Count the live monsters within CROWD_R; from CROWD_N up, push away from their centroid.
+  const dunN = +String(sim.dun.id || '').slice(1);
+  if (dunN >= 21) {
+    let cx = 0, cy = 0, n = 0;
+    for (const e of sim.enemies) { if (e.boss) continue; const dx = e.x - p.x, dy = e.y - p.y; if (dx * dx + dy * dy < CROWD_R * CROWD_R) { cx += e.x; cy += e.y; n++; } }
+    if (n >= CROWD_N) {
+      cx = cx / n - p.x; cy = cy / n - p.y; const d = Math.hypot(cx, cy) || 1, w = Math.min(1, (n - CROWD_N + 1) / 10) * CROWD_W;
+      fx -= cx / d * w; fy -= cy / d * w;
+    }
+  }
+  // s27 (bot-crowd): the four sun-wheel arms (spokeHurt) sweep through the track; step out of the arm's line before it reaches the hero.
+  if (sim.dun.mech === 'spoke') {
+    const T = sim.tick * DT, a = SPOKE_W * T;
+    for (let k = 0; k < 4; k++) {
+      const ux = Math.cos(a + k * Math.PI / 2), uy = Math.sin(a + k * Math.PI / 2);
+      const t = Math.min(SPOKE_LEN, Math.max(0, p.x * ux + p.y * uy)), ex = p.x - t * ux, ey = p.y - t * uy, d = Math.hypot(ex, ey);
+      if (d < SPOKE_HALF + SPOKE_MARGIN && d > 0.01) { const w = (SPOKE_HALF + SPOKE_MARGIN - d) / SPOKE_MARGIN * 2; fx += ex / d * w; fy += ey / d * w; }
+    }
+  }
+  // s28 (bot-crowd): a fissure telegraph (quake hazard) stuns and hurts 6 in its circle; keep a wider margin than the generic hazard term.
+  if (sim.dun.mech === 'quake') {
+    for (const h of sim.hazards) {
+      if (!h.quake) continue;
+      const dx = p.x - h.x, dy = p.y - h.y, d2 = dx * dx + dy * dy, R = h.r + QUAKE_MARGIN;
       if (d2 < R * R && d2 > 0.01) { const d = Math.sqrt(d2), w = (R - d) / R; fx += dx / d * w * 2; fy += dy / d * w * 2; }
     }
   }
