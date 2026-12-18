@@ -845,7 +845,7 @@ impl Sim {
 
     fn hurt_player(&mut self, pi: usize, dmg: f64, fx: f64, fy: f64) {
         if self.players[pi].dead || self.players[pi].inv > 0.0 { return; }
-        let (dodge, blink, blink_cd) = { let p = &self.players[pi]; (p.cl.dodge, p.cl.blink, p.blink_cd) };
+        let (dodge, blink, blink_cd) = { let p = &self.players[pi]; (p.cl.dodge + 0.03 * Self::pl(p, "plast") as f64, p.cl.blink, p.blink_cd) };   // plast (passive): +3 % dodge per level
         if dodge != 0.0 && self.rnd.next() < dodge { self.players[pi].inv = 0.2; let id = self.players[pi].id; self.emit(Ev::Personal('m', id)); return; }
         if self.players[pi].relic_shield > 0 { self.players[pi].relic_shield = 0; self.players[pi].inv = 0.5; return; }   // bulwark: the charge takes this hit (no rnd)
         if blink != 0.0 && blink_cd <= 0.0 {
@@ -2614,7 +2614,7 @@ impl Sim {
         if r < 0.31 && self.players[pi].amulet.is_empty() { let v = ((r - 0.25) / 0.012).floor().min(4.0); self.drop(x - 4.0, y, 7, v); }
     }
     /// the chance of a critical hit (as critChance in shared/sim.js)
-    fn crit_chance(&self, pi: usize) -> f64 { 0.05 + self.players[pi].cl.crit + if Self::rel(&self.players[pi], "keen") { 0.08 } else { 0.0 } }
+    fn crit_chance(&self, pi: usize) -> f64 { 0.05 + self.players[pi].cl.crit + if Self::rel(&self.players[pi], "keen") { 0.08 } else { 0.0 } + 0.04 * Self::pl(&self.players[pi], "jitr") as f64 }   // jitr (passive): +4 % per level
     /// the heart luck of a hero's kills: the class factor, x1.5 with vila (shared/sim.js heartLuck)
     fn heart_luck(&self, pi: usize) -> f64 { or1(self.players[pi].cl.heart_luck) * Self::relic_mul(&self.players[pi], "vila", 1.5) }
     fn gain_relic(&mut self, pi: usize, id: &str) {
@@ -2984,6 +2984,33 @@ mod tests {
         };
         assert!(gold(0) > 0.0);
         assert!((gold(2) - gold(0) * 1.16).abs() < 1e-9, "2 klic levels give 16 % more gold");
+    }
+
+    #[test]
+    fn plast_and_jitr_match_js() {
+        // the same numbers as test/passives-plast-jitr.test.js: 3 plast levels dodge 47 of 500 hits (seed 3), 2 jitr levels give 13 % crit
+        let pl_i = data().passives.iter().position(|p| p == "plast").unwrap();
+        let ji_i = data().passives.iter().position(|p| p == "jitr").unwrap();
+        let dodges = |lvl: u32| {
+            let mut s = Sim::new(3, "s1", vec![input("bohatyr", 1)], Mods::default());
+            if lvl > 0 { s.players[0].passives = vec![(pl_i, lvl)]; }
+            let mut n = 0;
+            for _ in 0..500 {
+                s.players[0].inv = 0.0;
+                s.players[0].hp = s.players[0].max_hp;
+                let before = s.players[0].dmg_taken;
+                let (x, y) = (s.players[0].x, s.players[0].y);
+                s.hurt_player(0, 1.0, x, y);
+                if s.players[0].dmg_taken == before { n += 1; }
+            }
+            n
+        };
+        assert_eq!(dodges(0), 0, "bohatyr has no dodge of its own");
+        assert_eq!(dodges(3), 47, "seed 3, 3 levels: 47 of 500 hits dodged (pinned, JS twin pins the same)");
+        let mut s = Sim::new(3, "s1", vec![input("bohatyr", 1)], Mods::default());
+        assert!((s.crit_chance(0) - 0.05).abs() < 1e-12, "base 5 %");
+        s.players[0].passives = vec![(ji_i, 2)];
+        assert!((s.crit_chance(0) - 0.13).abs() < 1e-12, "2 jitr levels: 13 %");
     }
 
     #[test]

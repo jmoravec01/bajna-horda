@@ -168,7 +168,7 @@ export class Sim {
     return m;
   }
   cdMul(p) { return Math.max(0.4, p.st.cd * (1 - 0.06 * this.pl(p, 'spech')) * (this.rel(p, 'quick') ? 0.92 : 1)); }
-  critChance(p) { return 0.05 + (p.cl.crit || 0) + (this.rel(p, 'keen') ? 0.08 : 0); }
+  critChance(p) { return 0.05 + (p.cl.crit || 0) + (this.rel(p, 'keen') ? 0.08 : 0) + 0.04 * this.pl(p, 'jitr'); }   // jitr (passive): +4 % crit chance per level
 
   gridBuild() {
     const g = this.grid;
@@ -509,7 +509,8 @@ export class Sim {
   }
   hurtPlayer(p, dmg, fromX, fromY) {
     if (p.dead || p.inv > 0) return;
-    if (p.cl.dodge && this.rnd() < p.cl.dodge) { p.inv = 0.2; this.emit('m', p.id); return; }
+    const dodge = (p.cl.dodge || 0) + 0.03 * this.pl(p, 'plast');   // plast (passive): +3 % dodge per level; the roll is only drawn when the chance is non-zero
+    if (dodge && this.rnd() < dodge) { p.inv = 0.2; this.emit('m', p.id); return; }
     if (p.relShield > 0) { p.relShield = 0; p.inv = 0.5; return; }   // bulwark: the charge takes this hit (no rnd)
     if (p.cl.blink && p.blinkCd <= 0) {
       p.blinkCd = 8; p.inv = 1;

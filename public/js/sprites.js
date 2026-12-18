@@ -438,6 +438,8 @@ const PASSIVE_ART = {
   moudrost: { pal: { b: '#5a3aa8', w: '#f4ecd8', k: '#a09070' }, art: ['.bbbbb.bbbbb.', 'bwwwwwbwwwwwb', 'bwkkwwbwwkkwb', 'bwwwwwbwwwwwb', 'bwkkkwbwkkwwb', 'bwwwwwbwwwwwb', '.bbbbbbbbbbb.'] },
   rytina: { pal: { s: '#9aa6b2', l: '#d8e0e8', d: '#5b6670' }, art: ['sssssssss', 'sllllllls', 'sllsllsls', 'sllllllls', 'sslllllss', '.sslllss.', '..sssss..', '...sss...'] },
   klic: { pal: { g: '#e0b030', d: '#8a6418', w: '#fff0a0' }, art: ['..ggg..', '.gwwwg.', '.gw.wg.', '..ggg..', '...g...', '...gg..', '...g...', '...gg..'] },
+  plast: { pal: { p: '#6a4fa0', l: '#b9a6e0', d: '#3c2a66' }, art: ['..ppppp..', '.pplllpp.', 'pplllllpp', 'ppldddlpp', 'pdddddddp', 'pdddddddp', '.pdddddp.', '..ppp....'] },
+  jitr: { pal: { y: '#ffd23f', r: '#e33', w: '#fff3c0' }, art: ['....w....', '...wyw...', '..wyyyw..', 'wwyyyyyww', '.yyyyyyy.', '..yyryy..', '...yyy...', '....y....'] },
 };
 const passCache = new Map();
 export function passiveSprite(id) {

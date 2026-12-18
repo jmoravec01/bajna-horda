@@ -13,7 +13,7 @@ test('the two new passives are in the pool with cs and en names', () => {
     assert.ok(p, `${id} exists`);
     assert.ok(p.cs && p.en && p.d_cs && p.d_en, `${id} has names and descriptions`);
   }
-  assert.equal(PASSIVES.length, 8);
+  assert.ok(PASSIVES.length >= 8, 'the pool keeps the eight passives of the first two batches');
 });
 
 test('rytina: each level takes 6 % off the damage a hero takes', () => {
