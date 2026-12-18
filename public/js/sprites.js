@@ -505,17 +505,30 @@ const pickCache = [];
 // base colours of the seven pickups; tiers 0..3 are the gems. The readability test
 // (test/readability.test.js) keeps every one of them in contrast with every ground.
 export const PICK_COLS = ['#5ff0ff', '#7dff8a', '#e0a6ff', '#fff04a', '#e33', '#bbb', '#c8803a', '#8ff0d0'];   // 7: the amulet chest (mint)
+// the colour-blind palettes recolour the same art: K maps a base colour to the palette's (null = normal colours)
+let RC = null;
+const K = (h) => (RC && RC[h]) || h;
 const P = [
-  () => make(3, 4, (x) => rects(x, [[1, 0, 1, 4, '#5ff0ff'], [0, 1, 3, 2, '#5ff0ff'], [1, 1, 1, 1, '#e6ffff']]), false, true),
-  () => make(4, 5, (x) => rects(x, [[1, 0, 2, 5, '#7dff8a'], [0, 1, 4, 3, '#7dff8a'], [1, 1, 1, 1, '#eaffee']]), false, true),
-  () => make(5, 6, (x) => rects(x, [[2, 0, 1, 6, '#e0a6ff'], [1, 1, 3, 4, '#e0a6ff'], [0, 2, 5, 2, '#e0a6ff'], [1, 2, 1, 1, '#f0d8ff']]), false, true),
-  () => fromArt(['.oooo.', 'oyhyyo', 'oyyyyo', 'oyyydo', 'oyyddo', '.oooo.'], { o: '#e0a010', y: '#fff04a', h: '#ffffe6', d: '#ffb820' }, true),
-  () => make(7, 6, (x) => rects(x, [[0, 0, 3, 3, '#e33'], [4, 0, 3, 3, '#e33'], [1, 2, 5, 2, '#e33'], [2, 4, 3, 1, '#e33'], [3, 5, 1, 1, '#e33'], [1, 1, 1, 1, '#fcc']]), false, true),
-  () => make(7, 7, (x) => rects(x, [[0, 0, 2, 5, '#bbb'], [5, 0, 2, 5, '#bbb'], [0, 5, 7, 2, '#bbb'], [0, 0, 2, 2, '#e33'], [5, 0, 2, 2, '#38f']]), false, true),
-  () => make(9, 8, (x) => rects(x, [[0, 2, 9, 6, '#c8803a'], [0, 0, 9, 3, '#e09a4a'], [4, 3, 1, 3, '#fff04a'], [3, 3, 3, 1, '#fff04a']]), false, true),
-  () => make(9, 9, (x) => rects(x, [[0, 1, 9, 1, '#d8d8d8'], [0, 2, 1, 4, '#d8d8d8'], [8, 2, 1, 4, '#d8d8d8'], [2, 6, 5, 1, '#d8d8d8'], [3, 3, 3, 3, '#8ff0d0'], [4, 4, 1, 1, '#f4fff9']]), false, true),   // 7: the amulet chest (a chain and a stone)
+  () => make(3, 4, (x) => rects(x, [[1, 0, 1, 4, K('#5ff0ff')], [0, 1, 3, 2, K('#5ff0ff')], [1, 1, 1, 1, K('#e6ffff')]]), false, true),
+  () => make(4, 5, (x) => rects(x, [[1, 0, 2, 5, K('#7dff8a')], [0, 1, 4, 3, K('#7dff8a')], [1, 1, 1, 1, K('#eaffee')]]), false, true),
+  () => make(5, 6, (x) => rects(x, [[2, 0, 1, 6, K('#e0a6ff')], [1, 1, 3, 4, K('#e0a6ff')], [0, 2, 5, 2, K('#e0a6ff')], [1, 2, 1, 1, K('#f0d8ff')]]), false, true),
+  () => fromArt(['.oooo.', 'oyhyyo', 'oyyyyo', 'oyyydo', 'oyyddo', '.oooo.'], { o: K('#e0a010'), y: K('#fff04a'), h: K('#ffffe6'), d: K('#ffb820') }, true),
+  () => make(7, 6, (x) => rects(x, [[0, 0, 3, 3, K('#e33')], [4, 0, 3, 3, K('#e33')], [1, 2, 5, 2, K('#e33')], [2, 4, 3, 1, K('#e33')], [3, 5, 1, 1, K('#e33')], [1, 1, 1, 1, K('#fcc')]]), false, true),
+  () => make(7, 7, (x) => rects(x, [[0, 0, 2, 5, K('#bbb')], [5, 0, 2, 5, K('#bbb')], [0, 5, 7, 2, K('#bbb')], [0, 0, 2, 2, K('#e33')], [5, 0, 2, 2, K('#38f')]]), false, true),
+  () => make(9, 8, (x) => rects(x, [[0, 2, 9, 6, K('#c8803a')], [0, 0, 9, 3, K('#e09a4a')], [4, 3, 1, 3, K('#fff04a')], [3, 3, 3, 1, K('#fff04a')]]), false, true),
+  () => make(9, 9, (x) => rects(x, [[0, 1, 9, 1, K('#d8d8d8')], [0, 2, 1, 4, K('#d8d8d8')], [8, 2, 1, 4, K('#d8d8d8')], [2, 6, 5, 1, K('#d8d8d8')], [3, 3, 3, 3, K('#8ff0d0')], [4, 4, 1, 1, K('#f4fff9')]]), false, true),   // 7: the amulet chest (a chain and a stone)
 ];
-export function pickSprite(tier) { return pickCache[tier] || (pickCache[tier] = P[tier]()); }
+const pickCaches = new Map();   // palette object -> sprites (null palette = pickCache)
+export function pickSprite(tier, pal = null) {
+  if (!pal) return pickCache[tier] || (pickCache[tier] = P[tier]());
+  let c = pickCaches.get(pal);
+  if (!c) { c = {}; pickCaches.set(pal, c); }
+  if (!c[tier]) {
+    RC = {}; PICK_COLS.forEach((h, i) => { RC[h] = pal.pick[i]; });
+    try { c[tier] = P[tier](); } finally { RC = null; }
+  }
+  return c[tier];
+}
 const bulletCache = {};
 // one enemy bullet per colour: a flat cross with a hot centre inside a 1px white ring, so it stays
 // readable on every ground (POLISH-PLAN.md A2)

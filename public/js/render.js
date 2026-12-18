@@ -10,6 +10,7 @@ import { bossTrailStep, drawBossTrail } from './boss-trail.js';
 import { drawDecals, drawJuice, pruneJuice, getWhiteSilhouette, hitFlashState, drawHitSparks, drawHitFeedback, drawBossIntro } from './juice.js';
 import { weatherFor, drawWeather } from './weather.js';
 import { particleKindOf } from './biome.js';
+import { cbPalette, CB_PAL } from './cb.js';
 import { drawActorShadow } from './actor-shadow.js';
 import { drawPickupGlow } from './pickup-glow.js';
 import { groundVarPattern } from './ground-var.js';
@@ -192,11 +193,12 @@ const RING_COL = { 4: '#f5a142', 7: '#ffe060', 8: '#cfcfcf', 5: '#f0a', 6: '#aee
 // colour pass: enemy bullets and the aoe hazard are warm (orange-red, a light core); the hero's shots use weapon colours, never these
 export const BULLET_COL = ['#ff6a1a', '#ffa030', '#4aa8e8', '#6ad04a', '#ffd23f'];
 export const HAZARD_COL = '#ff4f1f';                      // the aoe hazard disc + ring (normal palette)
-export const HAZARD_CB = '#d55e00';                       // the same hazard in the colour-blind palette (Okabe-Ito vermillion)
-export const BULLET_CB = ['#e69f00', '#56b4e9', '#f0e442', '#cc79a7', '#ffffff'];   // Okabe-Ito based, for colour-blind players
+export const HAZARD_CB = CB_PAL.okabe.hazard;             // the same hazard in the colour-blind palette (Okabe-Ito vermillion)
+export const BULLET_CB = CB_PAL.okabe.bullets;   // Okabe-Ito based, for colour-blind players (cb.js has the other types)
 
 export function render(ctx, W, H, sc, now, lastDir) {
   const c = sc.cur;
+  const cbp = cbPalette(prefs);   // colour-blind palette or null (the normal colours)
   if (!c) { ctx.fillStyle = '#111'; ctx.fillRect(0, 0, W, H); return; }
   const a = Math.min(1, sc.alpha(now)), d = sc.dun;
   const me = c.p.find((p) => p[0] === sc.meId) || c.p[0];
@@ -257,7 +259,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
   // pickups
   for (const g of c.g) {
     if (!vis(g[2], g[3])) continue;
-    const s = pickSprite(g[1]), bob = Math.round(Math.sin(now / 250 + g[0]) * 1), q = sc.pm.g.get(g[0]);
+    const s = pickSprite(g[1], cbp), bob = Math.round(Math.sin(now / 250 + g[0]) * 1), q = sc.pm.g.get(g[0]);
     const gx = sx(q ? lerp(q[2], g[2], a) : g[2]), gy = sy(q ? lerp(q[3], g[3], a) : g[3]);
     drawPickupGlow(ctx, prefs.gfx, prefs.reduce, gx, gy + bob, s.width, now, g[0]);   // HD only: soft warm halo behind the pickup
     ctx.drawImage(s, gx - (s.width >> 1), gy - (s.height >> 1) + bob);
@@ -345,7 +347,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
       if ((fl & 4) && fire) drawBurnFlame(ctx, px, py - (boss ? 0 : h >> 1) - (h >> 1) + 2, now);   // burning: a small flame stands on the sprite's top edge (drawn from the sheet, reduced motion: frame 0)
       if (fl & 16) { const rr = (Math.max(w, h) >> 1) + 3, cy = py - (boss ? 0 : h >> 1); disc(ctx, px, cy, rr, '#7ad8ff', 0.18); ring(ctx, px, cy, rr, '#bfeaff', 0.5 + 0.3 * Math.sin(now / 200)); }       // a shielded boss
       if (fl & 128) { const rr = (Math.max(w, h) >> 1) + 5, cy = py - (h >> 1); ring(ctx, px, cy, rr, '#7ad8ff', 0.7); }   // an elite with its shield up
-      if (e[1] >= 5 || (e[5] & 256)) { const bw = Math.max(14, w), hb = boss ? (h >> 1) + 3 : h; ctx.fillStyle = '#000'; ctx.fillRect(px - (bw >> 1) - 1, py - hb - 4, bw + 2, 4); ctx.fillStyle = boss ? '#e33' : '#f90'; ctx.fillRect(px - (bw >> 1), py - hb - 3, Math.round(bw * e[4] / 100), 2); }
+      if (e[1] >= 5 || (e[5] & 256)) { const bw = Math.max(14, w), hb = boss ? (h >> 1) + 3 : h; ctx.fillStyle = '#000'; ctx.fillRect(px - (bw >> 1) - 1, py - hb - 4, bw + 2, 4); ctx.fillStyle = cbp ? (boss ? cbp.hud.boss : cbp.hud.elite) : (boss ? '#e33' : '#f90'); ctx.fillRect(px - (bw >> 1), py - hb - 3, Math.round(bw * e[4] / 100), 2); }
       // the name label stays inside the canvas: an elite or mini-boss near an edge is clamped, not cut off
       if (e[1] === 5 && d.em) { const lbl = t('elite_' + d.em), lw = textWidth(lbl); text(ctx, lbl, Math.min(W - lw - 2, Math.max(2, Math.round(px - (lw >> 1)))), Math.max(2, py - h - 13), '#ffd23f'); }   // the elite's name: its modifier, above the health bar
       if (e[5] & 256) { const lbl = t('mini_boss'), lw = textWidth(lbl); text(ctx, lbl, Math.min(W - lw - 2, Math.max(2, Math.round(px - (lw >> 1)))), Math.max(2, py - h - 13), '#ffb060'); }   // a mini-boss's name, above the health bar
@@ -385,7 +387,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
         if (cs) ctx.drawImage(cs, Math.round(px - 15 - (cs.width >> 1)), Math.round(py - 4 + bob - (cs.height >> 1)));
       }
       if (sc.players.length > 1) { const nm = pl.name.slice(0, 8), w = textWidth(nm); text(ctx, nm, px - (w >> 1), py - 25, e[0] === sc.meId ? '#fe7' : '#fff'); }
-      if (!e[5]) { ctx.save(); ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(bx - 8, by - 19, 16, 4); ctx.fillStyle = '#5a1010'; ctx.fillRect(bx - 7, by - 18, 14, 2); ctx.fillStyle = '#e22'; ctx.fillRect(bx - 7, by - 18, Math.max(0, Math.round(14 * e[3] / e[4])), 2); ctx.restore(); }   // everyone's HP bar, mine too, no numbers
+      if (!e[5]) { ctx.save(); ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(bx - 8, by - 19, 16, 4); ctx.fillStyle = '#5a1010'; ctx.fillRect(bx - 7, by - 18, 14, 2); ctx.fillStyle = cbp ? cbp.hud.hp : '#e22'; ctx.fillRect(bx - 7, by - 18, Math.max(0, Math.round(14 * e[3] / e[4])), 2); ctx.restore(); }   // everyone's HP bar, mine too, no numbers
       const sy_ = sc.says?.[e[0]], em = sc.emos?.[e[0]];
       if (em && now - em.at < 2000) { ctx.globalAlpha = Math.min(1, (2000 - (now - em.at)) / 400); emo(ctx, EMO.emo[em.k], px, py - 38, 16); ctx.globalAlpha = 1; }   // an emote (2 s) replaces the phrase bubble
       else if (sy_ && now - sy_.at < 3000) { ctx.globalAlpha = Math.min(1, (3000 - (now - sy_.at)) / 500); emo(ctx, EMO.say[sy_.k], px, py - 38, 16); ctx.globalAlpha = 1; }
@@ -422,7 +424,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
   }
   // enemy bullets: the cached cross with a hot centre in a white ring
   for (const b of c.b) if (vis(b[1], b[2])) {
-    const col = (prefs.cb ? BULLET_CB : BULLET_COL)[b[3] || 0], px = sx(b[1]), py = sy(b[2]);
+    const col = (cbp ? cbp.bullets : BULLET_COL)[b[3] || 0], px = sx(b[1]), py = sy(b[2]);
     const bs = bulletSheet(b[3] || 0);   // fire shots (salamander, imp, dragon heads) are fireball streaks, ice and poison ones ice and poison balls, along their flight
     if (bs && fxOn(bs)) { drawFire(ctx, bs, px, py, trailAngle(b[0], b[1], b[2]), 1, now); continue; }
     const s = bulletSprite(col); ctx.drawImage(s, px - (s.width >> 1), py - (s.height >> 1));
@@ -433,7 +435,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
     const px = sx(h[1]), py = sy(h[2]), r = Math.round(h[3]);
     if (h[5] === 0) { // aoe
       const fuse = h[4];
-      const HZ = prefs.cb ? HAZARD_CB : HAZARD_COL;
+      const HZ = cbp ? cbp.hazard : HAZARD_COL;
       const seen = Math.max(fuse, sc.hzFuse.get(h[0]) || 0);    // the largest fuse seen for this hazard id
       sc.hzFuse.set(h[0], seen);
       const pulse = Math.sin(now / 200 * (1 + Math.max(0, 2 - fuse) * 3)) * 0.5 + 0.5;
