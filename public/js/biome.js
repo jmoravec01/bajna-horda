@@ -46,6 +46,21 @@ export const AMBIENT_OF = {
   night: { wind: { f: 300, q: 0.5, g: 0.03 }, blip: { lo: 4000, hi: 5000, rate: 2, dur: 0.05, g: 0.012 } },
 };
 
+// Dark biomes: the vignette round the hero (render.js lightLayer) takes this colour instead of the ground's own tint.
+// rgb: the grade colour at the screen edge; edge: its alpha there. Every edge is capped at DARK_EDGE_MAX so the
+// enemies and bullets at the edge stay readable (test/biome-tint.test.js). Houska (s13) is volcanic.
+export const DARK_EDGE_MAX = 0.45;
+export const DARK_TINT_OF = {
+  crypt: { rgb: [28, 24, 48], edge: 0.45 },      // cold violet
+  volcanic: { rgb: [48, 14, 8], edge: 0.4 },     // ember red-brown
+  cave: { rgb: [30, 26, 20], edge: 0.42 },       // damp umber
+  swamp: { rgb: [24, 34, 14], edge: 0.4 },       // murky green
+  night: { rgb: [8, 10, 24], edge: 0.45 },       // deep blue night
+};
+
+// the grade for a dungeon id: {rgb, edge} for a dark biome, else null. Graphics low gets none (the plain vignette stays).
+export const darkTintOf = (dunId, gfx) => (gfx === 'low' ? null : DARK_TINT_OF[BIOME_OF[dunId]] || null);
+
 export const biomeOf = (dunId) => BIOME_OF[dunId] || null;
 // the ambient preset for a dungeon id (or null: no loop; the menu and dungeons outside the biome table have none)
 export const ambientOf = (dunId) => AMBIENT_OF[BIOME_OF[dunId]] || null;
