@@ -3,6 +3,7 @@ import { weaponStats, applyEvolution } from '../shared/sim.js';
 import { runMeta, makeSim, Recorder, Replayer } from '../shared/replay.js';
 import { frozenAcc } from '../shared/debug.js';
 import { mountDebugPanel } from './debug-panel.js';
+import { perfHeader } from './perf-line.js';
 import { shotName, saveCanvas } from './shot.js';
 import { DT, DUNGEON, WEAPONS, PASSIVE, WEAPON_IDX, MAX_ITEM_LVL, RELICS } from '../shared/data.js';
 import { runMods, curseBonus, mutatorOf } from '../shared/meta.js';
@@ -79,14 +80,14 @@ function weaponDps(id, lvl) {
 // ?perf=1 on the URL: a small overlay listing frames slower than 40 ms (gap since the last frame, the JS time spent in render and in the whole frame callback)
 const PERF = typeof location !== 'undefined' && /[?&]perf=1/.test(location.search);
 let pf = null, pLast = 0, pRender = 0, pT0 = 0, pLog = [], pWin = [], pN = 0, pSlow = 0;
-function perfTick(now) {
+function perfTick(now, info = {}) {
   const t = performance.now();
   if (!pf) { pf = document.createElement('pre'); pf.style.cssText = 'position:fixed;left:2px;top:2px;z-index:99;margin:0;font:10px monospace;color:#0f0;background:#000a;pointer-events:none'; document.body.append(pf); pT0 = t; }
   if (pLast) {
     const g = now - pLast; pWin.push(g); if (pWin.length > 120) pWin.shift();
     const med = [...pWin].sort((x, y) => x - y)[pWin.length >> 1]; pN++;
     if (pWin.length > 30 && g > med * 1.35) { pSlow++; pLog.push(`${((t - pT0) / 1000).toFixed(1)}s gap ${g.toFixed(0)} (norm ${med.toFixed(1)}) render ${pRender.toFixed(1)}`); if (pLog.length > 10) pLog.shift(); }
-    if (pN % 10 === 0) pf.textContent = `frame ${med.toFixed(1)}ms  slow ${pSlow}/${pN}  camjerk ${pf.dataset.j || '-'}\n` + pLog.join('\n');
+    if (pN % 10 === 0) pf.textContent = perfHeader({ medMs: med, slow: pSlow, total: pN, jerk: pf.dataset.j || '-', ents: info.ents, rtt: info.rtt }) + '\n' + pLog.join('\n');
   }
   pLast = now;
 }
@@ -346,7 +347,7 @@ export class Run {
   frame(now) {
     if (this.ended) return;
     const f0 = performance.now();
-    if (PERF) perfTick(now);
+    if (PERF) perfTick(now, { ents: this.sim?.enemies?.length ?? null, rtt: this.net?.rtt ?? null });
     const dt = Math.min(0.1, (now - (this.prevT || now)) / 1000); this.prevT = now;
     this.padFrame();
     const dir = this.spectate ? [0, 0] : this.curDir();
