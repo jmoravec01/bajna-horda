@@ -26,6 +26,7 @@ import { nodeStates, mapPositions, mapDots, mapRows, unlockFrom, MAP_ROW_H } fro
 import { dunModifiers, modIcon } from './dunmods.js';
 import { resultFx } from './resultfx.js';
 import { announce, resultLine } from './announce.js';
+import { startCamp, timeOfDay } from './camp.js';
 const announcedRes = new WeakSet();   // a result is read out once; SCREENS.result runs again after the profile loads
 import { sfx, music, setMuted, isMuted, setVolumes } from './audio.js';
 import { weekGoals, weeklyFix, weekEndMs } from '../shared/weekly.js';
@@ -268,7 +269,9 @@ function menuPad() {
 const SCREENS = {
   title() {
     music('menu'); S.args = [];
-    const parade = ['krakonos', 'zbojnik', 'perun', 'cert', 'vedma', 'baba'].map((c) => heroCv(c, 4)).join('');
+    // the heroes stand around a campfire (camp.js): three on each side, the glow follows the local time of day
+    const hero = (c) => heroCv(c, 3), camp = `<div class="camp ${timeOfDay(new Date().getHours())}" aria-hidden="true"><canvas class="fire"></canvas></div>`;
+    const parade = `${['krakonos', 'zbojnik', 'perun'].map(hero).join('')}${camp}${['cert', 'vedma', 'baba'].map(hero).join('')}`;
     view(`<div class="screen title"><div class="top"><span></span><span></span><span></span><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
       <h1 class="logo">BÁJNÁ<br>HORDA</h1><p class="sub">${t('sub')}</p><div class="parade">${parade}</div>
       ${OFFLINE ? `<p class="note">${t('offline_note')}</p>` : `<form class="auth" autocomplete="on"><input name="nick" maxlength="16" aria-label="${t('nick')}" placeholder="${t('nick')}" autocomplete="username" required><input name="pass" type="password" aria-label="${t('pass')}" placeholder="${t('pass')}" autocomplete="current-password" minlength="6" required>
@@ -283,6 +286,7 @@ const SCREENS = {
       };
       if (form) { form.onsubmit = (e) => { e.preventDefault(); auth('login'); }; root.querySelector('[data-act=register]').onclick = () => auth('register'); }
       wire(root, (e) => { if (e.target.closest('[data-act=guest]')) { profile.startGuest(); afterLogin(); } });
+      startCamp(root);
     });
   },
 

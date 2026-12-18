@@ -332,6 +332,17 @@ button.card[data-rarity="evolution"] { box-shadow: 0 -3px 0 var(--gold), 0 3px 0
 .screen.title > .embers { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 .screen.title > *:not(.embers) { position: relative; z-index: 1; }
 
+/* title scene (camp.js): heroes idle around a campfire; the glow follows the local time of day */
+.parade .camp { position: relative; flex: 0 0 auto; width: 54px; height: 72px; margin: 0 2px; display: flex; align-items: flex-end; justify-content: center; }
+.parade .camp canvas.fire { position: relative; z-index: 1; width: 44px; height: 55px; image-rendering: pixelated; }
+.parade .camp::before { content: ''; position: absolute; left: 50%; bottom: -6px; width: 110px; height: 70px; transform: translateX(-50%); background: radial-gradient(closest-side, rgba(255, 150, 60, .42), transparent); pointer-events: none; }
+.parade .camp.dusk::before { background: radial-gradient(closest-side, rgba(255, 130, 60, .55), transparent); }
+.parade .camp.night::before { background: radial-gradient(closest-side, rgba(255, 160, 70, .7), transparent); }
+.parade .camp.day::before { opacity: .45; }
+.parade .hero { animation: camp-idle 1.8s ease-in-out infinite alternate; }
+.parade .hero:nth-child(2n) { animation-delay: -.9s; }
+@keyframes camp-idle { from { transform: translateY(0); } to { transform: translateY(-2px); } }
+
 /* one pressed state and one focus ring for primary (gold), secondary (blue), danger (red), ghost */
 .btn { transition: transform .05s, box-shadow .05s; }
 .btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
@@ -339,6 +350,7 @@ button.card[data-rarity="evolution"] { box-shadow: 0 -3px 0 var(--gold), 0 3px 0
 @media (prefers-reduced-motion: reduce) {
   .btn { transition: none; }
   .screen.title > .embers { display: none; }
+  .parade .hero { animation: none; }
 }
 
 /* ui-polish: per-dungeon colour grade (B4) - fixed tint layer, inline colours from js */
