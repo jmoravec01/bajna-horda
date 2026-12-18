@@ -436,6 +436,8 @@ const PASSIVE_ART = {
   spech: { pal: { f: '#b0743a', c: '#cff', s: '#ffd23f' }, art: ['fffffff', 'fcccccf', '.fcscf.', '..fsf..', '...f...', '..fsf..', '.fsssf.', 'fsssssf', 'fffffff'] },
   magnet: { pal: { r: '#e33', b: '#38f', w: '#eee' }, art: ['www...www', 'rrr...bbb', 'rrr...bbb', 'rrr...bbb', 'rrrr.bbbb', '.rrrbbbb.', '..rrbbb..', '...rbb...'] },
   moudrost: { pal: { b: '#5a3aa8', w: '#f4ecd8', k: '#a09070' }, art: ['.bbbbb.bbbbb.', 'bwwwwwbwwwwwb', 'bwkkwwbwwkkwb', 'bwwwwwbwwwwwb', 'bwkkkwbwkkwwb', 'bwwwwwbwwwwwb', '.bbbbbbbbbbb.'] },
+  rytina: { pal: { s: '#9aa6b2', l: '#d8e0e8', d: '#5b6670' }, art: ['sssssssss', 'sllllllls', 'sllsllsls', 'sllllllls', 'sslllllss', '.sslllss.', '..sssss..', '...sss...'] },
+  klic: { pal: { g: '#e0b030', d: '#8a6418', w: '#fff0a0' }, art: ['..ggg..', '.gwwwg.', '.gw.wg.', '..ggg..', '...g...', '...gg..', '...g...', '...gg..'] },
 };
 const passCache = new Map();
 export function passiveSprite(id) {

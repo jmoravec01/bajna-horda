@@ -151,6 +151,8 @@ export const PASSIVES = [
   { id: 'spech', cs: 'Spěch', en: 'Haste', d_cs: '−6 % čekání zbraní', d_en: '−6 % weapon cooldown' },
   { id: 'magnet', cs: 'Magnet', en: 'Magnet', d_cs: '+25 % dosah sběru', d_en: '+25 % pickup range' },
   { id: 'moudrost', cs: 'Moudrost', en: 'Wisdom', d_cs: '+10 % zkušeností', d_en: '+10 % XP' },
+  { id: 'rytina', cs: 'Rytina', en: 'Armour', d_cs: '−6 % poškození přijatého', d_en: '−6 % damage taken' },
+  { id: 'klic', cs: 'Klíč', en: 'Key', d_cs: '+8 % zlata', d_en: '+8 % gold' },
 ];
 export const PASSIVE = Object.fromEntries(PASSIVES.map((p) => [p.id, p]));
 

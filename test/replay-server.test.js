@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { Replayer, stateHash } from '../shared/replay.js';
 import { checkHorde, openHorde, toHorde } from '../shared/replay-file.js';
 
-const SERVER_LOG = {"v":1,"seed":7,"dun":"s1","char":{"id":1,"name":"Test","cls":"bohatyr","level":4,"xp":0,"equip":{"armor":1,"ring":1,"boots":1},"arms":{"sword1":0},"held":"sword1","talents":{},"companion":""},"mods":null,"skin":"","comp":"","ticks":1200,"hash":"24308f04","ev":[[0,"d",1.0,0.0],[60,"d",0.0,1.0],[120,"d",-0.6,0.8],[180,"d",0.0,0.0],[240,"d",1.0,0.0],[300,"d",-1.0,-1.0],[360,"d",1.0,0.0],[360,"r"],[360,"c",1],[420,"d",0.0,1.0],[480,"d",-0.6,0.8],[540,"d",0.0,0.0],[600,"d",1.0,0.0],[660,"d",-1.0,-1.0],[703,"c",2],[720,"d",1.0,0.0],[780,"d",0.0,1.0],[840,"d",-0.6,0.8],[900,"d",0.0,0.0],[960,"d",1.0,0.0],[1020,"d",-1.0,-1.0],[1080,"d",1.0,0.0],[1085,"c",0],[1140,"d",0.0,1.0]]};
+const SERVER_LOG = {"v":1,"seed":7,"dun":"s1","char":{"id":1,"name":"Test","cls":"bohatyr","level":4,"xp":0,"equip":{"armor":1,"ring":1,"boots":1},"arms":{"sword1":0},"held":"sword1","talents":{},"companion":""},"mods":null,"skin":"","comp":"","ticks":1200,"hash":"47e1fb87","ev":[[0,"d",1.0,0.0],[60,"d",0.0,1.0],[120,"d",-0.6,0.8],[180,"d",0.0,0.0],[240,"d",1.0,0.0],[300,"d",-1.0,-1.0],[360,"d",1.0,0.0],[360,"r"],[360,"c",1],[420,"d",0.0,1.0],[480,"d",-0.6,0.8],[540,"d",0.0,0.0],[600,"d",1.0,0.0],[660,"d",-1.0,-1.0],[703,"c",2],[720,"d",1.0,0.0],[780,"d",0.0,1.0],[840,"d",-0.6,0.8],[900,"d",0.0,0.0],[960,"d",1.0,0.0],[1020,"d",-1.0,-1.0],[1080,"d",1.0,0.0],[1119,"c",0],[1140,"d",0.0,1.0]]};
 
 test('a server-recorded solo log replays to the hash the server wrote', () => {
   const rp = new Replayer(SERVER_LOG);

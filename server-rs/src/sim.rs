@@ -859,7 +859,7 @@ impl Sim {
         }
         let dmg = match self.mark { Some((pid, until)) if pid == self.players[pi].id && self.now() < until => dmg * 1.3, _ => dmg };   // r2: the marked player takes 30 % more
         let dmg = if self.players[pi].mk { dmg * 1.3 } else { dmg };   // doktor faust's contract: 30 % more until this hero dies
-        let dmg = dmg * or1(self.players[pi].cl.armor) * Self::relic_mul(&self.players[pi], "kikimora", 0.92) * self.tank_synergy(pi);   // armor first, then kikimora's -8 %, then the co-op synergy (same order as shared/sim.js)
+        let dmg = dmg * or1(self.players[pi].cl.armor) * (1.0 - 0.06 * Self::pl(&self.players[pi], "rytina") as f64) * Self::relic_mul(&self.players[pi], "kikimora", 0.92) * self.tank_synergy(pi);   // armor first, then rytina's -6 % per level, then kikimora's -8 %, then the co-op synergy (same order as shared/sim.js)
         let lt = self.tick as f64 * data().consts.dt;
         { let p = &mut self.players[pi]; p.dmg_taken += dmg; p.hp -= dmg; p.inv = 0.5; p.last_hurt = lt; }
         let died = self.players[pi].hp <= 0.0 && !self.art_saves(pi);
@@ -2572,7 +2572,7 @@ impl Sim {
                 for &q in alive { if q != pi && dist2(self.players[q].x, self.players[q].y, px, py) < 150.0 * 150.0 { self.add_xp(q, g.v * 0.5); } }
                 self.emit(Ev::Personal('g', pid));
             }
-            3 => { let m = or1(self.players[pi].cl.coins) * self.players[pi].st.coin * Self::relic_mul(&self.players[pi], "zlatovlas", 1.2) * if self.players[pi].amulet == "veles" { 1.15 } else { 1.0 }; self.players[pi].coins += g.v * m; self.emit(Ev::Personal('$', pid)); }   // veles (amulet): +15 % coins
+            3 => { let m = or1(self.players[pi].cl.coins) * self.players[pi].st.coin * Self::relic_mul(&self.players[pi], "zlatovlas", 1.2) * if self.players[pi].amulet == "veles" { 1.15 } else { 1.0 } * (1.0 + 0.08 * Self::pl(&self.players[pi], "klic") as f64); self.players[pi].coins += g.v * m; self.emit(Ev::Personal('$', pid)); }   // veles (amulet): +15 % coins
             4 => { let p = &mut self.players[pi]; p.hp = (p.hp + p.max_hp * (if Self::rel(p, "vrana") { 0.375 } else { 0.25 })).min(p.max_hp); self.emit(Ev::Personal('+', pid)); }   // vrana: hearts heal 1.5x
             5 => { self.emit(Ev::Personal('M', pid)); return true; }
             6 => { self.players[pi].coins += 15.0; let c = self.choices(pi, true); let evo = c.iter().any(|x| x.2 > data().consts.max_item_lvl); self.players[pi].pending.push(c); let id = self.players[pi].id; self.emit(Ev::Chest(id, evo)); }
@@ -2958,6 +2958,32 @@ mod tests {
         for _ in 0..5 { sim.players[0].hp = sim.players[0].max_hp; sim.step(); }
         let still = sim.enemies.iter().find(|e| e.id == ids[1]).unwrap();
         assert_eq!((still.x, still.y), (x, y), "a frozen enemy does not move");
+    }
+
+    #[test]
+    fn rytina_and_klic_match_js() {
+        // the same numbers as test/passives-rytina-klic.test.js: -6 % damage taken per rytina level, +8 % gold per klic level
+        let ry = data().passives.iter().position(|p| p == "rytina").unwrap();
+        let kl = data().passives.iter().position(|p| p == "klic").unwrap();
+        let hit = |lvl: u32| {
+            let mut s = Sim::new(3, "s1", vec![input("bohatyr", 1)], Mods::default());
+            if lvl > 0 { s.players[0].passives = vec![(ry, lvl)]; }
+            s.players[0].inv = 0.0;
+            s.players[0].hp = s.players[0].max_hp;
+            let (x, y) = (s.players[0].x, s.players[0].y);
+            s.hurt_player(0, 10.0, x, y);
+            s.players[0].dmg_taken
+        };
+        assert!((hit(3) - hit(0) * 0.82).abs() < 1e-9, "3 rytina levels take 18 % less");
+        let gold = |lvl: u32| {
+            let mut s = Sim::new(3, "s1", vec![input("bohatyr", 1)], Mods::default());
+            if lvl > 0 { s.players[0].passives = vec![(kl, lvl)]; }
+            let g = Pick { id: 7, tier: 3, x: s.players[0].x, y: s.players[0].y, v: 10.0, mag: false };
+            s.take(0, &g, &[0]);
+            s.players[0].coins
+        };
+        assert!(gold(0) > 0.0);
+        assert!((gold(2) - gold(0) * 1.16).abs() < 1e-9, "2 klic levels give 16 % more gold");
     }
 
     #[test]
