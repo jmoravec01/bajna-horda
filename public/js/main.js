@@ -718,6 +718,8 @@ const SCREENS = {
     const noRec = !!(res.custom || res.debug);
     const bestOf = profile.p.best?.[res.dun];
     const newBest = isNewBest({ time: res.time, cleared: res.cleared, best: bestOf, record: !noRec });   // this run is the record (the profile is saved before the result)
+    // first clear of this dungeon: this run set its first best time (a tie with an older best also counts; the profile is saved before the result)
+    const firstClear = !noRec && !res.multi && !!res.cleared && di >= 0 && bestOf != null && Math.floor(res.time) === Math.floor(bestOf);
     const bestRow = noRec ? '' : `<div><span>${t('best')}</span><b>${bestOf == null ? t('best_none') : `${newBest ? '🏆 ' : ''}${mmss(bestOf)}`}</b></div>`;
     // kills and coins count up from 0 (countUp below); the final numbers are in the markup for reduced motion and screen readers
     const hero = `<div class="rhero"><div class="rt${newBest ? ' best' : ''}"><span>${t('time')}</span><b>${mmss(res.time)}</b>${newBest ? `<em class="newbest">${t('new_best')}</em>` : ''}</div><div class="rt"><span>${t('kills')}</span><b><span data-count="${res.kills ?? 0}">${res.kills ?? 0}</span></b></div>${res.custom ? '' : `<div class="rt"><span>${t('coins')}</span><b>+<span data-count="${rw.coins ?? 0}">${rw.coins ?? 0}</span><i class="coinic"></i></b></div>`}</div>`;
@@ -756,7 +758,7 @@ const SCREENS = {
     music('menu'); sfx(res.cleared ? 'win' : 'lose');
     resultFx($app.querySelector('.screen.result'), res.cleared);   // confetti on a win, a quiet fade on a loss (resultfx.js)
     countUp($app.querySelector('.screen.result'));
-  if (!announcedRes.has(res)) { announcedRes.add(res); announce(resultLine(res)); }
+  if (!announcedRes.has(res)) { announcedRes.add(res); announce(resultLine(res)); if (firstClear) setTimeout(() => toast(`${t('first_clear')} ${nm(DUNGEONS.single[di])} (${Object.keys(profile.p.best || {}).length}/${DUNGEONS.single.length})`), 700); }   // the first-clear toast once per result, after the screen has drawn
   },
 };
 
