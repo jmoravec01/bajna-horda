@@ -17,7 +17,7 @@ test('folk frame: one band rule covers every panel, no duplicate band selectors'
 test('folk frame: the band lives in the padding, so no panel gets taller', () => {
   // the band is 8 px; the generic .card keeps its 10 px padding, the framed level-up/popup panels keep their 18 px top
   assert.doesNotMatch(css, /\.card:not\(button\)[^{]*\{[^}]*padding-top/, 'generic cards keep their padding');
-  assert.match(css, /\.lvpanel, \.popup \.card, \.card\.detail, \.sharebox \.card \{ padding-top: 18px; \}/);
+  assert.match(css, /\.lvpanel, \.popup \.card, \.card\.detail, \.sharebox \.card \{ padding-top: var\(--fpt\); \}/);   // --fpt is 18px, 10px under .nofolk
 });
 
 test('settings: five groups in order (sound, language, play feel, colours, display)', () => {

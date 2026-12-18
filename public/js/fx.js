@@ -6,7 +6,7 @@ import { CB_MODES } from './cb.js';
 // client-only player prefs (set from main.js out of localStorage): shake scale 0..2, forced reduced motion,
 // colour-blind bullet palette, haptics, auto-pause when the tab loses focus
 import { DEFAULT_KEYS, DEFAULT_PAD, sanitizeKeys, sanitizePad } from './controls.js';
-export const prefs = { ui: 1, shake: 1, reduce: false, cb: false, cbt: 'okabe', gfx: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'std' : 'hd', rscale: '1x', haptic: true, autoPause: true, dmg: true, cdShow: false, offscreen: true, minimap: !(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches), vsfx: 0.5, vmus: 1, keys: { ...DEFAULT_KEYS }, pad: { ...DEFAULT_PAD } };
+export const prefs = { ui: 1, shake: 1, reduce: false, cb: false, cbt: 'okabe', gfx: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'std' : 'hd', rscale: '1x', haptic: true, autoPause: true, dmg: true, cdShow: false, offscreen: true, folk: true, minimap: !(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches), vsfx: 0.5, vmus: 1, keys: { ...DEFAULT_KEYS }, pad: { ...DEFAULT_PAD } };
 // stored prefs from localStorage → a clean prefs patch: shake clamped to 0..1 (0-100 %), booleans only,
 // ui and gfx limited to their known values; anything else is dropped so the defaults stay in force
 export function loadPrefs(raw) {
@@ -15,7 +15,7 @@ export function loadPrefs(raw) {
   const num = Number(raw.shake);
   if (Number.isFinite(num)) out.shake = Math.min(1, Math.max(0, num));
   for (const k of ['vsfx', 'vmus']) if (Number.isFinite(Number(raw[k])) && raw[k] !== null) out[k] = Math.min(1, Math.max(0, Number(raw[k])));
-  for (const k of ['reduce', 'cb', 'haptic', 'autoPause', 'dmg', 'cdShow', 'offscreen', 'minimap']) if (typeof raw[k] === 'boolean') out[k] = raw[k];
+  for (const k of ['reduce', 'cb', 'haptic', 'autoPause', 'dmg', 'cdShow', 'offscreen', 'minimap', 'folk']) if (typeof raw[k] === 'boolean') out[k] = raw[k];
   if ([1, 1.25, 1.5].includes(Number(raw.ui))) out.ui = Number(raw.ui);
   if (['low', 'std', 'hd'].includes(raw.gfx)) out.gfx = raw.gfx;
   if (CB_MODES.includes(raw.cbt)) out.cbt = raw.cbt;   // colour-blind palette type (cb.js); the on/off flag is cb above

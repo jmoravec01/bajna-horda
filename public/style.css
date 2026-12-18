@@ -257,13 +257,16 @@ button.card.evolved .ct { align-items: center; }
 }
 
 /* slavic folk frame: a cross-stitch (kroj) band on the top edge of the framed panels, parchment dialogs, ornament dividers */
-:root { --kroj: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6' shape-rendering='crispEdges'%3E%3Crect width='12' height='6' fill='%23541a2a'/%3E%3Cpath d='M0 3h2v1H0zM2 2h2v1H2zM4 1h2v1H4zM6 2h2v1H6zM8 3h2v1H8zM10 2h2v1h-2zM4 4h2v1H4z' fill='%23e04a4a'/%3E%3Cpath d='M2 3h1v1H2zM6 3h1v1H6zM10 3h1v1h-1z' fill='%23f3eefc'/%3E%3C/svg%3E");
-  --parchment: linear-gradient(#e9d9b0, #d8c28a); }
+:root { --kroj: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6' shape-rendering='crispEdges'%3E%3Crect width='12' height='6' fill='%231c2d5e'/%3E%3Cpath d='M0 3h2v1H0zM2 2h2v1H2zM4 1h2v1H4zM6 2h2v1H6zM8 3h2v1H8zM10 2h2v1h-2zM4 4h2v1H4z' fill='%23d8403f'/%3E%3Cpath d='M2 3h1v1H2zM6 3h1v1H6zM10 3h1v1h-1z' fill='%23f3eefc'/%3E%3C/svg%3E");
+  --parchment: linear-gradient(#e9d9b0, #d8c28a); --fpt: 18px; }
 /* FOLK FRAME: one band rule for every panel (.card, .lvpanel; popups, share box and detail cards are .card).
-   The band sits in the top padding, so the panel height does not change. Buttons (button.card) get no band. */
+   The band sits in the top padding, so the panel height does not change. Buttons (button.card) get no band.
+   Settings > Folk frame (prefs.folk) adds class .nofolk on <html>: no band, no ornament dividers, the padding goes back to 10 px. */
 .card:not(button), .lvpanel { position: relative; }
 .card:not(button)::before, .lvpanel::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 8px; background: var(--kroj) repeat-x 0 0 / 16px 8px; image-rendering: pixelated; pointer-events: none; }
-.lvpanel, .popup .card, .card.detail, .sharebox .card { padding-top: 18px; }
+.lvpanel, .popup .card, .card.detail, .sharebox .card { padding-top: var(--fpt); }
+.nofolk { --fpt: 10px; }
+.nofolk .card:not(button)::before, .nofolk .lvpanel::before, .nofolk .orn::before, .nofolk .orn::after, .nofolk .sheet h2::after, .nofolk .result h1::after { display: none; }
 .grp { color: var(--gold); font-size: 14px; letter-spacing: .5px; text-transform: uppercase; margin: 6px 2px 0; text-align: left; }
 .popup .card { background: var(--parchment); color: #2a1a00; } .popup .card h3 { color: #8a2a10; } .popup .card p { color: #2a1a00; }
 .orn { display: flex; align-items: center; gap: 8px; color: var(--gold); justify-content: center; font-size: 14px; margin: 4px 0; }
