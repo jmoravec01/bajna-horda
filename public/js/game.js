@@ -1,6 +1,8 @@
 // One run on screen: canvas, joystick, HUD, level-up cards. Single player steps its own Sim; co-op is fed snapshots by the server.
 import { weaponStats, applyEvolution } from '../shared/sim.js';
 import { runMeta, makeSim, Recorder, Replayer } from '../shared/replay.js';
+import { frozenAcc } from '../shared/debug.js';
+import { mountDebugPanel } from './debug-panel.js';
 import { DT, DUNGEON, WEAPONS, PASSIVE, WEAPON_IDX, MAX_ITEM_LVL, RELICS } from '../shared/data.js';
 import { runMods, curseBonus, mutatorOf } from '../shared/meta.js';
 import { CdTracker, cdFormula, cdLabel } from './cooldown.js';
@@ -108,6 +110,7 @@ export class Run {
     this.dir = [0, 0]; this.keys = new Set(); this.touch = null; this.paused = false; this.ended = false;
     this.padDir = [0, 0]; this.padPrev = new Set(); this.padSel = 0; this.padUp = false; this.padDn = false;   // gamepad: stick move, edge-detected buttons, d-pad card highlight
     this.cdt = new CdTracker(); this.wpKey = ''; this.wpEls = new Map();   // weapon cooldown row (the 'Show cooldowns' setting)
+    this.frozen = false; this.stepReq = false; this.dbgUsed = false;   // debug panel: freeze the sim, one step on request; dbgUsed: the run is not saved
     this.lastHud = {}; this.callAt = {}; this.picked = null; this.lastSend = 0; this.sentDir = [9, 9]; this.pp = null; this.acc = 0; this.prevT = 0; this.shown = null; this.bossKills = 0;
   }
 
@@ -124,6 +127,7 @@ export class Run {
     this.q = (s) => r.querySelector(s);
     for (const c of r.querySelectorAll('.bm')) { const s = bossSprite(c.dataset.d)[0], k = Math.min(20 / s.width, 20 / s.height), w = Math.round(s.width * k), h = Math.round(s.height * k), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(s, (20 - w) >> 1, (20 - h) >> 1, w, h); }   // each boss as a thumbnail on the progress bar
     this.cv = this.q('.cv'); this.ctx = this.cv.getContext('2d');
+    if (this.debug && this.mode === 'single' && !this.replay && !this.net) mountDebugPanel(this);   // ?debug=1, local solo only (see shared/debug.js)
     this.rauto = newAuto();                                  // Auto render scale: starts at 1x every run
     this.bind(); this.resize();
     if (this.spectate) this.watchBar(); else if (this.specLink) this.copyLinkButton();
@@ -307,6 +311,7 @@ export class Run {
       if (!this.paused) {
         const me = this.sim.players[0];
         this.acc += dt;
+        if (this.frozen) { this.acc = frozenAcc(true, this.stepReq, DT); this.stepReq = false; }   // debug freeze: no time passes, a step request is one tick
         if (this.rp) {                                       // replay: the log's moves and picks, no live input, no pick sheet
           while (this.acc >= DT) {
             this.acc -= DT;
@@ -328,7 +333,7 @@ export class Run {
       this.drain(now);
       if (!this.spectate) { this.sendInput(hold ? [0, 0] : dir, now); this.predict(hold ? [0, 0] : dir, dt, now); }
     }
-    if (this.mode === 'single') this.scene.fa = this.paused || this.sim.players[0].pending.length ? 1 : Math.min(1, this.acc / DT);
+    if (this.mode === 'single') this.scene.fa = this.paused || this.frozen || this.sim.players[0].pending.length ? 1 : Math.min(1, this.acc / DT);
     this.ctx.setTransform(view.res, 0, 0, view.res, 0, 0);
     const r0 = PERF ? performance.now() : 0;
     render(this.ctx, this.W, this.H, this.scene, now, dir[0] || dir[1] ? 1 : 0);
@@ -559,7 +564,7 @@ export class Run {
     for (const off of this.offs || []) off();
     const c = this.scene.cur, m = c?.me;
     const mp = this.sim?.players.find((p) => p.id === this.meId);     // the bestiary counts also a run that was quit
-    this.onEnd(over, { log: this.rec ? this.rec.finish(this.sim) : null, verified: this.rp ? this.rp.ok : null, kills: m?.kills || 0, coinsPicked: Math.floor(m?.coins || 0), timeSec: Math.floor(over ? over.time : (c?.T || 0)), endless: over?.endless || 0, cleared: !!over?.cleared, build: buildOf(m), kinds: mp?.kinds || {}, evo: mp ? mp.weapons.filter((w) => w.lvl > MAX_ITEM_LVL).length : 0, relics: mp?.relics || [] });
+    this.onEnd(over, { dbg: !!this.dbgUsed, log: this.rec && !this.dbgUsed ? this.rec.finish(this.sim) : null, verified: this.rp ? this.rp.ok : null, kills: m?.kills || 0, coinsPicked: Math.floor(m?.coins || 0), timeSec: Math.floor(over ? over.time : (c?.T || 0)), endless: over?.endless || 0, cleared: !!over?.cleared, build: buildOf(m), kinds: mp?.kinds || {}, evo: mp ? mp.weapons.filter((w) => w.lvl > MAX_ITEM_LVL).length : 0, relics: mp?.relics || [] });
   }
   destroy() { this.ended = true; cancelAnimationFrame(this.raf); for (const off of this.offs || []) off(); this.offs = []; }
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-18 (debug panel)
+- `?debug=1` on the local solo build (guest or offline): a DBG box with freeze + single step, spawn a monster of the dungeon, level +1 / +5, give a weapon.
+- A run that used the panel is not saved: no progress, no board, no replay. Co-op, replays and logged-in solo runs never get the panel.
+- Client only; the sim is unchanged (no checksum re-pin).
+
 ## 2026-12-18 (amulet slot)
 - One amulet per hero per run, from a special amulet chest (mint, a chain and a stone). An elite or a mini-boss sometimes drops it (about 6 % of its kills); the chest gives one of five amulets: Živěnin (+0.4 hp a second), Trnový (a quarter of a bite hurts the biter), Svarogův (a slain monster explodes, 15 damage within 40 px), Koščejův (+10 % max hp), Velesův (+15 % coin value). Shown as a ◉ chip next to the relics.
 - Sim change in JS and Rust (same numbers). No existing draw moved: the amulet chest reuses the relic roll.

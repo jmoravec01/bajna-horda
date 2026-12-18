@@ -600,3 +600,13 @@ img, canvas { -webkit-user-drag: none; }
 .ctlmsg { color: var(--dim); margin: 2px 0; }
 /* the level-up card the gamepad d-pad points at */
 .lvlup button.card.padsel { box-shadow: 0 0 0 3px var(--gold); }
+/* debug panel (?debug=1, local solo runs): a small dark box at the right edge; no outlines */
+.dbg { position: absolute; right: 4px; top: 50%; z-index: 30; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 12px; max-width: 46vw; }
+.dbg button, .dbg select { font: inherit; color: #fff; background: #2a2440; border: 0; border-radius: 4px; padding: 4px 6px; }
+.dbg button:disabled { opacity: 0.4; }
+.dbg-tog { background: #7a2a6a; font-weight: 700; }
+.dbg-body { display: flex; flex-direction: column; gap: 4px; background: rgba(10, 8, 20, 0.85); padding: 6px; border-radius: 6px; width: min(210px, 46vw); }
+.dbg-body[hidden] { display: none; }
+.dbg-row { display: flex; gap: 4px; }
+.dbg-row select { flex: 1; min-width: 0; }
+.dbg-note, .dbg-state { margin: 0; color: #ffd; }

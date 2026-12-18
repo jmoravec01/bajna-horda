@@ -6,6 +6,7 @@ import { MON_GOAL, MON_CAP, monTypes, monCoinMul } from '../shared/achievements.
 import { store, profile, Net, OFFLINE, publicRooms } from './net.js';
 import { inviteCode, inviteLink, spectateCode, spectateLink } from './invite.js';
 import { Run, buildOf } from './game.js';
+import { debugAllowed } from '../shared/debug.js';
 import { mountOnboarding, unmountOnboarding, onbReset, touchStreak, dayKey } from './onboard.js';
 import { initHud, updateHud, initMenus, screenTransition, setDungeonGrade, clearDungeonGrade } from './ui-polish.js';
 import { heroSprite, armSprite, armGlow, ground, enemySprite, wornSkin } from './sprites.js';
@@ -619,13 +620,14 @@ const SCREENS = {
     S.args = [res];
     const rw = res.reward || {}, di = DUNGEONS.single.findIndex((d) => d.id === res.dun), nx = res.cleared && di >= 0 ? DUNGEONS.single[di + 1] : null, nxt = res.custom ? null : nx && unlocked(profile.p, nx) ? nx : null;   // 'next dungeon' only once it is open; a custom run has none
     const modList = res.custom ? MODS.map(([k, lab]) => `${t(lab)} ×${res.mods[k].toFixed(1)}`).join(' · ') : '';   // which modifiers the run used
-    // personal best on every result (win or lose): the fastest clear of this dungeon, or 'no record yet'; a custom run saves nothing, so it has none
+    // personal best on every result (win or lose): the fastest clear of this dungeon, or 'no record yet'; a custom or debug run saves nothing, so it has none
+    const noRec = !!(res.custom || res.debug);
     const bestOf = profile.p.best?.[res.dun];
-    const newBest = !res.custom && res.cleared && bestOf != null && res.time <= bestOf;   // this run is the record (the profile is saved before the result)
-    const bestRow = res.custom ? '' : `<div><span>${t('best')}</span><b>${bestOf == null ? t('best_none') : `${newBest ? '🏆 ' : ''}${mmss(bestOf)}`}</b></div>`;
+    const newBest = !noRec && res.cleared && bestOf != null && res.time <= bestOf;   // this run is the record (the profile is saved before the result)
+    const bestRow = noRec ? '' : `<div><span>${t('best')}</span><b>${bestOf == null ? t('best_none') : `${newBest ? '🏆 ' : ''}${mmss(bestOf)}`}</b></div>`;
     const hero = `<div class="rhero"><div class="rt${newBest ? ' best' : ''}"><span>${t('time')}</span><b>${mmss(res.time)}</b>${newBest ? `<em class="newbest">${t('new_best')}</em>` : ''}</div><div class="rt"><span>${t('kills')}</span><b>${res.kills ?? 0}</b></div>${res.custom ? '' : `<div class="rt"><span>${t('coins')}</span><b>+${rw.coins ?? 0}<i class="coinic"></i></b></div>`}</div>`;
     // endless: the score is the time survived after the last boss; the best one is kept in this browser (localStorage)
-    if (res.endless > 0) { store.d.endlessBest = Math.max(store.d.endlessBest || 0, Math.floor(res.endless)); store.save(); }
+    if (res.endless > 0 && !noRec) { store.d.endlessBest = Math.max(store.d.endlessBest || 0, Math.floor(res.endless)); store.save(); }
     const endRow = res.endless > 0 ? `<div><span>${t('endless_time')}</span><b>${mmss(res.endless)}</b></div><div><span>${t('endless_best')}</span><b>${mmss(store.d.endlessBest || 0)}</b></div>` : '';
     // the build the run ended with: weapons and passives with their levels
     const bd = res.build, buildBox = bd && (bd.w.length || bd.ps.length) ? `<div class="build"><span>${t('build')}</span><div class="chips">${bd.w.map(([wix, lvl]) => `<i>${esc(nm(WEAPONS[wix]))} ${lvl}</i>`).join('')}${bd.ps.map(([id, lvl]) => `<i>${esc(nm(PASSIVE[id]))} ${lvl}</i>`).join('')}</div></div>` : '';
@@ -633,8 +635,8 @@ const SCREENS = {
       <div class="grow">${hero}<div class="card stats">${bestRow}${endRow}${buildBox}
       ${res.custom ? `<div><span>${t('mods')}</span><b>${esc(modList)}</b></div><p class="note">${t('custom_note')}</p>` : `<div><span>${t('xp')}</span><b>+${rw.xp ?? 0}</b></div>`}
       ${res.drops?.length ? `<div class="loot"><span>${t('boss_drops')}</span>${res.drops.map((id) => wTile(id)).join('')}</div>` : ''}${res.carry > 1.05 ? `<div><span>${t('carry')}</span><b>×${res.carry.toFixed(1)}</b></div>` : ''}${res.levelUp > 0 ? `<div class="up"><span>${t('lvlup')}</span><b>${res.level}</b></div>` : ''}</div>
-      ${!res.custom && !res.multi ? `<div class="card brdbox"><h3>${t('board_title')}</h3><div class="brd" data-brd>${OFFLINE ? '' : t('board_loading')}</div></div>` : ''}
-      ${teamBox(res.team)}${res.chest ? chestBox() : ''}${res.verified != null ? `<p class="note">${res.verified ? t('replay_ok') : t('replay_bad')}</p>` : ''}</div><div class="acts">${res.multi ? `<button class="btn big" data-act="back">${t('back')}</button>` : `<button class="btn big" data-act="again">${t('again')}</button>${res.replay && !res.custom ? `<button class="btn alt" data-act="replay">▶ ${t('replay')}</button>` : ''}${nxt ? `<button class="btn alt" data-act="next">${t('next_dun')}: ${esc(nm(nxt))}</button>` : ''}<button class="btn ghost" data-act="back">${t('menu')}</button>`}
+      ${!noRec && !res.multi ? `<div class="card brdbox"><h3>${t('board_title')}</h3><div class="brd" data-brd>${OFFLINE ? '' : t('board_loading')}</div></div>` : ''}
+      ${res.debug ? `<p class="note">${t('dbg_result')}</p>` : ''}${teamBox(res.team)}${res.chest ? chestBox() : ''}${res.verified != null ? `<p class="note">${res.verified ? t('replay_ok') : t('replay_bad')}</p>` : ''}</div><div class="acts">${res.multi ? `<button class="btn big" data-act="back">${t('back')}</button>` : `<button class="btn big" data-act="again">${t('again')}</button>${res.replay && !res.custom ? `<button class="btn alt" data-act="replay">▶ ${t('replay')}</button>` : ''}${nxt ? `<button class="btn alt" data-act="next">${t('next_dun')}: ${esc(nm(nxt))}</button>` : ''}<button class="btn ghost" data-act="back">${t('menu')}</button>`}
       <button class="btn alt" data-act="share">↗ ${t('share')}</button></div></div>`, (root) => wire(root, (e) => {
       if (e.target.closest('[data-act=replay]')) return startReplay(res);
       if (e.target.closest('[data-act=again]')) { if (!leaveOk()) return; if (res.custom) return go('custom'); return startSingle(res.dun); }   // 'again' in a custom run goes back to the modifiers
@@ -645,7 +647,7 @@ const SCREENS = {
       if (!res.multi) { const n = S.net; S.net = null; n?.close(); }      // a single run kept its connection only for the chest
       if (res.multi && S.net?.open) { S.room ? go('lobby') : go('home'); } else go(res.multi ? 'multi' : 'home');
     }));
-    if (!res.custom && !res.multi && !OFFLINE) fillBoard(res.dun, 'result');
+    if (!noRec && !res.multi && !OFFLINE) fillBoard(res.dun, 'result');
     music('menu'); sfx(res.cleared ? 'win' : 'lose');
     resultFx($app.querySelector('.screen.result'), res.cleared);   // confetti on a win, a quiet fade on a loss (resultfx.js)
   },
@@ -779,8 +781,10 @@ async function startSingle(dunId) {
   const c = activeChar(); S.curDun = dunId; store.d.lastDun = dunId; store.save();
   if (!profile.isGuest && !OFFLINE) return startSolo(dunId);
   // guest / offline: the run is simulated here and the result stays in this browser
-  S.run = new Run({ root: $app, mode: 'single', dun: dunId, seed: S.daily ? dailySeed(dunId) : undefined, curses: [...S.curses], mutator: S.daily ? weeklyMutator() : '', tips: !store.d.tipsDone, onTips: () => { store.d.tipsDone = 1; store.save(); }, players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, comp: profile.p.companion, skin: profile.p.skins?.sel || '', char: { ...c, talents: profile.p.talents, companion: profile.p.companion }, onEnd: (over, st) => {
+  // ?debug=1 adds the debug panel here only; a run that used it is not saved (no progress, no board, no replay)
+  S.run = new Run({ root: $app, mode: 'single', dun: dunId, seed: S.daily ? dailySeed(dunId) : undefined, curses: [...S.curses], mutator: S.daily ? weeklyMutator() : '', tips: !store.d.tipsDone, onTips: () => { store.d.tipsDone = 1; store.save(); }, debug: debugAllowed(location.search, { local: true, single: true }), players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, comp: profile.p.companion, skin: profile.p.skins?.sel || '', char: { ...c, talents: profile.p.talents, companion: profile.p.companion }, onEnd: (over, st) => {
     S.run = null;
+    if (st.dbg) return go('result', { dun: dunId, debug: true, cleared: st.cleared, time: st.timeSec, kills: st.kills, reward: null, party: [{ name: c.name, cls: c.cls, level: c.level }] });
     const j = profile.runFinishLocal(c.id, { dungeonId: dunId, kills: st.kills, coinsPicked: st.coinsPicked, timeSec: st.timeSec, cleared: st.cleared, curses: S.curses, mutator: S.daily ? weeklyMutator() : '', kinds: st.kinds, evo: st.evo, endless: st.endless, relics: st.relics });
     toastAch(j.ach);
     go('result', { dun: dunId, cleared: st.cleared, time: st.timeSec, endless: st.endless, kills: st.kills, reward: j.reward, levelUp: j.levelUp, level: activeChar().level, party: [{ name: c.name, cls: c.cls, level: c.level }], replay: st.log });
