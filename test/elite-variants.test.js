@@ -31,13 +31,13 @@ test('the single dungeons take the modifier list in order; s25 and s26 take thei
   assert.equal(ELITE_MODS.length, 24);
   assert.equal(new Set(ELITE_MODS).size, 24, 'the 24 modifiers are distinct');
   assert.deepEqual(SINGLE.slice(0, 24).map((d) => d.em), ELITE_MODS, 's1..s24 take the list in order');
-  assert.deepEqual(SINGLE.slice(24).map((d) => d.em), ['summon', 'shield'], 's25 and s26 have their own mods [guess]');
+  assert.deepEqual(SINGLE.slice(24).map((d) => d.em), ['summon', 'shield', 'pull', 'plague'], 's25 to s28 have their own mods [guess]');
   assert.equal(DUNGEON.s1.em, 'shield');
   assert.equal(DUNGEON.s2.em, 'summon');
   assert.equal(DUNGEON.s3.em, 'enrage');
   assert.equal(DUNGEON.s24.em, 'frost');
   // the team dungeons cycle through the same list ([guess])
-  assert.deepEqual(ALL.slice(26).map((d) => d.em), ALL.slice(26).map((_, i) => ELITE_MODS[i % 24]));
+  assert.deepEqual(ALL.slice(28).map((d) => d.em), ALL.slice(28).map((_, i) => ELITE_MODS[i % 24]));
 });
 
 test('every modifier has a bestiary lore in cs and en', () => {
@@ -301,7 +301,7 @@ function eliteChecksum() {
   }
   return h;
 }
-const ELITE_CHECKSUM = 935099405;   // pinned below (s1..s26; the first 24 alone still give 984257032, the old pin); the same number as the Rust test the_same_elite_variants_checksum_as_the_js_sim
+const ELITE_CHECKSUM = 839349828;   // pinned below (s1..s28, re-pinned in s27-s28; s1..s26 gave 935099405 before); the same number as the Rust test the_same_elite_variants_checksum_as_the_js_sim
 
 test('the scripted elite scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(eliteChecksum(), ELITE_CHECKSUM);

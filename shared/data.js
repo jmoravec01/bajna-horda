@@ -362,8 +362,16 @@ export const DUNGEONS = {
     dun({ id: 's26', mode: 'single', cs: 'Hustý háj', en: 'Thicket Grove', diff: 9.2, xp: 11.2, hit: 3.2, spawn: 1.25, mech: 'thicket', bg: ['#1e2e1a', '#17240f', '#2a3c22', '#0c140a'], deco: 'forest',
       roster: [['wolf', ['#4a5a3a', '#1e2a14', '#ee5'], 0, 5], ['spider', ['#3a4a2a', '#141e0e', '#ef8'], 30, 4], ['kikimora', ['#4a6a4a', '#1a2a1a', '#8ef'], 70, 4], ['ghost', ['#c8f0d0', '#4a7a5a', '#fff'], 140, 2.5], ['ogre', ['#4a6a3a', '#1a2a14', '#cf8'], 240, 2]],
       elite: ['ogre', ['#3a7a3a', '#10301a', '#dfffd0']], boss: { arch: 'ogre', pal: ['#9ad08a', '#1e4a24', '#fff'], names: ['Hustomil', 'Zarostlík', 'Trnoslav'], designs: ['orlice', 'kozorozec', 'liska'], hp: 17000, scale: 3.9, moves: [[['trail', { dur: 4, r: 10, cd: 9, col: 3 }], ['fan', { n: 7, cd: 5, col: 3 }]], [['blink', { dist: 70, cd: 8, col: 3 }], ['spiral', { arms: 3, dur: 2.5, col: 3 }]], [['vortex', { pull: 30, col: 3 }], ['gapring', { n: 18, gap: 0.6, speed: 40, cd: 6, col: 3 }]]] } }),
+    // s27 (Dec 2026 plan): a sun-wheel with four arms turns round the centre at 0.4 rad/s; a hero an arm touches takes 4 (mech 'spoke')
+    dun({ id: 's27', mode: 'single', cs: 'Kolovratova dráha', en: 'Kolovrat Track', diff: 9.5, xp: 11.6, hit: 3.3, spawn: 1.25, mech: 'spoke', bg: ['#1a2a36', '#142230', '#22384a', '#0a1218'], deco: 'ruins',
+      roster: [['wolf', ['#dce8f4', '#7a8a9a', '#8ef'], 0, 5], ['lebka_leta', ['#e8e4d0', '#5a5640', '#fff'], 30, 4], ['mrazik', ['#9ee0ff', '#2a6a9a', '#fff'], 70, 3], ['rusalka', ['#7a7a8a', '#2a2a3a', '#fff'], 140, 2.5], ['ogre', ['#aab8c8', '#4a5a6a', '#8ef'], 230, 2]],
+      elite: ['ogre', ['#7ab0e0', '#1a3a6a', '#fff']], boss: { arch: 'ogre', pal: ['#f0d080', '#5a4a1a', '#fff'], names: ['Svantovít', 'Rujevít', 'Čtyřhlav'], designs: ['jelen', 'orel', 'rosomak'], hp: 17500, scale: 3.9, moves: [[['fan', { n: 8, cd: 4, col: 2 }], ['spiral', { arms: 3, dur: 2.5, col: 2 }]], [['charge', { dist: 140, cd: 6, col: 4 }], ['gapring', { n: 20, gap: 0.5, speed: 44, cd: 6, col: 2 }]], [['vortex', { pull: 34, col: 4 }], ['mines', { n: 7, cd: 8, col: 2 }], ['rain', { n: 8, cd: 6, col: 2 }]]] } }),
+    // s28 (Dec 2026 plan): every 5 s a fissure opens near a hero: five telegraph circles in a line, 6 damage and a short stun (mech 'quake')
+    dun({ id: 's28', mode: 'single', cs: 'Rozštěpená skála', en: 'Split Crag', diff: 9.8, xp: 12.0, hit: 3.4, spawn: 1.25, mech: 'quake', bg: ['#3a3a40', '#303036', '#46464e', '#1c1c22'], deco: 'rocks',
+      roster: [['skel', ['#d8d0b8', '#6a6250', '#e33'], 0, 5], ['bat', ['#5a5a6a', '#22222e', '#ff8'], 30, 4], ['strasidlo_helma', ['#8a8a96', '#34343e', '#ffd060'], 70, 3], ['cernoknaznik', ['#3a2a5a', '#14101e', '#7fe0ff'], 140, 2.5], ['cernokneznik_faust', ['#3a3a48', '#14141c', '#e8402a'], 240, 2]],
+      elite: ['frankenstein', ['#5a9a4a', '#1e3a18', '#ffe84a']], boss: { arch: 'ogre', pal: ['#b8a890', '#4a4234', '#fff'], names: ['Trhoslav', 'Zemomil', 'Hlubovid'], designs: ['krtek', 'medved', 'kamzik'], hp: 18000, scale: 4.0, moves: [[['slam', { r: 40, cd: 6, col: 1 }], ['mines', { n: 5, cd: 8, col: 1 }]], [['trail', { dur: 3, r: 12, cd: 7, col: 1 }], ['charge', { dist: 150, cd: 7, col: 4 }]], [['rain', { n: 8, cd: 5, col: 1 }], ['gapring', { n: 18, gap: 0.6, speed: 42, cd: 6, col: 4 }]]] } }),
   ],
-  multi: [
+   multi: [
     dun({ id: 'm1', mode: 'multi', cs: 'Jeskyně', en: 'Cave', diff: 1.25, xp: 1.2, hit: 1.6, bg: ['#453c34', '#3a322c', '#51473d', '#2c2722'], deco: 'rocks',
       roster: [['slime', ['#c8a050', '#6a4a1a', '#fff'], 0, 6], ['bat', ['#6a5a7a', '#2a2038', '#f66'], 20, 4], ['spider', ['#3a3a3a', '#111', '#f33'], 70, 3], ['wolf', ['#7a6a5a', '#3a2f26', '#ee5'], 140, 3], ['ogre', ['#8a7a6a', '#3a2a1a', '#ee5'], 240, 1.5]],
       elite: ['ogre', ['#7a5a3a', '#2a1a0a', '#ff0']], boss: { arch: 'spider', pal: ['#7a6a8a', '#2a1a3a', '#f33'], names: ['Vojtěch', 'Jaroslav', 'Josef'], designs: ['netopyr', 'rys', 'medved'], hp: 3400, scale: 3.4, moves: [[['sink', { cd: 6 }]], [['charge', { dist: 143, cd: 6, col: 1 }]], [['slam', { r: 49, cd: 5, col: 1 }], ['mines', { col: 4 }]]] } }),
@@ -437,7 +445,7 @@ export const ELITE_LORE = {
 export const MINI_AT = { single: [90, 210], team: [225, 435] };
 // the 24 single dungeons (s1..s24, first in the list) each get their own modifier; the team dungeons (m1..m5, r1..r4) cycle through the same list [guess]
 // s25 and s26 were added to the single list later: they take their own mod and are not counted, so no older dungeon (multi ones included) changes its mod
-const EM_LATE = { s25: 'summon', s26: 'shield' };   // [guess] taste picks for the two late dungeons
+const EM_LATE = { s25: 'summon', s26: 'shield', s27: 'pull', s28: 'plague' };   // [guess] taste picks for the late dungeons
 let emOld = 0;
 [...DUNGEONS.single, ...DUNGEONS.multi].forEach((d) => { d.em = EM_LATE[d.id] ?? ELITE_MODS[emOld++ % ELITE_MODS.length]; d.mini = d.stages === BOSS_STAGES ? MINI_AT.single : MINI_AT.team; });
 
@@ -556,6 +564,8 @@ const LEGENDS = [
   ['s24', 'sword', 3.80, 0.16, 23000, 'Čepel závratné propasti', 'Vertigo Abyss Blade', 7],
   ['s25', 'glaive', 3.95, 0.17, 24500, 'Glejt geyzírů', 'Geyser Glaive', 7],
   ['s26', 'bow', 4.00, 0.17, 25000, 'Luk hustého háje', 'Thicket Grove Bow', 7],
+  ['s27', 'spear', 4.05, 0.17, 25500, 'Kopí Svantovítovo', "Svantovit's Spear", 7],
+  ['s28', 'scythe', 4.10, 0.17, 26000, 'Kosa štěrbin', 'Rift Scythe', 7],
   ['r4', 'whip', 3.85, 0.16, 23500, 'Bič Moraniných okovů', "Morana's Shackle Whip", 7],
   ['r5', 'pick', 3.90, 0.16, 24000, 'Slunečný krumpáč Dažboga', "Dazhbog's Sun Pick", 7],
 ];
@@ -796,6 +806,8 @@ export const BOSS_LORE = {
   s23: { cs: 'Pán bouří, jehož blesky udeří tam, kde právě stojíš. Nejdřív se ukáže znamení, pak přijde rána.', en: 'The lord of storms, whose lightning strikes where you stand. First a sign shows, then the bolt comes.' },
   s25: { cs: 'Vřídelní pán, jehož gejzíry vyšlehnou tam, kde právě stojíš. Nejdřív puká země, pak přijde pára a vrhne tě ven.', en: 'The geyser lord, whose vents erupt right where you stand. First the ground cracks, then the steam throws you out.' },
   s26: { cs: 'Lesní pán, jehož houští roste kolem hrdinů a pichá jako trní. Kdo stojí v něm dlouho, zarůstá.', en: 'The lord of the thicket, whose brambles grow round the heroes and prick. Whoever stands in them long enough gets overgrown.' },
+  s27: { cs: 'Pán kola, jehož čtyři ramena se točí kolem středu a dotknou se každého, kdo stojí dost blízko. Kolovrat se nezastaví.', en: 'The lord of the wheel, whose four arms turn round the centre and touch everyone standing close enough. The wheel does not stop.' },
+  s28: { cs: 'Pán skály, který rozštípne zem pod nohama hrdinů. Nejdřív se objeví puklina, pak přijde otřes.', en: 'The lord of the rock, who splits the ground under the heroes\' feet. First a crack shows, then the tremor comes.' },
   s24: { cs: 'Pán propasti, jehož gravitační víry táhnou hrdiny i nestvůry dolů do středu. Každý pád je pomalý, ale neúprosný.', en: 'The lord of the abyss, whose gravity wells drag heroes and monsters down to the centre. Every fall is slow, but it never lets go.' },
   m1:  { cs: 'Pán jeskyní, který vidí ve tmě a slyší každý krok nad sebou.', en: 'The lord of the caves sees in the dark and hears every step above him.' },
   m2:  { cs: 'Bažinný král se svou družinou žab, vodních ptáků a pijavic.', en: 'The swamp king with his court of frogs, waterbirds and leeches.' },

@@ -36,6 +36,9 @@ export const GRAV_R = 150, GRAV_PULL = 36;   // s24: a gravity well pulls every 
 export const GEY_EVERY = 180, GEY_R = 34, GEY_FUSE = 1.0, GEY_DMG = 6, GEY_PUSH = 80;   // s25: every 3 s one of the four vents is marked (telegraph); after 1 s it erupts: a hero inside takes 6 and is thrown 80 px straight out
 export const GEY_VENTS = [[-150, -110], [150, -110], [-150, 110], [150, 110]];
 export const THICKET_EVERY = 240, THICKET_SPREAD = 180, THICKET_R = 24, THICKET_LIFE = 6, THICKET_DMG = 2, THICKET_SLOW = 0.5, THICKET_MAX = 3;   // s26: every 4 s a thicket zone grows within 180 px of a random hero (6 s, slows 50 %, pricks 2 every 0.5 s), at most 3 alive
+// s27-s28 (Dec 2026 plan): spoke, quake. The same numbers in server-rs/src/sim.rs.
+export const SPOKE_W = 0.4, SPOKE_LEN = 240, SPOKE_HALF = 10, SPOKE_DMG = 4;   // s27: a sun-wheel with four arms (240 px) turns round the centre at 0.4 rad/s; a hero within 10 px of an arm takes 4 (invulnerability applies)
+export const QUAKE_EVERY = 100, QUAKE_SPREAD = 240, QUAKE_STEP = 37.5, QUAKE_R = 16, QUAKE_FUSE = 1.2, QUAKE_DMG = 6, QUAKE_STUN = 0.5, QUAKE_MAX = 2;   // s28: every 5 s (100 ticks, DT = 1/20) a fissure opens near a hero: 5 telegraph circles 37.5 px apart on a line; at most 2 fissures alive
 export const CHAIN_EVERY = 600, CHAIN_FOR = 8, CHAIN_REACH = 120;   // r4: every 30 s a chain links two heroes for 8 s; a linked pair more than 120 px apart is pulled back to 120 px (each moves half the excess)
 // the two wells drift on a fixed orbit (no rnd): well 1 at (170 cos(T/19), 120 sin(T/23)), well 2 opposite it
 export const gravWells = (T) => [[170 * dcos(T / 19), 120 * dsin(T / 23)], [-170 * dcos(T / 19), -120 * dsin(T / 23)]];
@@ -185,6 +188,15 @@ export class Sim {
     }
   }
   // the movement moves never leave the ring: same clamp for the pulled players and for the boss landings
+  // s27 Kolovrat track: four arms (angle a + k * pi/2, length SPOKE_LEN, half width SPOKE_HALF) turn round the centre; a hero the arm touches is hurt (no rnd)
+  spokeHurt(T, alive) {
+    const a = SPOKE_W * T;
+    for (const p of alive) for (let k = 0; k < 4; k++) {
+      const ux = dcos(a + k * (Math.PI / 2)), uy = dsin(a + k * (Math.PI / 2));
+      const t = Math.min(SPOKE_LEN, Math.max(0, p.x * ux + p.y * uy)), ex = p.x - t * ux, ey = p.y - t * uy;
+      if (ex * ex + ey * ey < SPOKE_HALF * SPOKE_HALF) { this.hurtPlayer(p, SPOKE_DMG, p.x, p.y); break; }
+    }
+  }
   arena(x, y, r = ARENA_R) {
     const d = Math.sqrt(x * x + y * y);
     return d > r ? [x / d * r, y / d * r] : [x, y];
@@ -567,6 +579,7 @@ export class Sim {
       if (this.bossArena) [p.x, p.y] = this.inArena(p.x, p.y, WALL_HOLD);
     }
     if (this.dun.mech === 'tide' && this.tick % 10 === 0) { const R = this.arenaR(T); for (const p of alive) if (Math.sqrt(p.x * p.x + p.y * p.y) > R) { p.inv = 0; this.hurtPlayer(p, WATER_DMG, p.x, p.y); } }   // m5: the water hurts every 0.5 s (its own hits ignore the 0.5 s invulnerability, so they land on time)
+    if (this.dun.mech === 'spoke') this.spokeHurt(T, alive);   // s27: the sun-wheel's arms hurt the heroes they touch
     if (this.dun.mech === 'chain') this.tether(T);   // r4: the chain pulls a stretched pair back
     if (this.bossArena) this.arenaHurt(alive);
     this.updateMinions(T, alive);
@@ -661,6 +674,12 @@ export class Sim {
       const tp = alive[Math.floor(this.rnd() * alive.length)];
       const x = tp.x + (this.rnd() * 2 - 1) * THICKET_SPREAD, y = tp.y + (this.rnd() * 2 - 1) * THICKET_SPREAD;
       this.hazard(x, y, THICKET_R, 0, THICKET_DMG, 'zone', { life: THICKET_LIFE, every: 0.5, slow: THICKET_SLOW, thicket: true });
+    }
+    // s28 Split crag: every 5 s (100 ticks at DT 1/20) a fissure opens (4 rnd: the hero, centre x, centre y, angle); five telegraph circles along it; at most QUAKE_MAX fissures alive
+    if (d.mech === 'quake' && this.tick % QUAKE_EVERY === 0 && this.hazards.filter((h) => h.quake).length < QUAKE_MAX * 5) {
+      const tp = alive[Math.floor(this.rnd() * alive.length)];
+      const cx = tp.x + (this.rnd() * 2 - 1) * QUAKE_SPREAD, cy = tp.y + (this.rnd() * 2 - 1) * QUAKE_SPREAD, a = this.rnd() * 6.283;
+      for (let k = -2; k <= 2; k++) this.hazard(cx + dcos(a) * k * QUAKE_STEP, cy + dsin(a) * k * QUAKE_STEP, QUAKE_R, QUAKE_FUSE, QUAKE_DMG, 'aoe', { stun: QUAKE_STUN, quake: true });
     }
     const ramp = Math.min(Tp, this.endless ? 1200 : 480) / 60;
     let rate = (0.7 + 0.9 * ramp) * this.cMul * d.spawn * (this.enemies.some((e) => e.boss && !e.dead) ? 0 : 1) * (this.eliteRush ? 0.14 : 1)   // no ordinary monsters while a boss lives: it brings its own helpers; elite rush: a slow stream of elites
@@ -1614,6 +1633,7 @@ export class Sim {
       s.ar = [r1(a.x), r1(a.y), r1(a.R * Math.min(1, (this.tick - a.t0) * DT / A.grow)), Math.round((ov > 0 ? Math.min(A.cap, A.base + A.slope * ov) : 0) * 100)];
     }
     if (this.dun.mech === 'tide') s.tr = Math.round(this.arenaR(this.tick * DT));
+    if (this.dun.mech === 'spoke') s.sp = Math.round(SPOKE_W * T * 1000);   // s27: the arms' angle in thousandths of a radian
     if (this.dun.mech === 'flood') s.tr = Math.round(floodR(T));   // s22: the water line, drawn like the m5 shore
     if (this.dun.mech === 'gravity') s.gw = gravWells(T).map(([x, y]) => [r1(x), r1(y)]);   // s24: the two wells, for the client to draw
     const bw = this.enemies.find((e) => e.boss && !e.dead && e.mv && e.mv.id === 'beam' && e.mv.t <= 0 && e.mv.left > 0);

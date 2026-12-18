@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-18 (s27 Kolovratova dráha, s28 Rozštěpená skála)
+- Dungeon s27 Kolovratova dráha (Kolovrat Track, boss Svantovít / Rujevít / Čtyřhlav): a sun-wheel with four 240 px arms turns round the centre at 0.4 rad/s; a hero an arm touches takes 4.
+- Dungeon s28 Rozštěpená skála (Split Crag, boss Trhoslav / Zemomil / Hlubovid): every 5 s a fissure opens near a hero: five telegraph circles in a line, 6 damage and a 0.5 s stun; at most two fissures alive.
+- Legendary weapons spear7 (Kopí Svantovítovo) and scythe7 (Kosa štěrbin). Armory 118 ids, 38 legendary, 38 dungeons, 114 boss stages.
+- JS and Rust in parity (shared/sim.js and server-rs/src/sim.rs); elite checksum re-pinned for s1..s28 (839349828).
+
 ## 2026-12-18 (s25 Geyser vale, s26 Thicket grove)
 - Dungeon s25 Vřídelní údolí (Geyser Vale, boss Vřídomil / Kypřen / Parovit): four vents; every 3 s one erupts after a 1 s telegraph, hurts a hero on it for 6 and throws him 80 px out (held in the arena).
 - Dungeon s26 Hustý háj (Thicket Grove, boss Hustomil / Zarostlík / Trnoslav): every 4 s a thicket zone grows near a hero (6 s, slows 50 %, 2 damage every 0.5 s, at most 3 alive).

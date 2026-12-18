@@ -66,6 +66,9 @@ const GRAV_R: f64 = 150.0; const GRAV_PULL: f64 = 36.0;
 // s25-s26 (Dec 2026 plan): geyser, thicket (the same numbers as shared/sim.js)
 const GEY_EVERY: u64 = 180; const GEY_R: f64 = 34.0; const GEY_FUSE: f64 = 1.0; const GEY_DMG: f64 = 6.0; const GEY_PUSH: f64 = 80.0;
 const GEY_VENTS: [(f64, f64); 4] = [(-150.0, -110.0), (150.0, -110.0), (-150.0, 110.0), (150.0, 110.0)];
+// s27-s28 (Dec 2026 plan): spoke, quake (the same numbers as shared/sim.js)
+const SPOKE_W: f64 = 0.4; const SPOKE_LEN: f64 = 240.0; const SPOKE_HALF: f64 = 10.0; const SPOKE_DMG: f64 = 4.0;
+const QUAKE_EVERY: u64 = 100; const QUAKE_SPREAD: f64 = 240.0; const QUAKE_STEP: f64 = 37.5; const QUAKE_R: f64 = 16.0; const QUAKE_FUSE: f64 = 1.2; const QUAKE_DMG: f64 = 6.0; const QUAKE_STUN: f64 = 0.5; const QUAKE_MAX: usize = 2;
 const THICKET_EVERY: u64 = 240; const THICKET_SPREAD: f64 = 180.0; const THICKET_R: f64 = 24.0; const THICKET_LIFE: f64 = 6.0; const THICKET_DMG: f64 = 2.0; const THICKET_SLOW: f64 = 0.5; const THICKET_MAX: usize = 3;
 // r4 Morana's shackles (the same numbers as shared/sim.js CHAIN_*): a chain every 30 s for 8 s, reach 120 px
 const CHAIN_EVERY: u64 = 600; const CHAIN_FOR: f64 = 8.0; const CHAIN_REACH: f64 = 120.0;
@@ -246,10 +249,10 @@ struct MvState { id: String, m: MoveParams, left: f64, acc: f64, ang: f64, t: f6
 
 /// aoe: fuse counts down, then one hit and it is gone. zone: lives, hurts every tick. Neither hurts enemies.
 #[derive(Clone)]
-struct Hazard { id: i64, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, life: f64, tick: f64, tc: f64, ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, slow: f64, inner: f64, mud: bool, sand: bool, stun: f64, bolt: bool, lava: bool, root: bool, grave: bool, glow: bool, fire: bool, poison: bool, push: f64, thicket: bool }
+struct Hazard { id: i64, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, life: f64, tick: f64, tc: f64, ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, slow: f64, inner: f64, mud: bool, sand: bool, stun: f64, bolt: bool, lava: bool, root: bool, grave: bool, glow: bool, fire: bool, poison: bool, push: f64, thicket: bool, quake: bool }
 
 #[derive(Default, Clone, Copy)]
-struct HazardExtra { ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, life: f64, every: f64, slow: f64, inner: f64, mud: bool, sand: bool, stun: f64, bolt: bool, lava: bool, root: bool, grave: bool, glow: bool, fire: bool, poison: bool, push: f64, thicket: bool }
+struct HazardExtra { ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, life: f64, every: f64, slow: f64, inner: f64, mud: bool, sand: bool, stun: f64, bolt: bool, lava: bool, root: bool, grave: bool, glow: bool, fire: bool, poison: bool, push: f64, thicket: bool, quake: bool }
 
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
 enum OK { #[default] P, B, H, X, Z, T, O }
@@ -428,6 +431,20 @@ impl Sim {
     }
     fn now(&self) -> f64 { self.tick as f64 * data().consts.dt }
     /// m5 Rusalka Lake: the shore radius at time t (600 + 280 cos, 90 s period); every other dungeon keeps ARENA_R
+    /// s27 Kolovrat track: four arms (angle a + k * pi/2, length SPOKE_LEN, half width SPOKE_HALF) turn round the centre; a hero the arm touches is hurt (no rnd)
+    fn spoke_hurt(&mut self, t: f64, alive: &[usize]) {
+        let a = SPOKE_W * t;
+        for &pi in alive {
+            for k in 0..4 {
+                let ang = a + (k as f64) * (std::f64::consts::PI / 2.0);
+                let (ux, uy) = (ang.dcos(), ang.dsin());
+                let (px, py) = (self.players[pi].x, self.players[pi].y);
+                let tt = (px * ux + py * uy).max(0.0).min(SPOKE_LEN);
+                let (ex, ey) = (px - tt * ux, py - tt * uy);
+                if ex * ex + ey * ey < SPOKE_HALF * SPOKE_HALF { self.hurt_player(pi, SPOKE_DMG, px, py); break; }
+            }
+        }
+    }
     fn arena_r(&self, t: f64) -> f64 { if self.dun.mech == "tide" { 600.0 + 280.0 * (2.0 * std::f64::consts::PI * t / 90.0).dcos() } else { ARENA_R } }
     /// r4: the chain holds a linked pair within CHAIN_REACH; the excess is split between the two (= shared/sim.js tether)
     fn tether(&mut self, t: f64) {
@@ -941,6 +958,7 @@ impl Sim {
                 if let Some(b) = self.boss_arena { let p = &mut self.players[pi]; (p.x, p.y) = in_arena(b, p.x, p.y, WALL_HOLD); }
             }
         }
+        if self.dun.mech == "spoke" { self.spoke_hurt(t, &alive); }   // s27: the sun-wheel's arms hurt the heroes they touch
         if self.dun.mech == "chain" { self.tether(t); }   // r4: the chain pulls a stretched pair back
         if self.dun.mech == "tide" && self.tick % 10 == 0 { let rr = self.arena_r(t); for &pi in &alive { let (x, y) = (self.players[pi].x, self.players[pi].y); if (x * x + y * y).sqrt() > rr { self.players[pi].inv = 0.0; self.hurt_player(pi, data().consts.water_dmg, x, y); } } }   // m5: the water hurts every 0.5 s (its own hits ignore the 0.5 s invulnerability)
         if self.boss_arena.is_some() { self.arena_hurt(&alive); }
@@ -1092,6 +1110,14 @@ impl Sim {
         if self.dun.mech == "geyser" && self.tick % GEY_EVERY == 0 {
             let v = GEY_VENTS[(self.rnd.next() * 4.0).floor() as usize % 4];
             self.hazard(v.0, v.1, GEY_R, GEY_FUSE, GEY_DMG, AOE, HazardExtra { push: GEY_PUSH, ..Default::default() });
+        }
+        // s28 Split crag: every 5 s (100 ticks) a fissure opens (4 rnd: the hero, centre x, centre y, angle); five telegraph circles along it; at most QUAKE_MAX fissures alive
+        if self.dun.mech == "quake" && self.tick % QUAKE_EVERY == 0 && self.hazards.iter().filter(|h| h.quake).count() < QUAKE_MAX * 5 {
+            let tpi = alive[(self.rnd.next() * alive.len() as f64).floor() as usize % alive.len()];
+            let cx = self.players[tpi].x + (self.rnd.next() * 2.0 - 1.0) * QUAKE_SPREAD;
+            let cy = self.players[tpi].y + (self.rnd.next() * 2.0 - 1.0) * QUAKE_SPREAD;
+            let a = self.rnd.next() * 6.283;
+            for k in -2i32..=2 { let kk = k as f64; self.hazard(cx + a.dcos() * kk * QUAKE_STEP, cy + a.dsin() * kk * QUAKE_STEP, QUAKE_R, QUAKE_FUSE, QUAKE_DMG, AOE, HazardExtra { stun: QUAKE_STUN, quake: true, ..Default::default() }); }
         }
         // s26 Thicket grove: every 4 s a thicket zone grows near a random hero (3 rnd: the hero, x, y); at most THICKET_MAX alive
         if self.dun.mech == "thicket" && self.tick % THICKET_EVERY == 0 && self.hazards.iter().filter(|h| h.thicket).count() < THICKET_MAX {
@@ -1929,7 +1955,7 @@ impl Sim {
     }
     fn hazard(&mut self, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, ex: HazardExtra) {
         let id = self.nid; self.nid += 1;
-        let mut h = Hazard { id, x, y, r, fuse, dmg, kind, life: 0.0, tick: 0.0, tc: 0.0, ring: 0, bx: 0.0, by: 0.0, bdmg: 0.0, bcol: 0, slow: ex.slow, inner: ex.inner, mud: ex.mud, sand: ex.sand, stun: ex.stun, bolt: ex.bolt, lava: ex.lava, root: ex.root, grave: ex.grave, glow: ex.glow, fire: ex.fire, poison: ex.poison, push: ex.push, thicket: ex.thicket };
+        let mut h = Hazard { id, x, y, r, fuse, dmg, kind, life: 0.0, tick: 0.0, tc: 0.0, ring: 0, bx: 0.0, by: 0.0, bdmg: 0.0, bcol: 0, slow: ex.slow, inner: ex.inner, mud: ex.mud, sand: ex.sand, stun: ex.stun, bolt: ex.bolt, lava: ex.lava, root: ex.root, grave: ex.grave, glow: ex.glow, fire: ex.fire, poison: ex.poison, push: ex.push, thicket: ex.thicket, quake: ex.quake };
         if kind == ZONE { h.life = ex.life; h.tick = ex.every; h.tc = ex.every; }
         if ex.ring > 0 { h.ring = ex.ring; h.bx = ex.bx; h.by = ex.by; h.bdmg = ex.bdmg; h.bcol = ex.bcol; }
         self.hazards.push(h);
@@ -2676,7 +2702,8 @@ impl Sim {
         let mns: Vec<Value> = self.players.iter().filter(|p| !p.dead).filter_map(|p| match p.mn { Some(m) if m.hp > 0.0 && near(m.x, m.y) => Some(json!([p.id, r1(m.x), r1(m.y), (m.hp / p.cl.minion.map(|c| c.hp).unwrap_or(1.0) * 100.0).ceil()])), _ => None }).collect();
         if !mns.is_empty() { s["mn"] = Value::Array(mns); }
         if self.dun.mech == "tide" { s["tr"] = json!(js_round(self.arena_r(now))); }
-        if self.dun.mech == "flood" { s["tr"] = json!(js_round(flood_r(now))); }   // s22: the water line, drawn like the m5 shore
+        if self.dun.mech == "flood" { s["tr"] = json!(js_round(flood_r(now))); }
+        if self.dun.mech == "spoke" { s["sp"] = json!(js_round(SPOKE_W * now * 1000.0)); }   // s27: the arms' angle in thousandths of a radian   // s22: the water line, drawn like the m5 shore
         if self.dun.mech == "mark" { s["mk"] = json!(match self.mark { Some((pid, until)) if now < until => pid, _ => 0 }); }
         if let Some(ba) = self.boss_arena {   // the boss arena: centre, the radius so far (it grows over `grow` s), my ramp in % of max HP per second (0 inside or in the grace)
             let a = self.dun.arena;
@@ -4112,7 +4139,7 @@ mod tests {
                 assert!(seen.insert(key), "duplicate move set in dungeon {}", d.id);
             }
         }
-        assert_eq!(count, 108, "should have 108 boss stages");
+        assert_eq!(count, 114, "should have 114 boss stages");
     }
 
     /// The same scripted run as test/sim.test.js `weapons send a cast event per shot...`: seed 7, s1, a bohatyr and five more
@@ -4198,7 +4225,7 @@ mod tests {
             enrage.step();
             if i % 40 == 0 { fp_snapshot(&mut h, &enrage.snapshot(1, None)); }
         }
-        for n in 1..=26 {   // then one elite of every single dungeon (s1..s26), hit for 30 at 3 s, 12 s each
+        for n in 1..=28 {   // then one elite of every single dungeon (s1..s28), hit for 30 at 3 s, 12 s each
             let id = format!("s{}", n);
             let mut sim = Sim::new(7, &id, vec![input("bohatyr", 1)], Mods::default());
             let eid = place(&mut sim, 40.0);
@@ -4211,7 +4238,7 @@ mod tests {
         }
         assert_eq!(h, ELITE_VARIANTS_CHECKSUM);   // the same number as ELITE_CHECKSUM in test/elite-variants.test.js
     }
-    const ELITE_VARIANTS_CHECKSUM: i64 = 935_099_405;   // s1..s26 (the first 24 alone: 984_257_032)
+    const ELITE_VARIANTS_CHECKSUM: i64 = 839_349_828;   // s1..s28 (s1..s26 gave 935_099_405 before s27-s28)
     /// The scripted mini-boss scene of test/mini-bosses.test.js (`miniChecksum`): s1 for 110 s, the hero standing still,
     /// the mini-boss (1:30) hit for 30 at 92.5 s. Pinned by the same number as MINI_CHECKSUM there.
     #[test]
@@ -5715,6 +5742,93 @@ mod s23_24 {
         assert_eq!(((sim.players[0].x * 10.0).round() as i64, (sim.players[0].y * 10.0).round() as i64), (0, 0), "the two wells pull the centre hero evenly");
         let gw = sim.snapshot(1, None)["gw"].clone();
         assert_eq!(gw, json!([[84.2, 91.7], [-84.2, -91.7]]));
+    }
+}
+
+/// Content batch s27-s28 (Dec 2026 plan): s27 Kolovratova dráha (four arms of a sun-wheel hurt the heroes they touch) and
+/// s28 Rozštěpená skála (a fissure of five telegraph circles opens near a hero every 5 s). The same runs are pinned in test/dungeons-s27-28.test.js.
+#[cfg(test)]
+mod s27_28 {
+    use super::*;
+    use crate::meta::Equip;
+
+    fn input(cls: &str, level: u32) -> SimPlayerIn {
+        let mut e = Equip::new();
+        let k = (1 + level / 6).min(20);
+        e.armor = k; e.ring = k; e.boots = k;
+        let held = if level > 1 { format!("sword{}", (1 + level / 20).min(4)) } else { "staff1".to_string() };
+        SimPlayerIn { name: "bot".into(), cls: cls.into(), level, equip: if level > 1 { e } else { Equip::new() }, arms: std::collections::BTreeMap::from([(held.clone(), (k - 1).min(9))]), held, talents: Default::default(), companion: String::new() }
+    }
+
+    fn r(x: f64) -> i64 { js_round(x) as i64 }
+    fn keep(sim: &mut Sim) { sim.set_input(1, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp; }
+
+    #[test]
+    fn s27_s28_constants_match_js() {
+        assert_eq!((SPOKE_W, SPOKE_LEN, SPOKE_HALF, SPOKE_DMG), (0.4, 240.0, 10.0, 4.0));
+        assert_eq!((QUAKE_EVERY, QUAKE_STEP, QUAKE_R, QUAKE_FUSE, QUAKE_DMG, QUAKE_STUN, QUAKE_MAX), (100, 37.5, 16.0, 1.2, 6.0, 0.5, 2));
+    }
+
+    #[test]
+    fn s27_an_arm_on_the_hero_hurts_and_one_a_quarter_turn_away_does_not() {
+        let mut sim = Sim::new(3, "s27", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].x = 120.0; sim.players[0].y = 0.0;
+        sim.spoke_hurt(0.0, &[0]);
+        assert!(sim.players[0].hp < sim.players[0].max_hp);
+        let mut far = Sim::new(3, "s27", vec![input("bohatyr", 1)], Mods::default());
+        far.players[0].x = 120.0; far.players[0].y = 30.0;
+        far.spoke_hurt(0.0, &[0]);
+        assert_eq!(far.players[0].hp, far.players[0].max_hp, "30 px off every arm");
+        let mut up = Sim::new(3, "s27", vec![input("bohatyr", 1)], Mods::default());
+        up.players[0].x = 0.0; up.players[0].y = 120.0;
+        up.spoke_hurt(std::f64::consts::PI / 2.0 / SPOKE_W, &[0]);
+        assert!(up.players[0].hp < up.players[0].max_hp, "the arm turned a quarter");
+    }
+
+    #[test]
+    fn s27_snapshot_sends_the_arms_angle_only_in_s27() {
+        let mut sim = Sim::new(3, "s27", vec![input("bohatyr", 1)], Mods::default());
+        for _ in 0..40 { keep(&mut sim); sim.step(); }
+        assert_eq!(sim.snapshot(1, None)["sp"].as_f64(), Some(js_round(SPOKE_W * (40.0 * 0.05) * 1000.0)));
+        assert!(Sim::new(3, "s28", vec![input("bohatyr", 1)], Mods::default()).snapshot(1, None).get("sp").is_none());
+    }
+
+    #[test]
+    fn s28_a_fissure_of_five_circles_opens_every_100_ticks_and_the_cap_holds() {
+        let mut sim = Sim::new(3, "s28", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].x = 0.0; sim.players[0].y = 0.0;
+        for _ in 0..QUAKE_EVERY { keep(&mut sim); sim.step(); }
+        let f: Vec<&Hazard> = sim.hazards.iter().filter(|h| h.quake).collect();
+        assert_eq!(f.len(), 5);
+        assert!(f.iter().all(|h| h.kind == AOE && h.r == QUAKE_R && h.dmg == QUAKE_DMG && h.stun == QUAKE_STUN));
+        for i in 1..5 { assert!(((f[i].x - f[i - 1].x).hypot(f[i].y - f[i - 1].y) - QUAKE_STEP).abs() < 1e-9); }
+        let mut capped = Sim::new(3, "s28", vec![input("bohatyr", 1)], Mods::default());
+        for _ in 0..(QUAKE_MAX * 5) { capped.hazard(900.0, 900.0, QUAKE_R, 100.0, 0.0, AOE, HazardExtra { quake: true, ..Default::default() }); }
+        for _ in 0..QUAKE_EVERY { keep(&mut capped); capped.step(); }
+        assert_eq!(capped.hazards.iter().filter(|h| h.quake).count(), QUAKE_MAX * 5);
+    }
+
+    #[test]
+    fn s27_s28_scenes_seed_7_pinned_like_the_js_sim() {
+        let mut a = Sim::new(7, "s27", vec![input("bohatyr", 1)], Mods::default());
+        for _ in 0..300 { keep(&mut a); a.step(); }
+        let sx: f64 = a.enemies.iter().map(|e| e.x).sum();
+        let sy: f64 = a.enemies.iter().map(|e| e.y).sum();
+        assert_eq!(a.enemies.len(), 13);
+        assert_eq!(r(sx * 10.0), 776);
+        assert_eq!(r(sy * 10.0), -1171);
+        assert_eq!(a.snapshot(1, None)["sp"].as_f64(), Some(6000.0));
+        let mut b = Sim::new(7, "s28", vec![input("bohatyr", 1)], Mods::default());
+        for _ in 0..205 { keep(&mut b); b.step(); }
+        let sx: f64 = b.enemies.iter().map(|e| e.x).sum();
+        let sy: f64 = b.enemies.iter().map(|e| e.y).sum();
+        assert_eq!(b.enemies.len(), 10);
+        assert_eq!(r(sx * 10.0), -609);
+        assert_eq!(r(sy * 10.0), 5108);
+        let f: Vec<&Hazard> = b.hazards.iter().filter(|h| h.quake).collect();
+        assert_eq!(f.len(), 5);
+        assert_eq!(r(f[0].x * 100.0), 1890);
+        assert_eq!(r(f[0].y * 100.0), 15123);
     }
 }
 

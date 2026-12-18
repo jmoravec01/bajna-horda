@@ -224,6 +224,13 @@ export function render(ctx, W, H, sc, now, lastDir) {
     ctx.save(); ctx.globalAlpha = 0.45; ctx.fillStyle = '#1f5a7a'; ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(cx0, cy0, c.tr, 0, Math.PI * 2, true); ctx.fill('evenodd'); ctx.restore();
     ring(ctx, cx0, cy0, c.tr, '#bfeaff', 0.8);
   }
+  // s27 kolovrat track: four arms turn round the centre (sp = the angle in thousandths of a radian; the sim hurts a hero an arm touches)
+  if (c.sp !== undefined) {
+    const cx0 = sx(0), cy0 = sy(0);
+    ctx.save(); ctx.strokeStyle = '#f0d080'; ctx.globalAlpha = 0.55; ctx.lineWidth = 20 * R; ctx.lineCap = 'round';
+    for (let k = 0; k < 4; k++) { const a = c.sp / 1000 + k * Math.PI / 2; ctx.beginPath(); ctx.moveTo(cx0, cy0); ctx.lineTo(cx0 + Math.cos(a) * 240 * R, cy0 + Math.sin(a) * 240 * R); ctx.stroke(); }
+    ctx.restore();
+  }
   // zones under everything
   for (const o of c.o) if (o[1] === 5 || o[1] === 6) {
     const p0 = sc.pm.o.get(o[0]) || o, x = lerp(p0[2], o[2], a), y = lerp(p0[3], o[3], a);

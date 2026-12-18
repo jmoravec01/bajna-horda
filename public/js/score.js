@@ -89,6 +89,12 @@ export const SCORES = {
   // Hustý háj / Thicket Grove (single): a gentle lilt in G major, the leaves rustling
   s26: { bpm: 100, u: 4, w: { lead: 'sine', bass: 'triangle' }, bass: 2, chords: 'G Em C D G Em C D',
     lead: 'g4:4 b4:4 d5:8  e5:4 d5:4 b4:8  c5:4 g4:4 e4:8  d4:4 f#4:4 a4:8  g4:4 b4:4 d5:8  e4:4 g4:4 b4:8  c5:4 e5:4 g5:8  d5:4 f#5:4 a4:8' },
+  // Kolovratova dráha / Kolovrat Track (single): a slow A minor lilt, the wheel turning under it
+  s27: { bpm: 88, u: 4, w: { lead: 'sine', bass: 'sine' }, bass: 2, chords: 'Am F C G Am F E Am',
+    lead: 'a4:4 c5:4 e5:8  f5:4 e5:4 c5:8  c5:4 g4:4 e4:8  g4:4 a4:4 c5:8  a4:4 c5:4 e5:8  f5:4 e5:4 d5:8  e5:4 g#5:4 b5:8  a5:8 -:8' },
+  // Rozštěpená skála / Split Crag (single): a driving C minor, the stones knocking under it
+  s28: { bpm: 112, u: 4, w: { lead: 'sawtooth', bass: 'triangle' }, bass: 2, chords: 'Cm Ab Eb Bb Cm Ab G Cm',
+    lead: 'c4:4 eb4:4 g4:8  ab4:4 g4:4 eb4:8  eb4:4 g4:4 bb4:8  bb3:4 c4:4 eb4:8  c4:4 eb4:4 g4:8  ab4:4 g4:4 f4:8  g4:4 b4:4 d5:8  c5:8 -:8' },
   // Záplavy / Rising Flood (single): a rolling 6/8-like lilt in E minor, the water coming up under it
   s22: { bpm: 104, u: 4, w: { lead: 'sine', bass: 'triangle' }, bass: 2, chords: 'Em C G D Em C D Em',
     lead: 'e4:8 g4:4 b4:4  c4:8 e4:4 g4:4  g4:8 b4:4 d5:4  d4:8 f#4:4 a4:4  e4:8 g4:4 b4:4  c4:8 e4:4 g4:4  d4:8 f#4:4 a4:4  e4:8 -:8' },

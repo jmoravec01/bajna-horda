@@ -4608,6 +4608,252 @@
    }
   },
   {
+   "id": "s27",
+   "em": "pull",
+   "mini": [
+    90,
+    210
+   ],
+   "mode": "single",
+   "diff": 9.5,
+   "xp": 11.6,
+   "secs": 300,
+   "shrines": 0,
+   "pace": 1.1,
+   "spawn": 1.25,
+   "cap": 1,
+   "hit": 3.3,
+   "raid": false,
+   "mech": "spoke",
+   "stages": "single",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
+   "roster": [
+    {
+     "arch": "wolf",
+     "at": 0,
+     "weight": 5
+    },
+    {
+     "arch": "lebka_leta",
+     "at": 30,
+     "weight": 4
+    },
+    {
+     "arch": "mrazik",
+     "at": 70,
+     "weight": 3
+    },
+    {
+     "arch": "rusalka",
+     "at": 140,
+     "weight": 2.5
+    },
+    {
+     "arch": "ogre",
+     "at": 230,
+     "weight": 2
+    }
+   ],
+   "elite": "ogre",
+   "boss": {
+    "arch": "ogre",
+    "hp": 17500,
+    "scale": 3.9,
+    "moves": [
+     [
+      [
+       "fan",
+       {
+        "n": 8,
+        "cd": 4,
+        "col": 2
+       }
+      ],
+      [
+       "spiral",
+       {
+        "arms": 3,
+        "dur": 2.5,
+        "col": 2
+       }
+      ]
+     ],
+     [
+      [
+       "charge",
+       {
+        "dist": 140,
+        "cd": 6,
+        "col": 4
+       }
+      ],
+      [
+       "gapring",
+       {
+        "n": 20,
+        "gap": 0.5,
+        "speed": 44,
+        "cd": 6,
+        "col": 2
+       }
+      ]
+     ],
+     [
+      [
+       "vortex",
+       {
+        "pull": 34,
+        "col": 4
+       }
+      ],
+      [
+       "mines",
+       {
+        "n": 7,
+        "cd": 8,
+        "col": 2
+       }
+      ],
+      [
+       "rain",
+       {
+        "n": 8,
+        "cd": 6,
+        "col": 2
+       }
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s28",
+   "em": "plague",
+   "mini": [
+    90,
+    210
+   ],
+   "mode": "single",
+   "diff": 9.8,
+   "xp": 12,
+   "secs": 300,
+   "shrines": 0,
+   "pace": 1.1,
+   "spawn": 1.25,
+   "cap": 1,
+   "hit": 3.4,
+   "raid": false,
+   "mech": "quake",
+   "stages": "single",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
+   "roster": [
+    {
+     "arch": "skel",
+     "at": 0,
+     "weight": 5
+    },
+    {
+     "arch": "bat",
+     "at": 30,
+     "weight": 4
+    },
+    {
+     "arch": "strasidlo_helma",
+     "at": 70,
+     "weight": 3
+    },
+    {
+     "arch": "cernoknaznik",
+     "at": 140,
+     "weight": 2.5
+    },
+    {
+     "arch": "cernokneznik_faust",
+     "at": 240,
+     "weight": 2
+    }
+   ],
+   "elite": "frankenstein",
+   "boss": {
+    "arch": "ogre",
+    "hp": 18000,
+    "scale": 4,
+    "moves": [
+     [
+      [
+       "slam",
+       {
+        "r": 40,
+        "cd": 6,
+        "col": 1
+       }
+      ],
+      [
+       "mines",
+       {
+        "n": 5,
+        "cd": 8,
+        "col": 1
+       }
+      ]
+     ],
+     [
+      [
+       "trail",
+       {
+        "dur": 3,
+        "r": 12,
+        "cd": 7,
+        "col": 1
+       }
+      ],
+      [
+       "charge",
+       {
+        "dist": 150,
+        "cd": 7,
+        "col": 4
+       }
+      ]
+     ],
+     [
+      [
+       "rain",
+       {
+        "n": 8,
+        "cd": 5,
+        "col": 1
+       }
+      ],
+      [
+       "gapring",
+       {
+        "n": 18,
+        "gap": 0.6,
+        "speed": 42,
+        "cd": 6,
+        "col": 4
+       }
+      ]
+     ]
+    ]
+   }
+  },
+  {
    "id": "m1",
    "em": "shield",
    "mini": [
@@ -6071,6 +6317,8 @@
   "s24": "sword7",
   "s25": "glaive7",
   "s26": "bow7",
+  "s27": "spear7",
+  "s28": "scythe7",
   "r4": "whip7",
   "r5": "pick7"
  },
@@ -8001,6 +8249,26 @@
    "need": 1,
    "price": 25000,
    "legend": "s26"
+  },
+  {
+   "id": "spear7",
+   "tier": 5,
+   "dmg": 4.05,
+   "perk": "magnet",
+   "perk_val": 0.17,
+   "need": 1,
+   "price": 25500,
+   "legend": "s27"
+  },
+  {
+   "id": "scythe7",
+   "tier": 5,
+   "dmg": 4.1,
+   "perk": "magnet",
+   "perk_val": 0.17,
+   "need": 1,
+   "price": 26000,
+   "legend": "s28"
   },
   {
    "id": "whip7",
