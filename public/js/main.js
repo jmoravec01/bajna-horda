@@ -835,7 +835,7 @@ function teamBox(team) {
   if (!team || team.length < 2) return '';
   const top = team.reduce((a, b) => (b.dmg > a.dmg ? b : a));
   const fmt = (n) => (n >= 10000 ? Math.round(n / 1000) + 'k' : n);
-  return `<div class="card teamres"><div class="th"><span></span><b title="${t('t_dmg')}">⚔</b><b title="${t('kills')}">☠</b><b title="${t('t_revs')}">♥</b><b title="${t('t_taken')}">🛡</b></div>${team.map((q) => `<div class="tr${q === top ? ' mvp' : ''}"><span>${q === top ? '🏆 ' : ''}${esc(q.name)}</span><b>${fmt(q.dmg)}</b><b>${q.kills}</b><b>${q.revs}</b><b>${fmt(q.taken)}</b></div>`).join('')}<p class="note">${t('t_legend')}</p></div>`;
+  return `<div class="card teamres"><div class="th"><span></span><b title="${t('t_dmg')}">⚔</b><b title="${t('kills')}">☠</b><b title="${t('t_revs')}">♥</b><b title="${t('t_taken')}">🛡</b></div>${team.map((q) => `<div class="tr${q === top ? ' mvp' : ''}"><span class="who">${q.cls && CLASS[q.cls] ? heroCv(q.cls, 1) : ''}${q === top ? '🏆 ' : ''}${esc(q.name)}</span><b>${fmt(q.dmg)}</b><b>${q.kills}</b><b>${q.revs}</b><b>${fmt(q.taken)}</b></div>`).join('')}<p class="note">${t('t_legend')}</p></div>`;
 }
 
 // ---------- share the run result as an image ----------
@@ -1069,7 +1069,7 @@ function onNet(m) {
       break;
     case 'end': {
       const run = S.run; S.run = null; run?.destroy(); toastAch(m.ach);
-      const team = (m.team || []).map((q) => ({ ...q, name: run?.players?.find((p) => p.id === q.id)?.name || '#' + q.id }));
+      const team = (m.team || []).map((q) => { const p = run?.players?.find((x) => x.id === q.id); return { ...q, name: p?.name || '#' + q.id, cls: p?.cls || '' }; });
       const solo = S.solo; S.chest = m.chest ? { items: m.chest.items, taken: null } : null;
       if (solo) { S.solo = false; if (!S.chest) { const n = S.net; S.net = null; n?.close(); } }      // a chest keeps the connection until it is opened
       profile.load().catch(() => {}).finally(() => go('result', { multi: !solo, dun: solo ? S.curDun : S.room?.dun, cleared: m.over.cleared, lost: !m.over.cleared, time: m.over.time, endless: m.over.endless, kills: m.kills, team, reward: m.reward, levelUp: m.levelUp || 0, level: m.level, carry: m.carry, drops: m.drops, chest: !!m.chest, replay: solo && m.replay ? m.replay : null, party: (S.room?.members || []).map((q) => ({ name: q.name, cls: q.cls, level: q.level, me: q.id === S.room?.you })) }));
