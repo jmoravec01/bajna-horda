@@ -431,7 +431,7 @@ const SCREENS = {
 
   chars() {
     S.args = []; const p = profile.p, c = activeChar();
-    const list = p.chars.map((x) => `<button class="tile ${c && x.id === c.id ? 'sel' : ''}" data-id="${x.id}" aria-label="${esc(x.name)}">${heroCv(x.cls, 3)}<b>${esc(x.name)}</b><small>${t('level')} ${x.level}</small></button>`).join('');
+    const list = p.chars.map((x) => `<button class="tile ${c && x.id === c.id ? 'sel' : ''}" data-id="${x.id}" aria-label="${esc(x.name)}" aria-pressed="${!!(c && x.id === c.id)}">${heroCv(x.cls, 3)}<b>${esc(x.name)}</b><small>${t('level')} ${x.level}</small></button>`).join('');
     const aw = c ? armOf(c) : null;
     const weaponRow = c ? `<div class="eq">${armCv(aw[0].id, aw[1], 3)}<span class="en"><b>${esc(nm(aw[0]))} +${aw[1]}</b><small>${t('weapon')} · ${t('dmg_mul')} ×${armDmg(aw[0], aw[1]).toFixed(2)}</small></span><button class="btn small" data-go="arms">${t('armory')}</button></div>` : '';
     const eq = c ? weaponRow + SLOTS.map((s) => {
@@ -456,7 +456,7 @@ const SCREENS = {
     const action = !has ? (c.level < sel.need ? `<button class="btn" disabled>${t('need_lvl')} ${sel.need}</button>` : `<button class="btn" data-op="buy" ${p.coins >= sel.price ? '' : 'disabled'}>${t('buy')} · ${sel.price}<i class="coinic"></i></button>`)
       : `${plus >= MAX_PLUS ? `<span class="maxed">${t('maxed')}</span>` : `<button class="btn" data-op="up" ${p.coins >= cost ? '' : 'disabled'}>${t('upgrade')} +${plus + 1} · ${cost}<i class="coinic"></i></button>`}${held ? `<span class="maxed">${t('held')}</span>` : `<button class="btn alt" data-op="equip">${t('equip')}</button>`}`;
     const grid = Object.keys(ARM_TYPES).map((ty) => `<div class="armrow"><span class="ty">${t('type_' + ty)}</span>${ARMS.filter((w) => w.type === ty && (!w.legend || c.arms[w.id] !== undefined)).map((w) => {
-      const o = c.arms[w.id]; return `<button class="atile ${w.id === sel.id ? 'sel' : ''} ${o === undefined ? 'locked' : ''} t${w.tier}" data-arm="${w.id}" aria-label="${esc(nm(w))}">${armCv(w.id, o ?? 0, 3)}<b>${o === undefined ? (c.level < w.need ? '🔒' : '') : '+' + o}</b>${armOf(c)[0].id === w.id ? '<i>✓</i>' : ''}</button>`; }).join('')}</div>`).join('');
+      const o = c.arms[w.id]; return `<button class="atile ${w.id === sel.id ? 'sel' : ''} ${o === undefined ? 'locked' : ''} t${w.tier}" data-arm="${w.id}" aria-label="${esc(nm(w))}" aria-pressed="${w.id === sel.id}">${armCv(w.id, o ?? 0, 3)}<b>${o === undefined ? (c.level < w.need ? '🔒' : '') : '+' + o}</b>${armOf(c)[0].id === w.id ? '<i>✓</i>' : ''}</button>`; }).join('')}</div>`).join('');
     view(`<div class="screen arms fit">${topbar('chars')}<h2>${t('armory')}</h2>
       <div class="card armdetail t${sel.tier}">${armCv(sel.id, plus, 6)}<div class="info"><b>${esc(nm(sel))}${has ? ` +${plus}` : ''}</b><small>${t('type_' + sel.type)} · ${t('t' + sel.tier)}</small>
         <small>${t('dmg_mul')} ×${armDmg(sel, plus).toFixed(2)}${plus < MAX_PLUS && has ? ` → ×${armDmg(sel, plus + 1).toFixed(2)}` : ''}</small><small>${pr(sel, plus)}</small><small>${t('level')} ${sel.need}+</small></div></div>
@@ -470,7 +470,7 @@ const SCREENS = {
   create() {
     S.args = [];
     const tiles = CLASSES.map((c) => { const open = classUnlocked(profile.p, c.id);
-      return `<button class="tile ${c.id === S.pick ? 'sel' : ''} ${open ? '' : 'lock'}" data-cls="${c.id}" aria-label="${esc(nm(c))}">${heroCv(c.id, 3)}<b>${esc(nm(c))}</b>${open ? '' : '<i class="padlock">🔒</i>'}</button>`; }).join('');
+      return `<button class="tile ${c.id === S.pick ? 'sel' : ''} ${open ? '' : 'lock'}" data-cls="${c.id}" aria-label="${esc(nm(c))}" aria-pressed="${c.id === S.pick}">${heroCv(c.id, 3)}<b>${esc(nm(c))}</b>${open ? '' : '<i class="padlock">🔒</i>'}</button>`; }).join('');
     const cl = CLASS[S.pick], cOpen = classUnlocked(profile.p, S.pick), cw = ARM[starterOf(S.pick)] || ARM[cl.weapon];
     const bar = (k, v) => `<div class="stbar"><span>${t(k)}</span><div class="mini"><i data-w="${Math.min(100, Math.round(v / 1.5 * 100))}"></i></div></div>`;
     const hint = !cl.need ? '' : cOpen ? `<p class="lockinfo ok">✓ ${t('unlock_open')}</p>` : `<p class="lockinfo">🔒 ${t('unlock_hint').replace('{d}', nm(DUNGEONS.single.find((d) => d.id === cl.need.dun) || { cs: cl.need.dun, en: cl.need.dun })).replace('{c}', `${cl.need.coins} <i class="coinic"></i>`)}</p>`;
@@ -577,8 +577,8 @@ const SCREENS = {
     const detail = w ? `<div class="card armdetail t${w.tier}">${armCv(w.id, sel.plus, 5)}<div class="info"><b>${esc(nm(w))}${S.invSel.src === 'char' ? ` +${sel.plus}` : ''}</b><small>${t('type_' + w.type)} · ${t('t' + w.tier)}</small><small>${t('dmg_mul')} ×${armDmg(w, sel.plus).toFixed(2)}</small><small>${perkText(w, sel.plus)}</small>${w.legend ? `<small class="gold">${t('legend_note')}</small>` : ''}</div></div>
       <div class="acts">${S.invSel.src === 'bag' ? `<button class="btn" data-op="take" ${c.arms[w.id] !== undefined ? 'disabled' : ''}>${t('give')} (${esc(c.name)})</button>` : ''}${fixed ? `<span class="maxed">${t(armOf(c)[0].id === w.id ? 'is_held' : 'is_starter')}</span>` : `<button class="btn alt" data-op="sell">${t('sell')} · ${armSell(w, sel.plus)}<i class="coinic"></i></button>`}</div>` : `<p class="note">${t('sel_weapon')}</p>`;
     const sellable = bag.filter((id) => !ARM[id].legend), total = sellable.reduce((a, id) => a + armSell(ARM[id], 0), 0);
-    const bagTiles = bag.map((id, i) => `<button class="atile ${S.invSel?.src === 'bag' && S.invSel.i === i ? 'sel' : ''} t${ARM[id].tier}" data-src="bag" data-i="${i}" aria-label="${esc(nm(ARM[id]))}">${armCv(id, 0, 3)}</button>`).join('');
-    const own = Object.entries(c.arms).filter(([id]) => ARM[id]).map(([id, pl]) => `<button class="atile ${S.invSel?.src === 'char' && S.invSel.id === id ? 'sel' : ''} t${ARM[id].tier}" data-src="char" data-id="${id}" aria-label="${esc(nm(ARM[id]))}">${armCv(id, pl, 3)}<b>+${pl}</b>${armOf(c)[0].id === id ? '<i>✓</i>' : ''}</button>`).join('');
+    const bagTiles = bag.map((id, i) => `<button class="atile ${S.invSel?.src === 'bag' && S.invSel.i === i ? 'sel' : ''} t${ARM[id].tier}" data-src="bag" data-i="${i}" aria-label="${esc(nm(ARM[id]))}" aria-pressed="${S.invSel?.src === 'bag' && S.invSel.i === i}">${armCv(id, 0, 3)}</button>`).join('');
+    const own = Object.entries(c.arms).filter(([id]) => ARM[id]).map(([id, pl]) => `<button class="atile ${S.invSel?.src === 'char' && S.invSel.id === id ? 'sel' : ''} t${ARM[id].tier}" data-src="char" data-id="${id}" aria-label="${esc(nm(ARM[id]))}" aria-pressed="${S.invSel?.src === 'char' && S.invSel.id === id}">${armCv(id, pl, 3)}<b>+${pl}</b>${armOf(c)[0].id === id ? '<i>✓</i>' : ''}</button>`).join('');
     view(`<div class="screen inv fit">${topbar('home')}<h2>${t('merchant')}</h2><div class="grow"><p class="note">${t('sell_note')}</p>${detail}<p class="msg"></p>
       <h3>${t('bag')} ${bag.length}/60</h3><div class="baggrid">${bagTiles || `<p class="note">${t('bag_empty')}</p>`}</div>
       ${sellable.length ? `<button class="btn small alt" data-op="sellall">${t('sell_all')} · ${total}<i class="coinic"></i></button>` : ''}
@@ -794,7 +794,7 @@ function skinRow(p) {
   return `<div class="cpick skins"><p class="sub">${t('skin_title')} · ${t('skin_d')}</p><div class="tiles">${opts.map((s) => {
     const on = s.id === sel, open = !s.id || skinUnlocked(p, s.id), ach = s.id && s.ach && ACHIEVEMENTS.find((a) => a.id === s.ach);
     const state = on ? t('skin_on') : open ? t('skin_use') : s.coins ? `${t('skin_buy')} · ${s.coins}<i class="coinic"></i>` : t('skin_ach').replace('{a}', esc(nm(ach || { cs: s.ach, en: s.ach })));
-    return `<button class="tile skin ${on ? 'sel' : ''} ${open ? '' : 'lock'}" data-skin="${s.id}" aria-label="${esc(nm(s))}" ${!open && !s.coins ? 'disabled' : ''}><i class="skinsw" style="background:${s.id ? SKIN[s.id].tint : '#c9a05a'}"></i><b>${esc(nm(s))}</b><small>${state}</small></button>`;
+    return `<button class="tile skin ${on ? 'sel' : ''} ${open ? '' : 'lock'}" data-skin="${s.id}" aria-label="${esc(nm(s))}" aria-pressed="${on}" ${!open && !s.coins ? 'disabled' : ''}><i class="skinsw" style="background:${s.id ? SKIN[s.id].tint : '#c9a05a'}"></i><b>${esc(nm(s))}</b><small>${state}</small></button>`;
   }).join('')}</div></div>`;
 }
 async function pickSkin(id) {                      // buy (when it is locked and has a price), then wear it
