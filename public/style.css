@@ -211,7 +211,7 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
 .screen.result h1 { font-size: clamp(28px, 8vh, 42px); }
 @media (max-height: 520px) {
   .screen { gap: 6px; padding: 6px 12px; } h2 { font-size: 17px; margin: 2px 0; }
-  .logo { font-size: 34px; margin: 4px 0 0; } .parade, .sub, .title .note { display: none; }
+  .logo { font-size: 34px; margin: 4px 0 0; } .sub, .title .note { display: none; }
   .btn { padding: 8px 12px; } .btn.big, .btn.go { padding: 10px; } .btn.playbtn { padding: 12px; font-size: 22px; }
   input, select { padding: 8px; } .msg { min-height: 14px; }
 }
@@ -346,6 +346,8 @@ button.card[data-rarity="evolution"] { box-shadow: 0 -3px 0 var(--gold), 0 3px 0
 .parade .camp.dusk::before { background: radial-gradient(closest-side, rgba(255, 130, 60, .55), transparent); }
 .parade .camp.night::before { background: radial-gradient(closest-side, rgba(255, 160, 70, .7), transparent); }
 .parade .camp.day::before { opacity: .45; }
+/* short landscape (780x437): the same scene as a small strip along the bottom edge, behind the buttons' space */
+@media (max-height: 520px) { .screen.title .parade { position: absolute; left: 0; right: 0; bottom: 6px; margin: 0; transform: scale(.75); transform-origin: center bottom; pointer-events: none; } }
 .parade .hero { animation: camp-idle 1.8s ease-in-out infinite alternate; }
 .parade .hero:nth-child(2n) { animation-delay: -.9s; }
 @keyframes camp-idle { from { transform: translateY(0); } to { transform: translateY(-2px); } }
