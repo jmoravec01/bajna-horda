@@ -236,6 +236,7 @@ export function enemySprite(arch, pal) {
   }
   return s;
 }
+export const hasEnemyArt = (arch) => Object.hasOwn(ART, arch);   // a monster has a sprite (boss archetypes do not; the bestiary grid skips them)
 // radius of an enemy of this dungeon type, as the sim computes it
 export function enemyRadius(d, type) {
   if (type === HUT_IMP) return ARCH.imp.r;                                    // a hut's imp (wave G)

@@ -11,9 +11,10 @@ import { deathOf, LAST_TICKS } from '../shared/replay.js';
 import { debugAllowed } from '../shared/debug.js';
 import { mountOnboarding, unmountOnboarding, onbReset, touchStreak, dayKey } from './onboard.js';
 import { initHud, updateHud, initMenus, screenTransition, setDungeonGrade, clearDungeonGrade } from './ui-polish.js';
-import { heroSprite, armSprite, armGlow, ground, enemySprite, wornSkin, passiveSprite, objSprite } from './sprites.js';
+import { heroSprite, armSprite, armGlow, ground, enemySprite, hasEnemyArt, wornSkin, passiveSprite, objSprite } from './sprites.js';
 import { relicInk } from './relic-ink.js';
 import { isNewBest, countAt } from './resultstats.js';
+import { addRun, cleanRuns, runRow } from './runhist.js';
 import { applyCb, CB_MODES } from './cb.js';
 import { FOCUSABLE, pickNeighbour, newlyDown, axisDir, DPAD } from './menu-nav.js';
 import { stickVec, clampDz, DZ_MIN, DZ_MAX, DZ_STEP } from './controls.js';
@@ -28,6 +29,7 @@ import { resultFx } from './resultfx.js';
 import { announce, resultLine } from './announce.js';
 import { startCamp, timeOfDay } from './camp.js';
 const announcedRes = new WeakSet();   // a result is read out once; SCREENS.result runs again after the profile loads
+const savedRunRes = new WeakSet();    // a result enters the run history once, for the same reason
 import { sfx, music, setMuted, isMuted, setVolumes, setHideMute } from './audio.js';
 import { weekGoals, weeklyFix, weekEndMs } from '../shared/weekly.js';
 import { streakNow, streakPreview } from '../shared/streak.js';
@@ -623,10 +625,10 @@ const SCREENS = {
 
   bestiary(tab = 'mon') {                       // kill counters and lore (monsters and bosses), and the achievements in the same screen
     S.args = [tab]; const p = profile.p, kills = p.kills || {}, got = new Set(p.ach || []);
-    const tabs = [['mon', 'bes_tab_mon'], ['ach', 'bes_tab_ach']].map(([k, l]) => `<button class="btn small ${tab === k ? '' : 'ghost'}" data-tab="${k}">${t(l)}</button>`).join('');
+    const tabs = [['mon', 'bes_tab_mon'], ['ach', 'bes_tab_ach'], ['runs', 'bes_tab_runs']].map(([k, l]) => `<button class="btn small ${tab === k ? '' : 'ghost'}" data-tab="${k}">${t(l)}</button>`).join('');
     const monBar = (n) => { const k = Math.min(n, MON_GOAL), done = n >= MON_GOAL; return `<div class="bp"><i style="width:${k}%"></i></div><small class="${done ? 'done' : ''}">${done ? t('bes_done') : `${k}/${MON_GOAL}`} · ${t('bes_rew')}</small>`; };
     const bonus = `<p class="note">${t('bes_bonus')}: +${Math.round((monCoinMul(p) - 1) * 100)} % · ${monTypes(kills)}/${MON_CAP}</p>`;
-    const mons = Object.entries(BESTIARY).map(([id, b]) => {
+    const mons = Object.entries(BESTIARY).filter(([id]) => hasEnemyArt(id)).map(([id, b]) => {   // the four boss archetypes have no monster sprite (their bosses are listed below)
       const n = kills[id] || 0;
       return `<div class="talnode bes ${n ? 'on' : 'locked'}"><canvas data-mon="${id}"></canvas><b>${n ? nm(b) : '???'}</b>${n ? `<small>${t('bes_kills')}: ${n}</small><small>${nm(b.lore)}</small>` : `<small>${t('bes_unknown')}</small>`}${monBar(n)}</div>`;
     }).join('');
@@ -636,7 +638,10 @@ const SCREENS = {
     }).join('');
     const elites = ELITE_MODS.map((m) => `<div class="talnode on"><b>${t('elite_' + m)}</b><small>${nm(ELITE_LORE[m])}</small></div>`).join('');   // the elite modifiers: always shown, no kill needed
     const achs = ACHIEVEMENTS.map((a) => `<div class="talnode ${got.has(a.id) ? 'on' : ''}"><b>${nm(a)}</b><small>${nm({ cs: a.cs_d, en: a.en_d })}</small><small>${got.has(a.id) ? t('ach_done') : t('ach_todo')} · +${a.coins} <i class="coinic"></i></small></div>`).join('');
-    const body = tab === 'ach' ? `<div class="talgrid">${achs}</div>` : `${bonus}<h3>${t('bes_mon')}</h3><div class="talgrid">${mons}</div><h3>${t('bes_boss')}</h3><div class="talgrid">${bosses}</div><h3>${t('bes_elite')}</h3><div class="talgrid elites">${elites}</div>`;
+    // the last 20 solo runs of this browser (runhist.js): dungeon, result, time, kills, date
+    const runs = cleanRuns(store.d.runs).map((r) => { const x = runRow(r); return `<div class="talnode on"><b>${esc(DUNGEON[r.dun] ? nm(DUNGEON[r.dun]) : r.dun)}</b><small>${t(x.cleared ? 'run_won' : 'run_lost')} · ${x.time} · ${t('kills')}: ${x.kills}</small><small>${x.date}</small></div>`; }).join('');
+    const runsBody = runs ? `<div class="talgrid">${runs}</div>` : `<p class="note">${t('runs_none')}</p>`;
+    const body = tab === 'runs' ? runsBody : tab === 'ach' ? `<div class="talgrid">${achs}</div>` : `${bonus}<h3>${t('bes_mon')}</h3><div class="talgrid">${mons}</div><h3>${t('bes_boss')}</h3><div class="talgrid">${bosses}</div><h3>${t('bes_elite')}</h3><div class="talgrid elites">${elites}</div>`;
     view(`<div class="screen talents fit bestiary">${topbar('home')}<h2>${t('bes_title')}</h2><div class="row">${tabs}</div><div class="grow">${body}</div></div>`, (root) => {
       for (const c of root.querySelectorAll('canvas[data-mon]')) drawSprite(c, enemySprite(c.dataset.mon, monPal(c.dataset.mon))[0], 3, (kills[c.dataset.mon] || 0) > 0);
       for (const c of root.querySelectorAll('canvas[data-boss]')) { const d = DUNGEON[c.dataset.boss]; drawSprite(c, bossSprite(d.boss.designs.at(-1))[0], 2, (kills['b:' + d.id] || 0) > 0); }
@@ -720,6 +725,12 @@ const SCREENS = {
     const modList = res.custom ? MODS.map(([k, lab]) => `${t(lab)} ×${res.mods[k].toFixed(1)}`).join(' · ') : '';   // which modifiers the run used
     // personal best on every result (win or lose): the fastest clear of this dungeon, or 'no record yet'; a custom or debug run saves nothing, so it has none
     const noRec = !!(res.custom || res.debug);
+    // the device-local run history (Bestiary > Runs): solo runs that count for records, newest first, the last 20
+    if (!noRec && !res.multi && !savedRunRes.has(res)) {
+      savedRunRes.add(res);
+      store.d.runs = addRun(cleanRuns(store.d.runs), { dun: res.dun, time: res.time, cleared: !!res.cleared, kills: res.kills ?? 0, at: Date.now() });
+      store.save();
+    }
     const bestOf = profile.p.best?.[res.dun];
     const newBest = isNewBest({ time: res.time, cleared: res.cleared, best: bestOf, record: !noRec });   // this run is the record (the profile is saved before the result)
     // first clear of this dungeon: this run set its first best time (a tie with an older best also counts; the profile is saved before the result)
