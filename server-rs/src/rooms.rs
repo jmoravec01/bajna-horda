@@ -26,6 +26,7 @@ const MAX_SPECTATORS: usize = 8;  // per running co-op room; spectators are not 
 struct Room {
     code: String, owner_id: i64, owner_name: String, members: Vec<u64>, running: bool, dun: String, sim: Option<Sim>, evbuf: Vec<Ev>, last: Instant, acc: f64, gen: u64, solo: bool, daily: bool, mutator: String, paused: bool, curses: Vec<String>, start: Value, public: bool,
     spectators: Vec<u64>,
+    rec: Option<crate::replay::Recorder>,   // a solo run's input log (server-rs/src/replay.rs); None for co-op rooms
 }
 #[derive(Default)]
 struct State { ip_miss: HashMap<String, (u32, Instant)>, rooms: HashMap<String, Room>, members: HashMap<u64, Member>, by_user: HashMap<i64, u64>, next_id: u64, next_gen: u64, chests: HashMap<u64, Chest>, next_chest: u64, last_open: HashMap<u64, Instant> }
@@ -162,21 +163,25 @@ impl Hub {
             "in" => {
                 if let (Some(code), Some(m)) = (room_code, s.members.get(&id)) {
                     let (pid, left) = (m.pid, m.left);
-                    if let Some(sim) = s.rooms.get_mut(&code).and_then(|r| r.sim.as_mut()) { if pid != 0 && !left { sim.set_input(pid, num("dx"), num("dy")); } }
+                    let (dx, dy) = (num("dx"), num("dy"));
+                    if let Some(room) = s.rooms.get_mut(&code) { if let Some(sim) = room.sim.as_mut() { if pid != 0 && !left { sim.set_input(pid, dx, dy); if let Some(rec) = room.rec.as_mut() { rec.dir(sim.tick, dx, dy); } } } }
                 }
             }
             "pick" => {
                 if let (Some(code), Some(m)) = (room_code, s.members.get(&id)) {
                     let (pid, left) = (m.pid, m.left);
                     let i = num("i"); let i = if i.is_finite() { i.trunc() as i64 } else { 0 };
-                    if let Some(sim) = s.rooms.get_mut(&code).and_then(|r| r.sim.as_mut()) { if pid != 0 && !left { sim.choose(pid, i); } }
+                    if let Some(room) = s.rooms.get_mut(&code) { if let Some(sim) = room.sim.as_mut() { if pid != 0 && !left && sim.choose(pid, i) { if let Some(rec) = room.rec.as_mut() { rec.act(sim.tick, "choose", i); } } } }
                 }
             }
             "reroll" | "banish" => {
                 if let (Some(code), Some(m)) = (room_code, s.members.get(&id)) {
                     let (pid, left) = (m.pid, m.left);
                     let i = num("i"); let i = if i.is_finite() { i.trunc() as i64 } else { 0 };
-                    if let Some(sim) = s.rooms.get_mut(&code).and_then(|r| r.sim.as_mut()) { if pid != 0 && !left { if t == "reroll" { sim.reroll(pid); } else { sim.banish(pid, i); } } }
+                    if let Some(room) = s.rooms.get_mut(&code) { if let Some(sim) = room.sim.as_mut() { if pid != 0 && !left {
+                        let ok = if t == "reroll" { sim.reroll(pid) } else { sim.banish(pid, i) };
+                        if ok { if let Some(rec) = room.rec.as_mut() { rec.act(sim.tick, t, i); } }
+                    } } }
                 }
             }
             "pause" => {
@@ -279,7 +284,7 @@ impl Hub {
         let code = (0..200).map(|_| (0..3).map(|_| (b'A' + (rng.next_u32() % 12) as u8) as char).collect::<String>()).find(|c| !s.rooms.contains_key(c));
         let Some(code) = code else { return err(s, "full_world") };
         s.next_gen += 1; let gen = s.next_gen;
-        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: "m1".into(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: false, daily: false, mutator: String::new(), paused: false, curses: vec![], start: Value::Null, public: false, spectators: vec![] });
+        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: "m1".into(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: false, daily: false, mutator: String::new(), paused: false, curses: vec![], start: Value::Null, public: false, spectators: vec![], rec: None });
         s.members.get_mut(&id).unwrap().room = Some(code.clone());
         self.broadcast(s, &code);
     }
@@ -295,7 +300,7 @@ impl Hub {
         if !ok { return err(s, "bad"); }
         s.next_gen += 1; let gen = s.next_gen;
         let code = format!("~{id}");
-        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: dun.to_string(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: true, daily, mutator: if daily { crate::meta::weekly_mutator(crate::meta::day_number()).to_string() } else { String::new() }, paused: false, curses, start: Value::Null, public: false, spectators: vec![] });
+        s.rooms.insert(code.clone(), Room { code: code.clone(), owner_id: uid, owner_name: name, members: vec![id], running: false, dun: dun.to_string(), sim: None, evbuf: vec![], last: Instant::now(), acc: 0.0, gen, solo: true, daily, mutator: if daily { crate::meta::weekly_mutator(crate::meta::day_number()).to_string() } else { String::new() }, paused: false, curses, start: Value::Null, public: false, spectators: vec![], rec: None });
         s.members.get_mut(&id).unwrap().room = Some(code.clone());
         self.start_run(s, &code);
     }
@@ -390,7 +395,15 @@ impl Hub {
         let players: Vec<SimPlayerIn> = members.iter().map(|m| { let c = s.members[m].ch.as_ref().unwrap(); let talents = s.members[m].user_id.map(|u| self.db.load_talents(u)).unwrap_or_default(); let companion = s.members[m].user_id.map(|u| self.db.load_companion(u)).unwrap_or_default(); SimPlayerIn { name: c.name.clone(), cls: c.cls.clone(), level: c.level, equip: c.equip.clone(), arms: c.arms.clone(), held: c.held.clone(), talents, companion } }).collect();
         let dun = s.rooms[code].dun.clone();
         let seed: u32 = if s.rooms[code].daily { crate::meta::daily_seed(&dun, crate::meta::day_number()) } else { rand::random::<u32>() >> 1 };
-        let sim = Sim::new(seed, &dun, players, crate::meta::run_mods(&s.rooms[code].curses, &s.rooms[code].mutator));
+        let mods = crate::meta::run_mods(&s.rooms[code].curses, &s.rooms[code].mutator);
+        let rec = if s.rooms[code].solo {   // the log of a solo run: hero, mods, seed; the events are added as they come
+            let m0 = members[0];
+            let custom = !s.rooms[code].curses.is_empty() || !s.rooms[code].mutator.is_empty();
+            let (id, xp, user) = { let c = s.members[&m0].ch.as_ref().unwrap(); (c.id, c.xp, s.members[&m0].user_id) };
+            let p = &players[0];
+            Some(crate::replay::Recorder::new(seed, &dun, crate::replay::hero_json(id, xp, p), crate::replay::mods_json(&mods, custom), self.worn_skin(user), p.companion.clone()))
+        } else { None };
+        let sim = Sim::new(seed, &dun, players, mods);
         let list: Vec<Value> = members.iter().enumerate().map(|(i, m)| { let c = s.members[m].ch.as_ref().unwrap(); let (w, plus) = crate::meta::arm_of(c); let mut j = json!({"id": i + 1, "name": c.name, "cls": c.cls, "arm": w.id, "plus": plus}); let sk = self.worn_skin(s.members[m].user_id); if !sk.is_empty() { j["skin"] = json!(sk); } j }).collect();
         for (i, m) in members.iter().enumerate() {
             let mm = s.members.get_mut(m).unwrap(); mm.pid = i as u32 + 1; mm.left = false;
@@ -398,7 +411,7 @@ impl Hub {
         }
         let room = s.rooms.get_mut(code).unwrap();
         room.start = json!({"t": "start", "dun": dun, "players": list});
-        room.sim = Some(sim); room.running = true; room.evbuf.clear(); room.acc = 0.0; room.last = Instant::now();
+        room.sim = Some(sim); room.rec = rec; room.running = true; room.evbuf.clear(); room.acc = 0.0; room.last = Instant::now();
         let gen = room.gen;
         let hub = self.clone(); let code = code.to_string();
         tokio::spawn(async move {
@@ -452,6 +465,7 @@ impl Hub {
 
     fn end_run(&self, s: &mut State, code: &str) {
         let (sim, dun, members, curses, daily, mutator) = { let r = s.rooms.get_mut(code).unwrap(); (r.sim.take().unwrap(), r.dun.clone(), r.members.clone(), r.curses.clone(), r.daily, r.mutator.clone()) };
+        let replay = s.rooms.get_mut(code).and_then(|r| r.rec.take()).map(|rec| rec.finish(&sim));   // a solo run's log, sent with its result
         let over = sim.over.as_ref().unwrap();
         let d = dungeon(&dun).expect("dungeon");
         let team: Vec<serde_json::Value> = over.players.iter().enumerate().map(|(i, p)| json!({"id": i + 1, "kills": p.kills, "dmg": p.dmg, "taken": p.taken, "revs": p.revs})).collect();   // result table: every player's numbers
@@ -497,8 +511,10 @@ impl Hub {
             }
             let m = s.members.get_mut(&mid).unwrap();
             m.chest = chest.as_ref().map(|c| c.0);
-            send(m, json!({"t": "end", "over": {"cleared": over.cleared, "time": over.time, "endless": over.endless}, "team": team, "kills": r.map(|x| x.kills).unwrap_or(0), "reward": reward, "levelUp": level_up, "level": level, "carry": r.map(|x| x.reward).unwrap_or(1.0),
-                "drops": drops, "chest": chest.as_ref().map(|c| json!({"items": c.1})), "ach": ach}));
+            let mut endm = json!({"t": "end", "over": {"cleared": over.cleared, "time": over.time, "endless": over.endless}, "team": team, "kills": r.map(|x| x.kills).unwrap_or(0), "reward": reward, "levelUp": level_up, "level": level, "carry": r.map(|x| x.reward).unwrap_or(1.0),
+                "drops": drops, "chest": chest.as_ref().map(|c| json!({"items": c.1})), "ach": ach});
+            if let Some(l) = &replay { endm["replay"] = l.clone(); }   // a solo run: the input log, plays back on the result screen
+            send(m, endm);
             m.pid = 0;
         }
         if s.rooms.get(code).map(|r| r.solo).unwrap_or(false) { s.rooms.remove(code); return; }
@@ -970,6 +986,39 @@ mod tests {
         hub.handle(b, r#"{"t":"leave"}"#);
         assert_eq!(hub.lock().rooms[&code].members, vec![a]);
         hub.handle(a, r#"{"t":"leave"}"#); assert_eq!(hub.stats(), (0, 0));
+    }
+
+    /// A logged-in solo run on the server: moves, a reroll and a pick go into the input log, and the result message
+    /// (the 'end' sent when the run is quit) carries the log with its hash, ready for the client's replay.
+    #[tokio::test]
+    async fn a_solo_run_sends_its_input_log_with_the_result() {
+        let db = Arc::new(Db::open(":memory:").unwrap()); let hub = Hub::new(db.clone());
+        let (id, _uid, mut rx) = player(&hub, &db, "Replayer");
+        hub.handle(id, r#"{"t":"solo","dun":"s1"}"#); let _ = texts(&mut rx);
+        let code = format!("~{id}");
+        hub.handle(id, r#"{"t":"in","dx":1,"dy":0}"#);
+        hub.lock().rooms.get_mut(&code).unwrap().sim.as_mut().unwrap().step();
+        hub.lock().rooms.get_mut(&code).unwrap().sim.as_mut().unwrap().step();
+        hub.handle(id, r#"{"t":"in","dx":0,"dy":-1}"#);                       // a move change, same tick as the next step
+        hub.lock().rooms.get_mut(&code).unwrap().sim.as_mut().unwrap().step();
+        { let mut s = hub.lock(); let sim = s.rooms.get_mut(&code).unwrap().sim.as_mut().unwrap();
+          sim.players[0].pending = vec![vec![crate::sim::Choice('h', "heal".into(), 0), crate::sim::Choice('h', "heal".into(), 0), crate::sim::Choice('h', "heal".into(), 0)]]; }
+        hub.handle(id, r#"{"t":"reroll"}"#);                                  // a reroll of the open card: logged
+        hub.handle(id, r#"{"t":"pick","i":1}"#);                              // a pick: logged
+        hub.handle(id, r#"{"t":"pick","i":9}"#);                              // no card 9: refused, not logged
+        hub.closed(id);                                                        // the socket closes: the run is paid out and ends
+        let end = texts(&mut rx).into_iter().find(|m| m["t"] == "end").expect("end message");
+        let log = &end["replay"];
+        assert_eq!(log["v"], 1);
+        assert_eq!(log["dun"], "s1");
+        assert_eq!(log["char"]["name"], "Replayer");
+        assert_eq!(log["hash"].as_str().map(|h| h.len()), Some(8));
+        assert!(log["ticks"].as_u64().unwrap_or(0) >= 3, "the steps are counted");
+        let ev = log["ev"].as_array().expect("ev");
+        assert_eq!(ev[0], json!([0, "d", 1.0, 0.0]), "the first move, at tick 0");
+        assert!(ev.iter().any(|e| e[1] == "d" && e[3] == -1.0), "the move change");
+        assert!(ev.iter().any(|e| e[1] == "r"), "the reroll");
+        assert_eq!(ev.iter().filter(|e| e[1] == "c").count(), 1, "one pick, the refused one is not in the log");
     }
 
     /// A real cleared solo run (the same end_run every mode goes through): the tier-1 boss drop is

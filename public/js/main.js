@@ -1009,7 +1009,7 @@ function onNet(m) {
       const team = (m.team || []).map((q) => ({ ...q, name: run?.players?.find((p) => p.id === q.id)?.name || '#' + q.id }));
       const solo = S.solo; S.chest = m.chest ? { items: m.chest.items, taken: null } : null;
       if (solo) { S.solo = false; if (!S.chest) { const n = S.net; S.net = null; n?.close(); } }      // a chest keeps the connection until it is opened
-      profile.load().catch(() => {}).finally(() => go('result', { multi: !solo, dun: solo ? S.curDun : S.room?.dun, cleared: m.over.cleared, time: m.over.time, endless: m.over.endless, kills: m.kills, team, reward: m.reward, levelUp: m.levelUp || 0, level: m.level, carry: m.carry, drops: m.drops, chest: !!m.chest, party: (S.room?.members || []).map((q) => ({ name: q.name, cls: q.cls, level: q.level, me: q.id === S.room?.you })) }));
+      profile.load().catch(() => {}).finally(() => go('result', { multi: !solo, dun: solo ? S.curDun : S.room?.dun, cleared: m.over.cleared, time: m.over.time, endless: m.over.endless, kills: m.kills, team, reward: m.reward, levelUp: m.levelUp || 0, level: m.level, carry: m.carry, drops: m.drops, chest: !!m.chest, replay: solo && m.replay ? m.replay : null, party: (S.room?.members || []).map((q) => ({ name: q.name, cls: q.cls, level: q.level, me: q.id === S.room?.you })) }));
       break;
     }
   }

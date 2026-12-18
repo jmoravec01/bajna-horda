@@ -4,6 +4,7 @@ mod data;
 mod det;
 mod db;
 mod meta;
+mod replay;
 mod rooms;
 mod sim;
 

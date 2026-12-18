@@ -2768,6 +2768,19 @@ impl Sim {
     }
 
     pub fn events(&self) -> &[Ev] { &self.ev }
+    /// The run's state hash for the replay check (stateHash in shared/replay.js): the same canonical subset, written the way
+    /// JSON.stringify writes it, then FNV-1a. Read-only: no sim state changes.
+    pub fn state_hash(&self) -> String {
+        use crate::replay::{fnv1a_hex, js_num as n};
+        let ps: Vec<String> = self.players.iter().map(|p| {
+            let ws: Vec<String> = p.weapons.iter().map(|w| format!("[{},{},{},{}]", serde_json::to_string(&data().weapons[w.wix].id).unwrap_or_default(), w.lvl, n(w.cd), n(w.ang))).collect();
+            format!("[{},{},{},{},{},{},{},{},{},{},{},{},{},[{}]]", p.id, n(p.x), n(p.y), n(p.hp), n(p.max_hp), p.dead as u8, n(p.inv), n(p.xp), p.level, p.kills, n(p.coins), n(p.dmg_done), n(p.dmg_taken), ws.join(","))
+        }).collect();
+        let es: Vec<String> = self.enemies.iter().map(|e| format!("[{},{},{},{},{},{}]", e.id, e.typ, n(e.x), n(e.y), n(e.hp), e.dead as u8)).collect();
+        let over = self.over.as_ref().map_or("null".to_string(), |o| n(o.time));
+        let s = format!("[{},{},[{}],[{}],{},{},{},{}]", self.tick, over, ps.join(","), es.join(","), self.objs.len(), self.picks.len(), self.ebul.len(), self.hazards.len());
+        fnv1a_hex(&s)
+    }
     /// A player who left the room: down for good, no revive.
     pub fn kill_player(&mut self, pid: u32) { if let Some(p) = self.players.get_mut(pid as usize - 1) { p.hp = 0.0; p.dead = true; p.gone = true; } }
 }
