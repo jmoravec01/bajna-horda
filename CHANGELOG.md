@@ -18,6 +18,7 @@
 - Dungeon s26 Hustý háj (Thicket Grove, boss Hustomil / Zarostlík / Trnoslav): every 4 s a thicket zone grows near a hero (6 s, slows 50 %, 2 damage every 0.5 s, at most 3 alive).
 - Legendary weapons glaive7 (Glejt geyzírů) and bow7 (Luk hustého háje). Armory 116 ids, 36 legendary, 36 dungeons, 108 boss stages.
 - JS and Rust in parity (sim numbers in shared/sim.js and server-rs/src/sim.rs); elite checksum re-pinned for s1..s26 (the first 24 still give the old value).
+- Fix: the s25 vent timer was 180 ticks and the s26 thicket timer 240 ticks, counted for 60 ticks a second; at DT 1/20 they fired every 9 s and 12 s. Now 60 and 80 ticks (every 3 s and 4 s, as the texts say). Scene pins of s25/s26 re-measured; elite checksum unchanged (839349828).
 
 ## 2026-12-17 (r5, classes, relics 24)
 - Raid r5 Dažbogův kruh (Dazhbog's Wheel): three Slavic bosses, a new boss move, the sun-ray (boss move beam: the boss points at the nearest hero, then a line sweeps round for 4 s and hurts every hero in it, 0.5 s cadence). Legendary: Slunečný krumpáč Dažboga (pick, slot 7). Last raid, after r4.

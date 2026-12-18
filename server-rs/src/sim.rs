@@ -64,12 +64,12 @@ fn flood_r(t: f64) -> f64 { (FLOOD_R0 - FLOOD_RATE * t).max(FLOOD_MIN) }   // s2
 const STORM_EVERY: u64 = 50; const STORM_SPREAD: f64 = 200.0; const STORM_R: f64 = 16.0; const STORM_FUSE: f64 = 1.0; const STORM_DMG: f64 = 8.0; const STORM_STUN: f64 = 0.5;
 const GRAV_R: f64 = 150.0; const GRAV_PULL: f64 = 36.0;
 // s25-s26 (Dec 2026 plan): geyser, thicket (the same numbers as shared/sim.js)
-const GEY_EVERY: u64 = 180; const GEY_R: f64 = 34.0; const GEY_FUSE: f64 = 1.0; const GEY_DMG: f64 = 6.0; const GEY_PUSH: f64 = 80.0;
+const GEY_EVERY: u64 = 60; const GEY_R: f64 = 34.0; const GEY_FUSE: f64 = 1.0; const GEY_DMG: f64 = 6.0; const GEY_PUSH: f64 = 80.0;
 const GEY_VENTS: [(f64, f64); 4] = [(-150.0, -110.0), (150.0, -110.0), (-150.0, 110.0), (150.0, 110.0)];
 // s27-s28 (Dec 2026 plan): spoke, quake (the same numbers as shared/sim.js)
 const SPOKE_W: f64 = 0.4; const SPOKE_LEN: f64 = 240.0; const SPOKE_HALF: f64 = 10.0; const SPOKE_DMG: f64 = 4.0;
 const QUAKE_EVERY: u64 = 100; const QUAKE_SPREAD: f64 = 240.0; const QUAKE_STEP: f64 = 37.5; const QUAKE_R: f64 = 16.0; const QUAKE_FUSE: f64 = 1.2; const QUAKE_DMG: f64 = 6.0; const QUAKE_STUN: f64 = 0.5; const QUAKE_MAX: usize = 2;
-const THICKET_EVERY: u64 = 240; const THICKET_SPREAD: f64 = 180.0; const THICKET_R: f64 = 24.0; const THICKET_LIFE: f64 = 6.0; const THICKET_DMG: f64 = 2.0; const THICKET_SLOW: f64 = 0.5; const THICKET_MAX: usize = 3;
+const THICKET_EVERY: u64 = 80; const THICKET_SPREAD: f64 = 180.0; const THICKET_R: f64 = 24.0; const THICKET_LIFE: f64 = 6.0; const THICKET_DMG: f64 = 2.0; const THICKET_SLOW: f64 = 0.5; const THICKET_MAX: usize = 3;
 // r4 Morana's shackles (the same numbers as shared/sim.js CHAIN_*): a chain every 30 s for 8 s, reach 120 px
 const CHAIN_EVERY: u64 = 600; const CHAIN_FOR: f64 = 8.0; const CHAIN_REACH: f64 = 120.0;
 /// s24: the two wells at time t (no rnd; = shared/sim.js gravWells)
@@ -1106,7 +1106,7 @@ impl Sim {
             let y = self.players[tpi].y + (self.rnd.next() * 2.0 - 1.0) * STORM_SPREAD;
             self.hazard(x, y, STORM_R, STORM_FUSE, STORM_DMG, AOE, HazardExtra { bolt: true, stun: STORM_STUN, ..Default::default() });
         }
-        // s25 Geyser vale: every 3 s one of the four vents (1 rnd) is marked; it erupts after 1 s (see update_hazards push)
+        // s25 Geyser vale: every 3 s (60 ticks at DT 1/20) one of the four vents (1 rnd) is marked; it erupts after 1 s (see update_hazards push)
         if self.dun.mech == "geyser" && self.tick % GEY_EVERY == 0 {
             let v = GEY_VENTS[(self.rnd.next() * 4.0).floor() as usize % 4];
             self.hazard(v.0, v.1, GEY_R, GEY_FUSE, GEY_DMG, AOE, HazardExtra { push: GEY_PUSH, ..Default::default() });
@@ -1119,7 +1119,7 @@ impl Sim {
             let a = self.rnd.next() * 6.283;
             for k in -2i32..=2 { let kk = k as f64; self.hazard(cx + a.dcos() * kk * QUAKE_STEP, cy + a.dsin() * kk * QUAKE_STEP, QUAKE_R, QUAKE_FUSE, QUAKE_DMG, AOE, HazardExtra { stun: QUAKE_STUN, quake: true, ..Default::default() }); }
         }
-        // s26 Thicket grove: every 4 s a thicket zone grows near a random hero (3 rnd: the hero, x, y); at most THICKET_MAX alive
+        // s26 Thicket grove: every 4 s (80 ticks at DT 1/20) a thicket zone grows near a random hero (3 rnd: the hero, x, y); at most THICKET_MAX alive
         if self.dun.mech == "thicket" && self.tick % THICKET_EVERY == 0 && self.hazards.iter().filter(|h| h.thicket).count() < THICKET_MAX {
             let tpi = alive[(self.rnd.next() * alive.len() as f64).floor() as usize % alive.len()];
             let x = self.players[tpi].x + (self.rnd.next() * 2.0 - 1.0) * THICKET_SPREAD;
@@ -5851,13 +5851,13 @@ mod s25_26 {
 
     #[test]
     fn s25_s26_constants_match_js() {
-        assert_eq!((GEY_EVERY, GEY_R, GEY_FUSE, GEY_DMG, GEY_PUSH), (180, 34.0, 1.0, 6.0, 80.0));
+        assert_eq!((GEY_EVERY, GEY_R, GEY_FUSE, GEY_DMG, GEY_PUSH), (60, 34.0, 1.0, 6.0, 80.0));
         assert_eq!(GEY_VENTS, [(-150.0, -110.0), (150.0, -110.0), (-150.0, 110.0), (150.0, 110.0)]);
-        assert_eq!((THICKET_EVERY, THICKET_SPREAD, THICKET_R, THICKET_LIFE, THICKET_DMG, THICKET_SLOW, THICKET_MAX), (240, 180.0, 24.0, 6.0, 2.0, 0.5, 3));
+        assert_eq!((THICKET_EVERY, THICKET_SPREAD, THICKET_R, THICKET_LIFE, THICKET_DMG, THICKET_SLOW, THICKET_MAX), (80, 180.0, 24.0, 6.0, 2.0, 0.5, 3));
     }
 
     #[test]
-    fn s25_a_vent_is_marked_every_180_ticks_and_is_a_plain_telegraph_in_the_snapshot() {
+    fn s25_a_vent_is_marked_every_60_ticks_and_is_a_plain_telegraph_in_the_snapshot() {
         let mut sim = Sim::new(3, "s25", vec![input("bohatyr", 1)], Mods::default());
         sim.players[0].x = 0.0; sim.players[0].y = 0.0;
         for _ in 0..GEY_EVERY { keep(&mut sim); sim.step(); }
@@ -5893,7 +5893,7 @@ mod s25_26 {
     }
 
     #[test]
-    fn s26_a_thicket_zone_grows_every_240_ticks_and_at_most_three_alive() {
+    fn s26_a_thicket_zone_grows_every_80_ticks_and_at_most_three_alive() {
         let mut sim = Sim::new(3, "s26", vec![input("bohatyr", 1)], Mods::default());
         sim.players[0].x = 0.0; sim.players[0].y = 0.0;
         for _ in 0..THICKET_EVERY { keep(&mut sim); sim.step(); }
@@ -5913,17 +5913,17 @@ mod s25_26 {
         for _ in 0..190 { keep(&mut sim); sim.step(); }
         assert_eq!(sim.enemies.len(), 9);
         let sx: f64 = sim.enemies.iter().map(|e| e.x).sum(); let sy: f64 = sim.enemies.iter().map(|e| e.y).sum();
-        assert_eq!(((sx * 10.0).round() as i64, (sy * 10.0).round() as i64), (-470, 3202));
+        assert_eq!(((sx * 10.0).round() as i64, (sy * 10.0).round() as i64), (835, -5207));
         let marks: Vec<(f64, f64)> = sim.hazards.iter().filter(|h| h.push > 0.0).map(|h| (h.x, h.y)).collect();
-        assert_eq!(marks, vec![(-150.0, -110.0)]);
+        assert_eq!(marks, vec![(150.0, 110.0)]);
 
         let mut sim = Sim::new(7, "s26", vec![input("bohatyr", 1)], Mods::default());
         for _ in 0..300 { keep(&mut sim); sim.step(); }
-        assert_eq!(sim.enemies.len(), 11);
+        assert_eq!(sim.enemies.len(), 12);
         let sx: f64 = sim.enemies.iter().map(|e| e.x).sum(); let sy: f64 = sim.enemies.iter().map(|e| e.y).sum();
-        assert_eq!(((sx * 10.0).round() as i64, (sy * 10.0).round() as i64), (-2202, -2386));
+        assert_eq!(((sx * 10.0).round() as i64, (sy * 10.0).round() as i64), (3630, -1221));
         let z: Vec<(i64, i64)> = sim.hazards.iter().filter(|h| h.thicket).map(|h| ((h.x * 100.0).round() as i64, (h.y * 100.0).round() as i64)).collect();
-        assert_eq!(z, vec![(-17665, -17133)]);
+        assert_eq!(z, vec![(-17482, 4280)]);
     }
 }
 

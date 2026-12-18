@@ -37,8 +37,8 @@ test('s25 and s26 take their own elite mods; older dungeons keep theirs (checked
   assert.equal(DUNGEON.s26.em, 'shield');
 });
 
-test('s25 geyser: a vent is marked every 3 s (180 ticks), 1 s telegraph, 6 damage and a 80 px throw inside 34 px', () => {
-  assert.deepEqual([GEY_EVERY, GEY_R, GEY_FUSE, GEY_DMG, GEY_PUSH], [180, 34, 1.0, 6, 80]);
+test('s25 geyser: a vent is marked every 3 s (60 ticks), 1 s telegraph, 6 damage and a 80 px throw inside 34 px', () => {
+  assert.deepEqual([GEY_EVERY, GEY_R, GEY_FUSE, GEY_DMG, GEY_PUSH], [60, 34, 1.0, 6, 80]);
   assert.equal(GEY_VENTS.length, 4);
   const sim = new Sim({ seed: 3, dungeonId: 's25', players: [ch('bohatyr')] });
   at(sim, 0, 0);
@@ -72,8 +72,8 @@ test('s25 geyser: an eruption hurts a hero on the vent and throws him straight o
   assert.ok(Math.hypot(r.x, r.y) <= 900 + 1e-9, 'held inside the arena: ' + Math.hypot(r.x, r.y));
 });
 
-test('s26 thicket: a zone grows near a hero every 4 s (240 ticks), slows him 50 % and pricks 2 every 0.5 s; at most 3 alive', () => {
-  assert.deepEqual([THICKET_EVERY, THICKET_SPREAD, THICKET_R, THICKET_LIFE, THICKET_DMG, THICKET_SLOW, THICKET_MAX], [240, 180, 24, 6, 2, 0.5, 3]);
+test('s26 thicket: a zone grows near a hero every 4 s (80 ticks), slows him 50 % and pricks 2 every 0.5 s; at most 3 alive', () => {
+  assert.deepEqual([THICKET_EVERY, THICKET_SPREAD, THICKET_R, THICKET_LIFE, THICKET_DMG, THICKET_SLOW, THICKET_MAX], [80, 180, 24, 6, 2, 0.5, 3]);
   const sim = new Sim({ seed: 3, dungeonId: 's26', players: [ch('bohatyr')] });
   at(sim, 0, 0);
   for (let i = 0; i < THICKET_EVERY && !sim.over; i++) { sim.setInput(1, 0, 0); keepAlive(sim); sim.step(); }
@@ -108,22 +108,22 @@ test('s25 and s26 scenes (seed 7, hero standing still): pinned, the Rust sim pin
     const sim = new Sim({ seed: 7, dungeonId: 's25', players: [ch('bohatyr')] });
     for (let i = 0; i < 190; i++) { sim.setInput(1, 0, 0); keepAlive(sim); sim.step(); }
     assert.equal(sim.enemies.length, 9);
-    assert.equal(Math.round(sum(sim, 'x') * 10), -470);
-    assert.equal(Math.round(sum(sim, 'y') * 10), 3202);
+    assert.equal(Math.round(sum(sim, 'x') * 10), 835);
+    assert.equal(Math.round(sum(sim, 'y') * 10), -5207);
     const h = sim.hazards.filter((r) => r.push);
-    assert.deepEqual(h.map((r) => [r.x, r.y]), [[-150, -110]], 'the vent (-150, -110) is marked');
+    assert.deepEqual(h.map((r) => [r.x, r.y]), [[150, 110]], 'the vent (150, 110) is marked (the one picked at tick 180)');
     assert.equal(h[0].push, GEY_PUSH);
   }
   {
     const sim = new Sim({ seed: 7, dungeonId: 's26', players: [ch('bohatyr')] });
     for (let i = 0; i < 300; i++) { sim.setInput(1, 0, 0); keepAlive(sim); sim.step(); }
-    assert.equal(sim.enemies.length, 11);
-    assert.equal(Math.round(sum(sim, 'x') * 10), -2202);
-    assert.equal(Math.round(sum(sim, 'y') * 10), -2386);
+    assert.equal(sim.enemies.length, 12);
+    assert.equal(Math.round(sum(sim, 'x') * 10), 3630);
+    assert.equal(Math.round(sum(sim, 'y') * 10), -1221);
     const z = sim.hazards.filter((r) => r.thicket);
     assert.equal(z.length, 1);
-    assert.equal(Math.round(z[0].x * 100), -17665);
-    assert.equal(Math.round(z[0].y * 100), -17133);
+    assert.equal(Math.round(z[0].x * 100), -17482);
+    assert.equal(Math.round(z[0].y * 100), 4280);
   }
 });
 

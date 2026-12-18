@@ -33,9 +33,9 @@ export const floodR = (T) => Math.max(FLOOD_MIN, FLOOD_R0 - FLOOD_RATE * T);
 export const STORM_EVERY = 50, STORM_SPREAD = 200, STORM_R = 16, STORM_FUSE = 1.0, STORM_DMG = 8, STORM_STUN = 0.5;   // s23: a bolt every 2.5 s (50 ticks) marks a spot within 200 px of a random hero; it strikes after 1 s, a hero it hits is stunned 0.5 s
 export const GRAV_R = 150, GRAV_PULL = 36;   // s24: a gravity well pulls every hero and monster within 150 px in toward its centre, 36 px/s at the centre and 0 at the rim (not the boss)
 // s25-s26 (Dec 2026 plan): geyser, thicket. The same numbers in server-rs/src/sim.rs.
-export const GEY_EVERY = 180, GEY_R = 34, GEY_FUSE = 1.0, GEY_DMG = 6, GEY_PUSH = 80;   // s25: every 3 s one of the four vents is marked (telegraph); after 1 s it erupts: a hero inside takes 6 and is thrown 80 px straight out
+export const GEY_EVERY = 60, GEY_R = 34, GEY_FUSE = 1.0, GEY_DMG = 6, GEY_PUSH = 80;   // s25: every 3 s (60 ticks at DT 1/20) one of the four vents is marked (telegraph); after 1 s it erupts: a hero inside takes 6 and is thrown 80 px straight out
 export const GEY_VENTS = [[-150, -110], [150, -110], [-150, 110], [150, 110]];
-export const THICKET_EVERY = 240, THICKET_SPREAD = 180, THICKET_R = 24, THICKET_LIFE = 6, THICKET_DMG = 2, THICKET_SLOW = 0.5, THICKET_MAX = 3;   // s26: every 4 s a thicket zone grows within 180 px of a random hero (6 s, slows 50 %, pricks 2 every 0.5 s), at most 3 alive
+export const THICKET_EVERY = 80, THICKET_SPREAD = 180, THICKET_R = 24, THICKET_LIFE = 6, THICKET_DMG = 2, THICKET_SLOW = 0.5, THICKET_MAX = 3;   // s26: every 4 s (80 ticks at DT 1/20) a thicket zone grows within 180 px of a random hero (6 s, slows 50 %, pricks 2 every 0.5 s), at most 3 alive
 // s27-s28 (Dec 2026 plan): spoke, quake. The same numbers in server-rs/src/sim.rs.
 export const SPOKE_W = 0.4, SPOKE_LEN = 240, SPOKE_HALF = 10, SPOKE_DMG = 4;   // s27: a sun-wheel with four arms (240 px) turns round the centre at 0.4 rad/s; a hero within 10 px of an arm takes 4 (invulnerability applies)
 export const QUAKE_EVERY = 100, QUAKE_SPREAD = 240, QUAKE_STEP = 37.5, QUAKE_R = 16, QUAKE_FUSE = 1.2, QUAKE_DMG = 6, QUAKE_STUN = 0.5, QUAKE_MAX = 2;   // s28: every 5 s (100 ticks, DT = 1/20) a fissure opens near a hero: 5 telegraph circles 37.5 px apart on a line; at most 2 fissures alive
