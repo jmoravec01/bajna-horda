@@ -689,6 +689,19 @@ export const TALENTS = [
 ];
 export const TALENT = Object.fromEntries(TALENTS.map((n) => [n.id, n]));
 
+// ---- Ascension (prestige): a hero at MAX_LEVEL can Ascend (back to level 1) and the account earns one point. Points buy these
+// nodes, one point per level, max 3 each. The levels are kept in profile.talents under the a_* ids, so the sims read them like
+// shrine talents (talentFx). Not in TALENTS: the shrine list and its coin price do not change ----
+export const ASCENSION = [
+  { id: 'a_dmg', br: 'asc', tier: 1, fx: 'dmg', per: 0.03, max: 3 },
+  { id: 'a_hp', br: 'asc', tier: 1, fx: 'hp', per: 0.03, max: 3 },
+  { id: 'a_spd', br: 'asc', tier: 1, fx: 'spd', per: 0.015, max: 3 },
+  { id: 'a_magnet', br: 'asc', tier: 1, fx: 'magnet', per: 0.10, max: 3 },
+  { id: 'a_coin', br: 'asc', tier: 1, fx: 'coin', per: 0.05, max: 3 },
+  { id: 'a_xp', br: 'asc', tier: 1, fx: 'xp', per: 0.05, max: 3 },     // hero xp only (applyRun); no sim effect
+];
+export const ASC = Object.fromEntries(ASCENSION.map((n) => [n.id, n]));
+
 // ---- companions: a small pet that follows the hero; the account picks one active companion. Unlocked by clearing
 // the dungeon `dun`. `fx` is added to the hero's stat like a talent (the same effects) ----
 export const COMPANIONS = [

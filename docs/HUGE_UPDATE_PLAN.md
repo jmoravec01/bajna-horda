@@ -39,9 +39,9 @@ Generated: 2026-11-29. Review, reorder, delete, or add. I'll implement what you 
 ## B. Systems & Meta
 
 ### B1 Prestige / Ascension
-- [ ] Reset character to level 1, keep cosmetics, gain **Ascension Points**
-- [ ] Ascension tree: permanent +% dmg, +% hp, +% speed, +% magnet, +% gold, +% xp
-- [ ] Unlock at level 100 (or after clearing s7/r1)
+- [x] Reset character to level 1, keep cosmetics, gain **Ascension Points**
+- [x] Ascension tree: permanent +% dmg, +% hp, +% speed, +% magnet, +% gold, +% xp
+- [x] Unlock at level 100 (the s7/r1 unlock is not built)
 
 ### B2 Daily / Weekly Runs
 - [ ] Seeded run (same seed for everyone), leaderboard per class/dungeon

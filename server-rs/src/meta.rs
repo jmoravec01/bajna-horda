@@ -44,7 +44,8 @@ pub struct Profile {
     pub bag: Vec<String>,          // spare weapons (boss drops, chest loot), sold or handed to a character
     pub best: BTreeMap<String, i64>,   // fastest clear per dungeon id, in seconds
     pub auto_sell_common: bool,    // auto-sell common (tier 1, non-legendary) weapons on pickup
-    pub talents: BTreeMap<String, u32>,   // shrine talents: node id -> bought level (account-wide)
+    pub talents: BTreeMap<String, u32>,   // shrine talents: node id -> bought level (account-wide); the a_* ids are Ascension nodes
+    pub asc: u32,                  // Ascension points earned (one per ascended hero); spent = the a_* levels
     pub companion: String,         // active companion id, '' for none
     pub kills: BTreeMap<String, u64>,   // bestiary: kills per monster archetype or per boss ('b:<dungeon id>'), account-wide
     pub ach: Vec<String>,          // achievements granted (each once)
@@ -62,7 +63,7 @@ pub fn new_char(id: i64, name: &str, cls: &str) -> Char {
         arms: BTreeMap::from([(starter_of(cls), 0)]), held: starter_of(cls) }
 }
 pub fn new_profile() -> Profile {
-    Profile { coins: 0, chars: vec![], single: 1, multi: 1, bag: vec![], best: BTreeMap::new(), auto_sell_common: false, talents: BTreeMap::new(), companion: String::new(), kills: BTreeMap::new(), ach: vec![], weekly: Weekly::default(), stats: RunStats::default(), skins: Skins::default() }
+    Profile { coins: 0, chars: vec![], single: 1, multi: 1, bag: vec![], best: BTreeMap::new(), auto_sell_common: false, talents: BTreeMap::new(), asc: 0, companion: String::new(), kills: BTreeMap::new(), ach: vec![], weekly: Weekly::default(), stats: RunStats::default(), skins: Skins::default() }
 }
 
 pub fn valid_name(s: &str) -> bool {
@@ -193,20 +194,40 @@ pub fn power(c: &Char) -> i64 {
 
 /// Shrine talents summed per effect (port of talentFx in shared/meta.js).
 #[derive(Default)]
-pub struct TalentFx { pub hp: f64, pub dmg: f64, pub cd: f64, pub spd: f64, pub magnet: f64, pub reroll: f64, pub coin: f64 }
+pub struct TalentFx { pub hp: f64, pub dmg: f64, pub cd: f64, pub spd: f64, pub magnet: f64, pub reroll: f64, pub coin: f64, pub xp: f64 }
 impl TalentFx {
     fn add(&mut self, fx: &str, v: f64) {
-        match fx { "hp" => self.hp += v, "dmg" => self.dmg += v, "cd" => self.cd += v, "spd" => self.spd += v, "magnet" => self.magnet += v, "reroll" => self.reroll += v, "coin" => self.coin += v, _ => {} }
+        match fx { "hp" => self.hp += v, "dmg" => self.dmg += v, "cd" => self.cd += v, "spd" => self.spd += v, "magnet" => self.magnet += v, "reroll" => self.reroll += v, "coin" => self.coin += v, "xp" => self.xp += v, _ => {} }
     }
 }
 pub fn talent_fx(tal: &BTreeMap<String, u32>) -> TalentFx {
     let mut f = TalentFx::default();
-    for n in &data().talents {
+    for n in data().talents.iter().chain(data().ascension.iter()) {
         let l = tal.get(&n.id).copied().unwrap_or(0).min(n.max) as f64;
         if l <= 0.0 { continue; }
         f.add(&n.fx, n.per * l);
     }
     f
+}
+/// Ascension points left: earned minus the levels spent on the a_* nodes (port of ascPoints in shared/meta.js).
+pub fn asc_points(p: &Profile) -> u32 {
+    let spent: u32 = data().ascension.iter().map(|n| p.talents.get(&n.id).copied().unwrap_or(0).min(n.max)).sum();
+    p.asc.saturating_sub(spent)
+}
+/// A max-level hero goes back to level 1 (name, gear and weapons stay); the account earns one point (port of ascendError).
+pub fn ascend_error(p: &mut Profile, char_id: i64) -> Option<&'static str> {
+    let max = data().consts.max_level;
+    let Some(c) = p.chars.iter_mut().find(|c| c.id == char_id) else { return Some("bad") };
+    if c.level < max { return Some("locked"); }
+    c.level = 1; c.xp = 0; p.asc += 1; None
+}
+/// Buys one level of an Ascension node with a point; Some(error) or None after applying it (port of ascError).
+pub fn asc_error(p: &mut Profile, id: &str) -> Option<&'static str> {
+    let Some(n) = data().ascension.iter().find(|t| t.id == id) else { return Some("bad") };
+    let lvl = p.talents.get(id).copied().unwrap_or(0);
+    if lvl >= n.max { return Some("max"); }
+    if asc_points(p) < 1 { return Some("nopts"); }
+    p.talents.insert(id.to_string(), lvl + 1); None
 }
 pub fn talent_cost(tier: u32, lvl: u32) -> i64 { data().talent_cost * tier as i64 * lvl as i64 * lvl as i64 }
 
@@ -278,6 +299,7 @@ pub fn apply_run(p: &mut Profile, char_id: i64, r: &RunResult) -> Option<Reward>
     let idx = p.chars.iter().position(|c| c.id == char_id)?;
     let mut rew = run_reward(r);
     rew.coins = (rew.coins as f64 * mon_coin_mul(p)).floor() as i64;   // bestiary bonus
+    rew.xp = (rew.xp as f64 * (1.0 + talent_fx(&p.talents).xp)).floor() as i64;   // the ascension xp node (1 when none)
     add_xp(&mut p.chars[idx], rew.xp);
     p.coins += rew.coins;
     if r.cleared {
@@ -1062,5 +1084,49 @@ mod relic_board_tests {
         let s = clean_stats(&v);
         assert_eq!(s.relics, vec!["ember".to_string(), "swift".to_string()]);
         assert_eq!((s.relic3, s.relic3clear), (2, 1));
+    }
+}
+
+#[cfg(test)]
+mod ascension_tests {
+    use super::*;
+    fn profile() -> Profile { let mut p = new_profile(); p.chars.push(new_char(1, "Kuba", "perun")); p }
+
+    #[test]
+    fn ascend_needs_level_100_resets_to_1_and_earns_one_point() {
+        let mut p = profile();
+        assert_eq!(ascend_error(&mut p, 1), Some("locked"));
+        assert_eq!(ascend_error(&mut p, 9), Some("bad"));
+        p.chars[0].level = 100; p.chars[0].xp = 77;
+        assert_eq!(ascend_error(&mut p, 1), None);
+        assert_eq!((p.chars[0].level, p.chars[0].xp, p.asc), (1, 0, 1));
+        assert_eq!(asc_points(&p), 1);
+    }
+
+    #[test]
+    fn ascension_nodes_cost_a_point_per_level_cap_at_max_and_are_not_shrine_talents() {
+        let mut p = profile();
+        assert_eq!(asc_error(&mut p, "a_dmg"), Some("nopts"));
+        assert_eq!(asc_error(&mut p, "p1"), Some("bad"));                   // a shrine node is not an ascension node
+        assert_eq!(talent_error(&mut p, "a_dmg"), Some("bad"));             // and an ascension node is not bought with coins
+        p.asc = 4; p.coins = 1_000_000;
+        for _ in 0..3 { assert_eq!(asc_error(&mut p, "a_dmg"), None); }
+        assert_eq!(asc_error(&mut p, "a_dmg"), Some("max"));
+        assert_eq!(asc_points(&p), 1);
+        assert_eq!(p.coins, 1_000_000);
+    }
+
+    #[test]
+    fn ascension_levels_feed_the_talent_effects_and_the_xp_bonus() {
+        let tal = BTreeMap::from([("a_dmg".to_string(), 2u32), ("a_xp".to_string(), 3), ("a_magnet".to_string(), 9)]);
+        let f = talent_fx(&tal);
+        assert!((f.dmg - 0.06).abs() < 1e-9 && (f.xp - 0.15).abs() < 1e-9);
+        assert!((f.magnet - 0.30).abs() < 1e-9);                            // capped at 3 levels
+        let mut a = profile(); let mut b = profile();
+        b.talents.insert("a_xp".to_string(), 3); b.asc = 3;
+        let r = RunResult { dungeon_id: "s1", time_sec: 200.0, kills: 50.0, coins_picked: 40.0, cleared: true, reward_mul: 1.0, curses: &[], mutator: "" };
+        let base = apply_run(&mut a, 1, &r).expect("reward").xp;
+        let boosted = apply_run(&mut b, 1, &r).expect("reward").xp;
+        assert_eq!(boosted, (base as f64 * 1.15).floor() as i64);
     }
 }

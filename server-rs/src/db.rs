@@ -146,6 +146,8 @@ impl Db {
         }
         let have_talents: bool = c.prepare("PRAGMA table_info(users)")?.query_map([], |r| r.get::<_, String>(1))?.flatten().any(|n| n == "talents");
         if !have_talents { c.execute_batch("ALTER TABLE users ADD COLUMN talents TEXT NOT NULL DEFAULT '{}'")?; }   // shrine talents; old accounts start with none
+        let have_asc: bool = c.prepare("PRAGMA table_info(users)")?.query_map([], |r| r.get::<_, String>(1))?.flatten().any(|n| n == "asc");
+        if !have_asc { c.execute_batch("ALTER TABLE users ADD COLUMN asc INTEGER NOT NULL DEFAULT 0")?; }   // Ascension points earned (one per ascended hero); old accounts start with none
         for (col, def) in [("kills", "'{}'"), ("ach", "'[]'"), ("weekly", "'{}'"), ("stats", "'{}'")] {   // bestiary kill counters, granted achievements, weekly goals, run counters; old accounts start with none
             let have: bool = c.prepare("PRAGMA table_info(users)")?.query_map([], |r| r.get::<_, String>(1))?.flatten().any(|n| n == col);
             if !have { c.execute_batch(&format!("ALTER TABLE users ADD COLUMN {col} TEXT NOT NULL DEFAULT {def}"))?; }
@@ -214,6 +216,7 @@ impl Db {
         p.talents = serde_json::from_str(&talents).unwrap_or_default();
         p.kills = serde_json::from_str(&kills).unwrap_or_default(); p.ach = serde_json::from_str(&ach).unwrap_or_default();
         p.companion = c.query_row("SELECT companion FROM users WHERE id = ?", [user_id], |r| r.get(0)).optional().ok().flatten().unwrap_or_default();   // c is locked here: no load_companion
+        p.asc = c.query_row("SELECT asc FROM users WHERE id = ?", [user_id], |r| r.get::<_, i64>(0)).optional().ok().flatten().unwrap_or(0).max(0) as u32;
         let (wk, st): (String, String) = c.query_row("SELECT weekly, stats FROM users WHERE id = ?", [user_id], |r| Ok((r.get(0)?, r.get(1)?))).optional().ok().flatten().unwrap_or_default();
         p.weekly = crate::meta::clean_weekly(&serde_json::from_str(&wk).unwrap_or(serde_json::Value::Null));
         let sk: String = c.query_row("SELECT skins FROM users WHERE id = ?", [user_id], |r| r.get(0)).optional().ok().flatten().unwrap_or_default();
@@ -227,7 +230,7 @@ impl Db {
     pub fn save_profile(&self, user_id: i64, p: &Profile) -> rusqlite::Result<()> {
         let mut c = self.c();
         let tx = c.transaction()?;
-        tx.execute("UPDATE users SET coins = ?, prog_single = ?, prog_multi = ?, bag = ?, best = ?, auto_sell_common = ?, talents = ?, companion = ?, kills = ?, ach = ?, weekly = ?, stats = ?, skins = ? WHERE id = ?", params![p.coins, p.single as i64, p.multi as i64, serde_json::to_string(&p.bag).unwrap_or_default(), serde_json::to_string(&p.best).unwrap_or_default(), p.auto_sell_common, serde_json::to_string(&p.talents).unwrap_or_default(), p.companion, serde_json::to_string(&p.kills).unwrap_or_default(), serde_json::to_string(&p.ach).unwrap_or_default(), weekly_json(&p.weekly).to_string(), stats_json(&p.stats).to_string(), skins_json(&p.skins).to_string(), user_id])?;
+        tx.execute("UPDATE users SET coins = ?, prog_single = ?, prog_multi = ?, bag = ?, best = ?, auto_sell_common = ?, talents = ?, companion = ?, kills = ?, ach = ?, weekly = ?, stats = ?, skins = ?, asc = ? WHERE id = ?", params![p.coins, p.single as i64, p.multi as i64, serde_json::to_string(&p.bag).unwrap_or_default(), serde_json::to_string(&p.best).unwrap_or_default(), p.auto_sell_common, serde_json::to_string(&p.talents).unwrap_or_default(), p.companion, serde_json::to_string(&p.kills).unwrap_or_default(), serde_json::to_string(&p.ach).unwrap_or_default(), weekly_json(&p.weekly).to_string(), stats_json(&p.stats).to_string(), skins_json(&p.skins).to_string(), p.asc as i64, user_id])?;
         for ch in &p.chars {
             tx.execute("UPDATE chars SET level = ?, xp = ?, e_armor = ?, e_ring = ?, e_boots = ?, arms = ?, held = ? WHERE id = ?", params![ch.level, ch.xp, ch.equip.armor, ch.equip.ring, ch.equip.boots, serde_json::to_string(&ch.arms).unwrap_or_default(), ch.held, ch.id])?;
         }

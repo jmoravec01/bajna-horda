@@ -1,6 +1,6 @@
 // Screens and navigation.
-import { CURSES, MAX_CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf, WEAPONS, PASSIVE, TALENTS, COMPANIONS, BESTIARY, BOSS_LORE, ELITE_MODS, ELITE_LORE, ACHIEVEMENTS, SKINS, SKIN } from '../shared/data.js';
-import { dailySeed, weeklyMutator, curseBonus, charStats, power, xpNeed, upgradeCost, unlocked, classUnlocked, validName, armOf, armDmg, armUpCost, armSell, talentCost, skinUnlocked } from '../shared/meta.js';
+import { CURSES, MAX_CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf, WEAPONS, PASSIVE, TALENTS, ASCENSION, MAX_LEVEL, COMPANIONS, BESTIARY, BOSS_LORE, ELITE_MODS, ELITE_LORE, ACHIEVEMENTS, SKINS, SKIN } from '../shared/data.js';
+import { dailySeed, weeklyMutator, curseBonus, charStats, power, xpNeed, upgradeCost, unlocked, classUnlocked, validName, armOf, armDmg, armUpCost, armSell, talentCost, skinUnlocked, ascPoints } from '../shared/meta.js';
 import { t, nm, ds, setLang, getLang, detectLang, errText } from './i18n.js';
 import { MON_GOAL, MON_CAP, monTypes, monCoinMul } from '../shared/achievements.js';
 import { store, profile, Net, OFFLINE, publicRooms } from './net.js';
@@ -543,6 +543,21 @@ const SCREENS = {
     });
   },
 
+  ascend() {                                    // Ascension: a max-level hero goes back to level 1 for a point; the points buy the permanent tree
+    S.args = []; const p = profile.p, pts = ascPoints(p), tal = p.talents || {};
+    const nodes = ASCENSION.map((n) => {
+      const lvl = tal[n.id] || 0, act = lvl >= n.max ? `<span class="maxed">${t('maxed')}</span>` : `<button class="btn small" data-asc="${n.id}" ${pts < 1 ? 'disabled' : ''}>${t('buy')}</button>`;
+      return `<div class="talnode ${lvl ? 'on' : ''}"><b>${t('tal_' + n.id)} <small>${lvl}/${n.max}</small></b><small>${t('tal_fx_' + n.fx).replace('{n}', Math.round(n.per * 1000) / 10)}</small>${act}</div>`;
+    }).join('');
+    const heroes = (p.chars || []).filter((c) => c.level >= MAX_LEVEL);
+    const rows = heroes.map((c) => `<div class="talnode on"><b>${esc(c.name)} <small>${esc(nm(CLASS[c.cls]))}</small></b><small>${t('level')} ${c.level}</small><button class="btn small" data-ascend="${c.id}">${t('asc_do')}</button></div>`).join('');
+    view(`<div class="screen talents fit">${topbar('talents')}<h2>${t('asc_title')}</h2><p class="sub">${t('asc_d')}</p><p class="sub"><b>${t('asc_pts')}: ${pts}</b></p><div class="grow"><div class="talgrid">${nodes}</div><h3>${t('asc_heroes')}</h3>${heroes.length ? `<div class="talgrid">${rows}</div>` : `<p class="sub">${t('asc_none')}</p>`}</div><p class="msg"></p></div>`, (root) => wire(root, async (e) => {
+      const n = e.target.closest('[data-asc]'), h = e.target.closest('[data-ascend]');
+      if (n) { try { await profile.ascNode(n.dataset.asc); sfx('level'); return SCREENS.ascend(); } catch (er) { return note(errText(er)); } }
+      if (h) { if (!confirm(t('asc_confirm'))) return; try { await profile.ascend(Number(h.dataset.ascend)); sfx('win'); return SCREENS.ascend(); } catch (er) { return note(errText(er)); } }
+    }));
+  },
+
   talents() {                                   // the shrine: account-wide perks bought with coins
     S.args = []; const p = profile.p, tal = p.talents || {};
     const cols = ['power', 'utility', 'survival'].map((br) => `<div class="card talcol"><h3>${t('tal_' + br)}</h3>${TALENTS.filter((n) => n.br === br).map((n) => {
@@ -556,7 +571,7 @@ const SCREENS = {
       const act = on ? `<span class="maxed">${t('comp_on')}</span>` : `<button class="btn small" data-comp="${n.id}" ${open ? '' : 'disabled'}>${open ? t('comp_pick') : t('comp_locked')}</button>`;
       return `<div class="talnode ${on ? 'on' : ''}"><b>${nm(n)}</b><small>${nm({ cs: n.cs_d, en: n.en_d })}${open ? '' : ` · ${t('comp_clear')}: ${nm(DUNGEON[n.dun])}`}</small>${act}</div>`;
     }).join('');
-    view(`<div class="screen talents fit">${topbar('home')}<h2>${t('shrine')}</h2><p class="sub">${t('shrine_d')}</p><div class="grow"><div class="talgrid">${cols}</div><h3>${t('comp_title')}</h3><p class="sub">${t('comp_d')}</p><div class="talgrid">${comps}</div></div><p class="msg"></p></div>`, (root) => wire(root, async (e) => {
+    view(`<div class="screen talents fit">${topbar('home')}<h2>${t('shrine')}</h2><p class="sub">${t('shrine_d')}</p><div class="grow"><div class="talgrid">${cols}</div><h3>${t('comp_title')}</h3><p class="sub">${t('comp_d')}</p><div class="talgrid">${comps}</div></div><div class="row homerow"><button class="btn alt small" data-go="ascend"><i class="ti ti-shrine"></i>${t('asc_btn')} · ${ascPoints(p)}</button></div><p class="msg"></p></div>`, (root) => wire(root, async (e) => {
       const b = e.target.closest('[data-tal]'), c = e.target.closest('[data-comp]');
       if (c) { try { toastAch(await profile.pickCompanion(c.dataset.comp)); sfx('click'); SCREENS.talents(); } catch (er) { note(errText(er)); } return; }
       if (!b) return;

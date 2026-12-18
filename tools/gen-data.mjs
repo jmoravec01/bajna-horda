@@ -22,6 +22,7 @@ const out = {
   evolution_configs: Object.fromEntries(Object.entries(D.EVOLUTION_CONFIG).map(([k, v]) => [k, { level: v.level, tint: v.tint, name_suffix: v.nameSuffix, name_suffix_en: v.nameSuffixEn }])),
   talents: D.TALENTS,
   talent_cost: D.TALENT_COST,
+  ascension: D.ASCENSION,
   companions: D.COMPANIONS,
   skins: D.SKINS.map(({ id, tint, coins, ach }) => ({ id, tint, coins, ach })),
   achievements: D.ACHIEVEMENTS.map(({ id, coins, need }) => ({ id, coins, need })),

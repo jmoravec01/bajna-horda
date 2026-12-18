@@ -302,6 +302,7 @@ pub struct Data {
     pub evolution_configs: HashMap<String, EvolutionConfig>,
     pub talents: Vec<Talent>,
     pub talent_cost: i64,
+    pub ascension: Vec<Talent>,   // Ascension nodes (ASCENSION in shared/data.js): bought with points, same effects
     pub companions: Vec<Companion>,
     pub skins: Vec<Skin>,
     pub achievements: Vec<Achievement>,

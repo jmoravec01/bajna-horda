@@ -1,5 +1,5 @@
 // Server API + WebSocket client + local (guest) profile. Everything the UI needs to talk to a profile lives here.
-import { newProfile, createChar, upgradeEquip, applyRun, armError, fixArms, talentError, companionError, skinError } from '../shared/meta.js';
+import { newProfile, createChar, upgradeEquip, applyRun, armError, fixArms, talentError, companionError, skinError, ascendError, ascError } from '../shared/meta.js';
 import { recordKills, checkAchievements, recordRelics } from '../shared/achievements.js';
 import { cleanWeekly, weeklyClaim, weeklyRun, recordRun } from '../shared/weekly.js';
 
@@ -70,6 +70,14 @@ export const profile = {
   async talent(id) {                            // buy one level of a shrine talent; returns the achievements it unlocked
     if (this.isGuest) { const err = talentError(this.p, id); if (err) throw new Error(err); const ach = checkAchievements(this.p); store.save(); return ach; }
     const j = await call('POST', 'talent', { id }); this.p = j.profile; return j.unlocked;
+  },
+  async ascend(charId) {                        // a max-level hero goes back to level 1; the account gets one Ascension point
+    if (this.isGuest) { const err = ascendError(this.p, charId); if (err) throw new Error(err); store.save(); return; }
+    this.p = (await call('POST', 'ascend', { charId })).profile;
+  },
+  async ascNode(id) {                           // buy one level of an Ascension node with a point
+    if (this.isGuest) { const err = ascError(this.p, id); if (err) throw new Error(err); store.save(); return; }
+    this.p = (await call('POST', 'ascension', { id })).profile;
   },
   async skin(op, id) {                          // op: buy | equip (id '' = the default look); the server checks coins and unlocks
     if (this.isGuest) { const err = skinError(this.p, op, id); if (err) throw new Error(err); store.save(); return; }
