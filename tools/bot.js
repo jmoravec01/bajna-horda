@@ -1,15 +1,18 @@
 // Bot that plays a run headless: flees from enemies, collects gems, picks upgrades. Used for balance checks and tests.
-import { Sim, GATES } from '../shared/sim.js';
-import { DT, CLASSES } from '../shared/data.js';
+import { Sim, GATES, gravWells, GRAV_R, floodR, THORNS, THORN_HURT } from '../shared/sim.js';
+import { DT, CLASSES, LEGEND_OF, MAX_PLUS } from '../shared/data.js';
 import { newChar } from '../shared/meta.js';
 
 export const ARENA_EDGE = 25;   // the bot walks back in once it is this far from the arena wall
 
-// a character with typical gear for its level: every slot at 1 + level/6, a plain sword upgraded as far
-export function geared(cls, lvl, id = 1) {
+// a character with typical gear for its level: every slot at 1 + level/6, a plain sword upgraded as far.
+// With a dungeon id, the bot holds that dungeon's legend weapon at +9 (the REC power of the menu assumes it: a plain sword is ~1/4 of the damage).
+export function geared(cls, lvl, id = 1, dun = null) {
   const c = newChar(id, 'b' + id, cls), k = Math.min(20, 1 + Math.floor(lvl / 6));
   c.level = lvl; for (const slot of Object.keys(c.equip)) c.equip[slot] = k;
   c.arms = { sword1: Math.min(9, k - 1) }; c.held = 'sword1';
+  const leg = dun && LEGEND_OF[dun];
+  if (leg) { c.arms = { [leg]: MAX_PLUS }; c.held = leg; }
   return c;
 }
 
@@ -34,6 +37,23 @@ export function botStep(sim, p) {
   if (sim.dun.mech === 'tide') {                        // m5: near the shore the bot keeps its centre-seeking move
     const R = sim.arenaR(sim.tick * DT), d = Math.hypot(p.x, p.y);
     if (d > R - 25) { fx -= p.x / d * 0.9; fy -= p.y / d * 0.9; }
+  }
+  // s22-s26 hazards the flee terms above do not see (no hazard object for them):
+  if (sim.dun.mech === 'gravity') {                     // s24: a well pulls a hero in (36 px/s at its centre); counter-steer away from it
+    for (const [wx, wy] of gravWells(sim.tick * DT)) {
+      const dx = p.x - wx, dy = p.y - wy, d2 = dx * dx + dy * dy;
+      if (d2 < GRAV_R * GRAV_R && d2 > 0.01) { const d = Math.sqrt(d2), w = (GRAV_R - d) / GRAV_R; fx += dx / d * w * 1.5; fy += dy / d * w * 1.5; }
+    }
+  }
+  if (sim.dun.mech === 'flood') {                       // s22: the water pushes a hero back in; keep inside the water line
+    const R = floodR(sim.tick * DT), d = Math.hypot(p.x, p.y);
+    if (d > R - 25) { fx -= p.x / d * 0.9; fy -= p.y / d * 0.9; }
+  }
+  if (sim.dun.mech === 'thorns') {                      // s19: a thorn bush hurts and slows within 40 px; flee them like a slow zone
+    for (const [tx, ty] of THORNS) {
+      const dx = p.x - tx, dy = p.y - ty, d2 = dx * dx + dy * dy, R = THORN_HURT;
+      if (d2 < R * R && d2 > 0.01) { const d = Math.sqrt(d2), w = (R - d) / R; fx += dx / d * w * 2; fy += dy / d * w * 2; }
+    }
   }
   if (sim.bossArena) {                                  // the boss arena: a bot that drifts to its wall walks back to the middle (the wall hurts outside)
     const a = sim.bossArena, dx = p.x - a.x, dy = p.y - a.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
