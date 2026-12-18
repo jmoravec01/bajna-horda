@@ -74,5 +74,6 @@ test('guide: game.js wires the guide on the first single run only, and the hint 
   assert.match(game, /if \(this\.tips && h && !this\.replay && !this\.spectate\)/);
   assert.match(game, /!this\.watchLast && !this\.guide\?\.on/);
   assert.match(game, /this\.bossSeen = true/);
+  assert.match(game, /now: this\.sim\.tick \/ 20/);   // sim time, not wall clock: a paused tab does not run the steps down
   assert.match(game, /this\.picks = \(this\.picks \|\| 0\) \+ 1;/);
 });

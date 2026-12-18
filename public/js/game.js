@@ -159,7 +159,7 @@ export class Run {
     setTimeout(() => { if (!this.watchLast && !this.guide?.on) this.q('.hint')?.classList.add('gone'); }, this.dunData.shrines ? 10000 : 6000);   // a watch keeps the killer's name on the hint
     const h = this.q('.hint');
     if (this.tips && h && !this.replay && !this.spectate) {      // first run: a guided run in four steps (guided.js) in the hint line; a tap on the hint skips it
-      this.guide = guideStart(performance.now() / 1000); this.guideHint = h;
+      this.guide = guideStart(0); this.guideHint = h;   // guide time = sim time (DT 1/20 s): a paused or hidden tab does not count
       this.showGuide();
       h.onclick = () => this.endGuide();
     }
@@ -179,12 +179,12 @@ export class Run {
   }
 
   // called per snapshot (single first run only): the facts the guide needs, then the next step if it changed
-  guideStep(snap, now) {
+  guideStep(snap) {
     if (!this.guide?.on) return;
     const me = snap.p.find((p) => p[0] === this.meId);
     if (me && !this.gx0) this.gx0 = [me[1], me[2]];
     const moved = me && this.gx0 ? Math.hypot(me[1] - this.gx0[0], me[2] - this.gx0[1]) : 0;
-    const g0 = this.guide, g = guideTick(g0, { now: now / 1000, picks: this.picks || 0, moved, bossSeen: !!this.bossSeen });
+    const g0 = this.guide, g = guideTick(g0, { now: this.sim.tick / 20, picks: this.picks || 0, moved, bossSeen: !!this.bossSeen });
     if (g === g0) return;
     this.guide = g;
     if (g.on) this.showGuide(); else this.endGuide();
@@ -418,7 +418,7 @@ export class Run {
   drain(now) { for (const q of this.jit.due(now)) this.apply(q.snap, q.at); }
   apply(snap, now) {
     this.scene.push(snap, now);
-    this.events(snap); fxEvents(fxPool, snap, this.meId, now); fxSnapshot(fxPool, snap, this.meId, now, this.dunData); this.updateHud(snap); this.bossCalls(snap, now); if (this.guide?.on) this.guideStep(snap, now);
+    this.events(snap); fxEvents(fxPool, snap, this.meId, now); fxSnapshot(fxPool, snap, this.meId, now, this.dunData); this.updateHud(snap); this.bossCalls(snap, now); if (this.guide?.on) this.guideStep(snap);
   }
 
   events(snap) {
