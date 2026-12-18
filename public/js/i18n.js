@@ -70,6 +70,7 @@ const D = {
     custom: 'Vlastní', custom_run: 'Vlastní run', custom_start: 'Spustit vlastní run', custom_note: 'Vlastní run: žádné zkušenosti, mince, truhly ani postup – jen hra.',
     mods: 'Úpravy', mod_hp: 'HP nepřátel', mod_dmg: 'Poškození nepřátel', mod_spd: 'Rychlost nepřátel', mod_spawn: 'Četnost vlny',
     save: 'Uložit obrázek', saved: 'Obrázek stažen', close: 'Zavřít', share_err: 'Obrázek se nepovedlo udělat.',
+    sr_levelup: 'Level up. Vyber vylepšení, možnosti: {n}. {list}.', sr_boss: 'Přichází boss {k} z {n}: {name}.', sr_win: 'Vítězství. Čas {time}, zabití {kills}.', sr_lose: 'Konec hry. Čas {time}, zabití {kills}.',
   },
   en: {
     ob_title: 'Guide', ob_1: 'This is your hero. Drag up and down to pick another one.', ob_2: 'The Play tab at the bottom opens the dungeon map. Pick a dungeon and tap it.', ob_3: 'In a run move with the arrow keys or WASD, on a phone drag on the play area. Weapons fire by themselves.', ob_4: 'Spend coins in the Shop (tab at the bottom) and at the Shrine: permanent upgrades for all your heroes.', ob_next: 'Next', ob_done: 'Done', ob_skip: 'Skip', ob_again: 'Start the guide again', streak_n: 'Streak: {n}', streak_d: 'Days in a row you opened the main menu. No bonus.',
@@ -141,6 +142,7 @@ const D = {
     custom: 'Custom', custom_run: 'Custom Run', custom_start: 'Start Custom Run', custom_note: 'Custom run: no XP, coins, chests or progress — just play.',
     mods: 'Modifiers', mod_hp: 'Enemy HP', mod_dmg: 'Enemy damage', mod_spd: 'Enemy speed', mod_spawn: 'Spawn rate',
     save: 'Save image', saved: 'Image saved', close: 'Close', share_err: 'The image could not be made.',
+    sr_levelup: 'Level up. Choose an upgrade, options: {n}. {list}.', sr_boss: 'Boss {k} of {n} is here: {name}.', sr_win: 'Victory. Time {time}, kills {kills}.', sr_lose: 'Game over. Time {time}, kills {kills}.',
   },
 };
 let lang = 'cs';

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-18 (screen reader)
+- One visually hidden live region announces level-up choices (polite, with the card names), a boss spawn (assertive, stage and name) and the run result (polite: win or lose, time, kills). Cs and en.
+- Client only; the sim is unchanged (no checksum re-pin).
+
 ## 2026-12-18 (ARIA and menu focus)
 - Every menu control has an accessible name (icon buttons, tiles, slots, sliders, toggles, fields); status text is a polite live region, toasts are status messages.
 - Visible focus ring on every menu control (not on game sprites). Tab order follows the screen; dialogs trap Tab, take focus, and close on Esc, returning focus to the opener.

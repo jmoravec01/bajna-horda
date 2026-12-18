@@ -21,6 +21,8 @@ import { keyName, bindableKey, assignKey, assignPad, DEFAULT_KEYS, DEFAULT_PAD, 
 import { nodeStates, mapPositions, mapDots, mapRows, unlockFrom, MAP_ROW_H } from './dunmap.js';
 import { dunModifiers, modIcon } from './dunmods.js';
 import { resultFx } from './resultfx.js';
+import { announce, resultLine } from './announce.js';
+const announcedRes = new WeakSet();   // a result is read out once; SCREENS.result runs again after the profile loads
 import { sfx, music, setMuted, isMuted, setVolumes } from './audio.js';
 import { weekGoals, weeklyFix, weekEndMs } from '../shared/weekly.js';
 import './snow.js';
@@ -718,6 +720,7 @@ const SCREENS = {
     if (!noRec && !res.multi && !OFFLINE) fillBoard(res.dun, 'result');
     music('menu'); sfx(res.cleared ? 'win' : 'lose');
     resultFx($app.querySelector('.screen.result'), res.cleared);   // confetti on a win, a quiet fade on a loss (resultfx.js)
+  if (!announcedRes.has(res)) { announcedRes.add(res); announce(resultLine(res)); }
   },
 };
 

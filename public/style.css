@@ -3,6 +3,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: Jersey, 'Courier New', monospace; font-synthesis: none; font-size: 17px; overscroll-behavior: none; }
 body { overflow: hidden; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }   /* the aria-live region (announce.js): read by screen readers, never shown */
 #app:has(.play) { max-width: none; zoom: 1; height: 100dvh; }
 #snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 #app { z-index: 1; zoom: var(--ui, 1); height: calc(100dvh / var(--ui, 1)); max-width: 500px; margin: 0 auto; overflow-y: auto; overflow-x: hidden; position: relative; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
