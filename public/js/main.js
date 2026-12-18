@@ -408,6 +408,8 @@ const SCREENS = {
       ${grp('controls', card(t('controls'), `<small>${t('controls_d')}</small><button class="btn small ghost" data-go="controls">${t('controls_open')}</button>`))}
       </div></div>`, (root) => {
       // the volume sliders work from the first drag (the handlers below are only attached on the first click)
+      // the dead zone slider is live from the first drag too (a root listener, not the click wiring below)
+      root.addEventListener('input', (e) => { if (e.target.id === 'pf-dz') { prefs.dz = clampDz(e.target.value); savePrefs(); root.querySelector('#pf-dz-v').textContent = Math.round(prefs.dz * 100) + ' %'; return; } });
       root.addEventListener('input', (e) => { const r = e.target.closest?.('[data-vol]'); if (!r) return; prefs[r.dataset.vol] = +r.value; setVolumes(prefs.vsfx, prefs.vmus); root.querySelector(`#pf-${r.dataset.vol}-v`).textContent = Math.round(r.value * 100) + ' %'; });
       root.addEventListener('change', (e) => { if (!e.target.closest?.('[data-vol]')) return; store.d.prefs = { ...prefs }; store.save(); sfx('coin'); });
       wire(root, (e) => {
@@ -420,7 +422,6 @@ const SCREENS = {
         const ui = e.target.closest('[data-ui]'); if (ui) { prefs.ui = +ui.dataset.ui; save(); applyUi(); sfx('click'); return SCREENS.settings(); }
         for (const i of root.querySelectorAll('[data-pf]')) i.onchange = () => { prefs[i.dataset.pf] = i.checked; save(); applyCb(prefs); applyFolk(); sfx('click'); if (i.dataset.pf === 'cb') SCREENS.settings(); };   // the type buttons show only with the toggle on
         const sh = root.querySelector('#pf-shake'); if (sh) sh.oninput = () => { prefs.shake = +sh.value; save(); root.querySelector('#pf-shake-v').textContent = Math.round(prefs.shake * 100) + ' %'; };
-        const dz = root.querySelector('#pf-dz'); if (dz) dz.oninput = () => { prefs.dz = clampDz(dz.value); save(); root.querySelector('#pf-dz-v').textContent = Math.round(prefs.dz * 100) + ' %'; };
         const cb = root.querySelector('#autoSellCommon');
         if (cb) {
           cb.onchange = async () => { await profile.setAutoSellCommon(cb.checked); sfx('click'); };
