@@ -381,7 +381,7 @@ export class Run {
         case '$': sfx('coin'); if (me) { addStreak(v[1], v[2], me[1], me[2], '#ffd23f'); addPop(v[1], v[2], '#ffd23f'); } break;
         case 'k': if (me) { const hit = (snap.e || []).find((q) => Math.abs(q[2] - v[1]) < 12 && Math.abs(q[3] - v[2]) < 12); addCritBurst(v[1], v[2], !hit ? 1 : hit[1] >= 6 ? 3 : hit[1] === 5 ? 2 : 1); } break;
         case '+': sfx('heart'); break;
-        case 'L': case 'C': sfx('level'); if (me) addShock(me[1], me[2], false); break;
+        case 'L': case 'C': case 'A': sfx('level'); if (me) addShock(me[1], me[2], false); break;
         case 'x': sfx('die'); break;
         case 'u': sfx('hurt'); if (v[1] === this.meId) { shake(2, 150); if (prefs.haptic && !prefs.reduce) navigator.vibrate?.(40); flash(120, 'rgba(255,0,0,0.25)'); } break;   // my own hit: a small shake and a red vignette
         case 'd': {
@@ -436,7 +436,7 @@ export class Run {
     set('pg', '.prog i', Math.min(100, Math.round(snap.T / this.dunData.secs * 200) / 2), (e, v) => { e.style.width = v + '%'; });
     set('pgb', '.prog', Math.floor(snap.T), (e, T) => { e.querySelectorAll('.bm').forEach((u, n) => u.classList.toggle('done', T >= this.dunData.stages[n].at)); });
     updateHud(snap, me, performance.now());
-    set('rl', '.relics', (m.rl || []).join(','), (e) => { e.innerHTML = (m.rl || []).map((id) => { const r = RELICS.find((x) => x.id === id); return r ? `<i class="rel" title="${t('relic_' + id)}: ${t('relic_' + id + '_d')}" style="background:${r.col};color:${relicInk(r.col)}">${r.g}</i>` : ''; }).join(''); });   // relic icons, name and effect as tooltip
+    set('rl', '.relics', (m.rl || []).join(',') + '|' + (m.am || ''), (e) => { e.innerHTML = (m.rl || []).map((id) => { const r = RELICS.find((x) => x.id === id); return r ? `<i class="rel" title="${t('relic_' + id)}: ${t('relic_' + id + '_d')}" style="background:${r.col};color:${relicInk(r.col)}">${r.g}</i>` : ''; }).join('') + (m.am ? `<i class="rel amu" title="${t('amulet_' + m.am)}: ${t('amulet_' + m.am + '_d')}">◉</i>` : ''); });   // relic icons and the amulet (one), name and effect as tooltip
     set('hpt', '.hpt b', me[3] + '/' + me[4], (e, v) => { e.textContent = v; });
     // low-HP pulse
     const hpRatio = me[4] > 0 ? me[3] / me[4] : 1;

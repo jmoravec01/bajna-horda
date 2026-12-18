@@ -504,7 +504,7 @@ export function objSprite(wix) {
 const pickCache = [];
 // base colours of the seven pickups; tiers 0..3 are the gems. The readability test
 // (test/readability.test.js) keeps every one of them in contrast with every ground.
-export const PICK_COLS = ['#5ff0ff', '#7dff8a', '#e0a6ff', '#fff04a', '#e33', '#bbb', '#c8803a'];
+export const PICK_COLS = ['#5ff0ff', '#7dff8a', '#e0a6ff', '#fff04a', '#e33', '#bbb', '#c8803a', '#8ff0d0'];   // 7: the amulet chest (mint)
 const P = [
   () => make(3, 4, (x) => rects(x, [[1, 0, 1, 4, '#5ff0ff'], [0, 1, 3, 2, '#5ff0ff'], [1, 1, 1, 1, '#e6ffff']]), false, true),
   () => make(4, 5, (x) => rects(x, [[1, 0, 2, 5, '#7dff8a'], [0, 1, 4, 3, '#7dff8a'], [1, 1, 1, 1, '#eaffee']]), false, true),
@@ -513,6 +513,7 @@ const P = [
   () => make(7, 6, (x) => rects(x, [[0, 0, 3, 3, '#e33'], [4, 0, 3, 3, '#e33'], [1, 2, 5, 2, '#e33'], [2, 4, 3, 1, '#e33'], [3, 5, 1, 1, '#e33'], [1, 1, 1, 1, '#fcc']]), false, true),
   () => make(7, 7, (x) => rects(x, [[0, 0, 2, 5, '#bbb'], [5, 0, 2, 5, '#bbb'], [0, 5, 7, 2, '#bbb'], [0, 0, 2, 2, '#e33'], [5, 0, 2, 2, '#38f']]), false, true),
   () => make(9, 8, (x) => rects(x, [[0, 2, 9, 6, '#c8803a'], [0, 0, 9, 3, '#e09a4a'], [4, 3, 1, 3, '#fff04a'], [3, 3, 3, 1, '#fff04a']]), false, true),
+  () => make(9, 9, (x) => rects(x, [[0, 1, 9, 1, '#d8d8d8'], [0, 2, 1, 4, '#d8d8d8'], [8, 2, 1, 4, '#d8d8d8'], [2, 6, 5, 1, '#d8d8d8'], [3, 3, 3, 3, '#8ff0d0'], [4, 4, 1, 1, '#f4fff9']]), false, true),   // 7: the amulet chest (a chain and a stone)
 ];
 export function pickSprite(tier) { return pickCache[tier] || (pickCache[tier] = P[tier]()); }
 const bulletCache = {};

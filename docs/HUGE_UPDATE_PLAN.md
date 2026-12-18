@@ -49,7 +49,7 @@ Generated: 2026-11-29. Review, reorder, delete, or add. I'll implement what you 
 - [ ] Rewards: cosmetics, ascension points, unique weapon skins
 
 ### B3 Equipment / Relics (beyond armor/ring/boots)
-- [ ] **Amulet** slot — passive-like effects (regen, thorns, explode on death)
+- [x] **Amulet** slot — passive-like effects (regen, thorns, explode on death); one per run from a special chest (5 amulets)
 - [ ] **Artifact** slot — run-altering (start with 2 weapons, bosses drop 2 chests, etc.)
 - [ ] Crafting / upgrading with new currency (Essence? Souls?)
 

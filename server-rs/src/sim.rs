@@ -36,6 +36,8 @@ const THORN_R: f64 = 18.0;        // s19: a bush blocks a hero or a monster (rad
 const THORN_HURT: f64 = 40.0;     // s19: within this many px of a bush a hero is slowed and hurt
 const THORN_DMG: f64 = 3.0;
 const THORN_SLOW: f64 = 0.4;
+/// the amulet slot (shared/data.js AMULETS): one per hero per run, from the amulet chest (pickup tier 7); the chest's v is the index here
+pub const AMULETS: [&str; 5] = ["zivena", "ostnak", "svarog", "kosciej", "veles"];
 const NIGHT_HP: f64 = 1.4;        // s20: every monster spawned at night (not a boss): 40 % more hp, 20 % more damage
 const NIGHT_DMG: f64 = 1.2;
 // s21-s22 (Dec 2026 plan): echo, rising flood (the same numbers as shared/sim.js)
@@ -211,7 +213,7 @@ pub struct Player {
     lure_cd: f64, mn: Option<Minion>,   // Hejkal's call timer; Utopenec's minion (None until it is first summoned)
     anvil_cd: f64, mark_cd: f64,        // Svarožič's anvil timer; Leší's mark timer
     mend_cd: f64, brew_cd: f64,         // Mokoš's thread timer; Ježibaba's brew timer
-    pub relics: Vec<String>, relic_shield: u32, relic_cd: u32,   // relics held (MAX_RELICS); bulwark: a charge (1 = up) and the ticks toward the next one
+    pub relics: Vec<String>, relic_shield: u32, relic_cd: u32, pub amulet: String,   // amulet: the one amulet id of the run, "" = none;  // relics held (MAX_RELICS); bulwark: a charge (1 = up) and the ticks toward the next one
     pub gone: bool,
     pub reward: f64,
     pub dmg_done: f64,
@@ -371,7 +373,7 @@ impl Sim {
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
         let rerolls = 2 + talent_fx(&c.talents).reroll as u32;
         let mut p = Player { id, cl, st: char_stats(&ch, &c.talents, &c.companion), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
-            root_at: -1e9, mk: false, stun_until: 0.0, inv: 0.0, th_acc: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, last_hurt: -9.0, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), anvil_cd: cl.anvil.map(|a| a.every).unwrap_or(0.0), mark_cd: cl.mark.map(|m| m.every).unwrap_or(0.0), mend_cd: cl.mend.map(|m| m.every).unwrap_or(0.0), brew_cd: cl.brew.map(|b| b.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0 };
+            root_at: -1e9, mk: false, stun_until: 0.0, inv: 0.0, th_acc: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, last_hurt: -9.0, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), anvil_cd: cl.anvil.map(|a| a.every).unwrap_or(0.0), mark_cd: cl.mark.map(|m| m.every).unwrap_or(0.0), mend_cd: cl.mend.map(|m| m.every).unwrap_or(0.0), brew_cd: cl.brew.map(|b| b.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0, amulet: String::new() };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         let held_id = arm_of(&ch).0.id.trim_end_matches(|c: char| c.is_ascii_digit()).to_string();   // the main-hand attack of the weapon in the hero's hand
         p.weapons.push(PWeapon { wix: weapon_idx(&format!("h_{}", held_id)), lvl: 1, cd: 0.7, ang: 0.0 });
@@ -388,7 +390,7 @@ impl Sim {
     }
     fn recalc(p: &mut Player, php: f64) {
         let frac = if p.max_hp > 0.0 { p.hp / p.max_hp } else { 1.0 };
-        p.max_hp = js_round(BASE_HP * p.cl.hp * p.st.hp * (1.0 + 0.12 * Self::pl(p, "srdce") as f64) * php * Self::relic_mul(p, "domovoj", 1.1));
+        p.max_hp = js_round(BASE_HP * p.cl.hp * p.st.hp * (1.0 + 0.12 * Self::pl(p, "srdce") as f64) * php * Self::relic_mul(p, "domovoj", 1.1) * if p.amulet == "kosciej" { 1.1 } else { 1.0 });   // kosciej (amulet): +10 % max hp
         p.spd = BASE_SPEED * p.cl.spd * p.st.spd * (1.0 + 0.06 * Self::pl(p, "boty") as f64) * Self::relic_mul(p, "swift", 1.1);
         p.hp = js_round(p.max_hp * frac).max(1.0);
     }
@@ -648,6 +650,7 @@ impl Sim {
         if self.enemies[ei].em == "plague" { self.hazard(x, y, 40.0, 0.0, 3.0, ZONE, HazardExtra { life: 4.0, every: 0.5, ..Default::default() }); }   // Morová: a plague pool for 4 s where it fell
         let kid = self.enemies[ei].kid.clone();
         if let Some(pi) = owner { self.players[pi].kills += 1; *self.players[pi].kinds.entry(kid).or_insert(0) += 1; }
+        if let Some(pi) = owner { if self.players[pi].amulet == "svarog" { self.explode(ei, pi); } }   // svarog (amulet): the monster explodes
         if let Some(pi) = owner { if Self::rel(&self.players[pi], "zmok") && self.players[pi].kills % 10 == 0 && self.players[pi].hp > 0.0 { let p = &mut self.players[pi]; p.hp = (p.hp + 3.0).min(p.max_hp); } }   // zmok: every 10th kill heals 3 hp (no rnd)
         if let Some(pi) = owner { let p = &mut self.players[pi]; if self.mods.k_heal > 0.0 && p.hp > 0.0 { p.hp = (p.hp + p.max_hp * self.mods.k_heal).min(p.max_hp); } }   // Upír: a kill heals its hero (no rnd, as in shared/sim.js)
         if boss {
@@ -669,12 +672,24 @@ impl Sim {
         if self.enemies[ei].beh == "split" && !self.enemies[ei].child { self.brood(ei, 0.3, 0.8, 1.15); }      // a swarm breaks into two swarmlings (no rnd)
         if self.enemies[ei].beh == "zmok" && !self.enemies[ei].child { self.brood(ei, 0.25, 0.6, 1.2); }   // a žmolek breaks into two tiny ones (a quarter of its hp, 0.6x damage, 1.2x speed)
         // dub: an elite or mini-boss kill heals 10 % max hp
-        if elite || mini { if Self::rel(&self.players[oi], "dub") && self.players[oi].hp > 0.0 { let p = &mut self.players[oi]; p.hp = (p.hp + p.max_hp * 0.1).min(p.max_hp); } self.relic_roll(oi, mini); self.drop(x + 4.0, y, 6, 0.0); return; }   // a mini-boss drops a chest too
+        if elite || mini { if Self::rel(&self.players[oi], "dub") && self.players[oi].hp > 0.0 { let p = &mut self.players[oi]; p.hp = (p.hp + p.max_hp * 0.1).min(p.max_hp); } self.relic_roll(oi, mini, x, y); self.drop(x + 4.0, y, 6, 0.0); return; }   // a mini-boss drops a chest too
         let r = self.rnd.next();
         let luck = self.heart_luck(oi);   // vila: hearts drop 1.5x as often
         if r < 0.10 { self.drop(x + 3.0, y + 3.0, 3, 1.0); }
         else if r < 0.10 + 0.012 * luck { if !self.mods.no_heal { self.drop(x, y, 4, 0.0); } }
         else if r < 0.125 + 0.012 * luck { self.drop(x, y, 5, 0.0); }
+    }
+    /// svarog: a monster that dies explodes, 15 dmg to every monster within 40 px (no rnd; the list is fixed first, as in shared/sim.js)
+    fn explode(&mut self, ei: usize, pi: usize) {
+        let (x, y) = (self.enemies[ei].x, self.enemies[ei].y);
+        let n = self.enemies.len();
+        for j in 0..n {
+            if j == ei { continue; }
+            let hit = { let o = &self.enemies[j]; !o.dead && !o.under && dist2(o.x, o.y, x, y) < 1600.0 };
+            if !hit { continue; }
+            let dead = { let o = &mut self.enemies[j]; o.hp -= 15.0; o.flash = 2; o.hp <= 0.0 };
+            if dead { self.kill(j, Some(pi)); }
+        }
     }
     /// The brood splits on death: two swarmlings, 30 % of its max HP, 80 % damage, 60 % size, 1.15x speed; they do not split again (no rnd, as in shared/sim.js).
     fn brood(&mut self, ei: usize, hp_f: f64, dmg_f: f64, spd_f: f64) {
@@ -890,6 +905,7 @@ impl Sim {
                 if p.dx != 0.0 { p.face = if p.dx > 0.0 { 1 } else { -1 }; }
                 if p.cl.regen != 0.0 { p.hp = (p.hp + p.cl.regen * dt).min(p.max_hp); }
                 if Self::rel(p, "rusalka") { p.hp = (p.hp + 0.5 * dt).min(p.max_hp); }   // rusalka: +0.5 hp per second
+                if p.amulet == "zivena" { p.hp = (p.hp + 0.4 * dt).min(p.max_hp); }   // zivena (amulet): +0.4 hp per second
                 if wet && p.cl.bless != 0.0 { p.hp = (p.hp + p.cl.bless * dt).min(p.max_hp); }   // River Blessing
             }
             if self.dun.mech == "gates" {                              // s13: a gate sends the player to the other one, then 2.5 s of rest (inside a boss arena: the exit is held by its wall)
@@ -1836,6 +1852,11 @@ impl Sim {
                     if dist2(self.players[p].x, self.players[p].y, ex, ey) < rr * rr {
                         let hp0 = self.players[p].hp;
                         self.hurt_player(p, edmg, ex, ey);
+                        if self.players[p].amulet == "ostnak" && self.players[p].hp < hp0 && !self.enemies[i].dead {   // ostnak (amulet): a quarter of what the bite took hurts the biter
+                            let got = hp0 - self.players[p].hp;
+                            let dead = { let e = &mut self.enemies[i]; e.hp -= got * 0.25; e.hp <= 0.0 };
+                            if dead { self.kill(i, Some(p)); }
+                        }
                         if self.enemies[i].boss && self.dun.boss.arch == "dracula" && self.players[p].hp < hp0 { let got = hp0 - self.players[p].hp; let e = &mut self.enemies[i]; e.hp = (e.hp + got * 0.5).min(e.max_hp); }   // dracula: every bite heals him half of what it took
                         if self.enemies[i].beh == "flit" { let e = &mut self.enemies[i]; e.hp = (e.hp + edmg * 0.25 * dt).min(e.max_hp); }   // a strzyga heals a quarter of its bite
                         if self.enemies[i].em == "vampire" && self.players[p].hp < hp0 { let got = hp0 - self.players[p].hp; let e = &mut self.enemies[i]; e.hp = (e.hp + got * 0.2).min(e.max_hp); }   // Upírská: a fifth of what the bite took comes back to it
@@ -2532,25 +2553,39 @@ impl Sim {
                 for &q in alive { if q != pi && dist2(self.players[q].x, self.players[q].y, px, py) < 150.0 * 150.0 { self.add_xp(q, g.v * 0.5); } }
                 self.emit(Ev::Personal('g', pid));
             }
-            3 => { let m = or1(self.players[pi].cl.coins) * self.players[pi].st.coin * Self::relic_mul(&self.players[pi], "zlatovlas", 1.2); self.players[pi].coins += g.v * m; self.emit(Ev::Personal('$', pid)); }
+            3 => { let m = or1(self.players[pi].cl.coins) * self.players[pi].st.coin * Self::relic_mul(&self.players[pi], "zlatovlas", 1.2) * if self.players[pi].amulet == "veles" { 1.15 } else { 1.0 }; self.players[pi].coins += g.v * m; self.emit(Ev::Personal('$', pid)); }   // veles (amulet): +15 % coins
             4 => { let p = &mut self.players[pi]; p.hp = (p.hp + p.max_hp * (if Self::rel(p, "vrana") { 0.375 } else { 0.25 })).min(p.max_hp); self.emit(Ev::Personal('+', pid)); }   // vrana: hearts heal 1.5x
             5 => { self.emit(Ev::Personal('M', pid)); return true; }
             6 => { self.players[pi].coins += 15.0; let c = self.choices(pi, true); let evo = c.iter().any(|x| x.2 > data().consts.max_item_lvl); self.players[pi].pending.push(c); let id = self.players[pi].id; self.emit(Ev::Chest(id, evo)); }
+            7 => {   // the amulet chest: a hero keeps one amulet per run (a chest taken while he holds one is lost)
+                if self.players[pi].amulet.is_empty() {
+                    let php = self.mods.php;
+                    let p = &mut self.players[pi];
+                    p.amulet = AMULETS[(g.v as usize).min(4)].to_string();
+                    Self::recalc(p, php);
+                    self.emit(Ev::Personal('A', pid));
+                }
+            }
             _ => {}
         }
         false
     }
     /// A relic from an elite or a mini-boss (relicRoll in shared/sim.js): one rnd per kill; the first mini-boss of a run is sure, an elite 25 %; at most max_relics held, never a duplicate.
-    fn relic_roll(&mut self, pi: usize, mini: bool) {
+    fn relic_roll(&mut self, pi: usize, mini: bool, x: f64, y: f64) {
         let r = self.rnd.next();
         let sure = mini && !self.mini_killed;
         if mini { self.mini_killed = true; }
-        if !(sure || r < 0.25) || self.players[pi].relics.len() >= data().max_relics { return; }
-        let held = self.players[pi].relics.clone();
-        let pool: Vec<&'static str> = data().relics.iter().map(|x| x.id.as_str()).filter(|id| !held.iter().any(|h| h == id)).collect();
-        if pool.is_empty() { return; }
-        let id = pool[(self.rnd.next() * pool.len() as f64).floor() as usize % pool.len()];
-        self.gain_relic(pi, id);
+        if sure || r < 0.25 {
+            if self.players[pi].relics.len() >= data().max_relics { return; }
+            let held = self.players[pi].relics.clone();
+            let pool: Vec<&'static str> = data().relics.iter().map(|x| x.id.as_str()).filter(|id| !held.iter().any(|h| h == id)).collect();
+            if pool.is_empty() { return; }
+            let id = pool[(self.rnd.next() * pool.len() as f64).floor() as usize % pool.len()];
+            self.gain_relic(pi, id);
+            return;
+        }
+        // the amulet chest: the same draw r, no rnd of its own; r in [0.25, 0.31) is 6 % of the rolls, and the bin picks one of the five amulets
+        if r < 0.31 && self.players[pi].amulet.is_empty() { let v = ((r - 0.25) / 0.012).floor().min(4.0); self.drop(x - 4.0, y, 7, v); }
     }
     /// the chance of a critical hit (as critChance in shared/sim.js)
     fn crit_chance(&self, pi: usize) -> f64 { 0.05 + self.players[pi].cl.crit + if Self::rel(&self.players[pi], "keen") { 0.08 } else { 0.0 } }
@@ -2695,7 +2730,7 @@ impl Sim {
         let mut s = json!({
             "k": self.tick, "T": r1(now), "p": players, "e": es, "o": os, "b": bs, "g": gs, "hz": hs, "pl": pls, "v": v,
             "me": { "xp": me.xp.floor(), "need": lvl_need(me.level), "level": me.level, "coins": me.coins.floor(), "kills": me.kills, "spd": r1(me.spd), "pend": me.pending.len(), "rr": me.rr, "bn": me.bn,
-                    "ch": ch, "w": me.weapons.iter().map(|w| json!([w.wix, w.lvl])).collect::<Vec<_>>(), "ps": ps, "rl": me.relics, "dead": me.dead, "boss": boss_pct, "bm": boss_move, "shield": self.enemies.iter().any(|e| e.boss && !e.dead && self.shielded(e.stage)) },
+                    "ch": ch, "w": me.weapons.iter().map(|w| json!([w.wix, w.lvl])).collect::<Vec<_>>(), "ps": ps, "rl": me.relics, "am": if me.amulet.is_empty() { Value::Null } else { json!(me.amulet) }, "dead": me.dead, "boss": boss_pct, "bm": boss_move, "shield": self.enemies.iter().any(|e| e.boss && !e.dead && self.shielded(e.stage)) },
         });
         if let Some(g) = self.gust { s["wd"] = json!([r1(g.dx), r1(g.dy), r1(g.left)]); }   // the wind, only while it blows
         // the minions of the heroes near me (only when one stands): [owner, x, y, hp %]
@@ -4255,6 +4290,75 @@ mod tests {
     const MINI_CHECKSUM: i64 = 10_052_342;   // the same number as MINI_CHECKSUM in test/mini-bosses.test.js
 
 
+    // ---------- amulets: test/amulets.test.js (the same chest, effects and numbers) ----------
+    fn amulet_pick(tier: u8, v: f64) -> Pick { Pick { id: 1, tier, x: 0.0, y: 0.0, v, mag: false } }
+    #[test]
+    fn amulet_list_has_five_ids_none_of_them_a_relic() {
+        assert_eq!(AMULETS.len(), 5);
+        for id in AMULETS { assert!(!data().relics.iter().any(|r| r.id == id), "{}", id); }
+    }
+    #[test]
+    fn amulet_chest_gives_one_amulet_and_a_second_chest_is_lost() {
+        let mut sim = relic_sim(7);
+        assert_eq!(sim.players[0].amulet, "");
+        sim.take(0, &amulet_pick(7, 2.0), &[0]);
+        assert_eq!(sim.players[0].amulet, "svarog");
+        sim.take(0, &amulet_pick(7, 4.0), &[0]);
+        assert_eq!(sim.players[0].amulet, "svarog");
+    }
+    #[test]
+    fn amulet_zivena_heals_04_hp_a_second() {
+        let mut sim = relic_sim(7);
+        sim.take(0, &amulet_pick(7, 0.0), &[0]);
+        sim.players[0].amulet = "zivena".to_string();
+        sim.players[0].hp = 10.0; sim.enemies.clear();
+        for _ in 0..20 { sim.step(); }
+        assert!(close(sim.players[0].hp, 10.4), "zivena hp {}", sim.players[0].hp);
+    }
+    #[test]
+    fn amulet_kosciej_adds_ten_percent_max_hp() {
+        let base = relic_sim(7).players[0].max_hp;
+        let mut k = relic_sim(7);
+        k.take(0, &amulet_pick(7, 3.0), &[0]);
+        assert_eq!(k.players[0].amulet, "kosciej");
+        assert!((k.players[0].max_hp / base - 1.1).abs() < 0.02, "kosciej {} vs {}", k.players[0].max_hp, base);
+    }
+    #[test]
+    fn amulet_veles_adds_fifteen_percent_coins() {
+        let mut plain = relic_sim(7); let c0 = plain.players[0].coins;
+        plain.take(0, &amulet_pick(3, 10.0), &[0]);
+        let mut v = relic_sim(7); v.players[0].amulet = "veles".to_string(); let c1 = v.players[0].coins;
+        v.take(0, &amulet_pick(3, 10.0), &[0]);
+        assert!(close((v.players[0].coins - c1) / (plain.players[0].coins - c0), 1.15), "veles");
+    }
+    #[test]
+    fn amulet_svarog_blast_hits_within_forty_px_only() {
+        let mut sim = relic_sim(7);
+        sim.players[0].amulet = "svarog".to_string();
+        sim.enemies.clear();
+        for _ in 0..3 { sim.spawn(&[0], 0); }
+        let (a, b, c) = (0usize, 1usize, 2usize);
+        sim.enemies[a].x = 0.0; sim.enemies[a].y = 0.0; sim.enemies[b].x = 20.0; sim.enemies[b].y = 0.0; sim.enemies[c].x = 60.0; sim.enemies[c].y = 0.0;
+        let (hb, hc) = (sim.enemies[b].hp, sim.enemies[c].hp);
+        sim.kill(a, Some(0));
+        assert!(close(sim.enemies[b].hp, hb - 15.0), "blast {}", sim.enemies[b].hp);
+        assert!(close(sim.enemies[c].hp, hc), "outside the blast");
+    }
+    #[test]
+    fn amulet_ostnak_hurts_the_biter_a_quarter_of_the_bite() {
+        let mut sim = relic_sim(7);
+        sim.players[0].amulet = "ostnak".to_string();
+        sim.enemies.clear();
+        sim.spawn(&[0], 0);
+        let (hx, hy) = (sim.players[0].x, sim.players[0].y);
+        sim.enemies[0].x = hx; sim.enemies[0].y = hy; sim.enemies[0].under = false; sim.enemies[0].faded = false;
+        sim.players[0].inv = 0.0;
+        let (hp0, eh0) = (sim.players[0].hp, sim.enemies[0].hp);
+        sim.step();
+        let got = hp0 - sim.players[0].hp;
+        assert!(got > 0.0, "the bite landed");
+        assert!(close(eh0 - sim.enemies[0].hp, got * 0.25), "bite {} biter lost {}", got, eh0 - sim.enemies[0].hp);
+    }
     // ---------- relics: test/relics.test.js (the same drops, effects and pinned scene) ----------
     fn relic_sim(seed: u32) -> Sim { Sim::new(seed, "s1", vec![input("bohatyr", 1)], Mods::default()) }
     fn relic_kill_last(sim: &mut Sim) { let ei = sim.enemies.len() - 1; sim.kill(ei, Some(0)); }

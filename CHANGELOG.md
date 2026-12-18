@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-18 (amulet slot)
+- One amulet per hero per run, from a special amulet chest (mint, a chain and a stone). An elite or a mini-boss sometimes drops it (about 6 % of its kills); the chest gives one of five amulets: Živěnin (+0.4 hp a second), Trnový (a quarter of a bite hurts the biter), Svarogův (a slain monster explodes, 15 damage within 40 px), Koščejův (+10 % max hp), Velesův (+15 % coin value). Shown as a ◉ chip next to the relics.
+- Sim change in JS and Rust (same numbers). No existing draw moved: the amulet chest reuses the relic roll.
+
 ## 2026-12-18 (Ovládání: klávesy a herní ovladač)
 - Settings > Controls: every key (move, pause, level-up card 1-3, pings 1-5, emotes 6-9) can be rebound; a key already in use swaps with the other action. Esc and the arrows always work; Tab and the browser keys are refused.
 - Gamepad (Gamepad API): left stick = move with the touch stick's dead zone (0.12); buttons for pause, pick the highlighted card (d-pad up/down moves the highlight), four emotes. Buttons are rebindable too.

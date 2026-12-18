@@ -616,6 +616,8 @@ export const RELICS = [
   { id: 'vrana', col: '#2b2d42', g: '✜' },       // hearts heal 1.5x
 ];
 export const MAX_RELICS = 3;   // held relics per hero
+// the amulet slot: one per hero per run, from a special chest (pickup tier 7); the chest's v is the index here (server-rs/src/sim.rs AMULETS)
+export const AMULETS = ['zivena', 'ostnak', 'svarog', 'kosciej', 'veles'];
 
 // weekly mutator: one global modifier for the daily dungeon, the same for everyone in a UTC week (shared/meta.js weeklyMutator)
 // mods are sim multipliers (as curses); xp is a reward multiplier only (the sim does not read it)
