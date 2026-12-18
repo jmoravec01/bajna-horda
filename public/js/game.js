@@ -3,6 +3,7 @@ import { weaponStats, applyEvolution } from '../shared/sim.js';
 import { runMeta, makeSim, Recorder, Replayer } from '../shared/replay.js';
 import { DT, DUNGEON, WEAPONS, PASSIVE, WEAPON_IDX, MAX_ITEM_LVL, RELICS } from '../shared/data.js';
 import { runMods, curseBonus, mutatorOf } from '../shared/meta.js';
+import { CdTracker, cdFormula, cdLabel } from './cooldown.js';
 import { Scene, render } from './render.js';
 import { objSprite, passiveSprite, text } from './sprites.js';
 import { bossSprite } from './bosses.js';
@@ -106,6 +107,7 @@ export class Run {
     this.scene = new Scene(this.dunData, this.meId, this.players); this.scene.comp = this.comp || ''; this.scene.skin = this.skin || ''; this.jit = new Jitter();
     this.dir = [0, 0]; this.keys = new Set(); this.touch = null; this.paused = false; this.ended = false;
     this.padDir = [0, 0]; this.padPrev = new Set(); this.padSel = 0; this.padUp = false; this.padDn = false;   // gamepad: stick move, edge-detected buttons, d-pad card highlight
+    this.cdt = new CdTracker(); this.wpKey = ''; this.wpEls = new Map();   // weapon cooldown row (the 'Show cooldowns' setting)
     this.lastHud = {}; this.callAt = {}; this.picked = null; this.lastSend = 0; this.sentDir = [9, 9]; this.pp = null; this.acc = 0; this.prevT = 0; this.shown = null; this.bossKills = 0;
   }
 
@@ -115,7 +117,7 @@ export class Run {
       <div class="hud"><div class="xpcoin" role="img"><b class="lv"></b></div>
         <div class="toprow"><span class="goldcol"><span class="bank"></span><div class="kills" title="${t('kills')}" aria-label="${t('kills')}"><b>0</b><i class="mon"></i></div></span>${this.mutator && mutatorOf(this.mutator) ? `<span class="badge cust" title="${t('mut_' + this.mutator + '_d')}">⚡ ${t('mut_' + this.mutator)}</span>` : ''}${this.mods ? `<span class="badge cust">${t('custom')}</span>` : this.curses?.length ? `<span class="badge cust">☠ +${Math.round(curseBonus(this.curses) * 100)}%</span>` : ''}<button class="icon-btn pbtn" aria-label="${t('pause')}">II</button></div>
         <div class="prog"><i></i><span class="tm"></span>${this.dunData.stages.map((b, n) => `<canvas class="bm" width="20" height="20" data-d="${this.dunData.boss.designs[n]}" style="left:${b.at / this.dunData.secs * 100}%"></canvas>`).join('')}</div>
-        <div class="hpt"><span>♥</span> <b></b></div><div class="relics"></div>${this.dunData.shrines ? '<div class="shr"></div>' : ''}<div class="bossbar"><i></i><b>${t('boss')}</b></div><div class="team"></div><button class="spec" hidden></button>${this.mode === 'multi' ? `<button class="icon-btn pingbtn" aria-label="${t('ping_title')}">📣</button><div class="pingwheel" hidden>${[0, 1, 2, 3, 4].map((k) => `<button data-mk="${k}" title="${t('ping_' + k)}" aria-label="${t('ping_' + k)}">${EMO.ping[k]}</button>`).join('')}${[0, 1, 2, 3, 4, 5].map((k) => `<button data-say="${k}" class="say" title="${t('say_' + k)}" aria-label="${t('say_' + k)}">${EMO.say[k]}</button>`).join('')}${[0, 1, 2, 3].map((k) => `<button data-emo="${k}" class="emo" title="${EMO.emo[k]} (${k + 6})" aria-label="${EMO.emo[k]}">${EMO.emo[k]}</button>`).join('')}</div>` : ''}
+        <div class="hpt"><span>♥</span> <b></b></div><div class="relics"></div><div class="wpns" hidden></div>${this.dunData.shrines ? '<div class="shr"></div>' : ''}<div class="bossbar"><i></i><b>${t('boss')}</b></div><div class="team"></div><button class="spec" hidden></button>${this.mode === 'multi' ? `<button class="icon-btn pingbtn" aria-label="${t('ping_title')}">📣</button><div class="pingwheel" hidden>${[0, 1, 2, 3, 4].map((k) => `<button data-mk="${k}" title="${t('ping_' + k)}" aria-label="${t('ping_' + k)}">${EMO.ping[k]}</button>`).join('')}${[0, 1, 2, 3, 4, 5].map((k) => `<button data-say="${k}" class="say" title="${t('say_' + k)}" aria-label="${t('say_' + k)}">${EMO.say[k]}</button>`).join('')}${[0, 1, 2, 3].map((k) => `<button data-emo="${k}" class="emo" title="${EMO.emo[k]} (${k + 6})" aria-label="${EMO.emo[k]}">${EMO.emo[k]}</button>`).join('')}</div>` : ''}
         <div class="hint">${this.dunData.shrines ? t('hint_team') : matchMedia('(pointer: coarse)').matches ? t('hint_move') : t('hint_move_kb')}</div><div class="toast"></div></div>
       <div class="stick"><div class="knob"></div></div>
       <div class="sheet lvlup" hidden></div><div class="sheet pausebox" hidden></div></div>`;
@@ -446,7 +448,38 @@ export class Run {
     if (snap.sh) set('shr', '.shr', snap.sh.filter((h) => h[3]).length, (e, v) => { e.textContent = `⚑ ${v}/${snap.sh.length}`; });
     if (m.dead && snap.p.length > 1) this.toast(t('revive'));
     this.teamHud(snap, me);
+    this.weaponRow(snap, m);
     this.levelCards(m);
+  }
+
+  // weapon row (the 'Show cooldowns' setting, off by default): one icon per held weapon, a dark sector that
+  // shrinks over its cooldown and the seconds left. Fire events ('a', my hero) drive it; orbit weapons never
+  // fire, so they show no readout. Spectators and the dead see no row.
+  weaponRow(snap, m) {
+    const row = this.q('.wpns'); if (!row) return;
+    const on = !!prefs.cdShow && !this.spectate && !m.dead && (m.w || []).length > 0;
+    if (row.hidden === on) row.hidden = !on;
+    if (!on) return;
+    const lvlOf = (wix) => ((m.w || []).find(([i]) => i === wix) || [0, 1])[1];
+    const formulaOf = (wix) => cdFormula(WEAPONS[wix].id, lvlOf(wix), m.ps, m.rl);
+    for (const v of snap.v || []) if (v[0] === 'a' && v[3] === this.meId && WEAPONS[v[4]]) this.cdt.fired(v[4], snap.k, formulaOf(v[4]));
+    const key = (m.w || []).map(([w, l]) => w + ':' + l).join(',');
+    if (key !== this.wpKey) {                                      // the held weapons changed: rebuild the icons
+      this.wpKey = key; this.wpEls = new Map(); row.innerHTML = '';
+      for (const [wix] of m.w) {
+        const el = document.createElement('i'); el.className = 'wp'; el.dataset.w = wix;
+        el.innerHTML = '<span class="sweep"></span><b></b>'; el.prepend(iconCanvas('w', WEAPONS[wix].id));
+        el.title = nm(WEAPONS[wix]);
+        row.append(el); this.wpEls.set(wix, { el, lbl: el.querySelector('b'), sw: el.querySelector('.sweep'), orbit: WEAPONS[wix].kind === 'orbit' });
+      }
+    }
+    for (const [wix, o] of this.wpEls) {
+      if (o.orbit) continue;
+      const f = formulaOf(wix), L = this.cdt.length(wix, f) || 1, rem = this.cdt.remaining(wix, snap.k, f), frac = Math.round(rem / L * 100);
+      const lbl = cdLabel(rem), sw = `${Math.min(100, Math.max(0, frac))}%`;
+      if (o.lbl.textContent !== lbl) o.lbl.textContent = lbl;
+      if (o.sw.style.getPropertyValue('--f') !== sw) o.sw.style.setProperty('--f', sw);
+    }
   }
 
   // co-op: HP rows of the teammates and, when I am down, the spectate button
