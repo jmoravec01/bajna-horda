@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-18 (ARIA and menu focus)
+- Every menu control has an accessible name (icon buttons, tiles, slots, sliders, toggles, fields); status text is a polite live region, toasts are status messages.
+- Visible focus ring on every menu control (not on game sprites). Tab order follows the screen; dialogs trap Tab, take focus, and close on Esc, returning focus to the opener.
+- Arrow keys move focus across menus and the dungeon map (locked nodes stay focusable and read their hint, they do not start). Gamepad: d-pad or left stick moves focus, the pick button (A by default) clicks, B goes back.
+- Client only; the sim is unchanged (no checksum re-pin).
+
 ## 2026-12-18 (debug panel)
 - `?debug=1` on the local solo build (guest or offline): a DBG box with freeze + single step, spawn a monster of the dungeon, level +1 / +5, give a weapon.
 - A run that used the panel is not saved: no progress, no board, no replay. Co-op, replays and logged-in solo runs never get the panel.

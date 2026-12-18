@@ -610,3 +610,7 @@ img, canvas { -webkit-user-drag: none; }
 .dbg-row { display: flex; gap: 4px; }
 .dbg-row select { flex: 1; min-width: 0; }
 .dbg-note, .dbg-state { margin: 0; color: #ffd; }
+
+/* keyboard and gamepad focus: one visible ring on every menu control (game canvases are not in the selector, no outlines on sprites) */
+#app :is(button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+#app :is(button, input, select, summary):focus:not(:focus-visible) { outline: none; }

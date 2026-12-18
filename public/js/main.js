@@ -11,6 +11,8 @@ import { mountOnboarding, unmountOnboarding, onbReset, touchStreak, dayKey } fro
 import { initHud, updateHud, initMenus, screenTransition, setDungeonGrade, clearDungeonGrade } from './ui-polish.js';
 import { heroSprite, armSprite, armGlow, ground, enemySprite, wornSkin } from './sprites.js';
 import { applyCb, CB_MODES } from './cb.js';
+import { FOCUSABLE, pickNeighbour, newlyDown, axisDir, DPAD } from './menu-nav.js';
+import { stickVec } from './controls.js';
 
 import { bossSprite } from './bosses.js';
 import { drawHeld, generateResultImage } from './render.js';
@@ -70,6 +72,7 @@ function view(html, bind) {
   for (const e of $app.querySelectorAll('[data-act=lang],[data-act=snd]')) e.title = e.ariaLabel = t(e.dataset.act === 'lang' ? 'tip_lang' : 'tip_snd');
   S.bind = bind;
   bind?.($app);
+  for (const m of $app.querySelectorAll('.msg, .ctlmsg')) m.setAttribute('aria-live', 'polite');   // status text is read out when it changes
   if (keep) { $app.scrollTop = keep[0]; $app.querySelectorAll(SCROLLERS).forEach((e, i) => { e.scrollTop = keep[i + 1] || 0; }); }
   initMenus($app);           // ambient embers on the title screen, off under reduce
   if (S.shown !== S.screen) screenTransition();        // pixel-dissolve + fade on a new screen only, not on a refresh of the same one (lobby updates, language toggle); off under reduce
@@ -86,7 +89,7 @@ const monPal = (arch) => (DUNGEONS.single.flatMap((d) => d.roster).find((r) => r
 function toastAch(ids = []) {
   for (const id of ids) {
     const a = ACHIEVEMENTS.find((x) => x.id === id); if (!a) continue;
-    const el = document.createElement('div'); el.className = 'stoast achtoast'; el.style.bottom = 26 + 46 * document.querySelectorAll('.achtoast').length + 'px';
+    const el = document.createElement('div'); el.className = 'stoast achtoast'; el.setAttribute('role', 'status'); el.style.bottom = 26 + 46 * document.querySelectorAll('.achtoast').length + 'px';
     el.textContent = `🏆 ${t('ach_unlock')}: ${nm(a)} · +${a.coins}`; document.body.append(el); sfx('win');
     setTimeout(() => el.remove(), 3200);
   }
@@ -103,7 +106,7 @@ const mmss = (n) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart
 function dunCard(d, open, pw, lockText) {
   const m = Math.floor(d.secs / 60), s = String(d.secs % 60).padStart(2, '0'), r = pw / REC[d.id];
   const lv = r >= 1.15 ? 'easy' : r >= 0.85 ? 'even' : r >= 0.6 ? 'hard' : 'deadly', lg = ARM[LEGEND_OF[d.id]];
-  return `<button class="dun ${open ? '' : 'lock'} ${d.raid ? 'raid' : ''}" data-d="${d.id}" ${open ? '' : 'disabled'}><b>${esc(nm(d))}${d.raid ? ` · ${t('raid')}` : ''}</b><span class="mods">${dunModifiers(d).map((m) => `<i class="mod">${modIcon(m)} ${t('mod_' + m)}</i>`).join('')}</span>${open
+  return `<button class="dun ${open ? '' : 'lock'} ${d.raid ? 'raid' : ''}" data-d="${d.id}" aria-label="${esc(nm(d))}" ${open ? '' : 'disabled'}><b>${esc(nm(d))}${d.raid ? ` · ${t('raid')}` : ''}</b><span class="mods">${dunModifiers(d).map((m) => `<i class="mod">${modIcon(m)} ${t('mod_' + m)}</i>`).join('')}</span>${open
     ? `<small>⏱ ${m}:${s}${profile.p.best?.[d.id] ? ` · 🏆 ${mmss(profile.p.best[d.id])}` : ''} · ☠ ${d.stages.length} ${t('bosses')} · ${t('recommended')}: ${REC[d.id]}</small><span class="dl"><i class="badge ${lv}">${t('diff_' + lv)}</i>${lg ? `${armCv(lg.id, 0, 2)}<small>${esc(nm(lg))}</small>` : ''}</span>`
     : `<small>${lockText}</small>`}<span class="bg bg-${d.deco}"></span></button>`;
 }
@@ -114,11 +117,11 @@ function dunMap() {
   const nodes = st.map((s, i) => {
     const d = DUNGEONS.single[i], p = pos[i], lk = s.state === 'locked', prev = unlockFrom(st, i);
     const label = lk ? t('map_hint').replace('{d}', nm(DUNGEONS.single.find((x) => x.id === prev) || d)) : nm(d);
-    return `<button class="dnode ${s.state}" data-d="${d.id}" ${lk ? 'disabled' : ''} aria-label="${esc(nm(d))}" title="${esc(nm(d))}" style="left:${p.x.toFixed(2)}%;top:${p.y.toFixed(1)}px;background:${d.bg[0]}"><b>${i + 1}</b>${s.state === 'cleared' ? `<span class="star${still ? '' : ' tw'}">★</span>` : ''}${lk ? '<span class="padlk">🔒</span>' : ''}<span class="dlab">${esc(label)}</span></button>`;
+    return `<button class="dnode ${s.state}" data-d="${d.id}" ${lk ? 'aria-disabled="true"' : ''} aria-label="${esc(lk ? `${nm(d)}: ${label}` : nm(d))}" title="${esc(nm(d))}" style="left:${p.x.toFixed(2)}%;top:${p.y.toFixed(1)}px;background:${d.bg[0]}"><b>${i + 1}</b>${s.state === 'cleared' ? `<span class="star${still ? '' : ' tw'}">★</span>` : ''}${lk ? '<span class="padlk">🔒</span>' : ''}<span class="dlab">${esc(label)}</span></button>`;
   }).join('');
   return `<div class="dmap${still ? ' still' : ''}" style="height:${mapRows(st.length) * MAP_ROW_H}px">${trail}${nodes}</div>`;
 }
-const topbar = (back, streak = 0) => `<div class="top">${back ? `<button class="icon-btn" data-go="${back}">‹</button>` : streak ? `<span class="streak" title="${t('streak_d')}">${t('streak_n').replace('{n}', streak)}</span>` : '<span></span>'}<span class="who">${profile.user ? esc(profile.user) : (OFFLINE || !profile.user ? 'Host' : '')}</span><span class="coins">${profile.p ? Math.floor(profile.p.coins) : 0}<i class="coinic"></i></span><button class="icon-btn" data-go="help">?</button><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>`;
+const topbar = (back, streak = 0) => `<div class="top">${back ? `<button class="icon-btn" data-go="${back}" aria-label="${t('back')}">‹</button>` : streak ? `<span class="streak" title="${t('streak_d')}">${t('streak_n').replace('{n}', streak)}</span>` : '<span></span>'}<span class="who">${profile.user ? esc(profile.user) : (OFFLINE || !profile.user ? 'Host' : '')}</span><span class="coins">${profile.p ? Math.floor(profile.p.coins) : 0}<i class="coinic"></i></span><button class="icon-btn" data-go="help" aria-label="${t('a11y_help')}">?</button><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>`;
 function wire(root, extra) {
   root.onclick = (e) => {
     const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
@@ -132,8 +135,9 @@ function wire(root, extra) {
 function popup(title, text) {
   const el = document.createElement('div'); el.className = 'popup';
   el.innerHTML = `<div class="card"><h3>${esc(title)}</h3><p>${esc(text)}</p><button class="btn">${t('ok')}</button></div>`;
-  el.onclick = (e) => { if (e.target === el || e.target.closest('.btn')) el.remove(); };
-  $app.append(el); sfx('click');
+  dlgRole(el, title);
+  el.onclick = (e) => { if (e.target === el || e.target.closest('.btn')) dlgClose(el); };
+  dlgOpen(el);
 }
 const applyUi = () => document.documentElement.style.setProperty('--ui', prefs.ui);
 const note = (s, html) => { const el = $app.querySelector('.msg'); if (el) el[html ? 'innerHTML' : 'textContent'] = s; };
@@ -183,13 +187,77 @@ const ctlKey = (e) => {
   ctlAssign('key', ctlCap.a, k);
 };
 
+// ---------- focus: dialogs, keyboard and gamepad menus (menu-nav.js holds the pure part) ----------
+let dlgFrom = null;                                  // the control that had focus before the open dialog
+const topDialog = () => [...$app.querySelectorAll('.popup')].pop() || null;
+const dlgRole = (el, title) => { el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', String(title)); };
+function dlgOpen(el) {
+  dlgFrom = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+  $app.append(el);
+  el.querySelector('button')?.focus();
+}
+function dlgClose(el) {
+  const had = el.contains(document.activeElement);
+  el.remove();
+  if ((had || !document.activeElement || document.activeElement === document.body) && dlgFrom?.isConnected) dlgFrom.focus();
+  dlgFrom = null;
+}
+// Esc and gamepad B: close the open dialog, else press the screen's back button (the ‹ in the top bar)
+function backOrClose() {
+  const d = topDialog();
+  if (d) return dlgClose(d);
+  $app.querySelector('.top .icon-btn[data-go]')?.click();
+}
+// the controls a menu can reach: the open dialog only while one is open, else the whole screen; hidden ones dropped
+function focusables() {
+  const scope = topDialog() || $app;
+  return [...scope.querySelectorAll(FOCUSABLE)].filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
+}
+// one step of focus in dir: the nearest control that way (rects from the browser), scrolled into view
+function moveFocus(dir) {
+  const list = focusables();
+  if (!list.length) return;
+  const cur = list.indexOf(document.activeElement);
+  if (cur < 0) return list[0].focus();
+  const rects = list.map((el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  const n = pickNeighbour(rects, cur, dir);
+  if (n >= 0) { list[n].focus(); list[n].scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+}
+const isTyping = (el) => !!el && (el.isContentEditable || (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !['checkbox', 'radio', 'button', 'submit'].includes(el.type)));
+const ARROW_DIR = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+window.addEventListener('keydown', (e) => {
+  if (S.run || isTyping(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;   // in a run the keys belong to the game
+  const dir = ARROW_DIR[e.key];
+  if (dir) { e.preventDefault(); return moveFocus(dir); }
+  if (e.key === 'Escape') backOrClose();
+});
+// Tab stays inside an open dialog
+document.addEventListener('focusin', (e) => { const d = topDialog(); if (d && !d.contains(e.target)) d.querySelector('button')?.focus(); });
+// the gamepad in menus: d-pad and left stick move focus (edge-triggered), the pick button (default A) clicks, B goes back
+let menuPadPrev = new Set(), menuStick = '';
+function menuPad() {
+  requestAnimationFrame(menuPad);
+  const gp = [...(navigator.getGamepads?.() || [])].find((g) => g && g.connected);
+  if (!gp || S.run || ctlCap) { menuPadPrev = new Set(); menuStick = ''; return; }
+  const now = padNow(gp), fresh = newlyDown(menuPadPrev, now);
+  menuPadPrev = now;
+  for (const b of fresh) {
+    if (DPAD[b]) moveFocus(DPAD[b]);
+    else if (b === prefs.pad.pick) { const el = document.activeElement; if (el && focusables().includes(el)) el.click(); else moveFocus('down'); }
+    else if (b === 1) backOrClose();
+  }
+  const dir = axisDir(...stickVec(gp.axes[0] ?? 0, gp.axes[1] ?? 0));
+  if (dir && dir !== menuStick) moveFocus(dir);
+  menuStick = dir;
+}
+
 const SCREENS = {
   title() {
     music('menu'); S.args = [];
     const parade = ['krakonos', 'zbojnik', 'perun', 'cert', 'vedma', 'baba'].map((c) => heroCv(c, 4)).join('');
     view(`<div class="screen title"><div class="top"><span></span><span></span><span></span><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
       <h1 class="logo">BÁJNÁ<br>HORDA</h1><p class="sub">${t('sub')}</p><div class="parade">${parade}</div>
-      ${OFFLINE ? `<p class="note">${t('offline_note')}</p>` : `<form class="auth" autocomplete="on"><input name="nick" maxlength="16" placeholder="${t('nick')}" autocomplete="username" required><input name="pass" type="password" placeholder="${t('pass')}" autocomplete="current-password" minlength="6" required>
+      ${OFFLINE ? `<p class="note">${t('offline_note')}</p>` : `<form class="auth" autocomplete="on"><input name="nick" maxlength="16" aria-label="${t('nick')}" placeholder="${t('nick')}" autocomplete="username" required><input name="pass" type="password" aria-label="${t('pass')}" placeholder="${t('pass')}" autocomplete="current-password" minlength="6" required>
         <div class="row"><button class="btn" data-act="login" type="submit">${t('login')}</button><button class="btn alt" data-act="register" type="button">${t('register')}</button></div></form>`}
       <p class="msg"></p><button class="btn ghost" data-act="guest">${t('guest')}</button><p class="note">${t('guest_note')}</p></div>`, (root) => {
       const form = root.querySelector('form');
@@ -220,7 +288,7 @@ const SCREENS = {
     const chs = profile.p?.chars || [], COPIES = chs.length ? Math.ceil(5 / chs.length) : 0, ci = Math.max(0, chs.findIndex((x) => c && x.id === c.id));
     const tile = (x, k) => { const cl = CLASS[x.cls], st = charStats(x), aw = armOf(x); return `<div class="cs" data-i="${k % chs.length}">${heroCv(x.cls, 4, armOf(x))}<div class="csi"><b>${esc(x.name)}</b><small>${esc(nm(cl))} · ${t('level')} ${x.level}</small><div class="csst"><span>HP <b>${Math.round(100 * cl.hp * st.hp)}</b></span><span>DMG <b>${Math.round(cl.dmg * st.dmg * 100)} %</b></span><span>${t('power')} <b>${power(x)}</b></span></div><small>${esc(nm(aw[0]))} +${aw[1]}</small></div></div>`; };
     const card = c ? `<div class="cscroll" id="cscroll">${Array.from({ length: COPIES }, () => chs.map((x, k) => tile(x, k)).join('')).join('')}</div><button class="btn small ghost" data-go="chars"><i class="ti ti-hero"></i>${t('chars')}</button>` : `<div class="card empty">${t('no_char')}</div>`;   // tap the hero card: character details
-    const tab = (go, ic, label, on, extra = '') => `<button data-go="${go}" ${on ? '' : 'disabled'}><i class="ti ${ic}"></i><span>${label}</span>${extra}</button>`;
+    const tab = (go, ic, label, on, extra = '') => `<button data-go="${go}" aria-label="${label}" ${on ? '' : 'disabled'}><i class="ti ${ic}"></i><span>${label}</span>${extra}</button>`;
     const bag = (profile.p.bag || []).length;
     const sk = touchStreak(store.d.streak, dayKey());     // daily-visit streak: once per local day, client only
     if (sk.changed) { store.d.streak = { last: sk.last, n: sk.n }; store.save(); }
@@ -296,16 +364,16 @@ const SCREENS = {
     // grouped: sound, language, play feel, colours, display (the screen scrolls inside .grow)
     const grp = (id, body) => `<h4 class="grp" id="grp-${id}">${t('grp_' + id)}</h4>${body}`;
     const card = (title, body, note = '') => `<div class="card"><h3>${title}</h3>${body}${note}</div>`;
-    const tog = (k, l) => card(t(l), `<label class="tog"><input type="checkbox" data-pf="${k}" ${prefs[k] ? 'checked' : ''}><span></span></label>`);
-    const slider = (k, l) => card(`${t(l)} <span id="pf-${k}-v">${Math.round(prefs[k] * 100)} %</span>`, `<input type="range" data-vol="${k}" min="0" max="1" step="0.05" value="${prefs[k]}">`);
-    const shake = card(`${t('shake')} <span id="pf-shake-v">${Math.round(prefs.shake * 100)} %</span>`, `<input type="range" id="pf-shake" min="0" max="1" step="0.05" value="${prefs.shake}">`);
-    const seg = (items, cur, attr) => `<div class="row">${items.map(([v, l]) => `<button class="btn small ${cur === v ? '' : 'ghost'}" ${attr}="${v}">${l}</button>`).join('')}</div>`;
+    const tog = (k, l) => card(t(l), `<label class="tog"><input type="checkbox" data-pf="${k}" aria-label="${t(l)}" ${prefs[k] ? 'checked' : ''}><span></span></label>`);
+    const slider = (k, l) => card(`${t(l)} <span id="pf-${k}-v">${Math.round(prefs[k] * 100)} %</span>`, `<input type="range" data-vol="${k}" aria-label="${t(l)}" min="0" max="1" step="0.05" value="${prefs[k]}">`);
+    const shake = card(`${t('shake')} <span id="pf-shake-v">${Math.round(prefs.shake * 100)} %</span>`, `<input type="range" id="pf-shake" aria-label="${t('shake')}" min="0" max="1" step="0.05" value="${prefs.shake}">`);
+    const seg = (items, cur, attr) => `<div class="row">${items.map(([v, l]) => `<button class="btn small ${cur === v ? '' : 'ghost'}" ${attr}="${v}" aria-label="${esc(l)}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div>`;
     view(`<div class="screen help fit"><div class="top"><button class="icon-btn" data-go="home">‹</button><span class="who">${t('settings')}</span><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
       <div class="grow">
       ${grp('sound', slider('vsfx', 'vol_sfx') + slider('vmus', 'vol_music'))}
       ${grp('lang', card(t('tip_lang'), seg([['cs', 'Čeština'], ['en', 'English']], getLang(), 'data-setlang')))}
       ${grp('feel', shake + tog('dmg', 'dmg_numbers') + tog('cdShow', 'show_cd') + tog('reduce', 'reduce_motion') + tog('haptic', 'haptics') + tog('autoPause', 'auto_pause') +
-        card(t('auto_sell_common'), `<p>${t('auto_sell_common_d')}</p><label class="tog"><input type="checkbox" id="autoSellCommon" ${store.d.autoSellCommon ? 'checked' : ''}><span></span></label>`))}
+        card(t('auto_sell_common'), `<p>${t('auto_sell_common_d')}</p><label class="tog"><input type="checkbox" id="autoSellCommon" aria-label="${t('auto_sell_common')}" ${store.d.autoSellCommon ? 'checked' : ''}><span></span></label>`))}
       ${grp('colour', card(t('gfx'), seg(['low', 'std', 'hd'].map((v) => [v, t('gfx_' + v)]), prefs.gfx, 'data-gfx') + `<small>${t('gfx_d')}</small>`) + tog('cb', 'cb_bullets') + (prefs.cb ? card(t('cb_type'), seg(CB_MODES.map((v) => [v, t('cb_' + v)]), prefs.cbt, 'data-cbt')) : ''))}
       ${grp('screen', card(t('rscale'), seg(['auto', '1x', '2x'].map((v) => [v, t('rs_' + v)]), prefs.rscale, 'data-rs') + `<small>${t('rscale_d')}</small>`) +
         card(t('ui_scale'), seg([1, 1.25, 1.5].map((v) => [v, v * 100 + ' %']), prefs.ui, 'data-ui')) + card(t('ob_title'), `<button class="btn small ghost" data-act="onb">${t('ob_again')}</button>`))}
@@ -361,12 +429,12 @@ const SCREENS = {
 
   chars() {
     S.args = []; const p = profile.p, c = activeChar();
-    const list = p.chars.map((x) => `<button class="tile ${c && x.id === c.id ? 'sel' : ''}" data-id="${x.id}">${heroCv(x.cls, 3)}<b>${esc(x.name)}</b><small>${t('level')} ${x.level}</small></button>`).join('');
+    const list = p.chars.map((x) => `<button class="tile ${c && x.id === c.id ? 'sel' : ''}" data-id="${x.id}" aria-label="${esc(x.name)}">${heroCv(x.cls, 3)}<b>${esc(x.name)}</b><small>${t('level')} ${x.level}</small></button>`).join('');
     const aw = c ? armOf(c) : null;
     const weaponRow = c ? `<div class="eq">${armCv(aw[0].id, aw[1], 3)}<span class="en"><b>${esc(nm(aw[0]))} +${aw[1]}</b><small>${t('weapon')} · ${t('dmg_mul')} ×${armDmg(aw[0], aw[1]).toFixed(2)}</small></span><button class="btn small" data-go="arms">${t('armory')}</button></div>` : '';
     const eq = c ? weaponRow + SLOTS.map((s) => {
       const lvl = c.equip[s], cost = upgradeCost(lvl);
-      return `<div class="eq"><span class="en"><b>${t(s)}</b><small>${t(s + '_d')}</small></span><span class="lvl">${lvl}/${MAX_EQUIP}</span>${lvl >= MAX_EQUIP ? `<span class="maxed">${t('maxed')}</span>` : `<button class="btn small" data-up="${s}" ${p.coins >= cost ? '' : 'disabled'}>${cost}<i class="coinic"></i></button>`}</div>`;
+      return `<div class="eq"><span class="en"><b>${t(s)}</b><small>${t(s + '_d')}</small></span><span class="lvl">${lvl}/${MAX_EQUIP}</span>${lvl >= MAX_EQUIP ? `<span class="maxed">${t('maxed')}</span>` : `<button class="btn small" data-up="${s}" aria-label="${t(s)}" ${p.coins >= cost ? '' : 'disabled'}>${cost}<i class="coinic"></i></button>`}</div>`;
     }).join('') : '';
     view(`<div class="screen chars fit">${topbar('home')}<h2>${t('slots')} ${p.chars.length}/${MAX_CHARS}</h2><div class="grow"><div class="tiles">${list}${p.chars.length < MAX_CHARS ? `<button class="tile add" data-go="create">+<small>${t('newchar')}</small></button>` : ''}</div>
       ${c ? `${charCard(c, false)}${skinRow(p)}<div class="eqs">${eq}</div></div><p class="msg"></p><div class="row"><button class="btn go" data-act="go"><i class="ti ti-play"></i>${t('go_play')}</button><button class="btn danger small" data-act="del">${t('del')}</button></div>` : `</div><p>${t('no_char')}</p>`}</div>`, (root) => wire(root, async (e) => {
@@ -386,7 +454,7 @@ const SCREENS = {
     const action = !has ? (c.level < sel.need ? `<button class="btn" disabled>${t('need_lvl')} ${sel.need}</button>` : `<button class="btn" data-op="buy" ${p.coins >= sel.price ? '' : 'disabled'}>${t('buy')} · ${sel.price}<i class="coinic"></i></button>`)
       : `${plus >= MAX_PLUS ? `<span class="maxed">${t('maxed')}</span>` : `<button class="btn" data-op="up" ${p.coins >= cost ? '' : 'disabled'}>${t('upgrade')} +${plus + 1} · ${cost}<i class="coinic"></i></button>`}${held ? `<span class="maxed">${t('held')}</span>` : `<button class="btn alt" data-op="equip">${t('equip')}</button>`}`;
     const grid = Object.keys(ARM_TYPES).map((ty) => `<div class="armrow"><span class="ty">${t('type_' + ty)}</span>${ARMS.filter((w) => w.type === ty && (!w.legend || c.arms[w.id] !== undefined)).map((w) => {
-      const o = c.arms[w.id]; return `<button class="atile ${w.id === sel.id ? 'sel' : ''} ${o === undefined ? 'locked' : ''} t${w.tier}" data-arm="${w.id}">${armCv(w.id, o ?? 0, 3)}<b>${o === undefined ? (c.level < w.need ? '🔒' : '') : '+' + o}</b>${armOf(c)[0].id === w.id ? '<i>✓</i>' : ''}</button>`; }).join('')}</div>`).join('');
+      const o = c.arms[w.id]; return `<button class="atile ${w.id === sel.id ? 'sel' : ''} ${o === undefined ? 'locked' : ''} t${w.tier}" data-arm="${w.id}" aria-label="${esc(nm(w))}">${armCv(w.id, o ?? 0, 3)}<b>${o === undefined ? (c.level < w.need ? '🔒' : '') : '+' + o}</b>${armOf(c)[0].id === w.id ? '<i>✓</i>' : ''}</button>`; }).join('')}</div>`).join('');
     view(`<div class="screen arms fit">${topbar('chars')}<h2>${t('armory')}</h2>
       <div class="card armdetail t${sel.tier}">${armCv(sel.id, plus, 6)}<div class="info"><b>${esc(nm(sel))}${has ? ` +${plus}` : ''}</b><small>${t('type_' + sel.type)} · ${t('t' + sel.tier)}</small>
         <small>${t('dmg_mul')} ×${armDmg(sel, plus).toFixed(2)}${plus < MAX_PLUS && has ? ` → ×${armDmg(sel, plus + 1).toFixed(2)}` : ''}</small><small>${pr(sel, plus)}</small><small>${t('level')} ${sel.need}+</small></div></div>
@@ -400,12 +468,12 @@ const SCREENS = {
   create() {
     S.args = [];
     const tiles = CLASSES.map((c) => { const open = classUnlocked(profile.p, c.id);
-      return `<button class="tile ${c.id === S.pick ? 'sel' : ''} ${open ? '' : 'lock'}" data-cls="${c.id}">${heroCv(c.id, 3)}<b>${esc(nm(c))}</b>${open ? '' : '<i class="padlock">🔒</i>'}</button>`; }).join('');
+      return `<button class="tile ${c.id === S.pick ? 'sel' : ''} ${open ? '' : 'lock'}" data-cls="${c.id}" aria-label="${esc(nm(c))}">${heroCv(c.id, 3)}<b>${esc(nm(c))}</b>${open ? '' : '<i class="padlock">🔒</i>'}</button>`; }).join('');
     const cl = CLASS[S.pick], cOpen = classUnlocked(profile.p, S.pick), cw = ARM[starterOf(S.pick)] || ARM[cl.weapon];
     const bar = (k, v) => `<div class="stbar"><span>${t(k)}</span><div class="mini"><i data-w="${Math.min(100, Math.round(v / 1.5 * 100))}"></i></div></div>`;
     const hint = !cl.need ? '' : cOpen ? `<p class="lockinfo ok">✓ ${t('unlock_open')}</p>` : `<p class="lockinfo">🔒 ${t('unlock_hint').replace('{d}', nm(DUNGEONS.single.find((d) => d.id === cl.need.dun) || { cs: cl.need.dun, en: cl.need.dun })).replace('{c}', `${cl.need.coins} <i class="coinic"></i>`)}</p>`;
     view(`<div class="screen create fit">${topbar('chars')}<div class="grow cbody">
-      <h2>${t('newchar')}</h2><input id="cname" maxlength="16" placeholder="${t('name')}" value="${esc(S.cname || '')}">
+      <h2>${t('newchar')}</h2><input id="cname" maxlength="16" aria-label="${t('name')}" placeholder="${t('name')}" value="${esc(S.cname || '')}">
       <div class="card detail">${heroCv(cl.id, 6)}<div class="info"><b>${esc(nm(cl))}</b><p>${esc(ds(cl))}</p>${bar('st_hp', cl.hp)}${bar('st_spd', cl.spd)}${bar('st_dmg', cl.dmg)}${cw ? `<div class="sw">${armCv(cw.id, 0, 2)}<small>${t('start_weapon')}: ${esc(nm(cw))}</small></div>` : ''}${hint}</div></div>
       <div class="cpick"><p class="sub">${t('pick_class')}</p><div class="tiles">${tiles}</div></div>
       <p class="msg"></p><button class="btn big ${cOpen ? '' : 'locked'}" data-act="make">${t('create')}</button></div></div>`, (root) => wire(root, async (e) => {
@@ -429,7 +497,7 @@ const SCREENS = {
       <div class="row"><button class="btn alt" data-go="custom">${t('custom')}</button></div></div><p class="msg">${esc(S.msg)}</p></div>`, (root) => wire(root, (e) => {
       const dl = e.target.closest('[data-daily]'); if (dl) { S.daily = !S.daily; sfx('click'); return SCREENS.single(); }
       const k = e.target.closest('[data-curse]'); if (k) { const i = S.curses.indexOf(k.dataset.curse); if (i >= 0) S.curses.splice(i, 1); else if (S.curses.length < MAX_CURSES) S.curses.push(k.dataset.curse); sfx('click'); return SCREENS.single(); }
-      const d = e.target.closest('[data-d]'); if (d) { S.msg = ''; withHelp(() => startSingle(d.dataset.d)); }
+      const d = e.target.closest('[data-d]'); if (d && d.getAttribute('aria-disabled') !== 'true') { S.msg = ''; withHelp(() => startSingle(d.dataset.d)); }   // a locked node stays focusable (its hint is read out) but does not start
     }));
     if (!OFFLINE) fillBoard(lastDun().id, 'single');
     if (S.daily && !profile.isGuest && !OFFLINE) profile.daily(lastDun().id).then((j) => { const el = $app.querySelector('.dailybd'); if (el && S.screen === 'single') el.innerHTML = `${t('daily_d')}<br>${mutLine(j.mutator || weeklyMutator())}<br><b>${t('daily_board')} · ${esc(lastDun().id)}</b>` + (j.top.length ? j.top.map(([n, sec], i) => `<br>${i + 1}. ${esc(n)} · ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`).join('') : '<br>—'); }).catch(() => {});
@@ -442,7 +510,7 @@ const SCREENS = {
     const dun = DUNGEONS.single.find((d) => d.id === S.custDun && unlocked(profile.p, d)) || lastDun();   // the picked dungeon, else the last played
     S.mods ||= { hp: 1, dmg: 1, spd: 1, spawn: 1 };
     const m = S.mods;
-    const sliders = MODS.map(([k, lab]) => `<label class="sld"><span>${t(lab)}</span><input type="range" id="m_${k}" min="0.5" max="3" step="0.1" value="${m[k]}"><b id="mv_${k}">×${m[k].toFixed(1)}</b></label>`).join('');
+    const sliders = MODS.map(([k, lab]) => `<label class="sld"><span>${t(lab)}</span><input type="range" id="m_${k}" aria-label="${t(lab)}" min="0.5" max="3" step="0.1" value="${m[k]}"><b id="mv_${k}">×${m[k].toFixed(1)}</b></label>`).join('');
     const cards = DUNGEONS.single.map((d) => dunCard(d, unlocked(profile.p, d), pw, t('locked'))).join('');
     view(`<div class="screen custom fit">${topbar('single')}<h2>${t('custom')}</h2><div class="grow"><p class="note">${t('custom_note')}</p>${charCard(c, true)}
       <div class="mods">${sliders}</div>
@@ -464,11 +532,11 @@ const SCREENS = {
     S.args = []; S.combo ||= []; const c = activeChar();
     view(`<div class="screen multi fit">${topbar('home')}<h2>${t('multi')}</h2><div class="grow">${charCard(c, true)}
       <button class="btn big ${profile.room ? '' : 'locked'}" data-act="mine" ${profile.room ? '' : 'aria-disabled="true"'}>${t('mp_create')}</button>${profile.room ? '' : `<p class="note">${t('guest_mp')}</p>`}
-      <h3>${t('join')}</h3><div class="row"><input id="jcode" placeholder="${t('join_ph')}" autocomplete="off" autocapitalize="off"><button class="btn small" data-act="joinlink">${t('join_go')}</button></div>
+      <h3>${t('join')}</h3><div class="row"><input id="jcode" aria-label="${t('join_ph')}" placeholder="${t('join_ph')}" autocomplete="off" autocapitalize="off"><button class="btn small" data-act="joinlink">${t('join_go')}</button></div>
       <h3>${t('pub_rooms')}</h3><div class="mems pubrooms" id="pubrooms"><p class="note">${t('pub_loading')}</p></div>
       <details class="faces-join" ${S.combo.length ? 'open' : ''}><summary>${t('join_faces')}</summary><p class="note">${t('faces_pick')}</p>
-        <div class="slots">${[0, 1, 2].map((i) => `<button class="slot" data-slot="${i}">${S.combo[i] != null ? heroCv(CLASSES[S.combo[i]].id, 4) : '?'}</button>`).join('')}</div>
-        <div class="picker">${CLASSES.map((c, i) => `<button class="face" data-face="${i}">${heroCv(c.id, 3)}</button>`).join('')}</div></details></div>
+        <div class="slots">${[0, 1, 2].map((i) => `<button class="slot" data-slot="${i}" aria-label="${t('a11y_slot').replace('{n}', i + 1)}">${S.combo[i] != null ? heroCv(CLASSES[S.combo[i]].id, 4) : '?'}</button>`).join('')}</div>
+        <div class="picker">${CLASSES.map((c, i) => `<button class="face" data-face="${i}" aria-label="${esc(nm(CLASSES[i]))}">${heroCv(c.id, 3)}</button>`).join('')}</div></details></div>
       <p class="msg">${esc(S.msg)}</p></div>`, (root) => wire(root, (e) => {
       S.msg = '';
       if (e.target.closest('[data-act=mine]')) { if (!profile.room) return popup(t('need_login'), t('need_login_d')); S.combo = []; return go('mpcreate'); }
@@ -480,7 +548,7 @@ const SCREENS = {
         return withHelp(() => joinRoom(code));
       }
       const f = e.target.closest('[data-face]'), sl = e.target.closest('[data-slot]');
-      const paint = () => { root.querySelector('.slots').innerHTML = [0, 1, 2].map((i) => `<button class="slot" data-slot="${i}">${S.combo[i] != null ? heroCv(CLASSES[S.combo[i]].id, 4) : '?'}</button>`).join(''); fillHeroes(); const mg = root.querySelector('.msg'); if (mg) mg.textContent = ''; };   // in place: no screen swap, no transition
+      const paint = () => { root.querySelector('.slots').innerHTML = [0, 1, 2].map((i) => `<button class="slot" data-slot="${i}" aria-label="${t('a11y_slot').replace('{n}', i + 1)}">${S.combo[i] != null ? heroCv(CLASSES[S.combo[i]].id, 4) : '?'}</button>`).join(''); fillHeroes(); const mg = root.querySelector('.msg'); if (mg) mg.textContent = ''; };   // in place: no screen swap, no transition
       if (sl) { S.combo.splice(+sl.dataset.slot); sfx('click'); return paint(); }
       if (f && S.combo.length < 3) {
         S.combo.push(+f.dataset.face); sfx('click');
@@ -507,8 +575,8 @@ const SCREENS = {
     const detail = w ? `<div class="card armdetail t${w.tier}">${armCv(w.id, sel.plus, 5)}<div class="info"><b>${esc(nm(w))}${S.invSel.src === 'char' ? ` +${sel.plus}` : ''}</b><small>${t('type_' + w.type)} · ${t('t' + w.tier)}</small><small>${t('dmg_mul')} ×${armDmg(w, sel.plus).toFixed(2)}</small><small>${perkText(w, sel.plus)}</small>${w.legend ? `<small class="gold">${t('legend_note')}</small>` : ''}</div></div>
       <div class="acts">${S.invSel.src === 'bag' ? `<button class="btn" data-op="take" ${c.arms[w.id] !== undefined ? 'disabled' : ''}>${t('give')} (${esc(c.name)})</button>` : ''}${fixed ? `<span class="maxed">${t(armOf(c)[0].id === w.id ? 'is_held' : 'is_starter')}</span>` : `<button class="btn alt" data-op="sell">${t('sell')} · ${armSell(w, sel.plus)}<i class="coinic"></i></button>`}</div>` : `<p class="note">${t('sel_weapon')}</p>`;
     const sellable = bag.filter((id) => !ARM[id].legend), total = sellable.reduce((a, id) => a + armSell(ARM[id], 0), 0);
-    const bagTiles = bag.map((id, i) => `<button class="atile ${S.invSel?.src === 'bag' && S.invSel.i === i ? 'sel' : ''} t${ARM[id].tier}" data-src="bag" data-i="${i}">${armCv(id, 0, 3)}</button>`).join('');
-    const own = Object.entries(c.arms).filter(([id]) => ARM[id]).map(([id, pl]) => `<button class="atile ${S.invSel?.src === 'char' && S.invSel.id === id ? 'sel' : ''} t${ARM[id].tier}" data-src="char" data-id="${id}">${armCv(id, pl, 3)}<b>+${pl}</b>${armOf(c)[0].id === id ? '<i>✓</i>' : ''}</button>`).join('');
+    const bagTiles = bag.map((id, i) => `<button class="atile ${S.invSel?.src === 'bag' && S.invSel.i === i ? 'sel' : ''} t${ARM[id].tier}" data-src="bag" data-i="${i}" aria-label="${esc(nm(ARM[id]))}">${armCv(id, 0, 3)}</button>`).join('');
+    const own = Object.entries(c.arms).filter(([id]) => ARM[id]).map(([id, pl]) => `<button class="atile ${S.invSel?.src === 'char' && S.invSel.id === id ? 'sel' : ''} t${ARM[id].tier}" data-src="char" data-id="${id}" aria-label="${esc(nm(ARM[id]))}">${armCv(id, pl, 3)}<b>+${pl}</b>${armOf(c)[0].id === id ? '<i>✓</i>' : ''}</button>`).join('');
     view(`<div class="screen inv fit">${topbar('home')}<h2>${t('merchant')}</h2><div class="grow"><p class="note">${t('sell_note')}</p>${detail}<p class="msg"></p>
       <h3>${t('bag')} ${bag.length}/60</h3><div class="baggrid">${bagTiles || `<p class="note">${t('bag_empty')}</p>`}</div>
       ${sellable.length ? `<button class="btn small alt" data-op="sellall">${t('sell_all')} · ${total}<i class="coinic"></i></button>` : ''}
@@ -594,10 +662,10 @@ const SCREENS = {
     const chars = !profile.isGuest && profile.p.chars.length ? `<select id="chsel" class="chsel" aria-label="${t('mychar')}">${profile.p.chars.map((x) => `<option value="${x.id}" ${me && x.id === me.charId ? 'selected' : ''}>${esc(x.name)} · ${esc(cls(x.cls))} · ${t('level')} ${x.level}</option>`).join('')}</select>` : '';
     const members = r.members.map((m) => `<div class="mem">${heroCv(m.cls, 3, null, wornSkin(m.skin))}<span>${m.id === r.you && chars ? chars : `<b>${esc(m.name)}</b>`}${m.id === r.hostId ? ` <small>${t('host')}</small>` : ''}<small>${t('level')} ${m.level} · ${t('power')} ${m.power}</small></span>${m.id === r.hostId ? '' : `<i class="rdy ${m.ready ? 'on' : ''}" title="${t('ready')}">${m.ready ? '✓' : '…'}</i>`}${host && m.id !== r.you ? `<button class="icon-btn kick" data-kick="${m.id}" title="${t('kick')}" aria-label="${t('kick')}">✕</button>` : ''}</div>`).join('');
     const rdyN = r.members.filter((m) => m.id === r.hostId || m.ready).length;
-    const duns = DUNGEONS.multi.map((d, i) => { const open = i < r.unlocked; return `<button class="dun mini ${r.dun === d.id ? 'sel' : ''} ${open ? '' : 'lock'} ${d.raid ? 'raid' : ''}" data-d="${d.id}" ${host && open ? '' : 'disabled'}><b>${esc(nm(d))}</b><small>${open ? REC[d.id] : '×'}</small></button>`; }).join('');
+    const duns = DUNGEONS.multi.map((d, i) => { const open = i < r.unlocked; return `<button class="dun mini ${r.dun === d.id ? 'sel' : ''} ${open ? '' : 'lock'} ${d.raid ? 'raid' : ''}" data-d="${d.id}" aria-label="${esc(nm(d))}" ${host && open ? '' : 'disabled'}><b>${esc(nm(d))}</b><small>${open ? REC[d.id] : '×'}</small></button>`; }).join('');
     const link = inviteLink(location.origin + location.pathname, r.code);
     view(`<div class="screen lobby"><div class="top"><button class="icon-btn" data-act="leave">‹</button><span class="who">${t('room_of')} ${esc(r.hostName)}</span><span class="coins">${profile.p ? Math.floor(profile.p.coins) : 0}<i class="coinic"></i></span><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
-      <div class="card"><p class="note">${t('invite')}</p><div class="faces">${faces(r.code, 5)}</div><div class="row"><button class="btn small" data-act="copy">${t('invite_copy')}</button>${navigator.share ? `<button class="btn small alt" data-act="share">${t('share')}</button>` : ''}</div>${host ? `<label class="pubtog"><input type="checkbox" id="pubtog" ${r.public ? 'checked' : ''}> ${t('pub_toggle')}</label>` : ''}<input class="linkbox" id="linkbox" readonly hidden value="${esc(link)}"></div>
+      <div class="card"><p class="note">${t('invite')}</p><div class="faces">${faces(r.code, 5)}</div><div class="row"><button class="btn small" data-act="copy">${t('invite_copy')}</button>${navigator.share ? `<button class="btn small alt" data-act="share">${t('share')}</button>` : ''}</div>${host ? `<label class="pubtog"><input type="checkbox" id="pubtog" aria-label="${t('pub_toggle')}" ${r.public ? 'checked' : ''}> ${t('pub_toggle')}</label>` : ''}<input class="linkbox" id="linkbox" readonly hidden value="${esc(link)}"></div>
       <h3>${t('players')} ${r.members.length}/6</h3><div class="mems">${members}</div>
       <h3>${t('pick_dun')}</h3><div class="duns row3">${duns}</div><p class="note">${r.dun === 'r1' ? t('raid_rules') : t('team_rules')}</p>
       ${host ? `<button class="btn big" data-act="go">${t('start')} · ${rdyN}/${r.members.length} ${t('ready_n')}</button>` : `<button class="btn big ${me?.ready ? 'alt' : ''}" data-act="rdy">${me?.ready ? t('not_ready') : t('ready')}</button><p class="note">${t('waiting')}</p>`}${profile.isGuest ? `<p class="note">${t('guest_mp')}</p>` : ''}</div>`, (root) => wire(root, (e) => {
@@ -685,18 +753,18 @@ const shareCard = async (res) => {
   const c = activeChar(), aw = c ? armOf(c) : null;
   return generateResultImage(res, c ? { name: c.name, cls: c.cls, level: c.level, arm: { id: aw[0].id, plus: aw[1] }, skin: profile.p?.skins?.sel || '' } : null, res.dun ? DUNGEON[res.dun] : null);
 };
-const toast = (s) => { const el = document.createElement('div'); el.className = 'stoast'; el.textContent = s; $app.append(el); setTimeout(() => el.remove(), 2400); };
+const toast = (s) => { const el = document.createElement('div'); el.className = 'stoast'; el.setAttribute('role', 'status'); el.textContent = s; $app.append(el); setTimeout(() => el.remove(), 2400); };
 async function shareRun(res) {
   let blob;
   try { blob = await shareCard(res); } catch { return toast(t('share_err')); }
   const url = await new Promise((done) => { const f = new FileReader(); f.onload = () => done(f.result); f.readAsDataURL(blob); });   // a data URL: the Pages CSP (img-src 'self' data:) blocks blob: previews
   const file = () => new File([blob], 'bajna-horda.png', { type: 'image/png' });
   const native = navigator.share && navigator.canShare?.({ files: [file()] });
-  const el = document.createElement('div'); el.className = 'popup sharebox';
+  const el = document.createElement('div'); el.className = 'popup sharebox'; dlgRole(el, t('share'));
   el.innerHTML = `<div class="card"><h3>${t('share')}</h3><img class="shareimg" src="${url}" alt="result">
     <div class="row">${native ? `<button class="btn" data-act="native">${t('share')}</button>` : ''}<button class="btn alt" data-act="save">${t('save')}</button></div>
     <button class="btn ghost small" data-act="close">${t('close')}</button></div>`;
-  const close = () => el.remove();
+  const close = () => dlgClose(el);
   el.onclick = async (e) => {
     if (e.target === el || e.target.closest('[data-act=close]')) return close();
     if (e.target.closest('[data-act=native]')) {
@@ -706,7 +774,7 @@ async function shareRun(res) {
     }
     if (e.target.closest('[data-act=save]')) savePng(url, blob);
   };
-  $app.append(el); sfx('click');
+  dlgOpen(el); sfx('click');
 }
 async function savePng(url, blob) {
   const a = document.createElement('a'); a.href = url; a.download = 'bajna-horda.png'; a.click(); a.remove();
@@ -723,7 +791,7 @@ function skinRow(p) {
   return `<div class="cpick skins"><p class="sub">${t('skin_title')} · ${t('skin_d')}</p><div class="tiles">${opts.map((s) => {
     const on = s.id === sel, open = !s.id || skinUnlocked(p, s.id), ach = s.id && s.ach && ACHIEVEMENTS.find((a) => a.id === s.ach);
     const state = on ? t('skin_on') : open ? t('skin_use') : s.coins ? `${t('skin_buy')} · ${s.coins}<i class="coinic"></i>` : t('skin_ach').replace('{a}', esc(nm(ach || { cs: s.ach, en: s.ach })));
-    return `<button class="tile skin ${on ? 'sel' : ''} ${open ? '' : 'lock'}" data-skin="${s.id}" ${!open && !s.coins ? 'disabled' : ''}><i class="skinsw" style="background:${s.id ? SKIN[s.id].tint : '#c9a05a'}"></i><b>${esc(nm(s))}</b><small>${state}</small></button>`;
+    return `<button class="tile skin ${on ? 'sel' : ''} ${open ? '' : 'lock'}" data-skin="${s.id}" aria-label="${esc(nm(s))}" ${!open && !s.coins ? 'disabled' : ''}><i class="skinsw" style="background:${s.id ? SKIN[s.id].tint : '#c9a05a'}"></i><b>${esc(nm(s))}</b><small>${state}</small></button>`;
   }).join('')}</div></div>`;
 }
 async function pickSkin(id) {                      // buy (when it is locked and has a price), then wear it
@@ -930,4 +998,5 @@ async function boot() {
   go('title');
 }
 window.__horde = S;   // QA handle
+requestAnimationFrame(menuPad);
 boot();
