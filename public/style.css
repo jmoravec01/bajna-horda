@@ -397,7 +397,7 @@ img, canvas { -webkit-user-drag: none; }
   .hpt { top: 66px; left: 18px; }
   .shr { top: 66px; left: 90px; }
   .toprow { left: auto; right: 14px; top: 14px; }
-  .mm { top: 52px; right: 14px; }
+  .mm { top: 66px; right: 14px; }   /* under the top row (14 + 44 = 58 px: pause button, replay speed row) */
   .prog { left: 50%; width: min(42%, 560px); top: 22px; transform: translateX(-50%); }
   .prog .tm { left: 50%; top: 24px; margin: 0; transform: translateX(-50%); font-size: 18px; }
   .bossbar { left: 50%; right: auto; width: min(52%, 640px); top: 74px; transform: translateX(-50%); }
