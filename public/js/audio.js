@@ -1,7 +1,9 @@
 import { SCORES, compile, freq } from './score.js';
 import { ambientOf } from './biome.js';
 // Tiny Web Audio synth: sound effects and a looping chiptune. Unlocks on every gesture until the context runs (iOS needs that).
-let ctx = null, master = null, musicGain = null, sfxBus = null, vSfx = 0.5, vMus = 1, muted = false, want = null, timer = null;
+let ctx = null, master = null, musicGain = null, sfxBus = null, vSfx = 0.5, vMus = 1, vMaster = 1, hideMute = true, muted = false, want = null, timer = null;
+// master output level: 0.8 is the old fixed gain, so the default (100 %) sounds as before; muted is always 0
+export const masterGain = (isMuted, level = 1) => (isMuted ? 0 : 0.8 * Math.min(1, Math.max(0, Number.isFinite(Number(level)) ? Number(level) : 1)));
 const last = {};
 
 function ensure() {
@@ -11,7 +13,7 @@ function ensure() {
   if (!AC) return null;
   ctx = new AC();
   ctx.onstatechange = () => { ambSync(); if (ctx.state === 'running' && want && !song) startMusic(); };   // the first tap resumes the context: start the music then
-  master = ctx.createGain(); master.gain.value = muted ? 0 : 0.8; master.connect(ctx.destination);
+  master = ctx.createGain(); master.gain.value = masterGain(muted, vMaster); master.connect(ctx.destination);
   musicGain = ctx.createGain(); musicGain.gain.value = 0.16 * vMus; musicGain.connect(master);
   sfxBus = ctx.createGain(); sfxBus.gain.value = vSfx; sfxBus.connect(master);   // effects and ambience: their own volume, apart from the music
   return ctx;
@@ -25,7 +27,7 @@ function unlock() {
 // the page is hidden (another app, another tab, screen off): silence until it is back
 let autoSuspended = false;
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (ctx && ctx.state === 'running') { autoSuspended = true; ctx.suspend(); } }
+  if (document.hidden) { if (hideMute && ctx && ctx.state === 'running') { autoSuspended = true; ctx.suspend(); } }
   else if (autoSuspended) { autoSuspended = false; ctx?.resume(); }
 });
 for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(ev, unlock, { capture: true });
@@ -115,12 +117,18 @@ function pump() {
 function startMusic() { clearInterval(timer); song = compile(SCORES[want] || SCORES.menu); pos = 0; nextT = ctx.currentTime + 0.08; pump(); timer = setInterval(pump, 80); }
 export function setTempo(x) { tempo = x; }   // 1 = written speed; the game speeds the tune up with every boss
 export function music(name) { ambient(name); if (name === want) return; want = name; tempo = 1; clearInterval(timer); song = null; if (ctx && ctx.state === 'running' && name) startMusic(); }
-export function setVolumes(sfxV, musV) {   // 0..1 each
-  vSfx = sfxV; vMus = musV;
+export function setVolumes(sfxV, musV, masterV = 1) {   // 0..1 each
+  vSfx = sfxV; vMus = musV; vMaster = masterV;
   if (sfxBus) sfxBus.gain.value = vSfx;
   if (musicGain) musicGain.gain.value = 0.16 * vMus;
+  if (master) master.gain.value = masterGain(muted, vMaster);
 }
-export function setMuted(m) { muted = m; if (master) master.gain.value = m ? 0 : 0.8; ambSync(); }
+// settings switch: silence the page while it is hidden (on by default, as before); off keeps the sound playing in the background
+export function setHideMute(on) {
+  hideMute = !!on;
+  if (!hideMute && autoSuspended) { autoSuspended = false; ctx?.resume(); }
+}
+export function setMuted(m) { muted = m; if (master) master.gain.value = masterGain(m, vMaster); ambSync(); }
 export const isMuted = () => muted;
 
 // ambient loop of the biome (biome.js AMBIENT_OF): noise, drones and random blips, built only while running, unmuted and wanted

@@ -28,7 +28,7 @@ import { resultFx } from './resultfx.js';
 import { announce, resultLine } from './announce.js';
 import { startCamp, timeOfDay } from './camp.js';
 const announcedRes = new WeakSet();   // a result is read out once; SCREENS.result runs again after the profile loads
-import { sfx, music, setMuted, isMuted, setVolumes } from './audio.js';
+import { sfx, music, setMuted, isMuted, setVolumes, setHideMute } from './audio.js';
 import { weekGoals, weeklyFix, weekEndMs } from '../shared/weekly.js';
 import { streakNow, streakPreview } from '../shared/streak.js';
 import { dayNumber } from '../shared/meta.js';
@@ -398,7 +398,7 @@ const SCREENS = {
     const seg = (items, cur, attr) => `<div class="row">${items.map(([v, l]) => `<button class="btn small ${cur === v ? '' : 'ghost'}" ${attr}="${v}" aria-label="${esc(l)}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div>`;
     view(`<div class="screen help fit"><div class="top"><button class="icon-btn" data-go="home">‹</button><span class="who">${t('settings')}</span><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
       <div class="grow">
-      ${grp('sound', slider('vsfx', 'vol_sfx') + slider('vmus', 'vol_music'))}
+      ${grp('sound', slider('vmaster', 'vol_master') + slider('vsfx', 'vol_sfx') + slider('vmus', 'vol_music') + tog('hideMute', 'hide_mute'))}
       ${grp('lang', card(t('tip_lang'), seg([['cs', 'Čeština'], ['en', 'English']], getLang(), 'data-setlang')))}
       ${grp('feel', shake + dzCard + tog('dmg', 'dmg_numbers') + tog('cdShow', 'show_cd') + tog('offscreen', 'offscreen_ind') + tog('minimap', 'minimap') + tog('reduce', 'reduce_motion') + tog('haptic', 'haptics') + tog('lowHp', 'lowhp_pulse') + tog('autoPause', 'auto_pause') +
         card(t('auto_sell_common'), `<p>${t('auto_sell_common_d')}</p><label class="tog"><input type="checkbox" id="autoSellCommon" aria-label="${t('auto_sell_common')}" ${store.d.autoSellCommon ? 'checked' : ''}><span></span></label>`))}
@@ -410,7 +410,7 @@ const SCREENS = {
       // the volume sliders work from the first drag (the handlers below are only attached on the first click)
       // the dead zone slider is live from the first drag too (a root listener, not the click wiring below)
       root.addEventListener('input', (e) => { if (e.target.id === 'pf-dz') { prefs.dz = clampDz(e.target.value); savePrefs(); root.querySelector('#pf-dz-v').textContent = Math.round(prefs.dz * 100) + ' %'; return; } });
-      root.addEventListener('input', (e) => { const r = e.target.closest?.('[data-vol]'); if (!r) return; prefs[r.dataset.vol] = +r.value; setVolumes(prefs.vsfx, prefs.vmus); root.querySelector(`#pf-${r.dataset.vol}-v`).textContent = Math.round(r.value * 100) + ' %'; });
+      root.addEventListener('input', (e) => { const r = e.target.closest?.('[data-vol]'); if (!r) return; prefs[r.dataset.vol] = +r.value; setVolumes(prefs.vsfx, prefs.vmus, prefs.vmaster); root.querySelector(`#pf-${r.dataset.vol}-v`).textContent = Math.round(r.value * 100) + ' %'; });
       root.addEventListener('change', (e) => { if (!e.target.closest?.('[data-vol]')) return; store.d.prefs = { ...prefs }; store.save(); sfx('coin'); });
       wire(root, (e) => {
         const save = () => { store.d.prefs = { ...prefs }; store.save(); };
@@ -420,7 +420,7 @@ const SCREENS = {
         const gf = e.target.closest('[data-gfx]'); if (gf) { prefs.gfx = gf.dataset.gfx; save(); sfx('click'); return SCREENS.settings(); }
         const rs = e.target.closest('[data-rs]'); if (rs && ['auto', '1x', '2x'].includes(rs.dataset.rs)) { prefs.rscale = rs.dataset.rs; save(); sfx('click'); return SCREENS.settings(); }
         const ui = e.target.closest('[data-ui]'); if (ui) { prefs.ui = +ui.dataset.ui; save(); applyUi(); sfx('click'); return SCREENS.settings(); }
-        for (const i of root.querySelectorAll('[data-pf]')) i.onchange = () => { prefs[i.dataset.pf] = i.checked; save(); applyCb(prefs); applyFolk(); sfx('click'); if (i.dataset.pf === 'cb') SCREENS.settings(); };   // the type buttons show only with the toggle on
+        for (const i of root.querySelectorAll('[data-pf]')) i.onchange = () => { prefs[i.dataset.pf] = i.checked; save(); applyCb(prefs); applyFolk(); setHideMute(prefs.hideMute); sfx('click'); if (i.dataset.pf === 'cb') SCREENS.settings(); };   // the type buttons show only with the toggle on
         const sh = root.querySelector('#pf-shake'); if (sh) sh.oninput = () => { prefs.shake = +sh.value; save(); root.querySelector('#pf-shake-v').textContent = Math.round(prefs.shake * 100) + ' %'; };
         const cb = root.querySelector('#autoSellCommon');
         if (cb) {
@@ -1086,7 +1086,7 @@ const applyFolk = () => document.documentElement.classList.toggle('nofolk', pref
 
 // ---------- boot ----------
 async function boot() {
-  store.load(); setLang(store.d.lang || detectLang()); setMuted(!!store.d.muted); Object.assign(prefs, loadPrefs(store.d.prefs)); setVolumes(prefs.vsfx, prefs.vmus); applyUi(); applyCb(prefs); applyFolk();
+  store.load(); setLang(store.d.lang || detectLang()); setMuted(!!store.d.muted); Object.assign(prefs, loadPrefs(store.d.prefs)); setVolumes(prefs.vsfx, prefs.vmus, prefs.vmaster); setHideMute(prefs.hideMute); applyUi(); applyCb(prefs); applyFolk();
   // a watch link (?spectate=CODE) opens the run directly: no account or character is needed to watch
   const watch = spectateCode(location.href);
   if (watch && !OFFLINE) { try { await profile.load(); } catch { /* server down: still watch if the socket can connect */ } return joinSpectate(watch); }
