@@ -618,6 +618,8 @@ export const RELICS = [
 export const MAX_RELICS = 3;   // held relics per hero
 // the amulet slot: one per hero per run, from a special chest (pickup tier 7); the chest's v is the index here (server-rs/src/sim.rs AMULETS)
 export const AMULETS = ['zivena', 'ostnak', 'svarog', 'kosciej', 'veles'];
+// the artifact slot: one per hero per run, from the boss chest (pickup tier 7 with v 5..7 = ARTIFACTS[v - 5]); server-rs/src/sim.rs ARTIFACTS
+export const ARTIFACTS = ['zivy_kmen', 'kohout', 'perunuv_hrom'];
 
 // weekly mutator: one global modifier for the daily dungeon, the same for everyone in a UTC week (shared/meta.js weeklyMutator)
 // mods are sim multipliers (as curses); xp is a reward multiplier only (the sim does not read it)

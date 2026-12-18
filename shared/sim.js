@@ -1,6 +1,6 @@
 // Deterministic game simulation. One Sim = one run (1..6 players). The same file runs in the browser (single player)
 // and on the server (co-op). Everything random goes through this.rnd(), never Math.random().
-import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_KINDS, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES, BOSS_PHASE, EVOLUTIONS, EVOLUTION_CONFIG, WATER_DMG, heldAttack, RELICS, MAX_RELICS, AMULETS } from './data.js';
+import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_KINDS, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES, BOSS_PHASE, EVOLUTIONS, EVOLUTION_CONFIG, WATER_DMG, heldAttack, RELICS, MAX_RELICS, AMULETS, ARTIFACTS } from './data.js';
 import { charStats, power, armOf, talentFx } from './meta.js';
 import { dsin, dcos, datan2, dpow } from './det.js';   // deterministic trig and pow (the Rust sim uses the same, server-rs/src/det.rs)
 export const CULL = 290;            // entities farther than this from a player are not sent to him (the Rust server uses the same 290)
@@ -125,7 +125,7 @@ export class Sim {
   makePlayer(id, c) {
     const cl = CLASS[c.cls], st = charStats(c, c.talents, c.companion);
     const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0, gateCd: 0,
-      rootAt: -1e9, inv: 0, thAcc: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, anvilCd: cl.anvil ? cl.anvil.every : 0, markCd: cl.mark ? cl.mark.every : 0, mendCd: cl.mend ? cl.mend.every : 0, brewCd: cl.brew ? cl.brew.every : 0, mn: null, relics: [], relShield: 0, relCd: 0, mk: false, amulet: null };   // amulet: the one amulet id of the run (AMULETS) or null   // relics: the held ids (MAX_RELICS); relShield: a bulwark charge (1 = up), relCd: ticks toward the next one   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
+      rootAt: -1e9, inv: 0, thAcc: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, anvilCd: cl.anvil ? cl.anvil.every : 0, markCd: cl.mark ? cl.mark.every : 0, mendCd: cl.mend ? cl.mend.every : 0, brewCd: cl.brew ? cl.brew.every : 0, mn: null, relics: [], relShield: 0, relCd: 0, mk: false, amulet: null, art: null, artSpent: false, artCd: 0 };   // art: the artifact id or null; artSpent: zivy_kmen already used; artCd: ticks toward the next perunuv_hrom bolt   // amulet: the one amulet id of the run (AMULETS) or null   // relics: the held ids (MAX_RELICS); relShield: a bulwark charge (1 = up), relCd: ticks toward the next one   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
     p.weapons.push({ id: cl.weapon, lvl: 1, cd: 0.4, ang: 0 });
     p.weapons.push({ id: heldAttack(armOf(c)[0].id), lvl: 1, cd: 0.7, ang: 0 });   // the main-hand attack of the weapon in the hero's hand
     this.recalc(p); p.hp = p.maxHp;
@@ -242,6 +242,12 @@ export class Sim {
   // ---------- damage ----------
   // the boss arena: a player outside the closed circle, once it has formed, takes base + slope * (s past the grace) of his max HP
   // per second (capped). Inside again: the ramp resets. Plain hp loss: no rnd, no dodge, no invulnerability, so a dash is a dash.
+  // zivy_kmen (artifact): the first fall of the holder, he gets up at half hp with 2 s of invulnerability (once per run); true = saved
+  artSaves(p) {
+    if (p.art !== 'zivy_kmen' || p.artSpent) return false;
+    p.artSpent = true; p.hp = p.maxHp * 0.5; p.inv = 2; p.rev = 0; this.emit('v', p.id);
+    return true;
+  }
   arenaHurt(alive) {
     const a = this.bossArena, A = this.dun.arena, formed = (this.tick - a.t0) * DT >= A.grow;
     for (const p of alive) {
@@ -251,7 +257,7 @@ export class Sim {
       if (over <= 0) continue;
       p.hp -= p.maxHp * Math.min(A.cap, A.base + A.slope * over) * DT;
       if (this.tick % 10 === 0) this.emit('u', p.id);
-      if (p.hp <= 0) { p.hp = 0; p.dead = true; p.rev = 0; p.mk = false; this.emit('x', p.id); }
+      if (p.hp <= 0 && !this.artSaves(p)) { p.hp = 0; p.dead = true; p.rev = 0; p.mk = false; this.emit('x', p.id); }
     }
   }
   // main-hand weapons: a damage bonus against one kind of enemy, and every Nth hit a special effect (no rnd: the counter decides)
@@ -331,6 +337,7 @@ export class Sim {
         this.won = true; this.endless = true; this.endlessT = this.tick * DT;
       }
       this.drop(e.x, e.y, 6, 0); for (let i = 0; i < 4; i++) this.drop(e.x + dcos(i * 1.6) * 8, e.y + dsin(i * 1.6) * 8, 3, 5);     // the others pay with a chest and coins
+      this.drop(e.x - 6, e.y, 7, 5 + (e.stage % 3));   // a boss also drops the artifact chest (tier 7, v 5..7)
       return;
     }
     const owner = p || this.players[0];
@@ -517,7 +524,7 @@ export class Sim {
     dmg *= this.tankSynergy(p);
     p.dmgTaken += dmg; p.hp -= dmg; p.inv = 0.5; p.lastHurt = this.tick * DT;
     this.emit('u', p.id);
-    if (p.hp <= 0) { p.hp = 0; p.dead = true; p.rev = 0; p.mk = false; this.emit('x', p.id); }
+    if (p.hp <= 0 && !this.artSaves(p)) { p.hp = 0; p.dead = true; p.rev = 0; p.mk = false; this.emit('x', p.id); }
   }
 
   // ---------- main step ----------
@@ -532,6 +539,7 @@ export class Sim {
     for (const p of this.players) {
       p.inv = Math.max(0, p.inv - DT); p.blinkCd = Math.max(0, p.blinkCd - DT);
       if (this.rel(p, 'bulwark') && !p.relShield && ++p.relCd >= 1200) { p.relShield = 1; p.relCd = 0; }   // bulwark: a new charge each 60 s (1200 ticks) while none is up
+      if (p.art === 'perunuv_hrom' && !p.dead && ++p.artCd >= 480) { p.artCd = 0; for (const e of this.nearest(p.x, p.y, 220, 3, [])) this.hurtEnemy(e, 30, p); }   // perunuv_hrom (artifact): every 8 s a bolt on the nearest three monsters within 220 px, 30 damage (no rnd)
       if (p.dead) {
         if (this.players.length > 1 && !p.gone) {
           const helper = alive.find((q) => (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 18 * 18);
@@ -1575,12 +1583,15 @@ export class Sim {
       case 3: p.coins += g.v * ((p.cl.coins || 1) * p.st.coin * (this.rel(p, 'zlatovlas') ? 1.2 : 1) * (p.amulet === 'veles' ? 1.15 : 1)); this.emit('$', p.id); break;   // veles (amulet): +15 % coins   // zlatovlas: +20 % coins
       case 4: p.hp = Math.min(p.maxHp, p.hp + p.maxHp * (this.rel(p, 'vrana') ? 0.375 : 0.25)); this.emit('+', p.id); break;   // vrana: hearts heal 1.5x
       case 5: for (const o of this.picks) if (o.tier <= 3) o.mag = true; this.emit('M', p.id); break;
-      case 7: if (!p.amulet) { p.amulet = AMULETS[g.v]; this.recalc(p); this.emit('A', p.id); } break;   // the amulet chest: a hero keeps one amulet per run (a chest taken while he holds one is lost)
+      case 7:
+        if (g.v >= 5) { if (!p.art) { p.art = ARTIFACTS[Math.min(2, g.v - 5)]; if (p.art === 'kohout') p.rr += 1; this.emit('Y', p.id); } }   // the artifact chest (v 5..7): one per hero per run; kohout also gives +1 reroll
+        else if (!p.amulet) { p.amulet = AMULETS[g.v]; this.recalc(p); this.emit('A', p.id); }
+        break;   // the amulet chest: a hero keeps one amulet per run (a chest taken while he holds one is lost)
       case 6: { p.coins += 15; const offer = this.choices(p, true); p.pending.push(offer); const evo = offer.some((c) => c[2] > MAX_ITEM_LVL); this.emit('C', p.id, ...(evo ? [1] : [])); break; }   // 1: the chest holds an evolution (the rare one)
     }
   }
   addXp(p, v) {
-    p.xp += v * (p.cl.xp || 1) * (1 + 0.1 * this.pl(p, 'moudrost')) * (this.rel(p, 'scholar') ? 1.1 : 1);
+    p.xp += v * (p.cl.xp || 1) * (1 + 0.1 * this.pl(p, 'moudrost')) * (this.rel(p, 'scholar') ? 1.1 : 1) * (p.art === 'kohout' ? 1.25 : 1);   // kohout (artifact): +25 % xp
     while (p.xp >= lvlNeed(p.level)) { p.xp -= lvlNeed(p.level); p.level++; if (!p.dead) p.hp = Math.min(p.maxHp, p.hp + 0.5 * p.maxHp); p.pending.push(this.choices(p)); this.emit('L', p.id); }
   }
   // chest: the open draw may carry the evolution of a maxed weapon whose partner passive is owned (always first)
@@ -1660,7 +1671,7 @@ export class Sim {
     for (const p of this.players) if (p.mn && p.mn.hp > 0 && !p.dead && near(p.mn.x, p.mn.y)) mns.push([p.id, r1(p.mn.x), r1(p.mn.y), Math.ceil(p.mn.hp / p.cl.minion.hp * 100)]);
     if (mns.length) s.mn = mns;
     s.me = { xp: Math.floor(me.xp), need: lvlNeed(me.level), level: me.level, coins: Math.floor(me.coins), kills: me.kills, spd: r1(me.spd), pend: me.pending.length, rr: me.rr, bn: me.bn, ch: me.pending[0] || null,
-      w: me.weapons.map((w) => [WEAPON_IDX[w.id], w.lvl]), ps: me.passives, rl: me.relics, am: me.amulet, dead: me.dead, boss: ((b) => (b ? Math.max(1, Math.round(b.hp / b.maxHp * 100)) : 0))(this.enemies.find((e) => e.boss && !e.dead)),
+      w: me.weapons.map((w) => [WEAPON_IDX[w.id], w.lvl]), ps: me.passives, rl: me.relics, am: me.amulet, ar: me.art, dead: me.dead, boss: ((b) => (b ? Math.max(1, Math.round(b.hp / b.maxHp * 100)) : 0))(this.enemies.find((e) => e.boss && !e.dead)),
       bm: ((b) => (b && b.lastMove && (b.mv || b.mhold > 0.4) ? b.lastMove : ''))(this.enemies.find((e) => e.boss && !e.dead)) };       // bm: the move the boss is doing now (the client labels it)
     if (this.over) s.over = this.over;
     return s;

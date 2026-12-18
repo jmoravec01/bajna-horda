@@ -50,7 +50,7 @@ Generated: 2026-11-29. Review, reorder, delete, or add. I'll implement what you 
 
 ### B3 Equipment / Relics (beyond armor/ring/boots)
 - [x] **Amulet** slot — passive-like effects (regen, thorns, explode on death); one per run from a special chest (5 amulets)
-- [ ] **Artifact** slot — run-altering (start with 2 weapons, bosses drop 2 chests, etc.)
+- [x] **Artifact** slot — run-altering: 3 artifacts from the boss chest (zivy_kmen, kohout, perunuv_hrom); the "start with 2 weapons" idea is not in
 - [ ] Crafting / upgrading with new currency (Essence? Souls?)
 
 ### B4 Skill Trees per Class

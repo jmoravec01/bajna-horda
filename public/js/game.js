@@ -433,6 +433,7 @@ export class Run {
         case '+': sfx('heart'); break;
         case 'L': case 'C': sfx('level'); if (me) addShock(me[1], me[2], false); if (v[0] === 'L' && !this.replay) vibrateFor('level', prefs); break;
         case 'A': sfx('level'); if (me) addShock(me[1], me[2], false); if (v[1] === this.meId && snap.me?.am) this.toast(`${t('amulet_got')} ${t('amulet_' + snap.me.am)}`); break;   // the amulet chest: my hero got an amulet (name in the toast)
+        case 'Y': sfx('level'); if (me) addShock(me[1], me[2], false); if (v[1] === this.meId && snap.me?.ar) this.toast(`${t('art_got')} ${t('art_' + snap.me.ar)}`); break;   // the artifact chest: my hero got an artifact (name in the toast)
         case 'x': sfx('die'); break;
         case 'u': sfx('hurt'); if (v[1] === this.meId) { shake(2, 150); if (!this.replay) vibrateFor('hit', prefs); flash(120, 'rgba(255,0,0,0.25)'); } break;   // my own hit: a small shake and a red vignette
         case 'd': {
@@ -494,7 +495,7 @@ export class Run {
     set('pg', '.prog i', Math.min(100, Math.round(snap.T / this.dunData.secs * 200) / 2), (e, v) => { e.style.width = v + '%'; });
     set('pgb', '.prog', Math.floor(snap.T), (e, T) => { e.querySelectorAll('.bm').forEach((u, n) => u.classList.toggle('done', T >= this.dunData.stages[n].at)); });
     updateHud(snap, me, performance.now());
-    set('rl', '.relics', (m.rl || []).join(',') + '|' + (m.am || ''), (e) => { e.innerHTML = (m.rl || []).map((id) => { const r = RELICS.find((x) => x.id === id); return r ? `<i class="rel" title="${t('relic_' + id)}: ${t('relic_' + id + '_d')}" style="background:${r.col};color:${relicInk(r.col)}">${r.g}</i>` : ''; }).join('') + (m.am ? `<i class="rel amu" title="${t('amulet_' + m.am)}: ${t('amulet_' + m.am + '_d')}">◉</i>` : ''); });   // relic icons and the amulet (one), name and effect as tooltip
+    set('rl', '.relics', (m.rl || []).join(',') + '|' + (m.am || '') + '|' + (m.ar || ''), (e) => { e.innerHTML = (m.rl || []).map((id) => { const r = RELICS.find((x) => x.id === id); return r ? `<i class="rel" title="${t('relic_' + id)}: ${t('relic_' + id + '_d')}" style="background:${r.col};color:${relicInk(r.col)}">${r.g}</i>` : ''; }).join('') + (m.am ? `<i class="rel amu" title="${t('amulet_' + m.am)}: ${t('amulet_' + m.am + '_d')}">◉</i>` : '') + (m.ar ? `<i class="rel art" title="${t('art_' + m.ar)}: ${t('art_' + m.ar + '_d')}">✦</i>` : ''); });   // relic icons and the amulet (one), name and effect as tooltip
     set('hpt', '.hpt b', me[3] + '/' + me[4], (e, v) => { e.textContent = v; });
     // low-HP pulse
     const hpRatio = me[4] > 0 ? me[3] / me[4] : 1;

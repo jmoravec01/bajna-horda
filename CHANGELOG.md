@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-18 (artifact slot)
+- Artifact slot: one artifact per hero per run, from the boss chest (a boss kill drops it). Three: Živý kámen (first fall: up at half hp, 2 s invulnerable, once), Kohout (+25 % xp, +1 reroll), Perunův hrom (every 8 s, 30 damage to the nearest three monsters within 220 px).
+- JS and Rust in parity (artifact test, pinned scene). Boss kills now drop one more chest, so the scripted mini-boss, relic and long scenes are re-pinned.
+
 ## 2026-12-18 (boss warnings)
 - Boss bar: a short line under it names the move the boss is doing now (or Phase 1 / Phase 2 when idle), cs and en.
 - A telegraph shows as a text subtitle under the bar for 1.6 s (not only sound). Reduced motion and gfx low: same text, no animation.

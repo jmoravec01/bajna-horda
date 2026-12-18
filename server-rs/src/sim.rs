@@ -38,6 +38,8 @@ const THORN_DMG: f64 = 3.0;
 const THORN_SLOW: f64 = 0.4;
 /// the amulet slot (shared/data.js AMULETS): one per hero per run, from the amulet chest (pickup tier 7); the chest's v is the index here
 pub const AMULETS: [&str; 5] = ["zivena", "ostnak", "svarog", "kosciej", "veles"];
+/// the artifact slot (shared/data.js ARTIFACTS): one per hero per run, from the boss chest (pickup tier 7, v 5..7 = index v - 5)
+pub const ARTIFACTS: [&str; 3] = ["zivy_kmen", "kohout", "perunuv_hrom"];
 const NIGHT_HP: f64 = 1.4;        // s20: every monster spawned at night (not a boss): 40 % more hp, 20 % more damage
 const NIGHT_DMG: f64 = 1.2;
 // s21-s22 (Dec 2026 plan): echo, rising flood (the same numbers as shared/sim.js)
@@ -213,7 +215,7 @@ pub struct Player {
     lure_cd: f64, mn: Option<Minion>,   // Hejkal's call timer; Utopenec's minion (None until it is first summoned)
     anvil_cd: f64, mark_cd: f64,        // Svarožič's anvil timer; Leší's mark timer
     mend_cd: f64, brew_cd: f64,         // Mokoš's thread timer; Ježibaba's brew timer
-    pub relics: Vec<String>, relic_shield: u32, relic_cd: u32, pub amulet: String,   // amulet: the one amulet id of the run, "" = none;  // relics held (MAX_RELICS); bulwark: a charge (1 = up) and the ticks toward the next one
+    pub relics: Vec<String>, relic_shield: u32, relic_cd: u32, pub amulet: String, pub art: String, art_spent: bool, art_cd: u32,   // amulet: the one amulet id of the run, "" = none;  // relics held (MAX_RELICS); bulwark: a charge (1 = up) and the ticks toward the next one
     pub gone: bool,
     pub reward: f64,
     pub dmg_done: f64,
@@ -373,7 +375,7 @@ impl Sim {
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
         let rerolls = 2 + talent_fx(&c.talents).reroll as u32;
         let mut p = Player { id, cl, st: char_stats(&ch, &c.talents, &c.companion), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
-            root_at: -1e9, mk: false, stun_until: 0.0, inv: 0.0, th_acc: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, last_hurt: -9.0, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), anvil_cd: cl.anvil.map(|a| a.every).unwrap_or(0.0), mark_cd: cl.mark.map(|m| m.every).unwrap_or(0.0), mend_cd: cl.mend.map(|m| m.every).unwrap_or(0.0), brew_cd: cl.brew.map(|b| b.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0, amulet: String::new() };
+            root_at: -1e9, mk: false, stun_until: 0.0, inv: 0.0, th_acc: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, last_hurt: -9.0, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), anvil_cd: cl.anvil.map(|a| a.every).unwrap_or(0.0), mark_cd: cl.mark.map(|m| m.every).unwrap_or(0.0), mend_cd: cl.mend.map(|m| m.every).unwrap_or(0.0), brew_cd: cl.brew.map(|b| b.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0, amulet: String::new(), art: String::new(), art_spent: false, art_cd: 0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         let held_id = arm_of(&ch).0.id.trim_end_matches(|c: char| c.is_ascii_digit()).to_string();   // the main-hand attack of the weapon in the hero's hand
         p.weapons.push(PWeapon { wix: weapon_idx(&format!("h_{}", held_id)), lvl: 1, cd: 0.7, ang: 0.0 });
@@ -533,8 +535,16 @@ impl Sim {
             p.hp -= p.max_hp * (a.base + a.slope * over).min(a.cap) * dt;
             let id = p.id;
             if self.tick % 10 == 0 { self.emit(Ev::Personal('u', id)); }
-            if self.players[pi].hp <= 0.0 { let p = &mut self.players[pi]; p.hp = 0.0; p.dead = true; p.rev = 0.0; p.mk = false; self.emit(Ev::Personal('x', id)); }
+            if self.players[pi].hp <= 0.0 && !self.art_saves(pi) { let p = &mut self.players[pi]; p.hp = 0.0; p.dead = true; p.rev = 0.0; p.mk = false; self.emit(Ev::Personal('x', id)); }
         }
+    }
+    /// zivy_kmen (artifact): the first fall of the holder, he gets up at half hp with 2 s of invulnerability (once per run); true = saved
+    fn art_saves(&mut self, pi: usize) -> bool {
+        let p = &mut self.players[pi];
+        if p.art != "zivy_kmen" || p.art_spent { return false; }
+        p.art_spent = true; p.hp = p.max_hp * 0.5; p.inv = 2.0; p.rev = 0.0;
+        let id = p.id; self.emit(Ev::Personal('v', id));
+        true
     }
     /// A landing or a pull: inside the boss arena when there is one, else the old ring of radius r (the JS bound()).
     fn bound(&self, x: f64, y: f64, r: f64) -> (f64, f64) {
@@ -663,6 +673,7 @@ impl Sim {
             }
             self.drop(x, y, 6, 0.0);                                                       // the others pay with a chest and coins
             for i in 0..4 { let a = i as f64 * 1.6; self.drop(x + a.dcos() * 8.0, y + a.dsin() * 8.0, 3, 5.0); }
+            self.drop(x - 6.0, y, 7, 5.0 + (stage % 3) as f64);   // the artifact chest (tier 7, v 5..7), after the coins as in shared/sim.js
             return;
         }
         let oi = owner.unwrap_or(0);
@@ -850,10 +861,10 @@ impl Sim {
         let dmg = if self.players[pi].mk { dmg * 1.3 } else { dmg };   // doktor faust's contract: 30 % more until this hero dies
         let dmg = dmg * or1(self.players[pi].cl.armor) * Self::relic_mul(&self.players[pi], "kikimora", 0.92) * self.tank_synergy(pi);   // armor first, then kikimora's -8 %, then the co-op synergy (same order as shared/sim.js)
         let lt = self.tick as f64 * data().consts.dt;
+        { let p = &mut self.players[pi]; p.dmg_taken += dmg; p.hp -= dmg; p.inv = 0.5; p.last_hurt = lt; }
+        let died = self.players[pi].hp <= 0.0 && !self.art_saves(pi);
         let p = &mut self.players[pi];
-        p.dmg_taken += dmg; p.hp -= dmg; p.inv = 0.5; p.last_hurt = lt;
         let id = p.id;
-        let died = p.hp <= 0.0;
         if died { p.hp = 0.0; p.dead = true; p.rev = 0.0; p.mk = false; }
         self.emit(Ev::Personal('u', id));
         if died { self.emit(Ev::Personal('x', id)); }
@@ -873,6 +884,14 @@ impl Sim {
                 let p = &mut self.players[pi];
                 p.inv = (p.inv - dt).max(0.0); p.blink_cd = (p.blink_cd - dt).max(0.0);
                 if Self::rel(p, "bulwark") && p.relic_shield == 0 { p.relic_cd += 1; if p.relic_cd >= 1200 { p.relic_shield = 1; p.relic_cd = 0; } }   // bulwark: a new charge each 60 s (1200 ticks) while none is up
+            }
+            if self.players[pi].art == "perunuv_hrom" && !self.players[pi].dead {   // perunuv_hrom (artifact): every 8 s a bolt on the nearest three monsters within 220 px, 30 damage (no rnd)
+                self.players[pi].art_cd += 1;
+                if self.players[pi].art_cd >= 480 {
+                    self.players[pi].art_cd = 0;
+                    let (px, py) = (self.players[pi].x, self.players[pi].y);
+                    for e in self.nearest(px, py, 220.0, 3, &[]) { self.hurt_enemy(e, 30.0, Some(pi), false); }
+                }
             }
             if self.players[pi].dead {
                 if self.players.len() > 1 && !self.players[pi].gone {
@@ -2557,8 +2576,15 @@ impl Sim {
             4 => { let p = &mut self.players[pi]; p.hp = (p.hp + p.max_hp * (if Self::rel(p, "vrana") { 0.375 } else { 0.25 })).min(p.max_hp); self.emit(Ev::Personal('+', pid)); }   // vrana: hearts heal 1.5x
             5 => { self.emit(Ev::Personal('M', pid)); return true; }
             6 => { self.players[pi].coins += 15.0; let c = self.choices(pi, true); let evo = c.iter().any(|x| x.2 > data().consts.max_item_lvl); self.players[pi].pending.push(c); let id = self.players[pi].id; self.emit(Ev::Chest(id, evo)); }
-            7 => {   // the amulet chest: a hero keeps one amulet per run (a chest taken while he holds one is lost)
-                if self.players[pi].amulet.is_empty() {
+            7 => {   // the amulet chest (v 0..4) or the artifact chest (v 5..7): one of each per hero per run; a chest taken while he holds one is lost
+                if g.v >= 5.0 {
+                    if self.players[pi].art.is_empty() {
+                        let p = &mut self.players[pi];
+                        p.art = ARTIFACTS[((g.v as usize) - 5).min(2)].to_string();
+                        if p.art == "kohout" { p.rr += 1; }
+                        self.emit(Ev::Personal('Y', pid));
+                    }
+                } else if self.players[pi].amulet.is_empty() {
                     let php = self.mods.php;
                     let p = &mut self.players[pi];
                     p.amulet = AMULETS[(g.v as usize).min(4)].to_string();
@@ -2600,7 +2626,7 @@ impl Sim {
         Self::recalc(p, php);
     }
     fn add_xp(&mut self, pi: usize, v: f64) {
-        let mul = { let p = &self.players[pi]; or1(p.cl.xp) * (1.0 + 0.1 * Self::pl(p, "moudrost") as f64) * Self::relic_mul(p, "scholar", 1.1) };
+        let mul = { let p = &self.players[pi]; or1(p.cl.xp) * (1.0 + 0.1 * Self::pl(p, "moudrost") as f64) * Self::relic_mul(p, "scholar", 1.1) * if p.art == "kohout" { 1.25 } else { 1.0 } };
         self.players[pi].xp += v * mul;
         while self.players[pi].xp >= lvl_need(self.players[pi].level) {
             let need = lvl_need(self.players[pi].level);
@@ -2730,7 +2756,7 @@ impl Sim {
         let mut s = json!({
             "k": self.tick, "T": r1(now), "p": players, "e": es, "o": os, "b": bs, "g": gs, "hz": hs, "pl": pls, "v": v,
             "me": { "xp": me.xp.floor(), "need": lvl_need(me.level), "level": me.level, "coins": me.coins.floor(), "kills": me.kills, "spd": r1(me.spd), "pend": me.pending.len(), "rr": me.rr, "bn": me.bn,
-                    "ch": ch, "w": me.weapons.iter().map(|w| json!([w.wix, w.lvl])).collect::<Vec<_>>(), "ps": ps, "rl": me.relics, "am": if me.amulet.is_empty() { Value::Null } else { json!(me.amulet) }, "dead": me.dead, "boss": boss_pct, "bm": boss_move, "shield": self.enemies.iter().any(|e| e.boss && !e.dead && self.shielded(e.stage)) },
+                    "ch": ch, "w": me.weapons.iter().map(|w| json!([w.wix, w.lvl])).collect::<Vec<_>>(), "ps": ps, "rl": me.relics, "am": if me.amulet.is_empty() { Value::Null } else { json!(me.amulet) }, "ar": if me.art.is_empty() { Value::Null } else { json!(me.art) }, "dead": me.dead, "boss": boss_pct, "bm": boss_move, "shield": self.enemies.iter().any(|e| e.boss && !e.dead && self.shielded(e.stage)) },
         });
         if let Some(g) = self.gust { s["wd"] = json!([r1(g.dx), r1(g.dy), r1(g.left)]); }   // the wind, only while it blows
         // the minions of the heroes near me (only when one stands): [owner, x, y, hp %]
@@ -4300,8 +4326,75 @@ mod tests {
         }
         assert_eq!(h, MINI_CHECKSUM);
     }
-    const MINI_CHECKSUM: i64 = 10_052_342;   // the same number as MINI_CHECKSUM in test/mini-bosses.test.js
+    const MINI_CHECKSUM: i64 = 151_449_419;   // the same number as MINI_CHECKSUM in test/mini-bosses.test.js
 
+
+    // ---------- artifacts: test/artifacts.test.js (the same chest, effects and numbers) ----------
+    #[test]
+    fn artifact_chest_gives_one_artifact_and_a_second_is_lost() {
+        let mut sim = relic_sim(7);
+        sim.take(0, &amulet_pick(7, 6.0), &[0]);
+        assert_eq!(sim.players[0].art, "kohout");
+        sim.take(0, &amulet_pick(7, 5.0), &[0]);
+        assert_eq!(sim.players[0].art, "kohout");
+        sim.take(0, &amulet_pick(7, 2.0), &[0]);
+        assert_eq!(sim.players[0].amulet, "svarog");
+        assert_eq!(sim.players[0].art, "kohout");
+    }
+    #[test]
+    fn artifact_zivy_kmen_gets_the_hero_up_once_at_half_hp() {
+        let mut sim = relic_sim(7);
+        sim.players[0].art = "zivy_kmen".to_string(); sim.players[0].hp = 5.0; sim.players[0].inv = 0.0;
+        let (x, y) = (sim.players[0].x, sim.players[0].y);
+        sim.hurt_player(0, 10.0, x, y);
+        assert!(!sim.players[0].dead);
+        assert!(close(sim.players[0].hp, sim.players[0].max_hp * 0.5));
+        assert!(close(sim.players[0].inv, 2.0));
+        assert!(sim.players[0].art_spent);
+        sim.players[0].inv = 0.0; sim.players[0].hp = 5.0;
+        sim.hurt_player(0, 10.0, x, y);
+        assert!(sim.players[0].dead, "the second fall is a real death");
+    }
+    #[test]
+    fn artifact_kohout_adds_a_quarter_to_xp_and_a_reroll() {
+        let plain = relic_sim(7);
+        let mut k = relic_sim(7);
+        k.players[0].art = "kohout".to_string();
+        let (p0, k0) = (plain.players[0].xp, k.players[0].xp);
+        let mut plain = plain; let mut k = k;
+        plain.add_xp(0, 0.5); k.add_xp(0, 0.5);
+        assert!(close((k.players[0].xp - k0) / (plain.players[0].xp - p0), 1.25));
+        let mut t = relic_sim(7);
+        let r0 = t.players[0].rr;
+        t.take(0, &amulet_pick(7, 6.0), &[0]);
+        assert_eq!(t.players[0].rr, r0 + 1);
+    }
+    #[test]
+    fn artifact_perunuv_bolt_hits_the_nearest_monster_for_30_every_480_ticks() {
+        let run = |art: &str| -> f64 {
+            let mut sim = relic_sim(7);
+            sim.players[0].art = art.to_string(); sim.players[0].art_cd = 479;
+            sim.enemies.clear(); sim.spawn(&[0], 0);
+            let (hx, hy) = (sim.players[0].x, sim.players[0].y);
+            let ei = sim.enemies.len() - 1;
+            { let e = &mut sim.enemies[ei]; e.x = hx + 40.0; e.y = hy; e.hp = 500.0; e.max_hp = 500.0; e.spd = 0.0; }
+            sim.step();
+            sim.enemies[ei].hp
+        };
+        assert!(close(run("") - run("perunuv_hrom"), 30.0));
+    }
+    #[test]
+    fn the_same_artifact_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        let mut sim = Sim::new(7, "s1", vec![input("bohatyr", 1)], Mods::default());
+        sim.take(0, &amulet_pick(7, 7.0), &[0]);   // perunuv_hrom from the start, so the bolts fire through the scene
+        for i in 1..=(20 * 120) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            if i >= 40 && i % 40 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
+        }
+        assert_eq!(h, ARTIFACT_CHECKSUM);   // the same number as ARTIFACT_CHECKSUM in test/artifacts.test.js
+    }
+    const ARTIFACT_CHECKSUM: i64 = 93_022_354;
 
     // ---------- amulets: test/amulets.test.js (the same chest, effects and numbers) ----------
     fn amulet_pick(tier: u8, v: f64) -> Pick { Pick { id: 1, tier, x: 0.0, y: 0.0, v, mag: false } }
@@ -4548,11 +4641,11 @@ mod tests {
             if i >= 1700 && i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
         let relics = sim.players[0].relics.join(",");
-        assert_eq!(relics, "quick", "the mini-boss at 1:30 is sure to drop one (the pool is 24 now)");
+        assert_eq!(relics, "vrana", "the mini-boss at 1:30 is sure to drop one (the pool is 24 now)");
         for c in relics.chars() { h = (h * 31 + c as i64) % MOD; }
         assert_eq!(h, RELIC_CHECKSUM);
     }
-    const RELIC_CHECKSUM: i64 = 5_291_153;   // the same number as RELIC_CHECKSUM in test/relics.test.js
+    const RELIC_CHECKSUM: i64 = 406_446_726;   // the same number as RELIC_CHECKSUM in test/relics.test.js
 
     /// The long relic scene of test/det-drift.test.js: the relic scene run to 130 s (2600 ticks), past the point where the sims used to
     /// drift apart a few seconds after the mini-boss death (the cause was the one-ulp gap of Math.sin/cos, see det.rs). Pinned by the same number.
@@ -4572,9 +4665,9 @@ mod tests {
             if i >= 1700 && i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
         let relics = sim.players[0].relics.join(",");
-        assert_eq!(relics, "quick");
+        assert_eq!(relics, "vrana");
         for c in relics.chars() { h = (h * 31 + c as i64) % MOD; }
-        assert_eq!(h, 866_954_751);   // the same number as LONG_SCENE_CHECKSUM in test/det-drift.test.js
+        assert_eq!(h, 788_037_830);   // the same number as LONG_SCENE_CHECKSUM in test/det-drift.test.js
     }
 
     /// The boss phase scene of test/boss-phases.test.js (`phaseChecksum`): s1, the hero standing still; the first boss is set to

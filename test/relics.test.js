@@ -211,8 +211,8 @@ function relicScene() {
   for (const c of relics) h = (h * 31 + c.codePointAt(0)) % MOD;
   return { h, relics };
 }
-const RELIC_CHECKSUM = 5291153;   // pinned below; the same number as the Rust test the_same_relic_checksum_as_the_js_sim
-const RELIC_HELD = 'quick';   // the mini-boss at 1:30 is sure to drop one (the pool is 24 now, so the pick moved; was keen at 16)
+const RELIC_CHECKSUM = 406446726;   // re-pinned with the artifact chest (see RELIC_HELD)   // pinned below; the same number as the Rust test the_same_relic_checksum_as_the_js_sim
+const RELIC_HELD = 'vrana';   // the mini-boss at 1:30 is sure to drop one (the pool is 24 now; re-pinned from 'quick' for the artifact chest of the s1 boss kill)
 
 test('the scripted relic scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   const { h, relics } = relicScene();
