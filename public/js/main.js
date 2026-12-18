@@ -35,6 +35,8 @@ import { weekGoals, weeklyFix, weekEndMs } from '../shared/weekly.js';
 import { streakNow, streakPreview } from '../shared/streak.js';
 import { dayNumber } from '../shared/meta.js';
 import './snow.js';
+import { canInstall, promptInstall, onInstallChange } from './install.js';
+let installHooked = false;   // the settings screen re-renders when the install offer appears or goes
 
 const $app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -390,6 +392,7 @@ const SCREENS = {
 
   settings() {
     S.args = []; ctlCap = null;
+    if (!installHooked) { installHooked = true; onInstallChange(() => { if (S.screen === 'settings') SCREENS.settings(); }); }
     // grouped: sound, language, play feel, colours, display (the screen scrolls inside .grow)
     const grp = (id, body) => `<h4 class="grp" id="grp-${id}">${t('grp_' + id)}</h4>${body}`;
     const card = (title, body, note = '') => `<div class="card"><h3>${title}</h3>${body}${note}</div>`;
@@ -406,7 +409,7 @@ const SCREENS = {
         card(t('auto_sell_common'), `<p>${t('auto_sell_common_d')}</p><label class="tog"><input type="checkbox" id="autoSellCommon" aria-label="${t('auto_sell_common')}" ${store.d.autoSellCommon ? 'checked' : ''}><span></span></label>`))}
       ${grp('colour', card(t('gfx'), seg(['low', 'std', 'hd'].map((v) => [v, t('gfx_' + v)]), prefs.gfx, 'data-gfx') + `<small>${t('gfx_d')}</small>`) + tog('cb', 'cb_bullets') + tog('folk', 'folk_frame') + tog('hc', 'hi_contrast') + (prefs.cb ? card(t('cb_type'), seg(CB_MODES.map((v) => [v, t('cb_' + v)]), prefs.cbt, 'data-cbt')) : ''))}
       ${grp('screen', card(t('rscale'), seg(['auto', '1x', '2x'].map((v) => [v, t('rs_' + v)]), prefs.rscale, 'data-rs') + `<small>${t('rscale_d')}</small>`) +
-        card(t('ui_scale'), seg([1, 1.25, 1.5].map((v) => [v, v * 100 + ' %']), prefs.ui, 'data-ui')) + card(t('ob_title'), `<button class="btn small ghost" data-act="onb">${t('ob_again')}</button>`))}
+        card(t('ui_scale'), seg([1, 1.25, 1.5].map((v) => [v, v * 100 + ' %']), prefs.ui, 'data-ui')) + (canInstall() ? card(t('install_app'), `<small>${t('install_app_d')}</small><button class="btn small" data-act="install">${t('install_app')}</button>`) : '') + card(t('ob_title'), `<button class="btn small ghost" data-act="onb">${t('ob_again')}</button>`))}
       ${grp('controls', card(t('controls'), `<small>${t('controls_d')}</small><button class="btn small ghost" data-go="controls">${t('controls_open')}</button>`))}
       </div></div>`, (root) => {
       // the volume sliders work from the first drag (the handlers below are only attached on the first click)
@@ -417,6 +420,7 @@ const SCREENS = {
       wire(root, (e) => {
         const save = () => { store.d.prefs = { ...prefs }; store.save(); };
         if (e.target.closest('[data-act=onb]')) { store.d.onb = onbReset(); store.save(); sfx('click'); return go('home'); }
+        if (e.target.closest('[data-act=install]')) { sfx('click'); return promptInstall(); }   // the offer change re-renders this row
         const sl = e.target.closest('[data-setlang]'); if (sl) { setLang(sl.dataset.setlang); store.d.lang = getLang(); store.save(); sfx('click'); return SCREENS.settings(); }
         const cbt = e.target.closest('[data-cbt]'); if (cbt && CB_MODES.includes(cbt.dataset.cbt)) { prefs.cbt = cbt.dataset.cbt; save(); applyCb(prefs); sfx('click'); return SCREENS.settings(); }
         const gf = e.target.closest('[data-gfx]'); if (gf) { prefs.gfx = gf.dataset.gfx; save(); sfx('click'); return SCREENS.settings(); }
