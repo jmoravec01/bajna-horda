@@ -3,6 +3,7 @@ import { weaponStats, applyEvolution } from '../shared/sim.js';
 import { runMeta, makeSim, Recorder, Replayer } from '../shared/replay.js';
 import { frozenAcc } from '../shared/debug.js';
 import { mountDebugPanel } from './debug-panel.js';
+import { shotName, saveCanvas } from './shot.js';
 import { DT, DUNGEON, WEAPONS, PASSIVE, WEAPON_IDX, MAX_ITEM_LVL, RELICS } from '../shared/data.js';
 import { runMods, curseBonus, mutatorOf } from '../shared/meta.js';
 import { CdTracker, cdFormula, cdLabel } from './cooldown.js';
@@ -201,6 +202,7 @@ export class Run {
     this.on(this.q('.pbtn'), 'click', () => { sfx('click'); this.togglePause(); });
     this.on(this.q('.lvlup'), 'click', (e) => { const b = e.target.closest('[data-ban]'), r = e.target.closest('[data-rr]'), c = e.target.closest('[data-i]'); if (b) this.lvAct('banish', +b.dataset.ban); else if (r) this.lvAct('reroll'); else if (c) this.pick(+c.dataset.i); });
     this.on(this.q('.pausebox'), 'click', (e) => { const a = e.target.closest('[data-act]')?.dataset.act; if (a === 'resume') this.togglePause(); if (a === 'quit') this.quit();
+      if (a === 'shot') saveCanvas(this.cv, shotName(this.dun)).then(() => this.toast(t('shot_saved')), () => this.toast(t('shot_fail')));
       const g = e.target.closest('[data-gfx]')?.dataset.gfx, sn = e.target.closest('[data-snd]');   // data-snd, not data-act: main.js owns data-act=snd
       if (g || sn) import('./net.js').then(({ store }) => {      // loaded lazily: net.js needs a real DOM                              // quick settings: graphics level and sound, saved like the ones in the menu
         if (g) { prefs.gfx = g; store.d.prefs = { ...prefs }; this.resize(); } else { setMuted(!isMuted()); store.d.muted = isMuted(); }
@@ -293,7 +295,7 @@ export class Run {
     const b = this.q('.pausebox');
     b.hidden = !this.paused;
     if (this.paused) {
-      b.innerHTML = `<h2>${this.mode === 'single' ? t('pause') : t('menu')}</h2><div class="items">${this.itemRows(this.scene.cur?.me)}</div><div class="quick"></div><button class="btn" data-act="resume">${t('resume')}</button><button class="btn danger" data-act="quit">${t('quit')}</button>`;
+      b.innerHTML = `<h2>${this.mode === 'single' ? t('pause') : t('menu')}</h2><div class="items">${this.itemRows(this.scene.cur?.me)}</div><div class="quick"></div><button class="btn ghost" data-act="shot">${t('shot_btn')}</button><button class="btn" data-act="resume">${t('resume')}</button><button class="btn danger" data-act="quit">${t('quit')}</button>`;
       for (const e of b.querySelectorAll('.ic')) e.append(iconCanvas(e.dataset.k, e.dataset.id));
       this.pauseQuick();
     }
