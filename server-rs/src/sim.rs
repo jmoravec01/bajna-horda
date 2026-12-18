@@ -63,6 +63,10 @@ fn flood_r(t: f64) -> f64 { (FLOOD_R0 - FLOOD_RATE * t).max(FLOOD_MIN) }   // s2
 // s23-s24 (Dec 2026 plan): storm, gravity (the same numbers as shared/sim.js)
 const STORM_EVERY: u64 = 50; const STORM_SPREAD: f64 = 200.0; const STORM_R: f64 = 16.0; const STORM_FUSE: f64 = 1.0; const STORM_DMG: f64 = 8.0; const STORM_STUN: f64 = 0.5;
 const GRAV_R: f64 = 150.0; const GRAV_PULL: f64 = 36.0;
+// s25-s26 (Dec 2026 plan): geyser, thicket (the same numbers as shared/sim.js)
+const GEY_EVERY: u64 = 180; const GEY_R: f64 = 34.0; const GEY_FUSE: f64 = 1.0; const GEY_DMG: f64 = 6.0; const GEY_PUSH: f64 = 80.0;
+const GEY_VENTS: [(f64, f64); 4] = [(-150.0, -110.0), (150.0, -110.0), (-150.0, 110.0), (150.0, 110.0)];
+const THICKET_EVERY: u64 = 240; const THICKET_SPREAD: f64 = 180.0; const THICKET_R: f64 = 24.0; const THICKET_LIFE: f64 = 6.0; const THICKET_DMG: f64 = 2.0; const THICKET_SLOW: f64 = 0.5; const THICKET_MAX: usize = 3;
 // r4 Morana's shackles (the same numbers as shared/sim.js CHAIN_*): a chain every 30 s for 8 s, reach 120 px
 const CHAIN_EVERY: u64 = 600; const CHAIN_FOR: f64 = 8.0; const CHAIN_REACH: f64 = 120.0;
 /// s24: the two wells at time t (no rnd; = shared/sim.js gravWells)
@@ -242,10 +246,10 @@ struct MvState { id: String, m: MoveParams, left: f64, acc: f64, ang: f64, t: f6
 
 /// aoe: fuse counts down, then one hit and it is gone. zone: lives, hurts every tick. Neither hurts enemies.
 #[derive(Clone)]
-struct Hazard { id: i64, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, life: f64, tick: f64, tc: f64, ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, slow: f64, inner: f64, mud: bool, sand: bool, stun: f64, bolt: bool, lava: bool, root: bool, grave: bool, glow: bool, fire: bool, poison: bool }
+struct Hazard { id: i64, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, life: f64, tick: f64, tc: f64, ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, slow: f64, inner: f64, mud: bool, sand: bool, stun: f64, bolt: bool, lava: bool, root: bool, grave: bool, glow: bool, fire: bool, poison: bool, push: f64, thicket: bool }
 
 #[derive(Default, Clone, Copy)]
-struct HazardExtra { ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, life: f64, every: f64, slow: f64, inner: f64, mud: bool, sand: bool, stun: f64, bolt: bool, lava: bool, root: bool, grave: bool, glow: bool, fire: bool, poison: bool }
+struct HazardExtra { ring: usize, bx: f64, by: f64, bdmg: f64, bcol: i64, life: f64, every: f64, slow: f64, inner: f64, mud: bool, sand: bool, stun: f64, bolt: bool, lava: bool, root: bool, grave: bool, glow: bool, fire: bool, poison: bool, push: f64, thicket: bool }
 
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
 enum OK { #[default] P, B, H, X, Z, T, O }
@@ -1084,6 +1088,18 @@ impl Sim {
             let y = self.players[tpi].y + (self.rnd.next() * 2.0 - 1.0) * STORM_SPREAD;
             self.hazard(x, y, STORM_R, STORM_FUSE, STORM_DMG, AOE, HazardExtra { bolt: true, stun: STORM_STUN, ..Default::default() });
         }
+        // s25 Geyser vale: every 3 s one of the four vents (1 rnd) is marked; it erupts after 1 s (see update_hazards push)
+        if self.dun.mech == "geyser" && self.tick % GEY_EVERY == 0 {
+            let v = GEY_VENTS[(self.rnd.next() * 4.0).floor() as usize % 4];
+            self.hazard(v.0, v.1, GEY_R, GEY_FUSE, GEY_DMG, AOE, HazardExtra { push: GEY_PUSH, ..Default::default() });
+        }
+        // s26 Thicket grove: every 4 s a thicket zone grows near a random hero (3 rnd: the hero, x, y); at most THICKET_MAX alive
+        if self.dun.mech == "thicket" && self.tick % THICKET_EVERY == 0 && self.hazards.iter().filter(|h| h.thicket).count() < THICKET_MAX {
+            let tpi = alive[(self.rnd.next() * alive.len() as f64).floor() as usize % alive.len()];
+            let x = self.players[tpi].x + (self.rnd.next() * 2.0 - 1.0) * THICKET_SPREAD;
+            let y = self.players[tpi].y + (self.rnd.next() * 2.0 - 1.0) * THICKET_SPREAD;
+            self.hazard(x, y, THICKET_R, 0.0, THICKET_DMG, ZONE, HazardExtra { life: THICKET_LIFE, every: 0.5, slow: THICKET_SLOW, thicket: true, ..Default::default() });
+        }
         let ramp = tp.min(if self.endless { 1200.0 } else { 480.0 }) / 60.0;
         let rate = (0.7 + 0.9 * ramp) * self.c_mul * self.dun.spawn * self.mods.spawn * if self.enemies.iter().any(|e| e.boss && !e.dead) { 0.0 } else { 1.0 } * if self.mods.elite_rush { 0.14 } else { 1.0 };   // no ordinary monsters while a boss lives: it brings its own helpers
         let cap = js_round((60.0 + 22.0 * ramp) * (1.0 + 0.5 * (n as f64 - 1.0)) * self.dun.cap) as usize;   // dun.cap: the dungeon's own multiplier (default 1; r5 sets it)
@@ -1913,7 +1929,7 @@ impl Sim {
     }
     fn hazard(&mut self, x: f64, y: f64, r: f64, fuse: f64, dmg: f64, kind: u8, ex: HazardExtra) {
         let id = self.nid; self.nid += 1;
-        let mut h = Hazard { id, x, y, r, fuse, dmg, kind, life: 0.0, tick: 0.0, tc: 0.0, ring: 0, bx: 0.0, by: 0.0, bdmg: 0.0, bcol: 0, slow: ex.slow, inner: ex.inner, mud: ex.mud, sand: ex.sand, stun: ex.stun, bolt: ex.bolt, lava: ex.lava, root: ex.root, grave: ex.grave, glow: ex.glow, fire: ex.fire, poison: ex.poison };
+        let mut h = Hazard { id, x, y, r, fuse, dmg, kind, life: 0.0, tick: 0.0, tc: 0.0, ring: 0, bx: 0.0, by: 0.0, bdmg: 0.0, bcol: 0, slow: ex.slow, inner: ex.inner, mud: ex.mud, sand: ex.sand, stun: ex.stun, bolt: ex.bolt, lava: ex.lava, root: ex.root, grave: ex.grave, glow: ex.glow, fire: ex.fire, poison: ex.poison, push: ex.push, thicket: ex.thicket };
         if kind == ZONE { h.life = ex.life; h.tick = ex.every; h.tc = ex.every; }
         if ex.ring > 0 { h.ring = ex.ring; h.bx = ex.bx; h.by = ex.by; h.bdmg = ex.bdmg; h.bcol = ex.bcol; }
         self.hazards.push(h);
@@ -2136,6 +2152,13 @@ impl Sim {
                         let (px, py) = { let p = &self.players[pi]; (p.x, p.y) };
                         let d2 = dist2(px, py, hx, hy);
                         if d2 < hr * hr && d2 >= h.inner * h.inner { if hdmg > 0.0 { self.hurt_player(pi, hdmg, hx, hy); } if h.stun > 0.0 { self.players[pi].stun_until = self.now() + h.stun; } }
+                    }
+                }
+                if h.push > 0.0 {                                            // s25 geyser: a hero inside is thrown straight out from the vent, held inside the arena
+                    for &pi in alive {
+                        let (px, py) = { let p = &self.players[pi]; (p.x, p.y) };
+                        let (dx, dy) = (px - hx, py - hy); let d2 = dx * dx + dy * dy;
+                        if d2 < hr * hr && d2 > 0.0 { let d = d2.sqrt(); let (x, y) = arena(px + dx / d * h.push, py + dy / d * h.push, ARENA_R); self.players[pi].x = x; self.players[pi].y = y; }
                     }
                 }
                 if h.ring > 0 {
@@ -4089,7 +4112,7 @@ mod tests {
                 assert!(seen.insert(key), "duplicate move set in dungeon {}", d.id);
             }
         }
-        assert_eq!(count, 102, "should have 102 boss stages");
+        assert_eq!(count, 108, "should have 108 boss stages");
     }
 
     /// The same scripted run as test/sim.test.js `weapons send a cast event per shot...`: seed 7, s1, a bohatyr and five more
@@ -4175,7 +4198,7 @@ mod tests {
             enrage.step();
             if i % 40 == 0 { fp_snapshot(&mut h, &enrage.snapshot(1, None)); }
         }
-        for n in 1..=24 {   // then one elite of every single dungeon (s1..s24), hit for 30 at 3 s, 12 s each
+        for n in 1..=26 {   // then one elite of every single dungeon (s1..s26), hit for 30 at 3 s, 12 s each
             let id = format!("s{}", n);
             let mut sim = Sim::new(7, &id, vec![input("bohatyr", 1)], Mods::default());
             let eid = place(&mut sim, 40.0);
@@ -4188,7 +4211,7 @@ mod tests {
         }
         assert_eq!(h, ELITE_VARIANTS_CHECKSUM);   // the same number as ELITE_CHECKSUM in test/elite-variants.test.js
     }
-    const ELITE_VARIANTS_CHECKSUM: i64 = 984_257_032;
+    const ELITE_VARIANTS_CHECKSUM: i64 = 935_099_405;   // s1..s26 (the first 24 alone: 984_257_032)
     /// The scripted mini-boss scene of test/mini-bosses.test.js (`miniChecksum`): s1 for 110 s, the hero standing still,
     /// the mini-boss (1:30) hit for 30 at 92.5 s. Pinned by the same number as MINI_CHECKSUM there.
     #[test]
@@ -5692,6 +5715,101 @@ mod s23_24 {
         assert_eq!(((sim.players[0].x * 10.0).round() as i64, (sim.players[0].y * 10.0).round() as i64), (0, 0), "the two wells pull the centre hero evenly");
         let gw = sim.snapshot(1, None)["gw"].clone();
         assert_eq!(gw, json!([[84.2, 91.7], [-84.2, -91.7]]));
+    }
+}
+
+/// Content batch s25-s26 (Dec 2026 plan): s25 Geyser vale (a vent erupts after a 1 s telegraph, hurts and throws the heroes out) and
+/// s26 Thicket grove (thicket zones grow near the heroes, slow them and prick). The numbers are the JS sim's (test/dungeons-s25-26.test.js).
+#[cfg(test)]
+mod s25_26 {
+    use super::*;
+    use crate::meta::Equip;
+
+    fn input(cls: &str, level: u32) -> SimPlayerIn {
+        let mut e = Equip::new();
+        let k = (1 + level / 6).min(20);
+        e.armor = k; e.ring = k; e.boots = k;
+        let held = if level > 1 { format!("sword{}", (1 + level / 20).min(4)) } else { "staff1".to_string() };
+        SimPlayerIn { name: "bot".into(), cls: cls.into(), level, equip: if level > 1 { e } else { Equip::new() }, arms: std::collections::BTreeMap::from([(held.clone(), (k - 1).min(9))]), held, talents: Default::default(), companion: String::new() }
+    }
+
+    fn keep(sim: &mut Sim) { sim.set_input(1, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp; }
+
+    #[test]
+    fn s25_s26_constants_match_js() {
+        assert_eq!((GEY_EVERY, GEY_R, GEY_FUSE, GEY_DMG, GEY_PUSH), (180, 34.0, 1.0, 6.0, 80.0));
+        assert_eq!(GEY_VENTS, [(-150.0, -110.0), (150.0, -110.0), (-150.0, 110.0), (150.0, 110.0)]);
+        assert_eq!((THICKET_EVERY, THICKET_SPREAD, THICKET_R, THICKET_LIFE, THICKET_DMG, THICKET_SLOW, THICKET_MAX), (240, 180.0, 24.0, 6.0, 2.0, 0.5, 3));
+    }
+
+    #[test]
+    fn s25_a_vent_is_marked_every_180_ticks_and_is_a_plain_telegraph_in_the_snapshot() {
+        let mut sim = Sim::new(3, "s25", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].x = 0.0; sim.players[0].y = 0.0;
+        for _ in 0..GEY_EVERY { keep(&mut sim); sim.step(); }
+        let marks: Vec<&Hazard> = sim.hazards.iter().filter(|h| h.push > 0.0).collect();
+        assert_eq!(marks.len(), 1);
+        assert!(GEY_VENTS.iter().any(|&(x, y)| x == marks[0].x && y == marks[0].y));
+        assert_eq!(marks[0].kind, AOE);
+        let id = marks[0].id;
+        let hz = sim.snapshot(1, None)["hz"].as_array().unwrap().clone();
+        assert_eq!(hz.iter().find(|r| r[0].as_i64() == Some(id)).map(|r| r[5].as_i64()), Some(Some(0)));
+        assert!(Sim::new(3, "s24", vec![input("bohatyr", 1)], Mods::default()).hazards.is_empty());
+    }
+
+    #[test]
+    fn s25_an_eruption_hurts_and_throws_a_hero_out_and_holds_him_in_the_arena() {
+        let mut sim = Sim::new(3, "s25", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].x = 20.0; sim.players[0].y = 0.0;
+        sim.hazard(0.0, 0.0, GEY_R, data().consts.dt, GEY_DMG, AOE, HazardExtra { push: GEY_PUSH, ..Default::default() });
+        let hp0 = sim.players[0].hp;
+        sim.set_input(1, 0.0, 0.0); sim.step();
+        assert!(sim.players[0].hp < hp0, "the eruption hurts");
+        assert!((sim.players[0].x - (20.0 + GEY_PUSH)).abs() < 1e-6 && sim.players[0].y.abs() < 1e-9, "thrown out 80 px: {}", sim.players[0].x);
+        let mut far = Sim::new(3, "s25", vec![input("bohatyr", 1)], Mods::default());
+        far.players[0].x = 100.0; far.players[0].y = 0.0;
+        far.hazard(0.0, 0.0, GEY_R, data().consts.dt, GEY_DMG, AOE, HazardExtra { push: GEY_PUSH, ..Default::default() });
+        far.set_input(1, 0.0, 0.0); far.step();
+        assert_eq!(far.players[0].x, 100.0, "outside the reach: not thrown");
+        let mut edge = Sim::new(3, "s25", vec![input("bohatyr", 1)], Mods::default());
+        edge.players[0].x = 880.0; edge.players[0].y = 0.0;
+        edge.hazard(860.0, 0.0, GEY_R, data().consts.dt, 0.0, AOE, HazardExtra { push: GEY_PUSH, ..Default::default() });
+        edge.set_input(1, 0.0, 0.0); edge.step();
+        assert!((edge.players[0].x.hypot(edge.players[0].y)) <= 900.0 + 1e-9, "held inside the arena");
+    }
+
+    #[test]
+    fn s26_a_thicket_zone_grows_every_240_ticks_and_at_most_three_alive() {
+        let mut sim = Sim::new(3, "s26", vec![input("bohatyr", 1)], Mods::default());
+        sim.players[0].x = 0.0; sim.players[0].y = 0.0;
+        for _ in 0..THICKET_EVERY { keep(&mut sim); sim.step(); }
+        let z: Vec<&Hazard> = sim.hazards.iter().filter(|h| h.thicket).collect();
+        assert_eq!(z.len(), 1);
+        assert_eq!((z[0].kind, z[0].slow), (ZONE, THICKET_SLOW));
+        assert!(z[0].x.hypot(z[0].y) <= THICKET_SPREAD * std::f64::consts::SQRT_2 + 1e-9);
+        let mut capped = Sim::new(3, "s26", vec![input("bohatyr", 1)], Mods::default());
+        for _ in 0..THICKET_MAX { capped.hazard(900.0, 900.0, THICKET_R, 0.0, 0.0, ZONE, HazardExtra { life: 100.0, every: 0.5, slow: THICKET_SLOW, thicket: true, ..Default::default() }); }
+        for _ in 0..THICKET_EVERY { keep(&mut capped); capped.step(); }
+        assert_eq!(capped.hazards.iter().filter(|h| h.thicket).count(), THICKET_MAX);
+    }
+
+    #[test]
+    fn s25_s26_scenes_match_the_js_pins() {
+        let mut sim = Sim::new(7, "s25", vec![input("bohatyr", 1)], Mods::default());
+        for _ in 0..190 { keep(&mut sim); sim.step(); }
+        assert_eq!(sim.enemies.len(), 9);
+        let sx: f64 = sim.enemies.iter().map(|e| e.x).sum(); let sy: f64 = sim.enemies.iter().map(|e| e.y).sum();
+        assert_eq!(((sx * 10.0).round() as i64, (sy * 10.0).round() as i64), (-470, 3202));
+        let marks: Vec<(f64, f64)> = sim.hazards.iter().filter(|h| h.push > 0.0).map(|h| (h.x, h.y)).collect();
+        assert_eq!(marks, vec![(-150.0, -110.0)]);
+
+        let mut sim = Sim::new(7, "s26", vec![input("bohatyr", 1)], Mods::default());
+        for _ in 0..300 { keep(&mut sim); sim.step(); }
+        assert_eq!(sim.enemies.len(), 11);
+        let sx: f64 = sim.enemies.iter().map(|e| e.x).sum(); let sy: f64 = sim.enemies.iter().map(|e| e.y).sum();
+        assert_eq!(((sx * 10.0).round() as i64, (sy * 10.0).round() as i64), (-2202, -2386));
+        let z: Vec<(i64, i64)> = sim.hazards.iter().filter(|h| h.thicket).map(|h| ((h.x * 100.0).round() as i64, (h.y * 100.0).round() as i64)).collect();
+        assert_eq!(z, vec![(-17665, -17133)]);
     }
 }
 

@@ -12,7 +12,7 @@ const keepAlive = (sim) => { sim.players[0].hp = sim.players[0].maxHp; };
 
 test('s23-s24 follow s22 in the single list and open one after the other', () => {
   const ids = DUNGEONS.single.map((d) => d.id);
-  assert.deepEqual(ids.slice(20), ['s21', 's22', 's23', 's24']);
+  assert.deepEqual(ids.slice(20), ['s21', 's22', 's23', 's24', 's25', 's26']);   // s25-s26 follow in test/dungeons-s25-26.test.js
   const p = newProfile();
   for (const id of ['s23', 's24']) {
     const k = DUNGEONS.single.indexOf(DUNGEON[id]);
@@ -28,7 +28,7 @@ test('s23-s24 follow s22 in the single list and open one after the other', () =>
     assert.ok(ARM[LEGEND_OF[id]].legend === id && ARM[LEGEND_OF[id]].dmg > ARM.sword4.dmg, id + ' legend');
   }
   assert.equal(new Set(ARMS.map((w) => w.id)).size, ARMS.length);
-  assert.equal(ARMS.filter((w) => w.legend).length, 34);
+  assert.equal(ARMS.filter((w) => w.legend).length, 36);
   assert.equal(ARM.hammer7.legend, 's23');
   assert.equal(ARM.sword7.legend, 's24');
 });

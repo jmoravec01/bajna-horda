@@ -28,7 +28,7 @@ test('s17-s20 follow s16 in the single list: each one opens after the one before
     assert.ok(ARM[LEGEND_OF[id]].legend === id && ARM[LEGEND_OF[id]].dmg > ARM.sword4.dmg, id + ' legend');
   }
   assert.equal(new Set(ARMS.map((w) => w.id)).size, ARMS.length);
-  assert.equal(ARMS.filter((w) => w.legend).length, 34);
+  assert.equal(ARMS.filter((w) => w.legend).length, 36);
 });
 
 // ---- s17 fog ----

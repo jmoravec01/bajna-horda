@@ -32,6 +32,10 @@ export const floodR = (T) => Math.max(FLOOD_MIN, FLOOD_R0 - FLOOD_RATE * T);
 // s23-s24 (Dec 2026 plan): storm, gravity. The same numbers in server-rs/src/sim.rs.
 export const STORM_EVERY = 50, STORM_SPREAD = 200, STORM_R = 16, STORM_FUSE = 1.0, STORM_DMG = 8, STORM_STUN = 0.5;   // s23: a bolt every 2.5 s (50 ticks) marks a spot within 200 px of a random hero; it strikes after 1 s, a hero it hits is stunned 0.5 s
 export const GRAV_R = 150, GRAV_PULL = 36;   // s24: a gravity well pulls every hero and monster within 150 px in toward its centre, 36 px/s at the centre and 0 at the rim (not the boss)
+// s25-s26 (Dec 2026 plan): geyser, thicket. The same numbers in server-rs/src/sim.rs.
+export const GEY_EVERY = 180, GEY_R = 34, GEY_FUSE = 1.0, GEY_DMG = 6, GEY_PUSH = 80;   // s25: every 3 s one of the four vents is marked (telegraph); after 1 s it erupts: a hero inside takes 6 and is thrown 80 px straight out
+export const GEY_VENTS = [[-150, -110], [150, -110], [-150, 110], [150, 110]];
+export const THICKET_EVERY = 240, THICKET_SPREAD = 180, THICKET_R = 24, THICKET_LIFE = 6, THICKET_DMG = 2, THICKET_SLOW = 0.5, THICKET_MAX = 3;   // s26: every 4 s a thicket zone grows within 180 px of a random hero (6 s, slows 50 %, pricks 2 every 0.5 s), at most 3 alive
 export const CHAIN_EVERY = 600, CHAIN_FOR = 8, CHAIN_REACH = 120;   // r4: every 30 s a chain links two heroes for 8 s; a linked pair more than 120 px apart is pulled back to 120 px (each moves half the excess)
 // the two wells drift on a fixed orbit (no rnd): well 1 at (170 cos(T/19), 120 sin(T/23)), well 2 opposite it
 export const gravWells = (T) => [[170 * dcos(T / 19), 120 * dsin(T / 23)], [-170 * dcos(T / 19), -120 * dsin(T / 23)]];
@@ -646,6 +650,17 @@ export class Sim {
       const tp = alive[Math.floor(this.rnd() * alive.length)];
       const x = tp.x + (this.rnd() * 2 - 1) * STORM_SPREAD, y = tp.y + (this.rnd() * 2 - 1) * STORM_SPREAD;
       this.hazard(x, y, STORM_R, STORM_FUSE, STORM_DMG, 'aoe', { bolt: true, stun: STORM_STUN });
+    }
+    // s25 Geyser vale: every 3 s one of the four vents (1 rnd) is marked; it erupts after 1 s (see updateHazards push)
+    if (d.mech === 'geyser' && this.tick % GEY_EVERY === 0) {
+      const v = GEY_VENTS[Math.floor(this.rnd() * GEY_VENTS.length)];
+      this.hazard(v[0], v[1], GEY_R, GEY_FUSE, GEY_DMG, 'aoe', { push: GEY_PUSH });
+    }
+    // s26 Thicket grove: every 4 s a thicket zone grows near a random hero (3 rnd: the hero, x, y); at most THICKET_MAX alive
+    if (d.mech === 'thicket' && this.tick % THICKET_EVERY === 0 && this.hazards.filter((h) => h.thicket).length < THICKET_MAX) {
+      const tp = alive[Math.floor(this.rnd() * alive.length)];
+      const x = tp.x + (this.rnd() * 2 - 1) * THICKET_SPREAD, y = tp.y + (this.rnd() * 2 - 1) * THICKET_SPREAD;
+      this.hazard(x, y, THICKET_R, 0, THICKET_DMG, 'zone', { life: THICKET_LIFE, every: 0.5, slow: THICKET_SLOW, thicket: true });
     }
     const ramp = Math.min(Tp, this.endless ? 1200 : 480) / 60;
     let rate = (0.7 + 0.9 * ramp) * this.cMul * d.spawn * (this.enemies.some((e) => e.boss && !e.dead) ? 0 : 1) * (this.eliteRush ? 0.14 : 1)   // no ordinary monsters while a boss lives: it brings its own helpers; elite rush: a slow stream of elites
@@ -1276,6 +1291,7 @@ export class Sim {
       if (h.kind === 'aoe') {
         if ((h.fuse -= DT) > 0) { keep.push(h); continue; }
         if (h.dmg || h.stun) for (const p of alive) { const d2 = (p.x - h.x) ** 2 + (p.y - h.y) ** 2; if (d2 < h.r * h.r && d2 >= (h.inner || 0) ** 2) { if (h.dmg) this.hurtPlayer(p, h.dmg, h.x, h.y); if (h.stun) p.stunUntil = this.tick * DT + h.stun; } }   // stun: the heroes inside stop walking for h.stun s   // dmg 0 = a telegraph circle only; inner: only the band between inner and r (the bell)
+        if (h.push) for (const p of alive) { const dx = p.x - h.x, dy = p.y - h.y, d2 = dx * dx + dy * dy; if (d2 < h.r * h.r && d2 > 0) { const d = Math.sqrt(d2); [p.x, p.y] = this.arena(p.x + dx / d * h.push, p.y + dy / d * h.push); } }   // s25 geyser: a hero inside is thrown straight out from the vent, held inside the arena
         if (h.ring) { const off = this.rnd() * 6.283; for (let i = 0; i < h.ring; i++) this.eb(h.bx, h.by, off + i / h.ring * 6.283, 45, h.bdmg, h.bcol); }
         if (h.grave) { const m = this.spawn(alive, 0, false); m.x = h.x; m.y = h.y; }   // a grave opens: the dungeon's first monster (a skel in s8) climbs out
         continue;

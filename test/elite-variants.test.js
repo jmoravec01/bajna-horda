@@ -27,16 +27,17 @@ function clock(sim, e, t, T = sim.tick * DT) {
   sim.eliteTick(e, T, [h], h, dist, (h.x - e.x) / dist, (h.y - e.y) / dist);
 }
 
-test('the 24 single dungeons each have their own elite modifier', () => {
+test('the single dungeons take the modifier list in order; s25 and s26 take their own (no older dungeon changes)', () => {
   assert.equal(ELITE_MODS.length, 24);
   assert.equal(new Set(ELITE_MODS).size, 24, 'the 24 modifiers are distinct');
-  assert.deepEqual(SINGLE.map((d) => d.em), ELITE_MODS, 's1..s24 take the list in order');
+  assert.deepEqual(SINGLE.slice(0, 24).map((d) => d.em), ELITE_MODS, 's1..s24 take the list in order');
+  assert.deepEqual(SINGLE.slice(24).map((d) => d.em), ['summon', 'shield'], 's25 and s26 have their own mods [guess]');
   assert.equal(DUNGEON.s1.em, 'shield');
   assert.equal(DUNGEON.s2.em, 'summon');
   assert.equal(DUNGEON.s3.em, 'enrage');
   assert.equal(DUNGEON.s24.em, 'frost');
   // the team dungeons cycle through the same list ([guess])
-  assert.deepEqual(ALL.slice(24).map((d) => d.em), ALL.slice(24).map((_, i) => ELITE_MODS[i % 24]));
+  assert.deepEqual(ALL.slice(26).map((d) => d.em), ALL.slice(26).map((_, i) => ELITE_MODS[i % 24]));
 });
 
 test('every modifier has a bestiary lore in cs and en', () => {
@@ -256,7 +257,7 @@ test('frost: every 6 s a slowing patch under the hero for 3 s', () => {
 });
 
 // the scripted scene: the three old modifiers (a shield elite in s1 hit for 30 at 3 s, a summoner in s2 (20 s, hp 1e9), an enraged
-// elite in s3 dropped to 25 % at 5 s), then one elite of every single dungeon (s1..s24) hit for 30 at 3 s, 12 s each.
+// elite in s3 dropped to 25 % at 5 s), then one elite of every single dungeon (s1..s26) hit for 30 at 3 s, 12 s each.
 // The fold is the same as in test/monsters-per-map.test.js (the Rust twin is fp_snapshot).
 const MOD = 1000000007;
 function fold(h, s) {
@@ -300,7 +301,7 @@ function eliteChecksum() {
   }
   return h;
 }
-const ELITE_CHECKSUM = 984257032;   // pinned below; the same number as the Rust test the_same_elite_variants_checksum_as_the_js_sim
+const ELITE_CHECKSUM = 935099405;   // pinned below (s1..s26; the first 24 alone still give 984257032, the old pin); the same number as the Rust test the_same_elite_variants_checksum_as_the_js_sim
 
 test('the scripted elite scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(eliteChecksum(), ELITE_CHECKSUM);

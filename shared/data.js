@@ -354,6 +354,14 @@ export const DUNGEONS = {
     dun({ id: 's24', mode: 'single', cs: 'Závratná propast', en: 'Dizzy Abyss', diff: 8.6, xp: 10.6, hit: 3.0, spawn: 1.25, mech: 'gravity', bg: ['#1c1420', '#150f19', '#2a1e2c', '#0a060c'], deco: 'ruins',
       roster: [['vodyanoy', ['#4a4a2a', '#1a1a0a', '#ee3'], 0, 5], ['duch_dama', ['#e8ecf4', '#7a86a0', '#8ef'], 30, 4], ['kostej_pul', ['#d8c8a0', '#4a3a1a', '#ffcc33'], 70, 4], ['kikimora', ['#5a6a3a', '#222a14', '#c8f060'], 140, 2.5], ['cernoknaznik', ['#3a2a5a', '#14101e', '#7fe0ff'], 240, 2]],
       elite: ['golem', ['#8a7a6a', '#3a2e22', '#ffe27a']], boss: { arch: 'ogre', pal: ['#c8a0ff', '#3a1a5a', '#fff'], names: ['Závratomír', 'Propadan', 'Tíživoj'], designs: ['liska', 'kozorozec', 'los'], hp: 16000, scale: 3.8, moves: [[['vortex', { pull: 30, col: 2 }], ['fan', { n: 8, cd: 5, col: 2 }]], [['trail', { dur: 5, r: 12, cd: 8, col: 2 }], ['vortex', { pull: 34, col: 2 }]], [['sink', { cd: 7 }], ['gapring', { n: 20, gap: 0.5, speed: 44, cd: 6, col: 4 }], ['rain', { n: 8, cd: 7, col: 2 }]]] } }),
+    // s25 (Dec 2026 plan): four vents round the valley; every 3 s one erupts after a 1 s telegraph, hurts a hero inside and throws him out (mech 'geyser')
+    dun({ id: 's25', mode: 'single', cs: 'Vřídelní údolí', en: 'Geyser Vale', diff: 8.9, xp: 10.8, hit: 3.1, spawn: 1.25, mech: 'geyser', bg: ['#3a2a22', '#2e211a', '#4a3428', '#1a120e'], deco: 'rocks',
+      roster: [['boar', ['#8a6a4a', '#3a2a1a', '#ffe0a0'], 0, 5], ['kostej_pul', ['#c8b890', '#4a3a1a', '#ffcc33'], 30, 4], ['golem', ['#8a7a6a', '#3a2e22', '#ffe27a'], 70, 4], ['imp', ['#e07a3a', '#5a2a10', '#ff0'], 140, 2.5], ['strzyga', ['#5a5a7a', '#22223a', '#8ef'], 240, 2]],
+      elite: ['ogre', ['#c0643a', '#4a2010', '#ffd0a0']], boss: { arch: 'ogre', pal: ['#ffb070', '#6a2a10', '#fff'], names: ['Vřídomil', 'Kypřen', 'Parovit'], designs: ['zubr', 'medved', 'bazilisek'], hp: 16500, scale: 3.8, moves: [[['slam', { r: 44, cd: 7, col: 1 }], ['fan', { n: 6, cd: 5, col: 1 }]], [['mines', { n: 6, cd: 9, col: 1 }], ['charge', { dist: 120, cd: 8, col: 1 }]], [['rain', { n: 9, cd: 6, col: 1 }], ['gapring', { n: 20, gap: 0.55, speed: 44, cd: 6, col: 1 }]]] } }),
+    // s26 (Dec 2026 plan): thicket zones grow near the heroes every 4 s: slow, and they prick (at most three alive) (mech 'thicket')
+    dun({ id: 's26', mode: 'single', cs: 'Hustý háj', en: 'Thicket Grove', diff: 9.2, xp: 11.2, hit: 3.2, spawn: 1.25, mech: 'thicket', bg: ['#1e2e1a', '#17240f', '#2a3c22', '#0c140a'], deco: 'forest',
+      roster: [['wolf', ['#4a5a3a', '#1e2a14', '#ee5'], 0, 5], ['spider', ['#3a4a2a', '#141e0e', '#ef8'], 30, 4], ['kikimora', ['#4a6a4a', '#1a2a1a', '#8ef'], 70, 4], ['ghost', ['#c8f0d0', '#4a7a5a', '#fff'], 140, 2.5], ['ogre', ['#4a6a3a', '#1a2a14', '#cf8'], 240, 2]],
+      elite: ['ogre', ['#3a7a3a', '#10301a', '#dfffd0']], boss: { arch: 'ogre', pal: ['#9ad08a', '#1e4a24', '#fff'], names: ['Hustomil', 'Zarostlík', 'Trnoslav'], designs: ['orlice', 'kozorozec', 'liska'], hp: 17000, scale: 3.9, moves: [[['trail', { dur: 4, r: 10, cd: 9, col: 3 }], ['fan', { n: 7, cd: 5, col: 3 }]], [['blink', { dist: 70, cd: 8, col: 3 }], ['spiral', { arms: 3, dur: 2.5, col: 3 }]], [['vortex', { pull: 30, col: 3 }], ['gapring', { n: 18, gap: 0.6, speed: 40, cd: 6, col: 3 }]]] } }),
   ],
   multi: [
     dun({ id: 'm1', mode: 'multi', cs: 'Jeskyně', en: 'Cave', diff: 1.25, xp: 1.2, hit: 1.6, bg: ['#453c34', '#3a322c', '#51473d', '#2c2722'], deco: 'rocks',
@@ -428,7 +436,10 @@ export const ELITE_LORE = {
 // mini-bosses: a tougher roster monster at fixed times between the stage bosses (single: 1:30 and 3:30 between 1:00/3:00/5:00; team: 3:45 and 7:15 between 2:00/5:30/9:00); its death drops a chest
 export const MINI_AT = { single: [90, 210], team: [225, 435] };
 // the 24 single dungeons (s1..s24, first in the list) each get their own modifier; the team dungeons (m1..m5, r1..r4) cycle through the same list [guess]
-[...DUNGEONS.single, ...DUNGEONS.multi].forEach((d, i) => { d.em = ELITE_MODS[i % ELITE_MODS.length]; d.mini = d.stages === BOSS_STAGES ? MINI_AT.single : MINI_AT.team; });
+// s25 and s26 were added to the single list later: they take their own mod and are not counted, so no older dungeon (multi ones included) changes its mod
+const EM_LATE = { s25: 'summon', s26: 'shield' };   // [guess] taste picks for the two late dungeons
+let emOld = 0;
+[...DUNGEONS.single, ...DUNGEONS.multi].forEach((d) => { d.em = EM_LATE[d.id] ?? ELITE_MODS[emOld++ % ELITE_MODS.length]; d.mini = d.stages === BOSS_STAGES ? MINI_AT.single : MINI_AT.team; });
 
 // ---- boss moves ----
 // catalog id -> default params; a dungeon's boss.moves holds [id, {param overrides}] per stage.
@@ -543,6 +554,8 @@ const LEGENDS = [
   ['s22', 'trident', 3.70, 0.16, 22000, 'Trojzubec záplavy', "Flood Trident", 6],
   ['s23', 'hammer', 3.75, 0.16, 22500, 'Kladivo bouřkového mraku', 'Storm Cloud Hammer', 7],
   ['s24', 'sword', 3.80, 0.16, 23000, 'Čepel závratné propasti', 'Vertigo Abyss Blade', 7],
+  ['s25', 'glaive', 3.95, 0.17, 24500, 'Glejt geyzírů', 'Geyser Glaive', 7],
+  ['s26', 'bow', 4.00, 0.17, 25000, 'Luk hustého háje', 'Thicket Grove Bow', 7],
   ['r4', 'whip', 3.85, 0.16, 23500, 'Bič Moraniných okovů', "Morana's Shackle Whip", 7],
   ['r5', 'pick', 3.90, 0.16, 24000, 'Slunečný krumpáč Dažboga', "Dazhbog's Sun Pick", 7],
 ];
@@ -781,6 +794,8 @@ export const BOSS_LORE = {
   s21: { cs: 'Pán ozvěny, jehož hlas se vrací ze stěn a vždy o chvíli později. Každý výkřik přijde dvakrát.', en: 'The lord of the echo, whose voice comes back from the walls a little later. Every cry comes twice.' },
   s22: { cs: 'Vodní kníže, který zvedá hladinu krok za krokem a tlačí každého zpět na břeh.', en: 'The water prince, who raises the flood step by step and pushes everyone back to the shore.' },
   s23: { cs: 'Pán bouří, jehož blesky udeří tam, kde právě stojíš. Nejdřív se ukáže znamení, pak přijde rána.', en: 'The lord of storms, whose lightning strikes where you stand. First a sign shows, then the bolt comes.' },
+  s25: { cs: 'Vřídelní pán, jehož gejzíry vyšlehnou tam, kde právě stojíš. Nejdřív puká země, pak přijde pára a vrhne tě ven.', en: 'The geyser lord, whose vents erupt right where you stand. First the ground cracks, then the steam throws you out.' },
+  s26: { cs: 'Lesní pán, jehož houští roste kolem hrdinů a pichá jako trní. Kdo stojí v něm dlouho, zarůstá.', en: 'The lord of the thicket, whose brambles grow round the heroes and prick. Whoever stands in them long enough gets overgrown.' },
   s24: { cs: 'Pán propasti, jehož gravitační víry táhnou hrdiny i nestvůry dolů do středu. Každý pád je pomalý, ale neúprosný.', en: 'The lord of the abyss, whose gravity wells drag heroes and monsters down to the centre. Every fall is slow, but it never lets go.' },
   m1:  { cs: 'Pán jeskyní, který vidí ve tmě a slyší každý krok nad sebou.', en: 'The lord of the caves sees in the dark and hears every step above him.' },
   m2:  { cs: 'Bažinný král se svou družinou žab, vodních ptáků a pijavic.', en: 'The swamp king with his court of frogs, waterbirds and leeches.' },

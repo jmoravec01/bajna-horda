@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-18 (s25 Geyser vale, s26 Thicket grove)
+- Dungeon s25 Vřídelní údolí (Geyser Vale, boss Vřídomil / Kypřen / Parovit): four vents; every 3 s one erupts after a 1 s telegraph, hurts a hero on it for 6 and throws him 80 px out (held in the arena).
+- Dungeon s26 Hustý háj (Thicket Grove, boss Hustomil / Zarostlík / Trnoslav): every 4 s a thicket zone grows near a hero (6 s, slows 50 %, 2 damage every 0.5 s, at most 3 alive).
+- Legendary weapons glaive7 (Glejt geyzírů) and bow7 (Luk hustého háje). Armory 116 ids, 36 legendary, 36 dungeons, 108 boss stages.
+- JS and Rust in parity (sim numbers in shared/sim.js and server-rs/src/sim.rs); elite checksum re-pinned for s1..s26 (the first 24 still give the old value).
+
 ## 2026-12-17 (r5, classes, relics 24)
 - Raid r5 Dažbogův kruh (Dazhbog's Wheel): three Slavic bosses, a new boss move, the sun-ray (boss move beam: the boss points at the nearest hero, then a line sweeps round for 4 s and hurts every hero in it, 0.5 s cadence). Legendary: Slunečný krumpáč Dažboga (pick, slot 7). Last raid, after r4.
 - Two classes: Mokoš (goddess of spinning; every 10 s her thread mends heroes within 150 px by 4 % max hp, herself included; unlocks s23 or 10000 coins) and Ježibaba (witch; every 10 s a poison pool under the nearest foe within 240 px; unlocks s24 or 10500 coins). Own weapons Vřeteno (spindle, orbit) and Kotel (cauldron, bomb), own sprites and icons.

@@ -4370,6 +4370,244 @@
    }
   },
   {
+   "id": "s25",
+   "em": "summon",
+   "mini": [
+    90,
+    210
+   ],
+   "mode": "single",
+   "diff": 8.9,
+   "xp": 10.8,
+   "secs": 300,
+   "shrines": 0,
+   "pace": 1.1,
+   "spawn": 1.25,
+   "cap": 1,
+   "hit": 3.1,
+   "raid": false,
+   "mech": "geyser",
+   "stages": "single",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
+   "roster": [
+    {
+     "arch": "boar",
+     "at": 0,
+     "weight": 5
+    },
+    {
+     "arch": "kostej_pul",
+     "at": 30,
+     "weight": 4
+    },
+    {
+     "arch": "golem",
+     "at": 70,
+     "weight": 4
+    },
+    {
+     "arch": "imp",
+     "at": 140,
+     "weight": 2.5
+    },
+    {
+     "arch": "strzyga",
+     "at": 240,
+     "weight": 2
+    }
+   ],
+   "elite": "ogre",
+   "boss": {
+    "arch": "ogre",
+    "hp": 16500,
+    "scale": 3.8,
+    "moves": [
+     [
+      [
+       "slam",
+       {
+        "r": 44,
+        "cd": 7,
+        "col": 1
+       }
+      ],
+      [
+       "fan",
+       {
+        "n": 6,
+        "cd": 5,
+        "col": 1
+       }
+      ]
+     ],
+     [
+      [
+       "mines",
+       {
+        "n": 6,
+        "cd": 9,
+        "col": 1
+       }
+      ],
+      [
+       "charge",
+       {
+        "dist": 120,
+        "cd": 8,
+        "col": 1
+       }
+      ]
+     ],
+     [
+      [
+       "rain",
+       {
+        "n": 9,
+        "cd": 6,
+        "col": 1
+       }
+      ],
+      [
+       "gapring",
+       {
+        "n": 20,
+        "gap": 0.55,
+        "speed": 44,
+        "cd": 6,
+        "col": 1
+       }
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s26",
+   "em": "shield",
+   "mini": [
+    90,
+    210
+   ],
+   "mode": "single",
+   "diff": 9.2,
+   "xp": 11.2,
+   "secs": 300,
+   "shrines": 0,
+   "pace": 1.1,
+   "spawn": 1.25,
+   "cap": 1,
+   "hit": 3.2,
+   "raid": false,
+   "mech": "thicket",
+   "stages": "single",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
+   "roster": [
+    {
+     "arch": "wolf",
+     "at": 0,
+     "weight": 5
+    },
+    {
+     "arch": "spider",
+     "at": 30,
+     "weight": 4
+    },
+    {
+     "arch": "kikimora",
+     "at": 70,
+     "weight": 4
+    },
+    {
+     "arch": "ghost",
+     "at": 140,
+     "weight": 2.5
+    },
+    {
+     "arch": "ogre",
+     "at": 240,
+     "weight": 2
+    }
+   ],
+   "elite": "ogre",
+   "boss": {
+    "arch": "ogre",
+    "hp": 17000,
+    "scale": 3.9,
+    "moves": [
+     [
+      [
+       "trail",
+       {
+        "dur": 4,
+        "r": 10,
+        "cd": 9,
+        "col": 3
+       }
+      ],
+      [
+       "fan",
+       {
+        "n": 7,
+        "cd": 5,
+        "col": 3
+       }
+      ]
+     ],
+     [
+      [
+       "blink",
+       {
+        "dist": 70,
+        "cd": 8,
+        "col": 3
+       }
+      ],
+      [
+       "spiral",
+       {
+        "arms": 3,
+        "dur": 2.5,
+        "col": 3
+       }
+      ]
+     ],
+     [
+      [
+       "vortex",
+       {
+        "pull": 30,
+        "col": 3
+       }
+      ],
+      [
+       "gapring",
+       {
+        "n": 18,
+        "gap": 0.6,
+        "speed": 40,
+        "cd": 6,
+        "col": 3
+       }
+      ]
+     ]
+    ]
+   }
+  },
+  {
    "id": "m1",
    "em": "shield",
    "mini": [
@@ -5831,6 +6069,8 @@
   "s22": "trident6",
   "s23": "hammer7",
   "s24": "sword7",
+  "s25": "glaive7",
+  "s26": "bow7",
   "r4": "whip7",
   "r5": "pick7"
  },
@@ -7741,6 +7981,26 @@
    "need": 1,
    "price": 23000,
    "legend": "s24"
+  },
+  {
+   "id": "glaive7",
+   "tier": 5,
+   "dmg": 3.95,
+   "perk": "spd",
+   "perk_val": 0.17,
+   "need": 1,
+   "price": 24500,
+   "legend": "s25"
+  },
+  {
+   "id": "bow7",
+   "tier": 5,
+   "dmg": 4,
+   "perk": "spd",
+   "perk_val": 0.17,
+   "need": 1,
+   "price": 25000,
+   "legend": "s26"
   },
   {
    "id": "whip7",

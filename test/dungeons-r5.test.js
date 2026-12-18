@@ -39,5 +39,5 @@ test('r5 legendary: a pick of the seventh slot, stronger than the r4 whip, and t
   assert.equal(ARM.pick7.legend, 'r5');
   assert.ok(ARM.pick7.dmg > ARM.whip7.dmg, 'above the r4 whip');
   assert.equal(new Set(ARMS.map((w) => w.id)).size, ARMS.length);
-  assert.equal(ARMS.filter((w) => w.legend).length, 34);
+  assert.equal(ARMS.filter((w) => w.legend).length, 36);
 });

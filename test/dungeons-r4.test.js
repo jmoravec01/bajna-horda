@@ -29,7 +29,7 @@ test('r4 legendary: a whip of the seventh slot, stronger than the s24 blade, and
   assert.equal(ARM.whip7.legend, 'r4');
   assert.ok(ARM.whip7.dmg > ARM.sword7.dmg, 'above the s24 blade');
   assert.equal(new Set(ARMS.map((w) => w.id)).size, ARMS.length);
-  assert.equal(ARMS.filter((w) => w.legend).length, 34);
+  assert.equal(ARMS.filter((w) => w.legend).length, 36);
 });
 
 test('r4 bosses: three Czech names, three move sets not used by any other stage', () => {

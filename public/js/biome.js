@@ -17,6 +17,7 @@ export const BIOME_OF = {
   s20: 'night', r2: 'night',
   s21: 'cave', s22: 'lake',
   s23: 'peak', s24: 'stone',   // s23 storm on the peak biome, s24 gravity among the stones
+  s25: 'volcanic', s26: 'forest',   // s25 geysers in the hot valley, s26 thicket in the grove
 };
 
 // biome -> the speck colour scattered over its ground tile (a pattern on top of the dungeon's own palette)

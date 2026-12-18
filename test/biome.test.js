@@ -12,7 +12,7 @@ const ALL = [...DUNGEONS.single, ...DUNGEONS.multi].map((d) => d.id);
 const KINDS = new Set(['fireflies', 'ash', 'spores', 'snow', 'rain', 'blizzard', 'fog', 'godrays', 'stars', 'wind', 'dust', 'mist']);
 
 test('biome: every dungeon id maps to a biome that has a speck colour', () => {
-  assert.equal(ALL.length, 34);
+  assert.equal(ALL.length, 36);
   for (const id of ALL) {
     assert.ok(biomeOf(id), `${id} has a biome`);
     assert.match(specksOf(id), /^#[0-9a-f]{6}$/i, `${id} speck colour`);
