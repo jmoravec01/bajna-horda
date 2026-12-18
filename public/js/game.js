@@ -9,6 +9,7 @@ import { relicInk } from './relic-ink.js';
 import { setTempo, sfx, music, roar, setMuted, isMuted, ambient } from './audio.js';
 import { view } from './render.js';
 import { introFx, killFx, bossDeathFx, banner, shake, flash, prefs } from './fx.js';
+import { keyName, actionFor, ARROW_OF, stickVec, padPressed } from './controls.js';
 import { fxPool, fxEvents, fxSnapshot, loadPixelFx } from './pixelfx.js';
 import { addKillDecal, addBossDecal, addStreak, addPop, addShock, addDmg, addCritBurst, setLowHp, bossIntro } from './juice.js';
 import { initHud, updateHud, cardRarity, cardBadge, cardLevelText } from './ui-polish.js';
@@ -103,6 +104,7 @@ export class Run {
     this.dunData = DUNGEON[this.dun];
     this.scene = new Scene(this.dunData, this.meId, this.players); this.scene.comp = this.comp || ''; this.scene.skin = this.skin || ''; this.jit = new Jitter();
     this.dir = [0, 0]; this.keys = new Set(); this.touch = null; this.paused = false; this.ended = false;
+    this.padDir = [0, 0]; this.padPrev = new Set(); this.padSel = 0; this.padUp = false; this.padDn = false;   // gamepad: stick move, edge-detected buttons, d-pad card highlight
     this.lastHud = {}; this.callAt = {}; this.picked = null; this.lastSend = 0; this.sentDir = [9, 9]; this.pp = null; this.acc = 0; this.prevT = 0; this.shown = null; this.bossKills = 0;
   }
 
@@ -156,8 +158,17 @@ export class Run {
     });
     const up = (e) => { if (this.touch && e.pointerId === this.touch.id) { this.touch = null; this.dir = [0, 0]; stick.classList.remove('on'); } };
     this.on(play, 'pointerup', up); this.on(play, 'pointercancel', up);
-    this.on(window, 'keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(k)) { this.keys.add(k); e.preventDefault(); } if (k === 'escape') this.togglePause(); if (this.mode === 'multi' && this.net && /^[1-5]$/.test(k)) this.net.send({ t: 'mark', k: +k - 1 }); if (this.mode === 'multi' && this.net && /^[6-9]$/.test(k)) this.net.send({ t: 'emo', k: +k - 6 }); });   // 1-5 ping, 6-9 emotes (1-4 are the pings already)
-    this.on(window, 'keyup', (e) => this.keys.delete(e.key.toLowerCase()));
+    // the keys are the player's bindings (prefs.keys, set in Settings > Controls); Esc and the arrows always work too
+    this.on(window, 'keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = keyName(e.key), a = actionFor(prefs.keys, k);
+      if (/^(up|down|left|right)$/.test(a) || Object.values(ARROW_OF).includes(k)) { this.keys.add(k); e.preventDefault(); }
+      if ((a === 'pause' || k === 'escape') && !e.repeat) this.togglePause();
+      if (this.mode === 'multi' && this.net && /^mark[0-4]$/.test(a)) this.net.send({ t: 'mark', k: +a[4] });   // pings 1-5
+      if (this.mode === 'multi' && this.net && /^emo[0-3]$/.test(a)) this.net.send({ t: 'emo', k: +a[3] });     // emotes
+      if (/^pick[1-3]$/.test(a)) this.pickAt(+a[4] - 1);                                                         // level-up card by key
+    });
+    this.on(window, 'keyup', (e) => this.keys.delete(keyName(e.key)));
     this.on(window, 'blur', () => { this.keys.clear(); this.dir = [0, 0]; });
     this.on(document, 'visibilitychange', () => { if (document.hidden && prefs.autoPause && this.mode === 'single' && !this.paused) this.togglePause(); });   // co-op never pauses
     this.on(window, 'resize', () => this.resize());
@@ -212,11 +223,43 @@ export class Run {
     for (const el of this.root.querySelectorAll('.hud, .sheet')) el.style.zoom = z;
   }
 
+  // move: the keys, then the touch stick, then the gamepad stick (the first one that is pushed wins)
   curDir() {
-    const k = this.keys; if (!k.size) return this.dir;
-    const dx = (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0), dy = (k.has('s') || k.has('arrowdown') ? 1 : 0) - (k.has('w') || k.has('arrowup') ? 1 : 0);
-    const l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l];
+    const K = prefs.keys, k = this.keys;
+    if (k.size) {
+      const h = (a) => k.has(K[a]) || k.has(ARROW_OF[a]);
+      const dx = (h('right') ? 1 : 0) - (h('left') ? 1 : 0), dy = (h('down') ? 1 : 0) - (h('up') ? 1 : 0);
+      if (dx || dy) { const l = Math.hypot(dx, dy); return [dx / l, dy / l]; }
+    }
+    return this.dir[0] || this.dir[1] ? this.dir : this.padDir;
   }
+
+  // gamepad, once per frame: the left stick into padDir, pressed buttons fire once on the edge, d-pad up/down moves the card highlight
+  padFrame() {
+    const gp = [...(navigator.getGamepads?.() || [])].find((g) => g && g.connected);
+    if (!gp || this.spectate) { this.padDir = [0, 0]; this.padPrev = new Set(); return; }
+    this.padDir = stickVec(gp.axes[0] || 0, gp.axes[1] || 0);
+    const now = padPressed(gp, prefs.pad);
+    for (const a of now) if (!this.padPrev.has(a)) this.padAct(a);
+    this.padPrev = now;
+    const up = !!gp.buttons[12]?.pressed, dn = !!gp.buttons[13]?.pressed;
+    if (this.shown) { if (up && !this.padUp) this.padMove(-1); if (dn && !this.padDn) this.padMove(1); this.padMark(); }
+    this.padUp = up; this.padDn = dn;
+  }
+  padAct(a) {
+    if (a === 'pause') return this.togglePause();
+    if (a === 'pick') return this.pickAt(this.padSel);
+    const e = /^emo([0-3])$/.exec(a);
+    if (e && this.mode === 'multi' && this.net) this.net.send({ t: 'emo', k: +e[1] });
+  }
+  cards() { return this.q?.('.lvlup')?.querySelectorAll('[data-i]') || []; }
+  cardCount() { return this.cards().length; }
+  padMove(d) { const n = this.cardCount(); if (n) this.padSel = (this.padSel + d + n) % n; }
+  padMark() {        // the highlighted card: a ring, kept in step with padSel
+    const n = this.cardCount(); if (!n) return; this.padSel = Math.min(this.padSel, n - 1);
+    this.cards().forEach((c, i) => c.classList.toggle('padsel', i === this.padSel));
+  }
+  pickAt(i) { if (this.shown && i >= 0 && i < this.cardCount()) this.pick(i); }
 
   togglePause() {
     if (this.ended || this.spectate) return;   // a watcher's Escape does nothing
@@ -251,6 +294,7 @@ export class Run {
     const f0 = performance.now();
     if (PERF) perfTick(now);
     const dt = Math.min(0.1, (now - (this.prevT || now)) / 1000); this.prevT = now;
+    this.padFrame();
     const dir = this.spectate ? [0, 0] : this.curDir();
     if (this.mode === 'single') {
       if (!this.paused) {

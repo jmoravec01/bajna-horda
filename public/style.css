@@ -560,3 +560,18 @@ img, canvas { -webkit-user-drag: none; }
 .obtip .obrow { display: flex; justify-content: space-between; gap: 8px; }
 .obhl { position: relative; z-index: 39; box-shadow: 0 0 0 3px var(--gold) !important; }
 @media (max-height: 520px) { .obtip { bottom: 50px; } .obtip p { font-size: 13px; } }
+
+/* Settings > Controls: binding chips in a grid (2 columns on a phone, more on a wide window); a chip waiting for input is outlined */
+.ctlcols { display: flex; flex-direction: column; gap: 4px; }
+.ctlcol { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ctlgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.ctlgrid .ctl { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 2px; min-height: 40px; min-width: 0; font-size: 12px; overflow: hidden; }
+.ctlgrid .ctl b { font-size: 15px; color: var(--gold); }
+/* a wide window (780x437 landscape phone): two columns, so the whole screen fits without scrolling; the chips are four a row everywhere */
+@media (min-width: 600px) {
+  .ctlcols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+}
+.ctlgrid .ctl.wait { box-shadow: 0 0 0 2px var(--gold); }
+.ctlmsg { color: var(--dim); margin: 2px 0; }
+/* the level-up card the gamepad d-pad points at */
+.lvlup button.card.padsel { box-shadow: 0 0 0 3px var(--gold); }

@@ -100,7 +100,7 @@ Generated: 2026-11-29. Review, reorder, delete, or add. I'll implement what you 
 - [ ] Reduced motion: disable shake, particles, UI animation
 - [ ] High-contrast outlines toggle
 - [ ] Screen reader labels (ARIA) on all interactive elements
-- [ ] Remappable keys / gamepad support
+- [x] Remappable keys / gamepad support (Settings > Controls; stick, pause, card pick, emotes)
 
 ### D3 Settings Menu
 - [ ] Graphics: pixel scale, VSync, particle quality, UI scale

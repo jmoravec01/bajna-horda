@@ -13,6 +13,7 @@ import { heroSprite, armSprite, armGlow, ground, enemySprite, wornSkin } from '.
 import { bossSprite } from './bosses.js';
 import { drawHeld, generateResultImage } from './render.js';
 import { prefs, loadPrefs } from './fx.js';
+import { keyName, bindableKey, assignKey, assignPad, DEFAULT_KEYS, DEFAULT_PAD, KEY_ACTIONS, PAD_ACTIONS } from './controls.js';
 import { dunModifiers, modIcon } from './dunmods.js';
 import { resultFx } from './resultfx.js';
 import { sfx, music, setMuted, isMuted, setVolumes } from './audio.js';
@@ -123,6 +124,51 @@ function popup(title, text) {
 const applyUi = () => document.documentElement.style.setProperty('--ui', prefs.ui);
 const note = (s, html) => { const el = $app.querySelector('.msg'); if (el) el[html ? 'innerHTML' : 'textContent'] = s; };
 
+// Settings > Controls: the capture state (which chip waits for a key or a button), the last message, the gamepad poll
+let ctlCap = null, ctlMsg = '', ctlPrev = new Set(), ctlRaf = 0, ctlHooked = false;
+const ctlKeyLabel = (k) => ({ space: 'Space', arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→' }[k] || k.toUpperCase());
+const ctlGroups = [['move', KEY_ACTIONS.slice(0, 4)], ['play', KEY_ACTIONS.slice(4, 8)], ['ping', KEY_ACTIONS.slice(8, 13)], ['emo', KEY_ACTIONS.slice(13)]];
+const savePrefs = () => { store.d.prefs = { ...prefs }; store.save(); };
+const padNow = (gp) => new Set(gp ? gp.buttons.flatMap((b, i) => (b?.pressed ? [i] : [])) : []);
+function ctlDone(msg) {
+  ctlCap = null; ctlMsg = msg; cancelAnimationFrame(ctlRaf); ctlRaf = 0;
+  if (S.screen === 'controls') SCREENS.controls();
+}
+function ctlAssign(dev, a, val) {
+  const r = dev === 'key' ? assignKey(prefs.keys, a, val) : assignPad(prefs.pad, a, val);
+  if (!r) return ctlDone(t('ctl_refused'));
+  if (dev === 'key') prefs.keys = r.map; else prefs.pad = r.map;
+  savePrefs(); sfx('click');
+  ctlDone(r.swapped ? `${t('ctl_swapped')}: ${t('ctl_' + r.swapped)}` : t('ctl_ok'));
+}
+// the gamepad: the first button that goes down after the capture starts (buttons already held do not count)
+function ctlPadLoop() {
+  if (!ctlCap || ctlCap.dev !== 'pad' || S.screen !== 'controls') { ctlRaf = 0; return; }
+  const gp = [...(navigator.getGamepads?.() || [])].find((g) => g && g.connected);
+  const now = padNow(gp), fresh = [...now].find((i) => !ctlPrev.has(i));
+  ctlPrev = now;
+  if (fresh !== undefined) return ctlAssign('pad', ctlCap.a, fresh);
+  ctlRaf = requestAnimationFrame(ctlPadLoop);
+}
+function ctlBegin(dev, a) {
+  ctlCap = { dev, a }; ctlMsg = '';
+  if (dev === 'pad') {
+    const gp = [...(navigator.getGamepads?.() || [])].find((g) => g && g.connected);
+    ctlPrev = padNow(gp); cancelAnimationFrame(ctlRaf); ctlRaf = requestAnimationFrame(ctlPadLoop);
+  }
+  SCREENS.controls();
+}
+// the keyboard while a chip waits: capture phase, so the game's own handlers never see the key
+const ctlKey = (e) => {
+  if (!ctlCap || S.screen !== 'controls') return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (e.key === 'Escape') return ctlDone(t('ctl_cancel'));
+  if (ctlCap.dev !== 'key') return;
+  const k = keyName(e.key);
+  if (!bindableKey(k)) return ctlDone(t('ctl_refused'));
+  ctlAssign('key', ctlCap.a, k);
+};
+
 const SCREENS = {
   title() {
     music('menu'); S.args = [];
@@ -232,7 +278,7 @@ const SCREENS = {
   },
 
   settings() {
-    S.args = [];
+    S.args = []; ctlCap = null;
     // grouped: sound, language, play feel, colours, display (the screen scrolls inside .grow)
     const grp = (id, body) => `<h4 class="grp" id="grp-${id}">${t('grp_' + id)}</h4>${body}`;
     const card = (title, body, note = '') => `<div class="card"><h3>${title}</h3>${body}${note}</div>`;
@@ -249,6 +295,7 @@ const SCREENS = {
       ${grp('colour', card(t('gfx'), seg(['low', 'std', 'hd'].map((v) => [v, t('gfx_' + v)]), prefs.gfx, 'data-gfx') + `<small>${t('gfx_d')}</small>`) + tog('cb', 'cb_bullets'))}
       ${grp('screen', card(t('rscale'), seg(['auto', '1x', '2x'].map((v) => [v, t('rs_' + v)]), prefs.rscale, 'data-rs') + `<small>${t('rscale_d')}</small>`) +
         card(t('ui_scale'), seg([1, 1.25, 1.5].map((v) => [v, v * 100 + ' %']), prefs.ui, 'data-ui')) + card(t('ob_title'), `<button class="btn small ghost" data-act="onb">${t('ob_again')}</button>`))}
+      ${grp('controls', card(t('controls'), `<small>${t('controls_d')}</small><button class="btn small ghost" data-go="controls">${t('controls_open')}</button>`))}
       </div></div>`, (root) => {
       // the volume sliders work from the first drag (the handlers below are only attached on the first click)
       root.addEventListener('input', (e) => { const r = e.target.closest?.('[data-vol]'); if (!r) return; prefs[r.dataset.vol] = +r.value; setVolumes(prefs.vsfx, prefs.vmus); root.querySelector(`#pf-${r.dataset.vol}-v`).textContent = Math.round(r.value * 100) + ' %'; });
@@ -267,6 +314,34 @@ const SCREENS = {
           cb.onchange = async () => { await profile.setAutoSellCommon(cb.checked); sfx('click'); };
         }
       }); });
+  },
+
+  controls() {
+    S.args = [];
+    if (!ctlHooked) { window.addEventListener('keydown', ctlKey, true); ctlHooked = true; }
+    const cap = (dev, a) => ctlCap && ctlCap.dev === dev && ctlCap.a === a;
+    const chip = (dev, a) => {
+      const v = dev === 'key' ? prefs.keys[a] : prefs.pad[a];
+      const txt = cap(dev, a) ? '…' : dev === 'key' ? ctlKeyLabel(v) : `#${v}`;
+      return `<button class="btn small ghost ctl${cap(dev, a) ? ' wait' : ''}" ${dev === 'key' ? 'data-ka' : 'data-pa'}="${a}"><span>${t('ctl_' + a)}</span><b>${txt}</b></button>`;
+    };
+    const grp2 = (id, body) => `<h4 class="grp">${t('grp_' + id)}</h4><div class="ctlgrid">${body}</div>`;
+    const msg = ctlCap ? (ctlCap.dev === 'key' ? t('ctl_press_key') : t('ctl_press_pad')) : ctlMsg || t('ctl_hint');
+    view(`<div class="screen help fit"><div class="top"><button class="icon-btn" data-go="settings">‹</button><span class="who">${t('controls')}</span><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
+      <div class="grow">
+      <p class="msg ctlmsg">${esc(msg)}</p>
+      <div class="ctlcols"><div class="ctlcol">${grp2('move', ctlGroups[0][1].map((a) => chip('key', a)).join(''))}${grp2('play', ctlGroups[1][1].map((a) => chip('key', a)).join(''))}
+        <div class="row"><button class="btn small ghost" data-act="ctlreset">${t('ctl_reset')}</button></div></div>
+      <div class="ctlcol">${grp2('ping', ctlGroups[2][1].map((a) => chip('key', a)).join(''))}${grp2('emo', ctlGroups[3][1].map((a) => chip('key', a)).join(''))}${grp2('pad', PAD_ACTIONS.map((a) => chip('pad', a)).join(''))}</div></div>
+      </div></div>`, (root) => wire(root, (e) => {
+      const kb = e.target.closest('[data-ka]'), pb = e.target.closest('[data-pa]');
+      if (kb) return ctlBegin('key', kb.dataset.ka);
+      if (pb) return ctlBegin('pad', pb.dataset.pa);
+      if (e.target.closest('[data-act=ctlreset]')) {
+        prefs.keys = { ...DEFAULT_KEYS }; prefs.pad = { ...DEFAULT_PAD }; savePrefs(); sfx('click');
+        return ctlDone(t('ctl_reset_done'));
+      }
+    }));
   },
 
   chars() {
