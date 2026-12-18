@@ -4,7 +4,7 @@ import { runMeta, makeSim, Recorder, Replayer } from '../shared/replay.js';
 import { frozenAcc } from '../shared/debug.js';
 import { mountDebugPanel } from './debug-panel.js';
 import { perfHeader } from './perf-line.js';
-import { shotName, saveCanvas } from './shot.js';
+import { shotName, saveCanvas, hudLine, composeShot } from './shot.js';
 import { DT, DUNGEON, WEAPONS, PASSIVE, WEAPON_IDX, MAX_ITEM_LVL, RELICS } from '../shared/data.js';
 import { runMods, curseBonus, mutatorOf } from '../shared/meta.js';
 import { CdTracker, cdFormula, cdLabel } from './cooldown.js';
@@ -231,7 +231,7 @@ export class Run {
     this.on(this.q('.pbtn'), 'click', () => { sfx('click'); this.togglePause(); });
     this.on(this.q('.lvlup'), 'click', (e) => { const b = e.target.closest('[data-ban]'), r = e.target.closest('[data-rr]'), c = e.target.closest('[data-i]'); if (b) this.lvAct('banish', +b.dataset.ban); else if (r) this.lvAct('reroll'); else if (c) this.pick(+c.dataset.i); });
     this.on(this.q('.pausebox'), 'click', (e) => { const a = e.target.closest('[data-act]')?.dataset.act; if (a === 'resume') this.togglePause(); if (a === 'quit') this.quit();
-      if (a === 'shot') saveCanvas(this.cv, shotName(this.dun)).then(() => this.toast(t('shot_saved')), () => this.toast(t('shot_fail')));
+      if (a === 'shot') saveCanvas(this.shotCanvas(), shotName(this.dun)).then(() => this.toast(t('shot_saved')), () => this.toast(t('shot_fail')));
       const g = e.target.closest('[data-gfx]')?.dataset.gfx, sn = e.target.closest('[data-snd]');   // data-snd, not data-act: main.js owns data-act=snd
       if (g || sn) import('./net.js').then(({ store }) => {      // loaded lazily: net.js needs a real DOM                              // quick settings: graphics level and sound, saved like the ones in the menu
         if (g) { prefs.gfx = g; store.d.prefs = { ...prefs }; this.resize(); } else { setMuted(!isMuted()); store.d.muted = isMuted(); }
@@ -479,6 +479,12 @@ export class Run {
     clearTimeout(this.subT); e.textContent = s; e.classList.toggle('still', subStill(prefs));
     e.classList.remove('show'); void e.offsetWidth; e.classList.add('show');
     this.subT = setTimeout(() => e.classList.remove('show'), SUB_MS);
+  }
+  // the picture: the world canvas plus a band with the run's level, hp, kills, coins and time (the HUD is DOM)
+  shotCanvas() {
+    const c = this.scene?.cur, m = c?.me; if (!c || !m) return this.cv;
+    const me = c.p.find((p) => p[0] === this.meId) || c.p[0] || [];
+    return composeShot(this.cv, hudLine({ lv: m.level, hp: me[3], maxHp: me[4], kills: m.kills, coins: m.coins, time: fmtTime(c.T) }, { lv: t('lv'), kills: t('kills') }));
   }
   toast(s) { const e = this.q('.toast'); if (!e || !s) return; e.textContent = s; e.classList.remove('show'); void e.offsetWidth; e.classList.add('show'); }
 
