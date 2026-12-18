@@ -16,6 +16,7 @@ import { view } from './render.js';
 import { introFx, killFx, bossDeathFx, banner, shake, flash, prefs } from './fx.js';
 import { keyName, actionFor, ARROW_OF, stickVec, padPressed } from './controls.js';
 import { fxPool, fxEvents, fxSnapshot, loadPixelFx } from './pixelfx.js';
+import { vibrateFor, shouldAutoPause, lowHpOn } from './haptics.js';
 import { addKillDecal, addBossDecal, addStreak, addPop, addShock, addDmg, addCritBurst, setLowHp, bossIntro } from './juice.js';
 import { initHud, updateHud, cardRarity, cardBadge, cardLevelText } from './ui-polish.js';
 import { t, nm, dd, EMO } from './i18n.js';
@@ -190,7 +191,7 @@ export class Run {
     });
     this.on(window, 'keyup', (e) => this.keys.delete(keyName(e.key)));
     this.on(window, 'blur', () => { this.keys.clear(); this.dir = [0, 0]; });
-    this.on(document, 'visibilitychange', () => { if (document.hidden && prefs.autoPause && this.mode === 'single' && !this.paused) this.togglePause(); });   // co-op never pauses
+    this.on(document, 'visibilitychange', () => { if (shouldAutoPause(prefs, { hidden: document.hidden, mode: this.mode, replay: this.replay, net: this.net, paused: this.paused })) this.togglePause(); });   // solo live runs only: co-op, server rooms and replays never pause
     this.on(window, 'resize', () => this.resize());
     const pb = this.q('.pingbtn'), pw = this.q('.pingwheel');      // co-op: ping and quick phrases
     if (pb) {
@@ -403,13 +404,13 @@ export class Run {
         case '$': sfx('coin'); if (me) { addStreak(v[1], v[2], me[1], me[2], '#ffd23f'); addPop(v[1], v[2], '#ffd23f'); } break;
         case 'k': if (me) { const hit = (snap.e || []).find((q) => Math.abs(q[2] - v[1]) < 12 && Math.abs(q[3] - v[2]) < 12); addCritBurst(v[1], v[2], !hit ? 1 : hit[1] >= 6 ? 3 : hit[1] === 5 ? 2 : 1); } break;
         case '+': sfx('heart'); break;
-        case 'L': case 'C': sfx('level'); if (me) addShock(me[1], me[2], false); break;
+        case 'L': case 'C': sfx('level'); if (me) addShock(me[1], me[2], false); if (v[0] === 'L' && !this.replay) vibrateFor('level', prefs); break;
         case 'A': sfx('level'); if (me) addShock(me[1], me[2], false); if (v[1] === this.meId && snap.me?.am) this.toast(`${t('amulet_got')} ${t('amulet_' + snap.me.am)}`); break;   // the amulet chest: my hero got an amulet (name in the toast)
         case 'x': sfx('die'); break;
-        case 'u': sfx('hurt'); if (v[1] === this.meId) { shake(2, 150); if (prefs.haptic && !prefs.reduce) navigator.vibrate?.(40); flash(120, 'rgba(255,0,0,0.25)'); } break;   // my own hit: a small shake and a red vignette
+        case 'u': sfx('hurt'); if (v[1] === this.meId) { shake(2, 150); if (!this.replay) vibrateFor('hit', prefs); flash(120, 'rgba(255,0,0,0.25)'); } break;   // my own hit: a small shake and a red vignette
         case 'd': {
           if (v[3] === 2) {
-            sfx('boom'); sfx('bossdie');
+            sfx('boom'); sfx('bossdie'); if (!this.replay) vibrateFor('boss', prefs);
             this.bossKills++;
             bossDeathFx(this.scene.fx, v[1], v[2], this.bossKills === this.dunData.stages.length);
             addBossDecal(v[1], v[2], this.dunData.deco);
@@ -463,7 +464,7 @@ export class Run {
     set('hpt', '.hpt b', me[3] + '/' + me[4], (e, v) => { e.textContent = v; });
     // low-HP pulse
     const hpRatio = me[4] > 0 ? me[3] / me[4] : 1;
-    setLowHp(hpRatio < 0.25, hpRatio);
+    setLowHp(lowHpOn(prefs, hpRatio), hpRatio);
     set('boss', '.bossbar', m.boss, (e, v) => { e.classList.toggle('on', v > 0); e.querySelector('i').style.width = v + '%'; });
     set('shield', '.bossbar', `${!!m.shield}${this.bossName}`, (e) => { e.classList.toggle('shield', !!m.shield); e.querySelector('b').textContent = m.shield ? t('shield') : this.bossName || t('boss'); });
     if (snap.sh) set('shr', '.shr', snap.sh.filter((h) => h[3]).length, (e, v) => { e.textContent = `⚑ ${v}/${snap.sh.length}`; });

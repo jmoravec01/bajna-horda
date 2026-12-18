@@ -398,7 +398,7 @@ const SCREENS = {
       <div class="grow">
       ${grp('sound', slider('vsfx', 'vol_sfx') + slider('vmus', 'vol_music'))}
       ${grp('lang', card(t('tip_lang'), seg([['cs', 'Čeština'], ['en', 'English']], getLang(), 'data-setlang')))}
-      ${grp('feel', shake + tog('dmg', 'dmg_numbers') + tog('cdShow', 'show_cd') + tog('offscreen', 'offscreen_ind') + tog('minimap', 'minimap') + tog('reduce', 'reduce_motion') + tog('haptic', 'haptics') + tog('autoPause', 'auto_pause') +
+      ${grp('feel', shake + tog('dmg', 'dmg_numbers') + tog('cdShow', 'show_cd') + tog('offscreen', 'offscreen_ind') + tog('minimap', 'minimap') + tog('reduce', 'reduce_motion') + tog('haptic', 'haptics') + tog('lowHp', 'lowhp_pulse') + tog('autoPause', 'auto_pause') +
         card(t('auto_sell_common'), `<p>${t('auto_sell_common_d')}</p><label class="tog"><input type="checkbox" id="autoSellCommon" aria-label="${t('auto_sell_common')}" ${store.d.autoSellCommon ? 'checked' : ''}><span></span></label>`))}
       ${grp('colour', card(t('gfx'), seg(['low', 'std', 'hd'].map((v) => [v, t('gfx_' + v)]), prefs.gfx, 'data-gfx') + `<small>${t('gfx_d')}</small>`) + tog('cb', 'cb_bullets') + tog('folk', 'folk_frame') + (prefs.cb ? card(t('cb_type'), seg(CB_MODES.map((v) => [v, t('cb_' + v)]), prefs.cbt, 'data-cbt')) : ''))}
       ${grp('screen', card(t('rscale'), seg(['auto', '1x', '2x'].map((v) => [v, t('rs_' + v)]), prefs.rscale, 'data-rs') + `<small>${t('rscale_d')}</small>`) +
