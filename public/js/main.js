@@ -1,7 +1,7 @@
 // Screens and navigation.
 import { CURSES, MAX_CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf, WEAPONS, PASSIVE, RELICS, TALENTS, ASCENSION, MAX_LEVEL, COMPANIONS, BESTIARY, BOSS_LORE, ELITE_MODS, ELITE_LORE, ACHIEVEMENTS, SKINS, SKIN } from '../shared/data.js';
 import { dailySeed, weeklyMutator, curseBonus, charStats, power, xpNeed, upgradeCost, unlocked, classUnlocked, validName, armOf, armDmg, armUpCost, armSell, talentCost, skinUnlocked, ascPoints } from '../shared/meta.js';
-import { t, nm, ds, setLang, getLang, detectLang, errText } from './i18n.js';
+import { t, nm, ds, setLang, getLang, nextLang, detectLang, errText } from './i18n.js';
 import { MON_GOAL, MON_CAP, monTypes, monCoinMul } from '../shared/achievements.js';
 import { store, profile, Net, OFFLINE, publicRooms } from './net.js';
 import { inviteCode, inviteLink, spectateCode, spectateLink } from './invite.js';
@@ -142,7 +142,7 @@ function wire(root, extra) {
   root.onclick = (e) => {
     const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
     const a = e.target.closest('[data-act]')?.dataset.act;
-    if (a === 'lang') { setLang(getLang() === 'cs' ? 'en' : 'cs'); store.d.lang = getLang(); store.save(); return SCREENS[S.screen](...(S.args || [])); }
+    if (a === 'lang') { setLang(nextLang(getLang())); store.d.lang = getLang(); store.save(); return SCREENS[S.screen](...(S.args || [])); }
     if (a === 'snd') { setMuted(!isMuted()); store.d.muted = isMuted(); store.save(); return SCREENS[S.screen](...(S.args || [])); }
     extra?.(e);
   };
@@ -399,7 +399,7 @@ const SCREENS = {
     view(`<div class="screen help fit"><div class="top"><button class="icon-btn" data-go="home">‹</button><span class="who">${t('settings')}</span><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
       <div class="grow">
       ${grp('sound', slider('vmaster', 'vol_master') + slider('vsfx', 'vol_sfx') + slider('vmus', 'vol_music') + tog('hideMute', 'hide_mute'))}
-      ${grp('lang', card(t('tip_lang'), seg([['cs', 'Čeština'], ['en', 'English']], getLang(), 'data-setlang')))}
+      ${grp('lang', card(t('tip_lang'), seg([['cs', 'Čeština'], ['en', 'English'], ['sk', 'Slovenčina']], getLang(), 'data-setlang')))}
       ${grp('feel', shake + dzCard + tog('dmg', 'dmg_numbers') + tog('cdShow', 'show_cd') + tog('offscreen', 'offscreen_ind') + tog('minimap', 'minimap') + tog('reduce', 'reduce_motion') + tog('haptic', 'haptics') + tog('lowHp', 'lowhp_pulse') + tog('autoPause', 'auto_pause') +
         card(t('auto_sell_common'), `<p>${t('auto_sell_common_d')}</p><label class="tog"><input type="checkbox" id="autoSellCommon" aria-label="${t('auto_sell_common')}" ${store.d.autoSellCommon ? 'checked' : ''}><span></span></label>`))}
       ${grp('colour', card(t('gfx'), seg(['low', 'std', 'hd'].map((v) => [v, t('gfx_' + v)]), prefs.gfx, 'data-gfx') + `<small>${t('gfx_d')}</small>`) + tog('cb', 'cb_bullets') + tog('folk', 'folk_frame') + tog('hc', 'hi_contrast') + (prefs.cb ? card(t('cb_type'), seg(CB_MODES.map((v) => [v, t('cb_' + v)]), prefs.cbt, 'data-cbt')) : ''))}

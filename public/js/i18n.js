@@ -128,7 +128,7 @@ const D = {
     help_goal: 'What to do', help_goal_d: 'Survive the time on the bar at the top. Pick up blue gems (experience) and coins, choose an upgrade on every level-up. Bosses come at the markers on the bar; the last one ends the dungeon.',
     help_team: 'Team (multiplayer)', help_team_d: 'The boss is shielded until the team holds the shrines (flags). Stand at them together, edge arrows point the way. The rare weapon in the end chest goes to whoever opens it first.',
     help_go: 'Got it, let us go', join_ph: 'Room link or code', join_go: 'Join', join_bad: 'Invalid link or code.', join_faces: 'I have a code: three heroes', hint_move_kb: 'WASD or arrows to move. Weapons fire on their own. Esc = pause.',
-    sound: 'Sound', lang: 'CS', zones: '', hint_move: 'Drag to move. Weapons fire on their own.',
+    sound: 'Sound', lang: 'SK', zones: '', hint_move: 'Drag to move. Weapons fire on their own.',
     tab_heroes: 'Heroes', tab_shop: 'Shop', tab_coop: 'Co-op', unlock_hint: 'Unlock: clear {d}, or for {c}', map_hint: 'Clear: {d}', unlock_open: 'Unlocked', skin_title: 'Hero colours', skin_d: 'Cosmetic: tunic colour, play does not change.', skin_def: 'Default', skin_on: 'Equipped', skin_use: 'Use', skin_buy: 'Buy', skin_ach: 'Unlocks: {a}',
     pub_rooms: 'Public rooms', pub_none: 'No public room right now. Open your own and switch on "public room".', pub_err: 'Could not load the list.', pub_loading: 'Loading…', pub_full: 'Full', pub_toggle: 'public room', invite_copy: 'Copy invite link', spec_copy: 'Copy spectator link', spec_banner: 'Spectating', spec_leave: 'Leave', spec_none: 'This room is not running now. You can watch only a run in progress.', spec_ended: 'The run ended.', spec_gone: 'The room is gone.', spec_full: 'No spectator seats left (max 8).',
     tip_lang: 'Language / Jazyk',
@@ -152,9 +152,43 @@ const D = {
     save: 'Save image', saved: 'Image saved', close: 'Close', share_err: 'The image could not be made.',
     sr_levelup: 'Level up. Choose an upgrade, options: {n}. {list}.', sr_boss: 'Boss {k} of {n} is here: {name}.', sr_win: 'Victory. Time {time}, kills {kills}.', sr_lose: 'Game over. Time {time}, kills {kills}.',
   },
+  // Slovak (added 2026-12-18): the core UI (menus, settings, in-run HUD, result, errors, guide). Any key not listed here falls back to the Czech text (t() reads D.cs), which Slovak players read fine.
+  sk: {
+    sub: 'Pixelová horda do vrecka', login: 'Prihlásiť', register: 'Registrovať', guest: 'Hrať ako hosť', nick: 'Prezývka', pass: 'Heslo (min. 6 znakov)', logout: 'Odhlásiť',
+    guest_note: 'Hosť: postup sa ukladá len v tomto prehliadači.', offline_note: 'Offline verzia: postup sa ukladá len v tomto prehliadači, bez multiplayeru.',
+    lang: 'CS', sound: 'Zvuk', tip_lang: 'Jazyk / Language', tip_snd: 'Zvuk a hudba', snd_on: '♪ Zvuk', snd_off: '♪ Vypnuté',
+    single: 'Sám', multi: 'Multiplayer', chars: 'Postavy', coins: 'Mince', level: 'Lv', power: 'Sila', back: 'Späť', ok: 'OK', menu: 'Menu',
+    newchar: 'Nová postava', create: 'Vytvoriť', go_play: 'Ísť hrať', del: 'Zmazať', confirm_del: 'Zmazať postavu? Nedá sa to vrátiť.', name: 'Meno postavy', pick_class: 'Vyber triedu', active: 'Aktívna', select: 'Vybrať',
+    dungeons: 'Dungeony', locked: 'Zamknuté: dokonči predchádzajúci', recommended: 'Odporúčaná sila', start: 'Štart', cleared: 'Dokončené',
+    tab_heroes: 'Hrdinovia', tab_shop: 'Obchod', tab_coop: 'Co-op',
+    ready: 'Pripravený', not_ready: 'Nie som pripravený', kick: 'Vyhodiť', players: 'Hráči', waiting: 'Čaká sa na hostiteľa…', host: 'hostiteľ', leave: 'Odísť', host_only: 'Spúšťa hostiteľ', mychar: 'Moja postava', connecting: 'Pripájam…', lost: 'Spojenie sa prerušilo.',
+    ob_title: 'Sprievodca', ob_1: 'Toto je tvoj hrdina. Ťahaním nahor a nadol vyber iného.', ob_2: 'Karta Hrať dole otvorí mapu dungeonov. Vyber dungeon a ťukni na neho.', ob_3: 'V behu sa hýbeš šípkami alebo WASD, na telefóne ťahaním po hracej ploche. Zbrane strieľajú samy.', ob_4: 'Mince míňaj v Obchode (karta dole) a v Svätyni: trvalé vylepšenia pre všetky postavy.', ob_next: 'Ďalej', ob_done: 'Hotovo', ob_skip: 'Preskočiť',
+    tut_move: 'Potiahni palcom a pohni hrdinom.', tut_fight: 'Hrdina strieľa sám. Drž sa blízko nepriateľov.', tut_cards: 'Level up: vyber kartu, novú zbraň alebo vylepšenie.', tut_boss: 'Boss prichádza: riadok pod lištou ukáže jeho ďalší útok.', tut_skip: 'ťukni = preskočiť',
+    settings: 'Nastavenia', grp_sound: 'Zvuk', grp_lang: 'Jazyk', grp_feel: 'Hra a spätná väzba', grp_colour: 'Farby a grafika', grp_screen: 'Obraz', controls: 'Ovládanie', controls_d: 'Klávesy, herný ovládač, pingy a emócie. Zmeny sa ukladajú hneď.',
+    vol_master: 'Hlavná hlasitosť', vol_sfx: 'Hlasitosť efektov', vol_music: 'Hlasitosť hudby', hide_mute: 'Stlmiť pri opustení karty',
+    gfx: 'Grafika', gfx_low: 'Nízka', gfx_std: 'Štandard', gfx_hd: 'HD', shake: 'Otrasy obrazovky', reduce_motion: 'Obmedziť pohyb (bez otrasov a bleskov)',
+    haptics: 'Vibrácie (zásah, level, boss)', dmg_numbers: 'Čísla poškodenia nad nepriateľmi', show_cd: 'Cooldowny zbraní v HUD', minimap: 'Minimapa v rohu', hi_contrast: 'Vysoký kontrast', ui_scale: 'Veľkosť rozhrania', folk_frame: 'Ľudový rámik',
+    ctl_up: 'Hore', ctl_down: 'Dole', ctl_left: 'Vľavo', ctl_right: 'Vpravo', ctl_pause: 'Pauza', ctl_pick: 'Vybrať kartu', ctl_reset: 'Obnoviť predvolené',
+    pause: 'Pauza', resume: 'Pokračovať', quit: 'Ukončiť run', levelup: 'Level up!', choose: 'Vyber vylepšenie', reroll: 'Prehodiť', banish: 'Vyradiť natrvalo', new: 'NOVÉ', reconnecting: 'Obnovujem spojenie…',
+    revive: 'Postav sa k padnutému kamarátovi a oživíš ho', dead: 'Si mŕtvy…',
+    win: 'Víťazstvo!', lose: 'Koniec hry', time: 'Čas', best: 'Najlepší čas', new_best: 'Nový rekord', kills: 'Zabitia', xp: 'Skúsenosti', carry: 'Bonus za ťažšiu hru', lvlup: 'Postava postúpila na level', saving: 'Ukladám…',
+    play: 'Hrať', again: 'Hrať znova', to_lobby: 'Späť do lobby', next_dun: 'Ďalší dungeon', replay: 'Prehrať', open_rep: 'Otvoriť replay',
+    boss: 'BOSS', boss_down: 'porazený', phase2: 'Fáza 2!', boss_p1: 'Fáza 1', boss_p2: 'Fáza 2', ind_boss: 'BOSS', ind_elite: 'ELITA', mini_boss: 'Minibos', lv: 'Lv',
+    err_x: 'Niečo sa pokazilo.', err_offline: 'Server nie je dostupný.', err_taken: 'Toto meno už niekto má.', err_badlogin: 'Zlé meno alebo heslo.', err_name: 'Meno: 2–16 písmen, číslic, medzera . _ -', err_pass: 'Heslo musí mať aspoň 6 znakov.', err_rate: 'Veľa pokusov, počkaj chvíľku.', err_poor: 'Nemáš dosť mincí.', err_full: 'Máš plný počet postáv.', err_unauthorized: 'Prihlásenie vypršalo.', err_locked: 'Táto trieda je ešte zamknutá.',
+    armory: 'Zbrojnica', armory_d: 'Zbraň v ruke, nákup a vylepšenie až na +9', buy: 'Kúpiť', equip: 'Vziať do ruky', held: 'V ruke', owned: 'Máš', need_lvl: 'Potrebuješ level', dmg_mul: 'Poškodenie',
+    t1: 'Obyčajná', t2: 'Dobrá', t3: 'Vzácna', t4: 'Epická', t5: 'Legendárna',
+    type_sword: 'Meč', type_dagger: 'Dýka', type_axe: 'Sekera', type_hammer: 'Kladivo', type_mace: 'Buzogáň', type_spear: 'Kopija', type_staff: 'Palica', type_wand: 'Prútik', type_bow: 'Luk',
+    sell: 'Predať', sell_all: 'Predať všetko (okrem legendárnych)', bag: 'Batoh', bag_empty: 'Batoh je prázdny. Zbrane z bossov a truhlíc padajú sem.', merchant: 'Obchodník', inventory: 'Inventár a obchodník',
+    chest: 'Truhlica', chest_open: 'Otvoriť truhlicu!', boss_drops: 'Z bossa spadlo',
+    help_title: 'Ovládanie a cieľ', help_touch: 'Telefón / tablet', help_touch_d: 'Ťahaj prstom kamkoľvek na obrazovke: hrdina ide za prstom. Zbrane strieľajú samy, nič netreba stláčať.', help_kb: 'Klávesnica', help_kb_d: 'WASD alebo šípky = pohyb. Esc = pauza (ukáže zbrane a vylepšenia). Zbrane strieľajú samy.', help_go: 'Rozumiem, poďme na to',
+    hint_move: 'Ťahaj prstom na pohyb. Zbrane strieľajú samy.', hint_move_kb: 'WASD alebo šípky = pohyb. Zbrane strieľajú samy. Esc = pauza.',
+    sr_levelup: 'Level up. Vyber vylepšenie, možnosti: {n}. {list}.', sr_boss: 'Prichádza boss {k} z {n}: {name}.', sr_win: 'Víťazstvo. Čas {time}, zabitia {kills}.', sr_lose: 'Koniec hry. Čas {time}, zabitia {kills}.',
+  },
 };
 let lang = 'cs';
-export function setLang(l) { lang = l === 'en' ? 'en' : 'cs'; document.documentElement.lang = lang; }
+const LANGS = ['cs', 'en', 'sk'];          // the order of the one-tap language button
+export const nextLang = (l) => LANGS[(LANGS.indexOf(l) + 1) % LANGS.length];
+export function setLang(l) { lang = LANGS.includes(l) ? l : 'cs'; document.documentElement.lang = lang; }
 export const getLang = () => lang;
 export const EMO = { ping: ['🚩', '🆘', '👹', '🔮', '💰'], say: ['🙏', '⏳', '💖', '⚠️', '👍', '💎'], emo: ['😂', '😭', '🔥', '🎉'] };   // ping wheel, quick phrases and emotes as icons; the text stays as tooltip (emotes: the icon itself)
 export const t = (k) => D[lang][k] ?? D.cs[k] ?? k;
@@ -162,4 +196,4 @@ export const nm = (o) => o[lang] || o.cs;                     // {cs, en} name o
 export const dd = (o) => o[`d_${lang}`] || o.d_cs || '';              // description of a weapon / passive (keys d_cs, d_en)
 export const ds = (o, k = 'd') => o[`${lang}_${k}`] || o[`cs_${k}`] || '';
 export const errText = (e) => t('err_' + (e?.message || 'x')) === 'err_' + (e?.message || 'x') ? t('err_x') : t('err_' + e.message);
-export function detectLang() { return /^(cs|sk)/i.test(navigator.language || '') ? 'cs' : 'en'; }
+export function detectLang() { const n = navigator.language || ''; return /^sk/i.test(n) ? 'sk' : /^cs/i.test(n) ? 'cs' : 'en'; }

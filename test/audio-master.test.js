@@ -53,6 +53,6 @@ test('settings: master slider first in the sound group, hide-on-blur switch next
 test('strings: cs and en for both new labels', () => {
   for (const k of ['vol_master', 'hide_mute']) {
     const hits = i18n.match(new RegExp(k + ":", 'g')) || [];
-    assert.equal(hits.length, 2, k + ' in cs and en');
+    assert.equal(hits.length, 3, k + ' in cs, en and sk');
   }
 });

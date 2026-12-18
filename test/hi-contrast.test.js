@@ -18,7 +18,7 @@ test('high contrast: off by default, kept as a boolean, dropped otherwise', () =
 });
 
 test('high contrast: the label exists in cs and en, one each', () => {
-  assert.equal((i18n.match(/hi_contrast: 'Vysoký kontrast'/g) || []).length, 1, 'cs string');
+  assert.equal((i18n.match(/hi_contrast: 'Vysoký kontrast'/g) || []).length, 2, 'cs and sk string (the same word in Slovak)');
   assert.equal((i18n.match(/hi_contrast: 'High contrast'/g) || []).length, 1, 'en string');
 });
 
