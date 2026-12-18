@@ -382,6 +382,9 @@ img, canvas { -webkit-user-drag: none; }
 /* the host's watch-link button sits beside the ping button; a watcher's banner is at the bottom centre (spectator, ?spectate=CODE) */
 .watchlink { position: absolute; right: 42px; top: 60px; width: 28px; height: 28px; font-size: 13px; line-height: 1; padding: 0; pointer-events: auto; opacity: .85; }
 .watchbar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 6; display: flex; gap: 10px; align-items: center; padding: 4px 10px; background: rgba(12, 8, 6, .78); color: #fff; font-size: 13px; white-space: nowrap; pointer-events: auto; }
+/* corner minimap (minimap.js): under the boss bar line on phones; the desktop rule below moves it up into the top-right corner */
+.mm { position: absolute; right: 8px; top: 104px; width: 96px; height: 96px; pointer-events: none; image-rendering: pixelated; }
+.mm[hidden] { display: none; }
 .pingwheel { position: absolute; right: 8px; top: 94px; display: grid; grid-template-columns: repeat(4, auto); gap: 4px; pointer-events: auto; } .pingwheel[hidden] { display: none; }
 .pingwheel button { min-height: 36px; min-width: 40px; padding: 0 6px; font-size: 20px !important; line-height: 1; background: none; color: #fff; border: 0; text-shadow: 0 0 3px #000, 0 0 6px #000; font: inherit; font-size: 13px; cursor: pointer; }
 /* desktop (wide window): one thing per corner, progress and time in the middle; phones keep the layout above */
@@ -391,6 +394,7 @@ img, canvas { -webkit-user-drag: none; }
   .hpt { top: 66px; left: 18px; }
   .shr { top: 66px; left: 90px; }
   .toprow { left: auto; right: 14px; top: 14px; }
+  .mm { top: 52px; right: 14px; }
   .prog { left: 50%; width: min(42%, 560px); top: 22px; transform: translateX(-50%); }
   .prog .tm { left: 50%; top: 24px; margin: 0; transform: translateX(-50%); font-size: 18px; }
   .bossbar { left: 50%; right: auto; width: min(52%, 640px); top: 74px; transform: translateX(-50%); }

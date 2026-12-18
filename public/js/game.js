@@ -124,9 +124,11 @@ export class Run {
         <div class="prog"><i></i><span class="tm"></span>${this.dunData.stages.map((b, n) => `<canvas class="bm" width="20" height="20" data-d="${this.dunData.boss.designs[n]}" style="left:${b.at / this.dunData.secs * 100}%"></canvas>`).join('')}</div>
         <div class="hpt"><span>♥</span> <b></b></div><div class="relics"></div><div class="wpns" hidden></div>${this.dunData.shrines ? '<div class="shr"></div>' : ''}<div class="bossbar"><i></i><b>${t('boss')}</b></div><div class="team"></div><button class="spec" hidden></button>${this.mode === 'multi' ? `<button class="icon-btn pingbtn" aria-label="${t('ping_title')}">📣</button><div class="pingwheel" hidden>${[0, 1, 2, 3, 4].map((k) => `<button data-mk="${k}" title="${t('ping_' + k)}" aria-label="${t('ping_' + k)}">${EMO.ping[k]}</button>`).join('')}${[0, 1, 2, 3, 4, 5].map((k) => `<button data-say="${k}" class="say" title="${t('say_' + k)}" aria-label="${t('say_' + k)}">${EMO.say[k]}</button>`).join('')}${[0, 1, 2, 3].map((k) => `<button data-emo="${k}" class="emo" title="${EMO.emo[k]} (${k + 6})" aria-label="${EMO.emo[k]}">${EMO.emo[k]}</button>`).join('')}</div>` : ''}
         <div class="hint">${this.dunData.shrines ? t('hint_team') : matchMedia('(pointer: coarse)').matches ? t('hint_move') : t('hint_move_kb')}</div><div class="toast"></div></div>
+      <canvas class="mm" width="96" height="96" aria-hidden="true" ${prefs.minimap ? '' : 'hidden'}></canvas>
       <div class="stick"><div class="knob"></div></div>
       <div class="sheet lvlup" hidden></div><div class="sheet pausebox" hidden></div></div>`;
     this.q = (s) => r.querySelector(s);
+    if (this.scene) this.scene.mmCv = this.q('.mm');   // corner minimap (render.js draws it; the setting can flip mid-run)
     for (const c of r.querySelectorAll('.bm')) { const s = bossSprite(c.dataset.d)[0], k = Math.min(20 / s.width, 20 / s.height), w = Math.round(s.width * k), h = Math.round(s.height * k), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(s, (20 - w) >> 1, (20 - h) >> 1, w, h); }   // each boss as a thumbnail on the progress bar
     this.cv = this.q('.cv'); this.ctx = this.cv.getContext('2d');
     if (this.debug && this.mode === 'single' && !this.replay && !this.net) mountDebugPanel(this);   // ?debug=1, local solo only (see shared/debug.js)

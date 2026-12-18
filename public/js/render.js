@@ -16,6 +16,7 @@ import { drawPickupGlow } from './pickup-glow.js';
 import { groundVarPattern } from './ground-var.js';
 import { heroPoolTint } from './hero-light.js';
 import { offChip, drawOffChip, OFF_COL } from './offscreen.js';
+import { miniDots, MM_COL, MM_SIZE } from './minimap.js';
 const PARTNER_COL = ['#ffd23f', '#5ab0ff', '#ff7ab8', '#7ee05a'];   // a partner's chip takes the colour of his ping (player id order)
 export const view = { res: 1, low: false };     // res 2 = HD: a 2x canvas, camera and sprites move in half-pixel steps; low = no weather layer (set from the graphics setting)
 import { drawArena, arenaTrack, arenaHint, drawArenaHint, bossWarn } from './arena.js';
@@ -569,6 +570,17 @@ export function render(ctx, W, H, sc, now, lastDir) {
     drawOffChip(ctx, ch, col);
     const lbl = (sc.players?.find((q) => q.id === p[0])?.name || '').slice(0, 8), lw = textWidth(lbl);
     if (lbl) text(ctx, lbl, Math.min(W - lw - 2, Math.max(2, ch.x - (lw >> 1))), ch.y < H / 2 ? ch.y + 8 : ch.y - 14, col);
+  }
+  // corner minimap (minimap.js): its own canvas in the HUD, the hero at its centre; gfx low redraws every 4th frame, no hazards
+  if (sc.mmCv) {
+    sc.mmCv.hidden = !prefs.minimap;
+    sc.mmN = (sc.mmN || 0) + 1;
+    if (prefs.minimap && (!view.low || sc.mmN % 4 === 1)) {
+      const mc = sc.mmCtx || (sc.mmCtx = sc.mmCv.getContext('2d')), S = MM_SIZE;
+      mc.clearRect(0, 0, S, S); mc.fillStyle = MM_COL.bg; mc.fillRect(0, 0, S, S);
+      for (const q of miniDots(c, cx, cy, sc.meId, view.low)) { mc.globalAlpha = q.alpha; mc.fillStyle = q.col; mc.fillRect(q.x, q.y, q.s, q.s); }
+      mc.globalAlpha = 1;
+    }
   }
   const hx = sc.spectate ? Math.round(W / 2) : sx(lerp(pme[1], me[1], a)), hy = sc.spectate ? Math.round(H / 2) : sy(lerp(pme[2], me[2], a));
   // s10 peat: standing in a pool fogs the screen, clear within 120 px of the hero
