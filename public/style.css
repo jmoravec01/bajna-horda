@@ -620,3 +620,9 @@ img, canvas { -webkit-user-drag: none; }
 .spds { display: flex; gap: 4px; }
 .spdbtn { width: auto; min-width: 40px; padding: 0 6px; }
 .spdbtn[aria-pressed="true"] { background: #3d2f5c; color: var(--gold); }
+/* phone widths: the top row has no room for pause + timer + 3 speed buttons (the timer covered 1x, the bar ran under pause),
+   so the speed row moves to its own line under the top row, right side (clear of the hp line on the left and the boss bar at 82 px) */
+@media (max-width: 700px) {
+  .spds { position: absolute; top: 36px; right: 0; z-index: 2; pointer-events: auto; }
+  .spdbtn { min-width: 36px; height: 30px; }
+}
