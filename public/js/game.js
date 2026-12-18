@@ -21,6 +21,7 @@ import { addKillDecal, addBossDecal, addStreak, addPop, addShock, addDmg, addCri
 import { initHud, updateHud, cardRarity, cardBadge, cardLevelText } from './ui-polish.js';
 import { t, nm, dd, EMO } from './i18n.js';
 import { announce, bossLine, levelUpLine } from './announce.js';
+import { guideStart, guideTick, guideText } from './guided.js';
 import { bossStatusLabel, telegraphSubtitle, subStill, SUB_MS } from './boss-warn.js';
 import { helpDue } from './autohelp.js';
 import { Jitter } from './jitter.js';
@@ -155,13 +156,38 @@ export class Run {
     if (this.mode === 'single') this.push(this.sim.snapshot(1));
     this.raf = requestAnimationFrame((n) => this.frame(n));
     loadPixelFx().catch(() => {});                 // pixel effects: without them the run is the same, just plainer
-    setTimeout(() => { if (!this.watchLast) this.q('.hint')?.classList.add('gone'); }, this.dunData.shrines ? 10000 : 6000);   // a watch keeps the killer's name on the hint
+    setTimeout(() => { if (!this.watchLast && !this.guide?.on) this.q('.hint')?.classList.add('gone'); }, this.dunData.shrines ? 10000 : 6000);   // a watch keeps the killer's name on the hint
     const h = this.q('.hint');
-    if (this.tips && h) {      // first run: a short tip sequence, a tap on the hint skips it
-      const T = ['tip_cards', 'tip_gems', 'tip_boss'].flatMap((k, i) => [setTimeout(() => { h.textContent = t(k); h.classList.remove('gone'); }, (14 + i * 14) * 1000), setTimeout(() => h.classList.add('gone'), (22 + i * 14) * 1000)]);
-      T.push(setTimeout(() => this.onTips?.(), 58000));
-      h.onclick = () => { T.forEach(clearTimeout); h.classList.add('gone'); this.onTips?.(); };
+    if (this.tips && h && !this.replay && !this.spectate) {      // first run: a guided run in four steps (guided.js) in the hint line; a tap on the hint skips it
+      this.guide = guideStart(performance.now() / 1000); this.guideHint = h;
+      this.showGuide();
+      h.onclick = () => this.endGuide();
     }
+  }
+
+  // the hint line shows the current guide step, with the skip hint; ends with the step list
+  showGuide() {
+    const txt = guideText(this.guide, t), h = this.guideHint;
+    if (!txt || !h) return;
+    h.textContent = `${txt} · ${t('tut_skip')}`; h.classList.remove('gone');
+  }
+
+  endGuide() {
+    if (!this.guide?.on) return;
+    this.guide = { ...this.guide, on: false };
+    this.guideHint?.classList.add('gone'); this.onTips?.();
+  }
+
+  // called per snapshot (single first run only): the facts the guide needs, then the next step if it changed
+  guideStep(snap, now) {
+    if (!this.guide?.on) return;
+    const me = snap.p.find((p) => p[0] === this.meId);
+    if (me && !this.gx0) this.gx0 = [me[1], me[2]];
+    const moved = me && this.gx0 ? Math.hypot(me[1] - this.gx0[0], me[2] - this.gx0[1]) : 0;
+    const g0 = this.guide, g = guideTick(g0, { now: now / 1000, picks: this.picks || 0, moved, bossSeen: !!this.bossSeen });
+    if (g === g0) return;
+    this.guide = g;
+    if (g.on) this.showGuide(); else this.endGuide();
   }
 
   bind() {
@@ -392,7 +418,7 @@ export class Run {
   drain(now) { for (const q of this.jit.due(now)) this.apply(q.snap, q.at); }
   apply(snap, now) {
     this.scene.push(snap, now);
-    this.events(snap); fxEvents(fxPool, snap, this.meId, now); fxSnapshot(fxPool, snap, this.meId, now, this.dunData); this.updateHud(snap); this.bossCalls(snap, now);
+    this.events(snap); fxEvents(fxPool, snap, this.meId, now); fxSnapshot(fxPool, snap, this.meId, now, this.dunData); this.updateHud(snap); this.bossCalls(snap, now); if (this.guide?.on) this.guideStep(snap, now);
   }
 
   events(snap) {
@@ -419,7 +445,7 @@ export class Run {
           } else { sfx(v[3] ? 'boom' : 'kill'); killFx(this.scene.fx, v[1], v[2], v[3] === 1); addKillDecal(v[1], v[2], this.dunData.deco); }
           break;
         }
-        case 'B': { const n = this.dunData.stages.length, k = v[1] || n; this.bossPhase2 = false; sfx('boss'); sfx('quake'); this.callAt[k] = performance.now(); roar(this.dunData.boss.designs[k - 1], k < n); setTempo(1 + 0.33 * k); this.bossName = this.dunData.boss.names[k - 1]; this.toast(`${t('boss')} ${k}/${n} · ${this.bossName}`); announce(bossLine(k, n, this.bossName), true);
+        case 'B': { const n = this.dunData.stages.length, k = v[1] || n; this.bossPhase2 = false; this.bossSeen = true; sfx('boss'); sfx('quake'); this.callAt[k] = performance.now(); roar(this.dunData.boss.designs[k - 1], k < n); setTempo(1 + 0.33 * k); this.bossName = this.dunData.boss.names[k - 1]; this.toast(`${t('boss')} ${k}/${n} · ${this.bossName}`); announce(bossLine(k, n, this.bossName), true);
           const b = (snap.e || []).find((e) => e[1] === 5 + k), bx = b ? b[2] : me ? me[1] : 0, by = b ? b[3] : me ? me[2] : 0;   // the new boss, or the player until it shows up
           const ib = introFx(this.scene.fx, bx, by, k, n, this.bossName, t); if (me) addShock(bx, by, true); bossIntro(this.bossName, `${t('boss')} ${k}/${n}`, prefs.reduce, undefined, ib); break; }
         case 'P': { this.bossPhase2 = true; sfx('boss'); if (me) addShock(v[1], v[2], true); this.toast(`${t('phase2')} · ${this.bossName || t('boss')}`); break; }   // the boss hit half hp: phase 2
@@ -580,6 +606,7 @@ export class Run {
   pick(i) {
     const key = this.shown; if (!key || this.rp) return;
     sfx('click');
+    this.picks = (this.picks || 0) + 1;
     if (this.mode === 'single') { this.rec?.act(this.sim.tick, 'choose', i); this.sim.choose(1, i); this.push(this.sim.snapshot(1)); }
     else { this.net.send({ t: 'pick', i }); this.picked = key; this.q('.lvlup').hidden = true; this.shown = null; }
   }
