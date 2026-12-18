@@ -132,7 +132,8 @@ function dunMap() {
   const nodes = st.map((s, i) => {
     const d = DUNGEONS.single[i], p = pos[i], lk = s.state === 'locked', prev = unlockFrom(st, i);
     const label = lk ? t('map_hint').replace('{d}', nm(DUNGEONS.single.find((x) => x.id === prev) || d)) : nm(d);
-    return `<button class="dnode ${s.state}" data-d="${d.id}" ${lk ? 'aria-disabled="true"' : ''} aria-label="${esc(lk ? `${nm(d)}: ${label}` : nm(d))}" title="${esc(nm(d))}" style="left:${p.x.toFixed(2)}%;top:${p.y.toFixed(1)}px;background:${d.bg[0]}"><b>${i + 1}</b>${s.state === 'cleared' ? `<span class="star${still ? '' : ' tw'}">★</span>` : ''}${lk ? '<span class="padlk">🔒</span>' : ''}<span class="dlab">${esc(label)}</span></button>`;
+    const bt = profile.p.best?.[d.id], bestTxt = bt != null ? ` · ${t('best')} ${mmss(bt)}` : '';   // the best time is in the name (tooltip, screen reader); no visible label, the 44 px node has no room
+    return `<button class="dnode ${s.state}" data-d="${d.id}" ${lk ? 'aria-disabled="true"' : ''} aria-label="${esc(lk ? `${nm(d)}: ${label}` : nm(d) + bestTxt)}" title="${esc(nm(d) + bestTxt)}" style="left:${p.x.toFixed(2)}%;top:${p.y.toFixed(1)}px;background:${d.bg[0]}"><b>${i + 1}</b>${s.state === 'cleared' ? `<span class="star${still ? '' : ' tw'}">★</span>` : ''}${lk ? '<span class="padlk">🔒</span>' : ''}<span class="dlab">${esc(label)}</span></button>`;
   }).join('');
   return `<div class="dmap${still ? ' still' : ''}" style="height:${mapRows(st.length) * MAP_ROW_H}px">${trail}${nodes}</div>`;
 }
