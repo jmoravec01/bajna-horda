@@ -23,7 +23,7 @@ import { initHud, updateHud, cardRarity, cardBadge, cardLevelText } from './ui-p
 import { t, nm, dd, EMO } from './i18n.js';
 import { announce, bossLine, levelUpLine } from './announce.js';
 import { guideStart, guideTick, guideText } from './guided.js';
-import { bossStatusLabel, telegraphSubtitle, subStill, SUB_MS } from './boss-warn.js';
+import { bossStatusLabel, telegraphSubtitle, subStill, SUB_MS, bossMoveShake } from './boss-warn.js';
 import { helpDue } from './autohelp.js';
 import { Jitter } from './jitter.js';
 import { OFF_PAD } from './offscreen.js';
@@ -518,6 +518,7 @@ export class Run {
     set('bbl', '.bbl', m.boss > 0 ? bossStatusLabel(m.bm, this.bossPhase2, t) : '', (e, v) => { e.textContent = v; });   // the next attack or the phase, under the boss bar
     const sub = m.boss > 0 ? telegraphSubtitle(this.lastBm, m.bm, t) : '';
     this.lastBm = m.bm || ''; if (sub) this.subtitle(sub);   // a new telegraph: visible text, not only sound
+    if (sub) { const bs = bossMoveShake(m.bm); if (bs) shake(bs[0], bs[1]); }   // a heavy move (slam, bell, leap, charge) shakes the screen a little
     set('shield', '.bossbar', `${!!m.shield}${this.bossName}`, (e) => { e.classList.toggle('shield', !!m.shield); e.querySelector('b').textContent = m.shield ? t('shield') : this.bossName || t('boss'); });
     if (snap.sh) set('shr', '.shr', snap.sh.filter((h) => h[3]).length, (e, v) => { e.textContent = `⚑ ${v}/${snap.sh.length}`; });
     if (m.dead && snap.p.length > 1) this.toast(t('revive'));
