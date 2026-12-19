@@ -54,5 +54,5 @@ test('pref: minimap is on for a mouse device (node has no matchMedia), kept as a
 
 test('strings: the settings label exists in cs and en', () => {
   const i18n = readFileSync(new URL('../public/js/i18n.js', import.meta.url), 'utf8');
-  assert.equal((i18n.match(/ minimap: '[^']+'/g) || []).length, 4, 'one string per language (cs, en, sk, de)');
+  assert.equal((i18n.match(/ minimap: '[^']+'/g) || []).length, 5, 'one string per language (cs, en, sk, de, pl)');
 });

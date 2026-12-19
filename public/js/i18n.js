@@ -188,7 +188,7 @@ const D = {
   de: {
     sub: 'Pixel-Horde für die Tasche', login: 'Anmelden', register: 'Registrieren', guest: 'Als Gast spielen', nick: 'Spielername', pass: 'Passwort (min. 6 Zeichen)', logout: 'Abmelden',
     guest_note: 'Gast: Fortschritt wird nur in diesem Browser gespeichert.', offline_note: 'Offline-Version: Fortschritt wird nur in diesem Browser gespeichert, ohne Mehrspieler.',
-    lang: 'CS', sound: 'Ton', tip_lang: 'Sprache / Language', tip_snd: 'Ton und Musik', snd_on: '♪ Ton', snd_off: '♪ Aus',
+    lang: 'PL', sound: 'Ton', tip_lang: 'Sprache / Language', tip_snd: 'Ton und Musik', snd_on: '♪ Ton', snd_off: '♪ Aus',
     single: 'Allein', multi: 'Mehrspieler', chars: 'Helden', coins: 'Münzen', level: 'Lv', power: 'Stärke', back: 'Zurück', ok: 'OK', menu: 'Menü',
     newchar: 'Neuer Held', create: 'Erstellen', go_play: 'Spielen', del: 'Löschen', confirm_del: 'Helden löschen? Das lässt sich nicht rückgängig machen.', name: 'Name des Helden', pick_class: 'Klasse wählen', active: 'Aktiv', select: 'Wählen',
     dungeons: 'Dungeons', locked: 'Gesperrt: schließe den vorherigen ab', recommended: 'Empfohlene Stärke', start: 'Start', cleared: 'Abgeschlossen',
@@ -216,9 +216,41 @@ const D = {
     hint_move: 'Zieh den Finger zum Bewegen. Waffen schießen von selbst.', hint_move_kb: 'WASD oder Pfeile = Bewegung. Waffen schießen von selbst. Esc = Pause.',
     sr_levelup: 'Level-Up. Wähle eine Verbesserung, Auswahl: {n}. {list}.', sr_boss: 'Boss {k} von {n} ist da: {name}.', sr_win: 'Sieg. Zeit {time}, Abschüsse {kills}.', sr_lose: 'Spielende. Zeit {time}, Abschüsse {kills}.',
   },
+  // Polish (added 2026-12-19): the same core set as German. Any key not listed here falls back to the Czech text (t() reads D.cs).
+  pl: {
+    sub: 'Pikselowa horda do kieszeni', login: 'Zaloguj', register: 'Rejestracja', guest: 'Graj jako gość', nick: 'Nick', pass: 'Hasło (min. 6 znaków)', logout: 'Wyloguj',
+    guest_note: 'Gość: postęp zapisuje się tylko w tej przeglądarce.', offline_note: 'Wersja offline: postęp zapisuje się tylko w tej przeglądarce, bez gry wieloosobowej.',
+    lang: 'CS', sound: 'Dźwięk', tip_lang: 'Język / Language', tip_snd: 'Dźwięk i muzyka', snd_on: '♪ Dźwięk', snd_off: '♪ Wyciszony',
+    single: 'Solo', multi: 'Wieloosobowo', chars: 'Bohaterowie', coins: 'Monety', level: 'Poz.', power: 'Siła', back: 'Wstecz', ok: 'OK', menu: 'Menu',
+    newchar: 'Nowy bohater', create: 'Utwórz', go_play: 'Graj', del: 'Usuń', confirm_del: 'Usunąć bohatera? Tej operacji nie da się cofnąć.', name: 'Imię bohatera', pick_class: 'Wybierz klasę', active: 'Aktywny', select: 'Wybierz',
+    dungeons: 'Lochy', locked: 'Zablokowane: ukończ poprzedni loch', recommended: 'Zalecana siła', start: 'Start', cleared: 'Ukończony',
+    tab_heroes: 'Bohaterowie', tab_shop: 'Sklep', tab_coop: 'Kooperacja',
+    ready: 'Gotowy', not_ready: 'Nie gotowy', kick: 'Wyrzuć', players: 'Gracze', waiting: 'Czekanie na gospodarza…', host: 'Gospodarz', leave: 'Wyjdź', host_only: 'Start należy do gospodarza', mychar: 'Mój bohater', connecting: 'Łączenie…', lost: 'Połączenie przerwane.',
+    ob_title: 'Przewodnik', ob_1: 'To jest twój bohater. Przesuwaj palcem w górę i w dół, aby wybrać innego.', ob_2: 'Zakładka „Graj” na dole otwiera mapę lochów. Wybierz loch i dotknij go.', ob_3: 'W trakcie biegu poruszasz się strzałkami lub WASD, a w telefonie przeciągając po planszy. Bronie strzelają same.', ob_4: 'Monety wydajesz w sklepie (zakładka na dole) i w kapliczce: trwałe ulepszenia dla wszystkich bohaterów.', ob_next: 'Dalej', ob_done: 'Gotowe', ob_skip: 'Pomiń',
+    tut_move: 'Przeciągnij palcem, aby poruszać bohaterem.', tut_fight: 'Bohater strzela sam. Trzymaj się blisko wrogów.', tut_cards: 'Awans: wybierz kartę, nową broń albo ulepszenie.', tut_boss: 'Nadchodzi boss: pasek pod HUD pokazuje jego następny atak.', tut_skip: 'dotknij = pomiń',
+    settings: 'Ustawienia', grp_sound: 'Dźwięk', grp_lang: 'Język', grp_feel: 'Gra i odczucia', grp_colour: 'Kolory i grafika', grp_screen: 'Ekran', controls: 'Sterowanie', controls_d: 'Klawisze, pad, pingi i emotki. Zmiany zapisują się od razu.',
+    vol_master: 'Głośność ogólna', vol_sfx: 'Głośność efektów', vol_music: 'Głośność muzyki', hide_mute: 'Wycisz, gdy karta traci fokus',
+    gfx: 'Grafika', gfx_low: 'Niska', gfx_std: 'Standard', gfx_hd: 'HD', shake: 'Drżenie ekranu', reduce_motion: 'Ogranicz ruch (bez drżenia i błysków)',
+    haptics: 'Wibracja (trafienia, awans, boss)', dmg_numbers: 'Liczby obrażeń nad wrogami', show_cd: 'Czasy odnowienia broni w HUD', minimap: 'Minimapa w rogu', hi_contrast: 'Wysoki kontrast', ui_scale: 'Rozmiar interfejsu', folk_frame: 'Ludowa ramka', install_app: 'Zainstaluj aplikację', install_app_d: 'Dodaje Hordę na ekran główny jako aplikację (bez paska przeglądarki).',
+    ctl_up: 'Góra', ctl_down: 'Dół', ctl_left: 'Lewo', ctl_right: 'Prawo', ctl_pause: 'Pauza', ctl_pick: 'Wybierz kartę', ctl_reset: 'Przywróć domyślne',
+    pause: 'Pauza', resume: 'Wznów', quit: 'Zakończ bieg', levelup: 'Awans!', choose: 'Wybierz ulepszenie', reroll: 'Losuj ponownie', banish: 'Usuń na stałe', new: 'NOWE', reconnecting: 'Przywracanie połączenia…',
+    revive: 'Stań obok poległego przyjaciela, aby go ożywić', dead: 'Nie żyjesz…',
+    win: 'Zwycięstwo!', lose: 'Koniec', time: 'Czas', best: 'Najlepszy czas', new_best: 'Nowy rekord', kills: 'Zabójstwa', xp: 'Doświadczenie', carry: 'Bonus za trudniejszą grę', lvlup: 'Bohater awansował', saving: 'Zapisywanie…',
+    play: 'Graj', again: 'Jeszcze raz', to_lobby: 'Powrót do lobby', next_dun: 'Następny loch', replay: 'Odtwórz', open_rep: 'Otwórz powtórkę',
+    boss: 'BOSS', boss_down: 'pokonany', phase2: 'Faza 2!', boss_p1: 'Faza 1', boss_p2: 'Faza 2', ind_boss: 'BOSS', ind_elite: 'ELITA', mini_boss: 'Mini-boss', lv: 'Poz.',
+    err_x: 'Coś poszło nie tak.', err_offline: 'Serwer jest niedostępny.', err_taken: 'Ten nick jest już zajęty.', err_badlogin: 'Zły nick lub hasło.', err_name: 'Nick: 2–16 liter, cyfr, spacji . _ -', err_pass: 'Hasło musi mieć co najmniej 6 znaków.', err_rate: 'Za dużo prób, poczekaj chwilę.', err_poor: 'Nie masz wystarczająco monet.', err_full: 'Masz maksymalną liczbę bohaterów.', err_unauthorized: 'Sesja wygasła.', err_locked: 'Ta klasa jest jeszcze zablokowana.',
+    armory: 'Zbrojownia', armory_d: 'Broń w ręku, zakup i ulepszenie do +9', buy: 'Kup', equip: 'Weź do ręki', held: 'W ręku', owned: 'Posiadane', need_lvl: 'Wymagany poziom', dmg_mul: 'Obrażenia',
+    t1: 'Zwykła', t2: 'Dobra', t3: 'Rzadka', t4: 'Epicka', t5: 'Legendarna',
+    type_sword: 'Miecz', type_dagger: 'Sztylet', type_axe: 'Topór', type_hammer: 'Młot', type_mace: 'Buława', type_spear: 'Włócznia', type_staff: 'Kostur', type_wand: 'Różdżka', type_bow: 'Łuk',
+    sell: 'Sprzedaj', sell_all: 'Sprzedaj wszystko (bez legendarnych)', bag: 'Plecak', bag_empty: 'Plecak jest pusty. Broń z bossów i skrzyń trafia tutaj.', merchant: 'Kupiec', inventory: 'Ekwipunek i kupiec',
+    chest: 'Skrzynia', chest_open: 'Otwórz skrzynię!', boss_drops: 'Upuszczone przez bossa',
+    help_title: 'Sterowanie i cel', help_touch: 'Telefon / tablet', help_touch_d: 'Przeciągnij palcem po ekranie: bohater podąża za palcem. Bronie strzelają same, nic nie musisz wciskać.', help_kb: 'Klawiatura', help_kb_d: 'WASD lub strzałki = ruch. Esc = pauza (tam widzisz broń i ulepszenia). Bronie strzelają same.', help_go: 'Jasne, zaczynamy',
+    hint_move: 'Przeciągnij palcem, aby się ruszać. Bronie strzelają same.', hint_move_kb: 'WASD lub strzałki = ruch. Bronie strzelają same. Esc = pauza.',
+    sr_levelup: 'Awans. Wybierz ulepszenie, wybór: {n}. {list}.', sr_boss: 'Boss {k} z {n} jest tutaj: {name}.', sr_win: 'Zwycięstwo. Czas {time}, zabójstwa {kills}.', sr_lose: 'Koniec. Czas {time}, zabójstwa {kills}.',
+  },
 };
 let lang = 'cs';
-const LANGS = ['cs', 'en', 'sk', 'de'];     // the order of the one-tap language button
+const LANGS = ['cs', 'en', 'sk', 'de', 'pl'];  // the order of the one-tap language button
 export const nextLang = (l) => LANGS[(LANGS.indexOf(l) + 1) % LANGS.length];
 export function setLang(l) { lang = LANGS.includes(l) ? l : 'cs'; document.documentElement.lang = lang; }
 export const getLang = () => lang;

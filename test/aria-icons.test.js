@@ -17,7 +17,7 @@ test('aria label keys exist in all languages', async () => {
   const { t, setLang, getLang } = await import('../public/js/i18n.js');
   const before = getLang();
   if (typeof globalThis.document === 'undefined') globalThis.document = { documentElement: {} };
-  for (const lang of ['cs', 'en', 'sk', 'de']) {
+  for (const lang of ['cs', 'en', 'sk', 'de', 'pl']) {
     setLang(lang);
     for (const k of ['back']) {
       assert.notEqual(t(k), k, `${lang}.${k} missing`);

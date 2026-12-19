@@ -95,8 +95,8 @@ test('Settings: the install row shows only while canInstall(), wired to the prom
   assert.match(main, /onInstallChange\(\(\) => \{ if \(S\.screen === 'settings'\) SCREENS\.settings\(\); \}\)/);
 });
 
-test('install strings: one each in cs, en, sk and de', () => {
+test('install strings: one each in cs, en, sk, de and pl', () => {
   for (const key of ['install_app', 'install_app_d']) {
-    assert.equal((i18n.match(new RegExp(`${key}: '`, 'g')) || []).length, 4, `${key} x4`);
+    assert.equal((i18n.match(new RegExp(`${key}: '`, 'g')) || []).length, 5, `${key} x5`);
   }
 });

@@ -17,11 +17,11 @@ test('the de block has at least 100 keys and every one exists in the Czech dicti
   for (const k of new Set(deKeys)) assert.notEqual(t(k), k, `cs lacks ${k}`);
 });
 
-test('German strings are returned in de; the label of the button names the next language (CS)', () => {
+test('German strings are returned in de; the label of the button names the next language (PL)', () => {
   setLang('de');
   assert.equal(getLang(), 'de');
   assert.equal(t('settings'), 'Einstellungen');
-  assert.equal(t('lang'), 'CS');
+  assert.equal(t('lang'), 'PL');
   assert.equal(t('boss'), 'BOSS');
   setLang('cs');
 });

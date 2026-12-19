@@ -40,12 +40,13 @@ test('placeholders of every translated key match the Czech text', () => {
   setLang('cs');
 });
 
-test('the one-tap language button cycles cs -> en -> sk -> de -> cs', () => {
+test('the one-tap language button cycles cs -> en -> sk -> de -> pl -> cs', () => {
   assert.equal(nextLang('cs'), 'en');
   assert.equal(nextLang('en'), 'sk');
   assert.equal(nextLang('sk'), 'de');
-  assert.equal(nextLang('de'), 'cs');
-  setLang('de'); setLang(nextLang(getLang()));
+  assert.equal(nextLang('de'), 'pl');
+  assert.equal(nextLang('pl'), 'cs');
+  setLang('pl'); setLang(nextLang(getLang()));
   assert.equal(getLang(), 'cs');
 });
 
