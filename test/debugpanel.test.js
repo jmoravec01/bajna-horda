@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newChar } from '../shared/meta.js';
 import { runMeta, makeSim } from '../shared/replay.js';
 import { DT, WEAPONS, MAX_ITEM_LVL } from '../shared/data.js';
-import { debugAllowed, spawnEnemy, setLevel, giveWeapon, frozenAcc, inspectSim } from '../shared/debug.js';
+import { debugAllowed, spawnEnemy, setLevel, giveWeapon, frozenAcc, inspectSim, teleportToBoss } from '../shared/debug.js';
 
 const hero = () => ({ ...newChar(1, 'Test', 'bohatyr'), level: 1, talents: {}, companion: '' });
 const solo = (seed = 7) => makeSim(runMeta({ seed, dun: 's1', char: hero(), mods: null, skin: '', comp: '' }));
@@ -121,4 +121,21 @@ test('inspect: read-only, a bad hero id gives empty lists, n = 0 gives counts on
   assert.deepEqual(inspectSim(sim, 9, 6).near, []);
   assert.deepEqual(inspectSim(sim, 1, 0).near, []);
   assert.equal(s.counts.enemies, sim.enemies.filter((e) => !e.dead).length);
+});
+
+test('teleport to boss: moves the hero next to the nearest live boss, inside the arena', () => {
+  const sim = solo();
+  const me = sim.players[0];
+  assert.equal(teleportToBoss(sim, 1), false, 'no boss alive: refused');
+  const b = { id: 999, kid: 'x', boss: true, dead: false, x: 0, y: 0, hp: 10, maxHp: 10 };
+  sim.enemies.push(b);
+  assert.equal(teleportToBoss(sim, 1), true);
+  const ok = sim.bound(0, 140, 0);
+  assert.deepEqual([me.x, me.y], ok, 'placed 140 px below the boss, clamped by the arena');
+  b.dead = true;
+  assert.equal(teleportToBoss(sim, 1), false, 'dead boss refused');
+  b.dead = false;
+  me.dead = true;
+  assert.equal(teleportToBoss(sim, 1), false, 'dead hero refused');
+  assert.equal(teleportToBoss(sim, 9), false, 'bad pid refused');
 });

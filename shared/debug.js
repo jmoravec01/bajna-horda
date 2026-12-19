@@ -37,6 +37,18 @@ export function giveWeapon(sim, pid, weaponId) {
   return true;
 }
 
+// teleport: the hero moves to 140 px below the nearest live boss (the arena ring or the boss arena wall still holds it);
+// false when the hero is dead or no boss lives. Debug only: the rules of the sim are not touched.
+export function teleportToBoss(sim, pid = 1) {
+  const me = sim.players[pid - 1];
+  if (!me || me.dead) return false;
+  const bosses = sim.enemies.filter((e) => !e.dead && e.boss);
+  if (!bosses.length) return false;
+  const b = bosses.reduce((best, e) => (Math.hypot(e.x - me.x, e.y - me.y) < Math.hypot(best.x - me.x, best.y - me.y) ? e : best));
+  [me.x, me.y] = sim.bound(b.x, b.y + 140, 0);
+  return true;
+}
+
 // snapshot inspector (read-only): what the sim holds right now. counts = live monsters, enemy bullets, hazards, pickups, objects;
 // near = the n nearest live monsters to hero pid (sorted by distance, then id): id, bestiary key, boss flag, hp %, distance in px
 export function inspectSim(sim, pid = 1, n = 6) {
