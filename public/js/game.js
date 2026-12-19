@@ -7,7 +7,7 @@ import { perfHeader } from './perf-line.js';
 import { shotName, saveCanvas, hudLine, composeShot } from './shot.js';
 import { DT, DUNGEON, WEAPONS, PASSIVE, WEAPON_IDX, MAX_ITEM_LVL, RELICS } from '../shared/data.js';
 import { runMods, curseBonus, mutatorOf } from '../shared/meta.js';
-import { CdTracker, cdFormula, cdLabel } from './cooldown.js';
+import { CdTracker, cdFormula, cdLabel, dep as cdDep } from './cooldown.js';
 import { Scene, render } from './render.js';
 import { objSprite, passiveSprite, text } from './sprites.js';
 import { bossSprite } from './bosses.js';
@@ -29,6 +29,7 @@ import { helpDue } from './autohelp.js';
 import { Jitter } from './jitter.js';
 import { OFF_PAD } from './offscreen.js';
 import { resolveRes, autoStep, newAuto } from './render-scale.js';
+cdDep.weaponStats = weaponStats; cdDep.DT = DT;   // see cooldown.js
 
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

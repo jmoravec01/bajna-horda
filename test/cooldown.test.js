@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 const { cdFormula, CdTracker, cdLabel } = await import('../public/js/cooldown.js');
 const { weaponStats } = await import('../shared/sim.js');
 const { DT, WEAPONS } = await import('../shared/data.js');
+const { dep } = await import('../public/js/cooldown.js');
+dep.weaponStats = weaponStats; dep.DT = DT;
 const { loadPrefs, prefs } = await import('../public/js/fx.js');
 
 const id = WEAPONS.find((w) => w.kind === 'proj').id;   // any non-orbit weapon: a shot fires a cooldown
