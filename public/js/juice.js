@@ -125,18 +125,42 @@ function addPop(x, y, col) {
 }
 
 // a damage number over an enemy: white = plain, orange = the weapon's type bonus, gold + bigger = critical, red = both
-function addDmg(x, y, d, fl = 0) {
+function addDmg(x, y, d, fl = 0, now = nowMs()) {
   if (!(d > 0)) return;
-  dmgs.push({ x: x + (Math.random() - 0.5) * 8, y: y - 6, t0: nowMs(), d, fl });
+  dmgs.push({ x: x + (Math.random() - 0.5) * 8, y: y - 6, sx: x, sy: y, t0: now, last: now, d, fl });
   if (dmgs.length > 24) dmgs.shift();
 }
+
+// Stacking: a hit on the same spot (within 12 px) as a live number, at most 150 ms after the previous hit
+// on it, adds to that number instead of starting a new one. The number keeps its colour bits (crit/type/
+// element are OR-ed in) and stops merging after STACK_MAX_AGE so a long stream does not stay one number.
+// Returns true when the hit was merged (no new number is needed).
+const STACK_WINDOW = 150, STACK_RADIUS = 12, STACK_MAX_AGE = 900, STACK_BUMP_MS = 120;
+function mergeDmg(x, y, d, fl = 0, now = nowMs()) {
+  if (!(d > 0)) return false;
+  for (let i = dmgs.length - 1; i >= 0; i--) {
+    const p = dmgs[i];
+    if (now - p.t0 >= STACK_MAX_AGE || now - p.last > STACK_WINDOW) continue;
+    if (Math.abs(p.sx - x) > STACK_RADIUS || Math.abs(p.sy - y) > STACK_RADIUS) continue;
+    p.d += d; p.fl |= fl; p.last = now; p.bump = now;
+    return true;
+  }
+  return false;
+}
+// scale bump of a number that just grew: 1 + 0.3 at the merge, back to 1 over STACK_BUMP_MS.
+// Off under reduced motion and gfx low (the number still grows, it just does not pulse).
+function dmgBumpScale(p, now, prefs) {
+  if (!p.bump || (prefs && (prefs.reduce || prefs.gfx === 'low'))) return 1;
+  const k = Math.max(0, 1 - (now - p.bump) / STACK_BUMP_MS);
+  return 1 + 0.3 * k;
+}
 const dmgText = (d) => d >= 10000 ? Math.round(d / 1000) + 'k' : d >= 1000 ? (d / 1000).toFixed(1) + 'k' : String(d);
-function drawDmgs(ctx, camX, camY, now) {
+function drawDmgs(ctx, camX, camY, now, prefs) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const p of dmgs) {
     const age = now - p.t0, k = age / DMG_LIFE;
     if (k >= 1) continue;
-    const crit = p.fl & 2, bonus = p.fl & 1, px = crit ? 11 : (p.fl & 28) || bonus ? 9 : 8;
+    const crit = p.fl & 2, bonus = p.fl & 1, px0 = crit ? 11 : (p.fl & 28) || bonus ? 9 : 8, px = Math.round(px0 * dmgBumpScale(p, now, prefs));
     const x = Math.round(p.x - camX), y = Math.round(p.y - camY - k * 16 - (k < 0.15 ? k * 20 : 3));
     ctx.font = `${px}px Jersey, 'Courier New', monospace`;
     ctx.globalAlpha = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
@@ -495,7 +519,7 @@ function drawJuice(ctx, camX, camY, W, H, now, prefs) {
   drawStreaks(ctx, camX, camY, now);
   drawPops(ctx, camX, camY, now);
   drawShocks(ctx, camX, camY, now, W, H);
-  if (!prefs || prefs.dmg !== false) drawDmgs(ctx, camX, camY, now);
+  if (!prefs || prefs.dmg !== false) drawDmgs(ctx, camX, camY, now, prefs);
 }
 
 function drawHitFeedback(ctx, camX, camY, W, H, now, prefs) {
@@ -541,6 +565,7 @@ function clearHitFeedback() {
 // export arrays as getters so tests see current contents
 export const getStreaks = () => streaks;
 export const getPops = () => pops;
+export const getDmgs = () => dmgs;
 export const getShocks = () => shocks;
 export const getCritBursts = () => critBursts;
 
@@ -548,7 +573,7 @@ export {
   themeFor, capDecals, fadeAlpha,
   addKillDecal, addBossDecal, drawDecals, clearDecals,
   MAX_DECALS, FADE_MS, decals,
-  addStreak, addPop, addShock, addDmg,
+  addStreak, addPop, addShock, addDmg, mergeDmg, dmgBumpScale, STACK_WINDOW, STACK_MAX_AGE,
   drawJuice, pruneJuice, clearJuice,
   STREAK_LIFE, POP_LIFE, SHOCK_LIFE, SHOCK_MAX_R,
   // hit feedback
