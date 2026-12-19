@@ -10,7 +10,7 @@ rm -rf "$OUT" && mkdir -p "$OUT/shared"
 cp -R public/. "$OUT/"
 cp shared/*.js "$OUT/shared/"
 CONNECT="'self'"
-if [ "$API" != none ]; then H=${API#https://}; H=${H%%/*}; CONNECT="'self' ${API%/} wss://$H"; fi
+if [ "$API" != none ]; then H=${API#https://}; H=${H%%/*}; CONNECT="'self' ${API} wss://$H"; fi   # keep the trailing slash: a CSP source without it matches only that exact path
 # static hosts cannot send our CSP header, so it goes into a meta tag
 CSP="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src $CONNECT; font-src 'self'; media-src 'self' blob:; base-uri 'none'; form-action 'self'"
 sed -i.bak "s|<meta name=\"horde-api\" content=\"\">|<meta name=\"horde-api\" content=\"$API\">\n<meta http-equiv=\"Content-Security-Policy\" content=\"$CSP\">|" "$OUT/index.html" && rm "$OUT/index.html.bak"
