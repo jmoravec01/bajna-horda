@@ -378,7 +378,7 @@ const SCREENS = {
 
   help() {
     S.args = [];
-    view(`<div class="screen help fit"><div class="top"><button class="icon-btn" data-act="helpok">‹</button><span class="who"></span><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
+    view(`<div class="screen help fit"><div class="top"><button class="icon-btn" data-act="helpok" aria-label="${t('back')}">‹</button><span class="who"></span><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
       <h2>${t('help_title')}</h2>
       <div class="grow"><div class="card"><h3>${t('help_touch')}</h3><p>${t('help_touch_d')}</p></div><div class="card"><h3>${t('help_kb')}</h3><p>${t('help_kb_d')}</p></div>
       <div class="card"><h3>${t('help_goal')}</h3><p>${t('help_goal_d')}</p></div><div class="card"><h3>${t('help_team')}</h3><p>${t('help_team_d')}</p></div></div>
@@ -401,7 +401,7 @@ const SCREENS = {
     const dzCard = card(`${t('dz_stick')} <span id="pf-dz-v">${Math.round(prefs.dz * 100)} %</span>`, `<input type="range" id="pf-dz" aria-label="${t('dz_stick')}" min="${DZ_MIN}" max="${DZ_MAX}" step="${DZ_STEP}" value="${prefs.dz}">`);
     const shake = card(`${t('shake')} <span id="pf-shake-v">${Math.round(prefs.shake * 100)} %</span>`, `<input type="range" id="pf-shake" aria-label="${t('shake')}" min="0" max="1" step="0.05" value="${prefs.shake}">`);
     const seg = (items, cur, attr) => `<div class="row">${items.map(([v, l]) => `<button class="btn small ${cur === v ? '' : 'ghost'}" ${attr}="${v}" aria-label="${esc(l)}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div>`;
-    view(`<div class="screen help fit"><div class="top"><button class="icon-btn" data-go="home">‹</button><span class="who">${t('settings')}</span><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
+    view(`<div class="screen help fit"><div class="top"><button class="icon-btn" data-go="home" aria-label="${t('back')}">‹</button><span class="who">${t('settings')}</span><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
       <div class="grow">
       ${grp('sound', slider('vmaster', 'vol_master') + slider('vsfx', 'vol_sfx') + slider('vmus', 'vol_music') + tog('hideMute', 'hide_mute'))}
       ${grp('lang', card(t('tip_lang'), seg([['cs', 'Čeština'], ['en', 'English'], ['sk', 'Slovenčina'], ['de', 'Deutsch']], getLang(), 'data-setlang')))}
@@ -446,7 +446,7 @@ const SCREENS = {
     };
     const grp2 = (id, body) => `<h4 class="grp">${t('grp_' + id)}</h4><div class="ctlgrid">${body}</div>`;
     const msg = ctlCap ? (ctlCap.dev === 'key' ? t('ctl_press_key') : t('ctl_press_pad')) : ctlMsg || t('ctl_hint');
-    view(`<div class="screen help fit"><div class="top"><button class="icon-btn" data-go="settings">‹</button><span class="who">${t('controls')}</span><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
+    view(`<div class="screen help fit"><div class="top"><button class="icon-btn" data-go="settings" aria-label="${t('back')}">‹</button><span class="who">${t('controls')}</span><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
       <div class="grow">
       <p class="msg ctlmsg">${esc(msg)}</p>
       <div class="ctlcols"><div class="ctlcol">${grp2('move', ctlGroups[0][1].map((a) => chip('key', a)).join(''))}${grp2('play', ctlGroups[1][1].map((a) => chip('key', a)).join(''))}
@@ -703,7 +703,7 @@ const SCREENS = {
     const rdyN = r.members.filter((m) => m.id === r.hostId || m.ready).length;
     const duns = DUNGEONS.multi.map((d, i) => { const open = i < r.unlocked; return `<button class="dun mini ${r.dun === d.id ? 'sel' : ''} ${open ? '' : 'lock'} ${d.raid ? 'raid' : ''}" data-d="${d.id}" aria-label="${esc(nm(d))}" ${host && open ? '' : 'disabled'}><b>${esc(nm(d))}</b><small>${open ? REC[d.id] : '×'}</small></button>`; }).join('');
     const link = inviteLink(location.origin + location.pathname, r.code);
-    view(`<div class="screen lobby"><div class="top"><button class="icon-btn" data-act="leave">‹</button><span class="who">${t('room_of')} ${esc(r.hostName)}</span><span class="coins">${profile.p ? Math.floor(profile.p.coins) : 0}<i class="coinic"></i></span><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
+    view(`<div class="screen lobby"><div class="top"><button class="icon-btn" data-act="leave" aria-label="${t('back')}">‹</button><span class="who">${t('room_of')} ${esc(r.hostName)}</span><span class="coins">${profile.p ? Math.floor(profile.p.coins) : 0}<i class="coinic"></i></span><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
       <div class="card"><p class="note">${t('invite')}</p><div class="faces">${faces(r.code, 5)}</div><div class="row"><button class="btn small" data-act="copy">${t('invite_copy')}</button>${navigator.share ? `<button class="btn small alt" data-act="share">${t('share')}</button>` : ''}</div>${host ? `<label class="pubtog"><input type="checkbox" id="pubtog" aria-label="${t('pub_toggle')}" ${r.public ? 'checked' : ''}> ${t('pub_toggle')}</label>` : ''}<input class="linkbox" id="linkbox" readonly hidden value="${esc(link)}"></div>
       <h3>${t('players')} ${r.members.length}/6</h3><div class="mems">${members}</div>
       <h3>${t('pick_dun')}</h3><div class="duns row3">${duns}</div><p class="note">${r.dun === 'r1' ? t('raid_rules') : t('team_rules')}</p>
