@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newChar } from '../shared/meta.js';
 import { runMeta, makeSim } from '../shared/replay.js';
 import { DT, WEAPONS, MAX_ITEM_LVL } from '../shared/data.js';
-import { debugAllowed, spawnEnemy, setLevel, giveWeapon, frozenAcc } from '../shared/debug.js';
+import { debugAllowed, spawnEnemy, setLevel, giveWeapon, frozenAcc, inspectSim } from '../shared/debug.js';
 
 const hero = () => ({ ...newChar(1, 'Test', 'bohatyr'), level: 1, talents: {}, companion: '' });
 const solo = (seed = 7) => makeSim(runMeta({ seed, dun: 's1', char: hero(), mods: null, skin: '', comp: '' }));
@@ -87,4 +87,38 @@ test('freeze: no time passes while frozen; one step request is exactly one tick'
   const step = frozenAcc(true, true, DT);
   if (step >= DT) sim.step();
   assert.equal(sim.tick, 1);
+});
+
+test('inspect: counts live monsters and lists the nearest ones to the hero, nearest first', () => {
+  const sim = solo();
+  const me = sim.players[0];
+  sim.enemies.length = 0;
+  sim.enemies.push({ id: 90, kid: 'bat', boss: false, hp: 5, maxHp: 10, x: me.x + 300, y: me.y, dead: false });
+  sim.enemies.push({ id: 91, kid: 'slime', boss: false, hp: 3, maxHp: 4, x: me.x + 30, y: me.y + 40, dead: false });
+  sim.enemies.push({ id: 92, kid: 'ogre', boss: true, hp: 1, maxHp: 0, x: me.x, y: me.y - 10, dead: false });
+  sim.enemies.push({ id: 93, kid: 'ghost', boss: false, hp: 1, maxHp: 1, x: me.x, y: me.y, dead: true });
+  const s = inspectSim(sim, 1, 2);
+  assert.equal(s.counts.enemies, 3, 'the dead one is not counted');
+  assert.deepEqual(s.near.map((e) => e.id), [92, 91], 'nearest first, capped at n');
+  assert.equal(s.near[0].dist, 10);
+  assert.equal(s.near[0].hp, 100, 'maxHp 0 reads as full hp');
+  assert.equal(s.near[1].dist, 50);
+  assert.equal(s.near[1].hp, 75);
+  assert.equal(s.near[0].boss, true);
+  assert.equal(typeof s.counts.bullets, 'number');
+  assert.equal(typeof s.counts.hazards, 'number');
+  assert.equal(typeof s.counts.pickups, 'number');
+  assert.equal(typeof s.counts.objects, 'number');
+});
+
+test('inspect: read-only, a bad hero id gives empty lists, n = 0 gives counts only', () => {
+  const sim = solo();
+  const before = JSON.stringify(sim.enemies.map((e) => [e.id, e.x, e.y, e.hp]));
+  const tick = sim.tick;
+  const s = inspectSim(sim, 1, 6);
+  assert.equal(sim.tick, tick);
+  assert.equal(JSON.stringify(sim.enemies.map((e) => [e.id, e.x, e.y, e.hp])), before);
+  assert.deepEqual(inspectSim(sim, 9, 6).near, []);
+  assert.deepEqual(inspectSim(sim, 1, 0).near, []);
+  assert.equal(s.counts.enemies, sim.enemies.filter((e) => !e.dead).length);
 });

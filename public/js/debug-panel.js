@@ -1,7 +1,7 @@
 // Debug panel (?debug=1, local solo runs only): spawn a monster, raise the level, give a weapon, freeze and single-step.
 // The logic lives in shared/debug.js; this file is the small overlay. Any use marks the run (run.dbgUsed): such a run is not saved.
 import { WEAPONS, DUNGEON, BESTIARY } from '../shared/data.js';
-import { spawnEnemy, setLevel, giveWeapon } from '../shared/debug.js';
+import { spawnEnemy, setLevel, giveWeapon, inspectSim } from '../shared/debug.js';
 import { t, nm } from './i18n.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -22,6 +22,8 @@ export function mountDebugPanel(run) {
       <div class="dbg-row"><select data-f="enemy" aria-label="${t('dbg_enemy')}">${roster}</select><button type="button" data-a="spawn">${t('dbg_spawn')}</button></div>
       <div class="dbg-row"><button type="button" data-a="lvl1">${t('dbg_lvl1')}</button><button type="button" data-a="lvl5">${t('dbg_lvl5')}</button></div>
       <div class="dbg-row"><select data-f="weapon" aria-label="${t('dbg_weapon')}">${weapons}</select><button type="button" data-a="weapon">${t('dbg_give')}</button></div>
+      <div class="dbg-row"><button type="button" data-a="inspect">${t('dbg_inspect')}</button></div>
+      <pre class="dbg-insp" hidden></pre>
       <p class="dbg-state" aria-live="polite"></p>
     </div>`;
   play.append(box);
@@ -43,6 +45,14 @@ export function mountDebugPanel(run) {
   box.addEventListener('click', (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (!a) return;
+    if (a === 'inspect') {   // read-only: does not mark the run as a debug run
+      const s = inspectSim(run.sim, 1, 6), c = s.counts, insp = box.querySelector('.dbg-insp');
+      const head = `${t('dbg_ins_en')} ${c.enemies} · ${t('dbg_ins_bl')} ${c.bullets} · ${t('dbg_ins_hz')} ${c.hazards} · ${t('dbg_ins_pk')} ${c.pickups} · ${t('dbg_ins_ob')} ${c.objects}`;
+      const rows = s.near.map((e) => `#${e.id} ${e.boss ? '★ ' : ''}${BESTIARY[e.kid] ? nm(BESTIARY[e.kid]) : e.kid} · ${e.hp} % · ${e.dist} px`);
+      insp.textContent = [head, ...rows].join('\n');
+      insp.hidden = false;
+      return;
+    }
     if (a === 'freeze') { used(); run.frozen = !run.frozen; run.stepReq = false; refresh(); return; }
     if (a === 'step') { if (!run.frozen) return; used(); run.stepReq = true; return; }
     if (a === 'spawn') { used(); return afterSim(spawnEnemy(run.sim, +box.querySelector('[data-f=enemy]').value)); }

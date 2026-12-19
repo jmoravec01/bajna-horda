@@ -37,6 +37,20 @@ export function giveWeapon(sim, pid, weaponId) {
   return true;
 }
 
+// snapshot inspector (read-only): what the sim holds right now. counts = live monsters, enemy bullets, hazards, pickups, objects;
+// near = the n nearest live monsters to hero pid (sorted by distance, then id): id, bestiary key, boss flag, hp %, distance in px
+export function inspectSim(sim, pid = 1, n = 6) {
+  const me = sim.players[pid - 1];
+  const live = sim.enemies.filter((e) => !e.dead);
+  const counts = { enemies: live.length, bullets: sim.ebul.length, hazards: sim.hazards.length, pickups: sim.picks.length, objects: sim.objs.length };
+  if (!me) return { counts, near: [] };
+  const near = live
+    .map((e) => ({ id: e.id, kid: String(e.kid), boss: !!e.boss, hp: e.maxHp ? Math.max(1, Math.round(e.hp / e.maxHp * 100)) : 100, dist: Math.round(Math.hypot(e.x - me.x, e.y - me.y)) }))
+    .sort((a, b) => a.dist - b.dist || a.id - b.id)
+    .slice(0, Math.max(0, n));
+  return { counts, near };
+}
+
 // freeze: the sim does not advance while frozen; a step request advances exactly one tick. Returns the accumulator for this frame.
 export function frozenAcc(frozen, stepReq, DT) {
   if (!frozen) return null;
