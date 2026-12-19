@@ -21,7 +21,7 @@ import { stickVec, clampDz, DZ_MIN, DZ_MAX, DZ_STEP } from './controls.js';
 
 import { bossSprite } from './bosses.js';
 import { drawHeld, generateResultImage } from './render.js';
-import { prefs, loadPrefs } from './fx.js';
+import { prefs, loadPrefs, PARTS } from './fx.js';
 import { keyName, bindableKey, assignKey, assignPad, DEFAULT_KEYS, DEFAULT_PAD, KEY_ACTIONS, PAD_ACTIONS } from './controls.js';
 import { nodeStates, mapPositions, mapDots, mapRows, unlockFrom, MAP_ROW_H } from './dunmap.js';
 import { dunModifiers, modIcon } from './dunmods.js';
@@ -407,7 +407,7 @@ const SCREENS = {
       ${grp('lang', card(t('tip_lang'), seg([['cs', 'Čeština'], ['en', 'English'], ['sk', 'Slovenčina'], ['de', 'Deutsch']], getLang(), 'data-setlang')))}
       ${grp('feel', shake + dzCard + tog('dmg', 'dmg_numbers') + tog('cdShow', 'show_cd') + tog('offscreen', 'offscreen_ind') + tog('minimap', 'minimap') + tog('reduce', 'reduce_motion') + tog('haptic', 'haptics') + tog('lowHp', 'lowhp_pulse') + tog('wtrail', 'wtrail') + tog('autoPause', 'auto_pause') +
         card(t('auto_sell_common'), `<p>${t('auto_sell_common_d')}</p><label class="tog"><input type="checkbox" id="autoSellCommon" aria-label="${t('auto_sell_common')}" ${store.d.autoSellCommon ? 'checked' : ''}><span></span></label>`))}
-      ${grp('colour', card(t('gfx'), seg(['low', 'std', 'hd'].map((v) => [v, t('gfx_' + v)]), prefs.gfx, 'data-gfx') + `<small>${t('gfx_d')}</small>`) + tog('cb', 'cb_bullets') + tog('folk', 'folk_frame') + tog('hc', 'hi_contrast') + (prefs.cb ? card(t('cb_type'), seg(CB_MODES.map((v) => [v, t('cb_' + v)]), prefs.cbt, 'data-cbt')) : ''))}
+      ${grp('colour', card(t('gfx'), seg(['low', 'std', 'hd'].map((v) => [v, t('gfx_' + v)]), prefs.gfx, 'data-gfx') + `<small>${t('gfx_d')}</small>`) + card(t('part_q'), seg(PARTS.map((v) => [v, t('part_' + v)]), prefs.part, 'data-part') + `<small>${t('part_d')}</small>`) + tog('cb', 'cb_bullets') + tog('folk', 'folk_frame') + tog('hc', 'hi_contrast') + (prefs.cb ? card(t('cb_type'), seg(CB_MODES.map((v) => [v, t('cb_' + v)]), prefs.cbt, 'data-cbt')) : ''))}
       ${grp('screen', card(t('rscale'), seg(['auto', '1x', '2x'].map((v) => [v, t('rs_' + v)]), prefs.rscale, 'data-rs') + `<small>${t('rscale_d')}</small>`) +
         card(t('ui_scale'), seg([1, 1.25, 1.5].map((v) => [v, v * 100 + ' %']), prefs.ui, 'data-ui')) + (canInstall() ? card(t('install_app'), `<small>${t('install_app_d')}</small><button class="btn small" data-act="install">${t('install_app')}</button>`) : '') + card(t('ob_title'), `<button class="btn small ghost" data-act="onb">${t('ob_again')}</button>`))}
       ${grp('controls', card(t('controls'), `<small>${t('controls_d')}</small><button class="btn small ghost" data-go="controls">${t('controls_open')}</button>`))}
@@ -424,6 +424,7 @@ const SCREENS = {
         const sl = e.target.closest('[data-setlang]'); if (sl) { setLang(sl.dataset.setlang); store.d.lang = getLang(); store.save(); sfx('click'); return SCREENS.settings(); }
         const cbt = e.target.closest('[data-cbt]'); if (cbt && CB_MODES.includes(cbt.dataset.cbt)) { prefs.cbt = cbt.dataset.cbt; save(); applyCb(prefs); sfx('click'); return SCREENS.settings(); }
         const gf = e.target.closest('[data-gfx]'); if (gf) { prefs.gfx = gf.dataset.gfx; save(); sfx('click'); return SCREENS.settings(); }
+        const pt = e.target.closest('[data-part]'); if (pt && PARTS.includes(pt.dataset.part)) { prefs.part = pt.dataset.part; save(); sfx('click'); return SCREENS.settings(); }
         const rs = e.target.closest('[data-rs]'); if (rs && ['auto', '1x', '2x'].includes(rs.dataset.rs)) { prefs.rscale = rs.dataset.rs; save(); sfx('click'); return SCREENS.settings(); }
         const ui = e.target.closest('[data-ui]'); if (ui) { prefs.ui = +ui.dataset.ui; save(); applyUi(); sfx('click'); return SCREENS.settings(); }
         for (const i of root.querySelectorAll('[data-pf]')) i.onchange = () => { prefs[i.dataset.pf] = i.checked; save(); applyCb(prefs); applyFolk(); applyHc(); setHideMute(prefs.hideMute); sfx('click'); if (i.dataset.pf === 'cb') SCREENS.settings(); };   // the type buttons show only with the toggle on

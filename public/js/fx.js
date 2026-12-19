@@ -8,7 +8,7 @@ import { CB_MODES } from './cb.js';
 import { DEFAULT_KEYS, DEFAULT_PAD, sanitizeKeys, sanitizePad, STICK_DEADZONE, clampDz } from './controls.js';
 import { defaultHaptic } from './haptics.js';
 const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-export const prefs = { ui: 1, shake: 1, dz: STICK_DEADZONE, reduce: false, cb: false, cbt: 'okabe', gfx: COARSE ? 'std' : 'hd', rscale: '1x', haptic: defaultHaptic(COARSE), lowHp: true, autoPause: true, dmg: true, wtrail: true, cdShow: false, offscreen: true, folk: true, hc: false, minimap: !COARSE, vsfx: 0.5, vmus: 1, vmaster: 1, hideMute: true, keys: { ...DEFAULT_KEYS }, pad: { ...DEFAULT_PAD } };
+export const prefs = { ui: 1, shake: 1, dz: STICK_DEADZONE, reduce: false, cb: false, cbt: 'okabe', gfx: COARSE ? 'std' : 'hd', part: 'full', rscale: '1x', haptic: defaultHaptic(COARSE), lowHp: true, autoPause: true, dmg: true, wtrail: true, cdShow: false, offscreen: true, folk: true, hc: false, minimap: !COARSE, vsfx: 0.5, vmus: 1, vmaster: 1, hideMute: true, keys: { ...DEFAULT_KEYS }, pad: { ...DEFAULT_PAD } };
 // stored prefs from localStorage → a clean prefs patch: shake clamped to 0..1 (0-100 %), booleans only,
 // ui and gfx limited to their known values; anything else is dropped so the defaults stay in force
 export function loadPrefs(raw) {
@@ -21,6 +21,7 @@ export function loadPrefs(raw) {
   for (const k of ['reduce', 'cb', 'haptic', 'autoPause', 'lowHp', 'dmg', 'cdShow', 'offscreen', 'minimap', 'folk', 'hc', 'hideMute', 'wtrail']) if (typeof raw[k] === 'boolean') out[k] = raw[k];
   if ([1, 1.25, 1.5].includes(Number(raw.ui))) out.ui = Number(raw.ui);
   if (['low', 'std', 'hd'].includes(raw.gfx)) out.gfx = raw.gfx;
+  if (PARTS.includes(raw.part)) out.part = raw.part;   // square particle quality (Settings > Colours and graphics)
   if (CB_MODES.includes(raw.cbt)) out.cbt = raw.cbt;   // colour-blind palette type (cb.js); the on/off flag is cb above
   if (['auto', '1x', '2x'].includes(raw.rscale)) out.rscale = raw.rscale;   // render scale (render-scale.js resolves it)
   if (raw.keys && typeof raw.keys === 'object') out.keys = sanitizeKeys(raw.keys);   // key and pad bindings: controls.js checks each one
@@ -46,8 +47,14 @@ export function shakeOffset(now) {
 // ---------- particles: square sprites flying out, gravity, fade; the list keeps the newest 200 ----------
 const MAX_PARTICLES = 200;
 const countP = (list) => { let n = 0; for (const f of list) if (f.k === 'p') n++; return n; };
+// particle quality: 'full' = today's count, 'less' = half (at least 1), 'off' = none. Pure, node-testable.
+export const PARTS = ['full', 'less', 'off'];
+export function partCount(n, part) {
+  if (part === 'off') return 0;
+  return part === 'less' ? Math.max(1, Math.round(n / 2)) : n;
+}
 export function burst(list, x, y, o = {}) {
-  const n = o.n || 8, col = o.col || '#fff', speed = o.speed || 40, life = o.life || 400, grav = o.grav || 0, size = o.size || 1;
+  const n = partCount(o.n || 8, prefs.part), col = o.col || '#fff', speed = o.speed || 40, life = o.life || 400, grav = o.grav || 0, size = o.size || 1;
   const t = clock();
   for (let i = 0; i < n; i++) {
     if (countP(list) >= MAX_PARTICLES) list.splice(list.findIndex((f) => f.k === 'p'), 1);   // at the cap the oldest goes
