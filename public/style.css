@@ -659,6 +659,7 @@ img, canvas { -webkit-user-drag: none; }
 .dbg-row { display: flex; gap: 4px; }
 .dbg-row select { flex: 1; min-width: 0; }
 .dbg-note, .dbg-state { margin: 0; color: #ffd; }
+.dbg-body { max-height: 44vh; overflow-y: auto; }   /* the panel starts at the middle: keep it on screen at 780x437 */
 .dbg-insp { margin: 0; color: #ffd; font: 11px/1.35 monospace; background: rgba(20, 16, 36, 0.85); padding: 4px 6px; border-radius: 4px; max-width: 46vw; white-space: pre-wrap; }
 
 /* keyboard and gamepad focus: one visible ring on every menu control (game canvases are not in the selector, no outlines on sprites) */
