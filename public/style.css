@@ -94,6 +94,8 @@ input, select { font: inherit; font-size: 16px; color: var(--text); background: 
 .lvlup.mp { background: #0004; pointer-events: none; } .lvlup.mp .lvpanel { pointer-events: auto; background: #1a1426ee; }
 /* level-up sheet entrance (D1): the panel steps up, then each card flips in after the one before (--i, 60 ms apart); fill both = hidden until its turn; still (in-game reduce) and the OS reduce rule switch it off */
 @keyframes lvpanel-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes bank-bump { 0% { transform: scale(1.35); } 100% { transform: none; } }
+.toprow:not(.still) .bank.bump { animation: bank-bump .18s steps(3) both; transform-origin: right center; }
 @keyframes lvcard-in { 0% { opacity: 0; transform: scaleY(.15); } 50% { opacity: 1; transform: scaleY(1.06); } 100% { transform: none; } }
 .lvlup:not([hidden]) .lvpanel { animation: lvpanel-in .22s steps(4) both; }
 .lvlup:not([hidden]):not(.still) button.card { animation: lvcard-in .2s steps(3) both; animation-delay: calc(var(--i, 0) * 60ms + 120ms); }
