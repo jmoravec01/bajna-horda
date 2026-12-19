@@ -30,7 +30,7 @@ const RM = '(prefers-reduced-motion: reduce)';
 const still = () => prefs.reduce || globalThis.matchMedia?.(RM).matches === true;
 
 // paints the flame into the scene's canvas (called from the title screen after it is rendered)
-export function startCamp(root, now = () => Date.now()) {
+export function startCamp(root, now = () => Date.now(), frozen = false) {
   const cv = root?.querySelector?.('.camp canvas.fire');
   if (!cv) return;
   cv.width = CAMP_W; cv.height = CAMP_H;
@@ -48,7 +48,7 @@ export function startCamp(root, now = () => Date.now()) {
     x.putImageData(img, 0, 0);
   };
   draw(0);
-  if (still()) return;                                        // reduced motion: the frame stays
+  if (frozen || still()) return;                              // reduced motion (or a frozen scene): the frame stays
   const tick = () => {
     if (!cv.isConnected) return;                              // the title screen is gone: stop
     draw(now());

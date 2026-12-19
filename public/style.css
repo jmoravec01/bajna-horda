@@ -361,6 +361,19 @@ button.card[data-rarity="evolution"] { box-shadow: 0 -3px 0 var(--gold), 0 3px 0
 .parade .hero { animation: camp-idle 1.8s ease-in-out infinite alternate; }
 .parade .hero:nth-child(2n) { animation-delay: -.9s; }
 @keyframes camp-idle { from { transform: translateY(0); } to { transform: translateY(-2px); } }
+/* class select scene (class-scene.js): the picked hero walks in beside the same campfire; off when .still (reduced motion, gfx low) */
+.cscene { position: relative; flex: 0 0 auto; width: 104px; height: 66px; margin: 0; }
+.cscene .cstep { position: absolute; left: 0; bottom: 0; animation: cs-walk .6s steps(6) both; }
+.cscene .cstep .hero { margin: 0; }
+.cscene .camp { position: absolute; right: 0; bottom: 0; width: 44px; height: 54px; margin: 0; display: flex; align-items: flex-end; justify-content: center; }
+.cscene .camp canvas.fire { position: relative; z-index: 1; width: 36px; height: 45px; image-rendering: pixelated; }
+.cscene .camp::before { content: ''; position: absolute; left: 50%; bottom: -6px; width: 90px; height: 60px; transform: translateX(-50%); background: radial-gradient(closest-side, rgba(255, 150, 60, .42), transparent); pointer-events: none; }
+.cscene .camp.dusk::before { background: radial-gradient(closest-side, rgba(255, 130, 60, .55), transparent); }
+.cscene .camp.night::before { background: radial-gradient(closest-side, rgba(255, 160, 70, .7), transparent); }
+.cscene .camp.day::before { opacity: .45; }
+.cscene.still .cstep, .cscene.still .cstep * { animation: none; }
+@keyframes cs-walk { from { transform: translateX(-44px); } to { transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) { .cscene .cstep, .cscene .cstep * { animation: none; } }
 
 /* one pressed state and one focus ring for primary (gold), secondary (blue), danger (red), ghost */
 .btn { transition: transform .05s, box-shadow .05s; }

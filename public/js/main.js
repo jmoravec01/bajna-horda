@@ -28,6 +28,7 @@ import { dunModifiers, modIcon } from './dunmods.js';
 import { resultFx } from './resultfx.js';
 import { announce, resultLine } from './announce.js';
 import { startCamp, timeOfDay } from './camp.js';
+import { startClassScene } from './class-scene.js';
 const announcedRes = new WeakSet();   // a result is read out once; SCREENS.result runs again after the profile loads
 const savedRunRes = new WeakSet();    // a result enters the run history once, for the same reason
 import { sfx, music, setMuted, isMuted, setVolumes, setHideMute } from './audio.js';
@@ -511,9 +512,12 @@ const SCREENS = {
     const cl = CLASS[S.pick], cOpen = classUnlocked(profile.p, S.pick), cw = ARM[starterOf(S.pick)] || ARM[cl.weapon];
     const bar = (k, v) => `<div class="stbar"><span>${t(k)}</span><div class="mini"><i data-w="${Math.min(100, Math.round(v / 1.5 * 100))}"></i></div></div>`;
     const hint = !cl.need ? '' : cOpen ? `<p class="lockinfo ok">✓ ${t('unlock_open')}</p>` : `<p class="lockinfo">🔒 ${t('unlock_hint').replace('{d}', nm(DUNGEONS.single.find((d) => d.id === cl.need.dun) || { cs: cl.need.dun, en: cl.need.dun })).replace('{c}', `${cl.need.coins} <i class="coinic"></i>`)}</p>`;
+    // the scene: the picked hero walks in next to the campfire (class-scene.js); still under reduced motion or gfx low
+    const still = prefs.reduce || prefs.gfx === 'low' || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true;
+    const scene = `<div class="cscene${still ? ' still' : ''}" aria-hidden="true"><div class="cstep">${heroCv(cl.id, 6)}</div><div class="camp ${timeOfDay(new Date().getHours())}"><canvas class="fire"></canvas></div></div>`;
     view(`<div class="screen create fit">${topbar('chars')}<div class="grow cbody">
       <h2>${t('newchar')}</h2><input id="cname" maxlength="16" aria-label="${t('name')}" placeholder="${t('name')}" value="${esc(S.cname || '')}">
-      <div class="card detail">${heroCv(cl.id, 6)}<div class="info"><b>${esc(nm(cl))}</b><p>${esc(ds(cl))}</p>${bar('st_hp', cl.hp)}${bar('st_spd', cl.spd)}${bar('st_dmg', cl.dmg)}${cw ? `<div class="sw">${armCv(cw.id, 0, 2)}<small>${t('start_weapon')}: ${esc(nm(cw))}</small></div>` : ''}${hint}</div></div>
+      <div class="card detail">${scene}<div class="info"><b>${esc(nm(cl))}</b><p>${esc(ds(cl))}</p>${bar('st_hp', cl.hp)}${bar('st_spd', cl.spd)}${bar('st_dmg', cl.dmg)}${cw ? `<div class="sw">${armCv(cw.id, 0, 2)}<small>${t('start_weapon')}: ${esc(nm(cw))}</small></div>` : ''}${hint}</div></div>
       <div class="cpick"><p class="sub">${t('pick_class')}</p><div class="tiles">${tiles}</div></div>
       <p class="msg"></p><button class="btn big ${cOpen ? '' : 'locked'}" data-act="make">${t('create')}</button></div></div>`, (root) => wire(root, async (e) => {
       S.cname = root.querySelector('#cname').value;
@@ -524,6 +528,7 @@ const SCREENS = {
         try { await profile.create(S.cname.trim(), S.pick); const ch = profile.p.chars[profile.p.chars.length - 1]; store.d.active = ch.id; store.save(); S.cname = ''; const h = inviteCode(location.href); if (h && !OFFLINE) joinRoom(h); else go('chars'); } catch (er) { note(errText(er)); }
       }
     }));
+    startClassScene($app, (f) => heroSprite(cl.id, f));
   },
 
   single() {
