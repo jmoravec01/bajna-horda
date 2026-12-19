@@ -22,7 +22,7 @@ import { WakeLock, wantAwake } from './wakelock.js';
 import { hitStopHeld, ELITE_HITSTOP_MS, HITSTOP_MS } from './hitstop.js';
 import { newStreak, streakKill, streakLine } from './killstreak.js';
 import { frameDue } from './frame-cap.js';
-import { addKillDecal, addBossDecal, addStreak, addPop, addShock, addDmg, mergeDmg, addCritBurst, setLowHp, bossIntro } from './juice.js';
+import { addKillDecal, addBossDecal, addStreak, addPop, addShock, addDmg, mergeDmg, addCritBurst, setLowHp, bossIntro, addProc } from './juice.js';
 import { initHud, updateHud, cardRarity, cardBadge, cardLevelText } from './ui-polish.js';
 import { t, nm, dd, EMO } from './i18n.js';
 import { announce, bossLine, levelUpLine } from './announce.js';
@@ -438,7 +438,7 @@ export class Run {
     for (const v of snap.v) {
       switch (v[0]) {
         // a hit on a number that is still live grows that number (mergeDmg) and does not use one of the 8 new slots
-        case 'h': sfx('hit'); if (v[3] && prefs.dmg !== false && !mergeDmg(v[1], v[2], v[3], v[4] | 0) && shown++ < 8) addDmg(v[1], v[2], v[3], v[4] | 0); break;
+        case 'h': sfx('hit'); if (v[3] && prefs.dmg !== false && !mergeDmg(v[1], v[2], v[3], v[4] | 0) && shown++ < 8) addDmg(v[1], v[2], v[3], v[4] | 0); addProc(v[1], v[2], v[4] | 0); break;
         case 'g': sfx('gem'); if (me) { addStreak(v[1], v[2], me[1], me[2], '#4aa8e8'); addPop(v[1], v[2], '#4aa8e8'); } break;
         case '$': sfx('coin'); if (me) { addStreak(v[1], v[2], me[1], me[2], '#ffd23f'); addPop(v[1], v[2], '#ffd23f'); } break;
         case 'k': if (me) { const hit = (snap.e || []).find((q) => Math.abs(q[2] - v[1]) < 12 && Math.abs(q[3] - v[2]) < 12); addCritBurst(v[1], v[2], !hit ? 1 : hit[1] >= 6 ? 3 : hit[1] === 5 ? 2 : 1); } break;

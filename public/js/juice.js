@@ -514,12 +514,57 @@ export function clearBossIntro() { bossIntroT0 = 0; }
 
 export const bossIntroActive = () => bossIntroT0 > 0;
 
+// Proc marks: a bleed, stun or heal hit (sim 'h' flags 4, 8, 16) gets a small pixel mark next to the hit.
+// One mark per hit, priority bleed > stun > heal; the same kind at most once per PROC_GAP ms (bleed fires
+// on every tick of a hit). Colours match the damage number's proc colour. No outlines.
+const PROC_LIFE = { 4: 350, 8: 500, 16: 450 };
+const PROC_COL = { 4: '#e0324a', 8: '#7fe3ff', 16: '#7fe36a' };
+const PROC_GAP = 120;
+const MAX_PROCS = 12;
+let procs = [];
+const lastProcAt = {};
+
+function addProc(x, y, fl, now = nowMs()) {
+  const kind = [4, 8, 16].find((b) => fl & b);
+  if (!kind) return;
+  if (now - (lastProcAt[kind] ?? -Infinity) < PROC_GAP) return;
+  lastProcAt[kind] = now;
+  procs.push({ x, y, kind, t0: now });
+  if (procs.length > MAX_PROCS) procs.shift();
+}
+
+// the 2x2 pixel blocks of one proc at life fraction k (0..1), as [dx, dy] offsets from the spot
+function procDots(kind, k) {
+  if (kind === 4) return [[-4, -2 + k * 12], [3, 1 + k * 10]];                   // two drops falling
+  if (kind === 8) {                                                               // three stars orbiting above
+    const a = k * Math.PI * 4;
+    return [0, 1, 2].map((i) => [Math.round(Math.cos(a + i * 2.094) * 9), Math.round(Math.sin(a + i * 2.094) * 4) - 14]);
+  }
+  const y = -14 * k;                                                              // a plus rising
+  return [[0, y], [-2, y], [2, y], [0, y - 2], [0, y + 2]];
+}
+
+function getProcs() { return procs; }
+
+function drawProcs(ctx, camX, camY, now) {
+  for (const p of procs) {
+    const k = (now - p.t0) / PROC_LIFE[p.kind];
+    if (k >= 1 || k < 0) continue;
+    ctx.globalAlpha = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
+    ctx.fillStyle = PROC_COL[p.kind];
+    const bx = Math.round(p.x - camX), by = Math.round(p.y - camY);
+    for (const [dx, dy] of procDots(p.kind, k)) ctx.fillRect(Math.round(bx + dx), Math.round(by + dy), 2, 2);
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawJuice(ctx, camX, camY, W, H, now, prefs) {
   if (prefs && (prefs.reduce || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)) return;
   drawStreaks(ctx, camX, camY, now);
   drawPops(ctx, camX, camY, now);
   drawShocks(ctx, camX, camY, now, W, H);
   if (!prefs || prefs.dmg !== false) drawDmgs(ctx, camX, camY, now, prefs);
+  drawProcs(ctx, camX, camY, now);
 }
 
 function drawHitFeedback(ctx, camX, camY, W, H, now, prefs) {
@@ -536,6 +581,8 @@ function pruneJuice(now) {
   while (i--) if (now - shocks[i].t0 >= SHOCK_LIFE) shocks.splice(i, 1);
   i = dmgs.length;
   while (i--) if (now - dmgs[i].t0 >= DMG_LIFE) dmgs.splice(i, 1);
+  i = procs.length;
+  while (i--) if (now - procs[i].t0 >= PROC_LIFE[procs[i].kind]) procs.splice(i, 1);
   i = critBursts.length;
   while (i--) if (now - critBursts[i].t0 >= CRIT_LIFE) critBursts.splice(i, 1);
   for (const [id, h] of hitFlashes) if (now - h.t0 >= HIT_FLASH_MS) hitFlashes.delete(id);
@@ -551,6 +598,8 @@ function clearJuice() {
   streaks.length = 0;
   pops.length = 0;
   dmgs.length = 0;
+  procs.length = 0;
+  for (const k in lastProcAt) delete lastProcAt[k];
   shocks.length = 0;
   critBursts.length = 0;
   hitFlashes.clear();
@@ -574,6 +623,7 @@ export {
   addKillDecal, addBossDecal, drawDecals, clearDecals,
   MAX_DECALS, FADE_MS, decals,
   addStreak, addPop, addShock, addDmg, mergeDmg, dmgBumpScale, STACK_WINDOW, STACK_MAX_AGE,
+  addProc, drawProcs, procDots, PROC_LIFE, PROC_GAP, MAX_PROCS, getProcs,
   drawJuice, pruneJuice, clearJuice,
   STREAK_LIFE, POP_LIFE, SHOCK_LIFE, SHOCK_MAX_R,
   // hit feedback
