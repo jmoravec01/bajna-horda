@@ -224,7 +224,7 @@ const D = {
   pl: {
     sub: 'Pikselowa horda do kieszeni', login: 'Zaloguj', register: 'Rejestracja', guest: 'Graj jako gość', nick: 'Nick', pass: 'Hasło (min. 6 znaków)', logout: 'Wyloguj',
     guest_note: 'Gość: postęp zapisuje się tylko w tej przeglądarce.', offline_note: 'Wersja offline: postęp zapisuje się tylko w tej przeglądarce, bez gry wieloosobowej.',
-    lang: 'CS', sound: 'Dźwięk', tip_lang: 'Język / Language', tip_snd: 'Dźwięk i muzyka', snd_on: '♪ Dźwięk', snd_off: '♪ Wyciszony',
+    lang: 'RU', sound: 'Dźwięk', tip_lang: 'Język / Language', tip_snd: 'Dźwięk i muzyka', snd_on: '♪ Dźwięk', snd_off: '♪ Wyciszony',
     single: 'Solo', multi: 'Wieloosobowo', chars: 'Bohaterowie', coins: 'Monety', level: 'Poz.', power: 'Siła', back: 'Wstecz', ok: 'OK', menu: 'Menu',
     newchar: 'Nowy bohater', create: 'Utwórz', go_play: 'Graj', del: 'Usuń', confirm_del: 'Usunąć bohatera? Tej operacji nie da się cofnąć.', name: 'Imię bohatera', pick_class: 'Wybierz klasę', active: 'Aktywny', select: 'Wybierz',
     dungeons: 'Lochy', locked: 'Zablokowane: ukończ poprzedni loch', recommended: 'Zalecana siła', start: 'Start', cleared: 'Ukończony',
@@ -253,9 +253,41 @@ const D = {
     hint_move: 'Przeciągnij palcem, aby się ruszać. Bronie strzelają same.', hint_move_kb: 'WASD lub strzałki = ruch. Bronie strzelają same. Esc = pauza.',
     sr_levelup: 'Awans. Wybierz ulepszenie, wybór: {n}. {list}.', sr_boss: 'Boss {k} z {n} jest tutaj: {name}.', sr_win: 'Zwycięstwo. Czas {time}, zabójstwa {kills}.', sr_lose: 'Koniec. Czas {time}, zabójstwa {kills}.',
   },
+  ru: {
+    sub: 'Пиксельная орда в кармане', login: 'Войти', register: 'Регистрация', guest: 'Играть как гость', nick: 'Ник', pass: 'Пароль (мин. 6 символов)', logout: 'Выйти',
+    guest_note: 'Гость: прогресс сохраняется только в этом браузере.', offline_note: 'Офлайн-версия: прогресс сохраняется только в этом браузере, без игры по сети.',
+    lang: 'CS', sound: 'Звук', tip_lang: 'Язык / Language', tip_snd: 'Звук и музыка', snd_on: '♪ Звук', snd_off: '♪ Выключен',
+    single: 'Соло', multi: 'Вместе', chars: 'Герои', coins: 'Монеты', level: 'Ур.', power: 'Сила', back: 'Назад', ok: 'OK', menu: 'Меню',
+    newchar: 'Новый герой', create: 'Создать', go_play: 'Играть', del: 'Удалить', confirm_del: 'Удалить героя? Это нельзя отменить.', name: 'Имя героя', pick_class: 'Выбери класс', active: 'Активный', select: 'Выбрать',
+    dungeons: 'Подземелья', locked: 'Закрыто: пройди предыдущее подземелье', recommended: 'Рекомендуемая сила', start: 'Старт', cleared: 'Пройдено',
+    tab_heroes: 'Герои', tab_shop: 'Магазин', tab_coop: 'Кооп',
+    ready: 'Готов', not_ready: 'Не готов', kick: 'Исключить', players: 'Игроки', waiting: 'Ждём хозяина…', host: 'Хозяин', leave: 'Выйти', host_only: 'Старт за хозяином', mychar: 'Мой герой', connecting: 'Подключение…', lost: 'Связь потеряна.',
+    ob_title: 'Путеводитель', ob_1: 'Это твой герой. Проводи пальцем вверх и вниз, чтобы выбрать другого.', ob_2: 'Вкладка «Играть» внизу открывает карту подземелий. Выбери подземелье и коснись его.', ob_3: 'В забеге двигайся стрелками или WASD, на телефоне тяни пальцем по полю. Оружие стреляет само.', ob_4: 'Монеты тратятся в магазине (вкладка внизу) и в часовне: постоянные улучшения для всех героев.', ob_next: 'Дальше', ob_done: 'Готово', ob_skip: 'Пропустить',
+    tut_move: 'Проведи пальцем, чтобы двигать героем.', tut_fight: 'Герой стреляет сам. Держись рядом с врагами.', tut_cards: 'Повышение: выбери карту, новое оружие или улучшение.', tut_boss: 'Идёт босс: полоска под HUD покажет его следующую атаку.', tut_skip: 'коснись = пропустить',
+    settings: 'Настройки', grp_sound: 'Звук', grp_lang: 'Язык', grp_feel: 'Игра и ощущения', grp_colour: 'Цвета и графика', grp_screen: 'Экран', controls: 'Управление', controls_d: 'Клавиши, геймпад, пинги и эмоции. Изменения сохраняются сразу.',
+    vol_master: 'Общая громкость', vol_sfx: 'Громкость эффектов', vol_music: 'Громкость музыки', hide_mute: 'Выключать звук, когда вкладка теряет фокус',
+    gfx: 'Графика', gfx_low: 'Низкая', gfx_std: 'Стандарт', gfx_hd: 'HD', shake: 'Тряска экрана', reduce_motion: 'Меньше движения (без тряски и вспышек)',
+    haptics: 'Вибрация (попадания, повышение, босс)', dmg_numbers: 'Числа урона над врагами', show_cd: 'Перезарядка оружия в HUD', minimap: 'Миникарта в углу', hi_contrast: 'Высокий контраст', fps_cap: 'Частота кадров', fps_max: 'Без лимита', fps_30: '30 к/с', fps_d: 'На слабом устройстве или для батареи 30 к/с рисует меньше кадров; бой идёт в том же темпе.',
+    ui_scale: 'Размер интерфейса', folk_frame: 'Народная рамка', install_app: 'Установить приложение', install_app_d: 'Добавляет Орду на главный экран как приложение (без строки браузера).',
+    ctl_up: 'Вверх', ctl_down: 'Вниз', ctl_left: 'Влево', ctl_right: 'Вправо', ctl_pause: 'Пауза', ctl_pick: 'Выбрать карту', ctl_reset: 'Сбросить по умолчанию',
+    pause: 'Пауза', resume: 'Продолжить', quit: 'Завершить забег', levelup: 'Повышение!', choose: 'Выбери улучшение', reroll: 'Перебросить', banish: 'Убрать навсегда', new: 'НОВОЕ', reconnecting: 'Восстанавливаем связь…',
+    revive: 'Встань рядом с павшим другом, чтобы его оживить', dead: 'Ты погиб…',
+    win: 'Победа!', lose: 'Конец', time: 'Время', best: 'Лучшее время', new_best: 'Новый рекорд', kills: 'Убийства', xp: 'Опыт', carry: 'Бонус за сложную игру', lvlup: 'Герой вырос', saving: 'Сохранение…',
+    play: 'Играть', again: 'Ещё раз', to_lobby: 'Назад в лобби', next_dun: 'Следующее подземелье', replay: 'Повтор', open_rep: 'Открыть повтор',
+    boss: 'БОСС', boss_down: 'повержен', phase2: 'Фаза 2!', boss_p1: 'Фаза 1', boss_p2: 'Фаза 2', ind_boss: 'БОСС', ind_elite: 'ЭЛИТА', mini_boss: 'Мини-босс', lv: 'Ур.',
+    err_x: 'Что-то пошло не так.', err_offline: 'Сервер недоступен.', err_taken: 'Этот ник уже занят.', err_badlogin: 'Неверный ник или пароль.', err_name: 'Ник: 2–16 букв, цифр, пробел . _ -', err_pass: 'Пароль должен быть не короче 6 символов.', err_rate: 'Слишком много попыток, подожди немного.', err_poor: 'Не хватает монет.', err_full: 'Достигнуто максимальное число героев.', err_unauthorized: 'Сессия истекла.', err_locked: 'Этот класс ещё закрыт.',
+    armory: 'Оружейная', armory_d: 'Оружие в руке, покупка и улучшение до +9', buy: 'Купить', equip: 'Взять в руку', held: 'В руке', owned: 'Есть', need_lvl: 'Нужный уровень', dmg_mul: 'Урон',
+    t1: 'Обычное', t2: 'Хорошее', t3: 'Редкое', t4: 'Эпическое', t5: 'Легендарное',
+    type_sword: 'Меч', type_dagger: 'Кинжал', type_axe: 'Топор', type_hammer: 'Молот', type_mace: 'Булава', type_spear: 'Копьё', type_staff: 'Посох', type_wand: 'Жезл', type_bow: 'Лук',
+    sell: 'Продать', sell_all: 'Продать всё (кроме легендарных)', bag: 'Рюкзак', bag_empty: 'Рюкзак пуст. Оружие от боссов и сундуков попадает сюда.', merchant: 'Торговец', inventory: 'Снаряжение и торговец',
+    chest: 'Сундук', chest_open: 'Открой сундук!', boss_drops: 'Добыча босса',
+    help_title: 'Управление и цель', help_touch: 'Телефон / планшет', help_touch_d: 'Проведи пальцем по экрану: герой идёт за пальцем. Оружие стреляет само, ничего нажимать не нужно.', help_kb: 'Клавиатура', help_kb_d: 'WASD или стрелки = движение. Esc = пауза (там видно оружие и улучшения). Оружие стреляет само.', help_go: 'Понятно, поехали',
+    hint_move: 'Проведи пальцем, чтобы двигаться. Оружие стреляет само.', hint_move_kb: 'WASD или стрелки = движение. Оружие стреляет само. Esc = пауза.',
+    sr_levelup: 'Повышение. Выбери улучшение, вариантов: {n}. {list}.', sr_boss: 'Босс {k} из {n} здесь: {name}.', sr_win: 'Победа. Время {time}, убийства {kills}.', sr_lose: 'Конец. Время {time}, убийства {kills}.',
+  },
 };
 let lang = 'cs';
-const LANGS = ['cs', 'en', 'sk', 'de', 'pl'];  // the order of the one-tap language button
+const LANGS = ['cs', 'en', 'sk', 'de', 'pl', 'ru'];  // the order of the one-tap language button
 export const nextLang = (l) => LANGS[(LANGS.indexOf(l) + 1) % LANGS.length];
 export function setLang(l) { lang = LANGS.includes(l) ? l : 'cs'; document.documentElement.lang = lang; }
 export const getLang = () => lang;

@@ -49,12 +49,12 @@ test('wiring: game.js gates only the draw and keeps the sim running every frame'
   assert.doesNotMatch(body, /this\.sim\.step|sendInput|predict\(/, 'the sim and input stay outside the gate');
 });
 
-test('settings: the frame-rate card sits in Display with a handler and labels in five languages', () => {
+test('settings: the frame-rate card sits in Display with a handler and labels in six languages', () => {
   const from = main.indexOf("grp('screen'");
   const screen = main.slice(from, main.indexOf('</div>`', from + 10));
   assert.match(screen, /t\('fps_cap'\)[\s\S]*'data-fps'[\s\S]*t\('ui_scale'\)/, 'in Display, before UI size');
   assert.match(main, /closest\('\[data-fps\]'\)[\s\S]*\['max', '30'\]\.includes\(fp\.dataset\.fps\)/);
   for (const k of ['fps_cap', 'fps_max', 'fps_30', 'fps_d']) {
-    assert.equal(i18n.split(`${k}:`).length - 1, 5, `${k} in cs, en, sk, de and pl`);
+    assert.equal(i18n.split(`${k}:`).length - 1, 6, `${k} in cs, en, sk, de, pl and ru`);
   }
 });

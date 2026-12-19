@@ -22,7 +22,7 @@ test('tooltips: every render sets title and aria-label from tip_lang / tip_snd',
 test('tooltips: tip_lang and tip_snd exist in cs and en, with non-empty text', () => {
   for (const key of ['tip_lang', 'tip_snd']) {
     const hits = [...i18n.matchAll(new RegExp(`${key}: '([^']+)'`, 'g'))].map((m) => m[1]);
-    assert.equal(hits.length, 5, `${key} in cs, en, sk, de and pl`);
+    assert.equal(hits.length, 6, `${key} in cs, en, sk, de, pl and ru`);
     for (const text of hits) assert.ok(text.trim().length > 0, `${key} is not empty`);
   }
 });

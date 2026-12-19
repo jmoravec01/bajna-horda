@@ -37,6 +37,6 @@ test('settings: five groups in order (sound, language, play feel, colours, displ
 
 test('settings: every group title exists in cs and en', () => {
   for (const g of ['sound', 'lang', 'feel', 'colour', 'screen']) {
-    assert.equal(i18n.split(`grp_${g}:`).length - 1, 5, `grp_${g} in cs, en, sk, de and pl`);
+    assert.equal(i18n.split(`grp_${g}:`).length - 1, 6, `grp_${g} in cs, en, sk, de, pl and ru`);
   }
 });

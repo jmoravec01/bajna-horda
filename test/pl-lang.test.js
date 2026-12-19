@@ -17,11 +17,11 @@ test('the pl block has at least 100 keys and every one exists in the Czech dicti
   for (const k of new Set(plKeys)) assert.notEqual(t(k), k, `cs lacks ${k}`);
 });
 
-test('Polish strings come back in pl; the button names the next language (CS)', () => {
+test('Polish strings come back in pl; the button names the next language (RU)', () => {
   setLang('pl');
   assert.equal(getLang(), 'pl');
   assert.equal(t('settings'), 'Ustawienia');
-  assert.equal(t('lang'), 'CS');
+  assert.equal(t('lang'), 'RU');
   assert.equal(t('boss'), 'BOSS');
   setLang('cs');
 });
@@ -45,10 +45,11 @@ test('placeholders of every translated key match the Czech text', () => {
   setLang('cs');
 });
 
-test('the one-tap button cycles cs -> en -> sk -> de -> pl -> cs', () => {
+test('the one-tap button cycles cs -> en -> sk -> de -> pl -> ru -> cs', () => {
   assert.equal(nextLang('de'), 'pl');
-  assert.equal(nextLang('pl'), 'cs');
-  setLang('pl'); setLang(nextLang(getLang()));
+  assert.equal(nextLang('pl'), 'ru');
+  assert.equal(nextLang('ru'), 'cs');
+  setLang('ru'); setLang(nextLang(getLang()));
   assert.equal(getLang(), 'cs');
 });
 
