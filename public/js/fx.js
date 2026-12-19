@@ -7,8 +7,9 @@ import { CB_MODES } from './cb.js';
 // colour-blind bullet palette, haptics, auto-pause when the tab loses focus
 import { DEFAULT_KEYS, DEFAULT_PAD, sanitizeKeys, sanitizePad, STICK_DEADZONE, clampDz } from './controls.js';
 import { defaultHaptic } from './haptics.js';
+import { FPS_CAPS, FPS_DEFAULT } from './frame-cap.js';
 const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-export const prefs = { ui: 1, shake: 1, dz: STICK_DEADZONE, reduce: false, cb: false, cbt: 'okabe', gfx: COARSE ? 'std' : 'hd', part: 'full', rscale: '1x', haptic: defaultHaptic(COARSE), lowHp: true, autoPause: true, dmg: true, wtrail: true, cdShow: false, offscreen: true, folk: true, hc: false, minimap: !COARSE, vsfx: 0.5, vmus: 1, vmaster: 1, hideMute: true, keys: { ...DEFAULT_KEYS }, pad: { ...DEFAULT_PAD } };
+export const prefs = { ui: 1, shake: 1, dz: STICK_DEADZONE, reduce: false, cb: false, cbt: 'okabe', gfx: COARSE ? 'std' : 'hd', part: 'full', fps: FPS_DEFAULT, rscale: '1x', haptic: defaultHaptic(COARSE), lowHp: true, autoPause: true, dmg: true, wtrail: true, cdShow: false, offscreen: true, folk: true, hc: false, minimap: !COARSE, vsfx: 0.5, vmus: 1, vmaster: 1, hideMute: true, keys: { ...DEFAULT_KEYS }, pad: { ...DEFAULT_PAD } };
 // stored prefs from localStorage → a clean prefs patch: shake clamped to 0..1 (0-100 %), booleans only,
 // ui and gfx limited to their known values; anything else is dropped so the defaults stay in force
 export function loadPrefs(raw) {
@@ -21,6 +22,7 @@ export function loadPrefs(raw) {
   for (const k of ['reduce', 'cb', 'haptic', 'autoPause', 'lowHp', 'dmg', 'cdShow', 'offscreen', 'minimap', 'folk', 'hc', 'hideMute', 'wtrail']) if (typeof raw[k] === 'boolean') out[k] = raw[k];
   if ([1, 1.25, 1.5].includes(Number(raw.ui))) out.ui = Number(raw.ui);
   if (['low', 'std', 'hd'].includes(raw.gfx)) out.gfx = raw.gfx;
+  if (FPS_CAPS.includes(raw.fps)) out.fps = raw.fps;   // frame-rate cap (frame-cap.js): unlimited or 30
   if (PARTS.includes(raw.part)) out.part = raw.part;   // square particle quality (Settings > Colours and graphics)
   if (CB_MODES.includes(raw.cbt)) out.cbt = raw.cbt;   // colour-blind palette type (cb.js); the on/off flag is cb above
   if (['auto', '1x', '2x'].includes(raw.rscale)) out.rscale = raw.rscale;   // render scale (render-scale.js resolves it)

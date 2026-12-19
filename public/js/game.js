@@ -18,6 +18,7 @@ import { introFx, killFx, bossDeathFx, banner, shake, flash, prefs } from './fx.
 import { keyName, actionFor, ARROW_OF, stickVec, padPressed } from './controls.js';
 import { fxPool, fxEvents, fxSnapshot, loadPixelFx } from './pixelfx.js';
 import { vibrateFor, shouldAutoPause, lowHpOn } from './haptics.js';
+import { frameDue } from './frame-cap.js';
 import { addKillDecal, addBossDecal, addStreak, addPop, addShock, addDmg, mergeDmg, addCritBurst, setLowHp, bossIntro } from './juice.js';
 import { initHud, updateHud, cardRarity, cardBadge, cardLevelText } from './ui-polish.js';
 import { t, nm, dd, EMO } from './i18n.js';
@@ -378,15 +379,18 @@ export class Run {
       if (!this.spectate) { this.sendInput(hold ? [0, 0] : dir, now); this.predict(hold ? [0, 0] : dir, dt, now); }
     }
     if (this.mode === 'single') this.scene.fa = this.paused || this.frozen || this.sim.players[0].pending.length ? 1 : Math.min(1, this.acc / DT);
-    this.ctx.setTransform(view.res, 0, 0, view.res, 0, 0);
-    const r0 = PERF ? performance.now() : 0;
-    render(this.ctx, this.W, this.H, this.scene, now, dir[0] || dir[1] ? 1 : 0);
-    if (PERF) perfRender(performance.now() - r0, this.scene.dbgCam, this.scene.fa);
-    if (prefs.rscale === 'auto') {                           // Auto: the frame's work time decides 1x or 2x (render-scale.js)
-      const next = autoStep(this.rauto, now, performance.now() - f0);
-      const changed = next.res !== this.rauto.res;
-      this.rauto = next;
-      if (changed) this.resize();
+    if (frameDue(now, this.drawAt, prefs.fps)) {   // frame cap (Settings > Display): a skipped frame keeps the sim running, only the draw waits
+      this.drawAt = now;
+      this.ctx.setTransform(view.res, 0, 0, view.res, 0, 0);
+      const r0 = PERF ? performance.now() : 0;
+      render(this.ctx, this.W, this.H, this.scene, now, dir[0] || dir[1] ? 1 : 0);
+      if (PERF) perfRender(performance.now() - r0, this.scene.dbgCam, this.scene.fa);
+      if (prefs.rscale === 'auto') {                           // Auto: the frame's work time decides 1x or 2x (render-scale.js)
+        const next = autoStep(this.rauto, now, performance.now() - f0);
+        const changed = next.res !== this.rauto.res;
+        this.rauto = next;
+        if (changed) this.resize();
+      }
     }
     this.raf = requestAnimationFrame((n) => this.frame(n));
   }

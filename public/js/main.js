@@ -409,6 +409,7 @@ const SCREENS = {
         card(t('auto_sell_common'), `<p>${t('auto_sell_common_d')}</p><label class="tog"><input type="checkbox" id="autoSellCommon" aria-label="${t('auto_sell_common')}" ${store.d.autoSellCommon ? 'checked' : ''}><span></span></label>`))}
       ${grp('colour', card(t('gfx'), seg(['low', 'std', 'hd'].map((v) => [v, t('gfx_' + v)]), prefs.gfx, 'data-gfx') + `<small>${t('gfx_d')}</small>`) + card(t('part_q'), seg(PARTS.map((v) => [v, t('part_' + v)]), prefs.part, 'data-part') + `<small>${t('part_d')}</small>`) + tog('cb', 'cb_bullets') + tog('folk', 'folk_frame') + tog('hc', 'hi_contrast') + (prefs.cb ? card(t('cb_type'), seg(CB_MODES.map((v) => [v, t('cb_' + v)]), prefs.cbt, 'data-cbt')) : ''))}
       ${grp('screen', card(t('rscale'), seg(['auto', '1x', '2x'].map((v) => [v, t('rs_' + v)]), prefs.rscale, 'data-rs') + `<small>${t('rscale_d')}</small>`) +
+        card(t('fps_cap'), seg([['max', t('fps_max')], ['30', t('fps_30')]], prefs.fps, 'data-fps') + `<small>${t('fps_d')}</small>`) +
         card(t('ui_scale'), seg([1, 1.25, 1.5].map((v) => [v, v * 100 + ' %']), prefs.ui, 'data-ui')) + (canInstall() ? card(t('install_app'), `<small>${t('install_app_d')}</small><button class="btn small" data-act="install">${t('install_app')}</button>`) : '') + card(t('ob_title'), `<button class="btn small ghost" data-act="onb">${t('ob_again')}</button>`))}
       ${grp('controls', card(t('controls'), `<small>${t('controls_d')}</small><button class="btn small ghost" data-go="controls">${t('controls_open')}</button>`))}
       </div></div>`, (root) => {
@@ -425,6 +426,7 @@ const SCREENS = {
         const cbt = e.target.closest('[data-cbt]'); if (cbt && CB_MODES.includes(cbt.dataset.cbt)) { prefs.cbt = cbt.dataset.cbt; save(); applyCb(prefs); sfx('click'); return SCREENS.settings(); }
         const gf = e.target.closest('[data-gfx]'); if (gf) { prefs.gfx = gf.dataset.gfx; save(); sfx('click'); return SCREENS.settings(); }
         const pt = e.target.closest('[data-part]'); if (pt && PARTS.includes(pt.dataset.part)) { prefs.part = pt.dataset.part; save(); sfx('click'); return SCREENS.settings(); }
+        const fp = e.target.closest('[data-fps]'); if (fp && ['max', '30'].includes(fp.dataset.fps)) { prefs.fps = fp.dataset.fps; save(); sfx('click'); return SCREENS.settings(); }
         const rs = e.target.closest('[data-rs]'); if (rs && ['auto', '1x', '2x'].includes(rs.dataset.rs)) { prefs.rscale = rs.dataset.rs; save(); sfx('click'); return SCREENS.settings(); }
         const ui = e.target.closest('[data-ui]'); if (ui) { prefs.ui = +ui.dataset.ui; save(); applyUi(); sfx('click'); return SCREENS.settings(); }
         for (const i of root.querySelectorAll('[data-pf]')) i.onchange = () => { prefs[i.dataset.pf] = i.checked; save(); applyCb(prefs); applyFolk(); applyHc(); setHideMute(prefs.hideMute); sfx('click'); if (i.dataset.pf === 'cb') SCREENS.settings(); };   // the type buttons show only with the toggle on
