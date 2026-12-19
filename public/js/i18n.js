@@ -1,6 +1,7 @@
 // UI strings (Czech default, English toggle). Names/descriptions of classes, weapons and dungeons live in shared/data.js.
 const D = {
   cs: {
+    spd_label: 'Rychlost',
     ob_title: 'Průvodce', ob_1: 'Tohle je tvůj hrdina. Tažením nahoru a dolů vyber jiného.', ob_2: 'Záložka Hrát dole otevře mapu dungeonů. Vyber dungeon a klepni na něj.', ob_3: 'V běhu se hýbeš šipkami nebo WASD, na telefonu tažením po hrací ploše. Zbraně střílí samy.', ob_4: 'Mince utrácej v Obchodu (záložka dole) a ve Svatyni: trvalá vylepšení pro všechny postavy.', ob_next: 'Dál', ob_done: 'Hotovo', ob_skip: 'Přeskočit', ob_again: 'Spustit průvodce znovu', streak_n: 'Série: {n}', streak_d: 'Dní po sobě, kdy jsi otevřel hlavní menu. Bez bonusu.',
     tut_move: 'Přetáhni palcem a pohni hrdinou.', tut_fight: 'Hrdina střílí sám. Drž se blízko nepřátel.', tut_cards: 'Level up: vyber kartu, novou zbraň nebo vylepšení.', tut_boss: 'Boss přijde: řádek pod lištou ukáže jeho další útok.', tut_skip: 'klepni = přeskočit',
     ds_title: 'Denní truhla', ds_series: 'Série {n}', ds_none: 'začni sérii', ds_lost: 'série přerušena', ds_claim: 'Otevřít truhlu', ds_wait: 'dnes hotovo', ds_got: 'Truhla otevřena: +{c} mincí.',
@@ -79,6 +80,7 @@ const D = {
     sr_levelup: 'Level up. Vyber vylepšení, možnosti: {n}. {list}.', sr_boss: 'Přichází boss {k} z {n}: {name}.', sr_win: 'Vítězství. Čas {time}, zabití {kills}.', sr_lose: 'Konec hry. Čas {time}, zabití {kills}.',
   },
   en: {
+    spd_label: 'Speed',
     ob_title: 'Guide', ob_1: 'This is your hero. Drag up and down to pick another one.', ob_2: 'The Play tab at the bottom opens the dungeon map. Pick a dungeon and tap it.', ob_3: 'In a run move with the arrow keys or WASD, on a phone drag on the play area. Weapons fire by themselves.', ob_4: 'Spend coins in the Shop (tab at the bottom) and at the Shrine: permanent upgrades for all your heroes.', ob_next: 'Next', ob_done: 'Done', ob_skip: 'Skip', ob_again: 'Start the guide again', streak_n: 'Streak: {n}', streak_d: 'Days in a row you opened the main menu. No bonus.',
     tut_move: 'Drag with your thumb to move your hero.', tut_fight: 'Your hero shoots on its own. Stay near the enemies.', tut_cards: 'Level up: pick a card, a new weapon or an upgrade.', tut_boss: 'A boss is coming: the line under its bar shows its next attack.', tut_skip: 'tap = skip',
     ds_title: 'Daily chest', ds_series: 'Streak {n}', ds_none: 'start a streak', ds_lost: 'streak broken', ds_claim: 'Open chest', ds_wait: 'done today', ds_got: 'Chest opened: +{c} coins.',
@@ -158,6 +160,7 @@ const D = {
   },
   // Slovak (added 2026-12-18): the core UI (menus, settings, in-run HUD, result, errors, guide). Any key not listed here falls back to the Czech text (t() reads D.cs), which Slovak players read fine.
   sk: {
+    spd_label: 'Rýchlosť',
     sub: 'Pixelová horda do vrecka', login: 'Prihlásiť', register: 'Registrovať', guest: 'Hrať ako hosť', nick: 'Prezývka', pass: 'Heslo (min. 6 znakov)', logout: 'Odhlásiť',
     guest_note: 'Hosť: postup sa ukladá len v tomto prehliadači.', offline_note: 'Offline verzia: postup sa ukladá len v tomto prehliadači, bez multiplayeru.',
     lang: 'DE', sound: 'Zvuk', tip_lang: 'Jazyk / Language', tip_snd: 'Zvuk a hudba', snd_on: '♪ Zvuk', snd_off: '♪ Vypnuté',
@@ -192,6 +195,7 @@ const D = {
   },
   // German (added 2026-12-19): the same core set as Slovak. Any key not listed here falls back to the Czech text (t() reads D.cs).
   de: {
+    spd_label: 'Tempo',
     sub: 'Pixel-Horde für die Tasche', login: 'Anmelden', register: 'Registrieren', guest: 'Als Gast spielen', nick: 'Spielername', pass: 'Passwort (min. 6 Zeichen)', logout: 'Abmelden',
     guest_note: 'Gast: Fortschritt wird nur in diesem Browser gespeichert.', offline_note: 'Offline-Version: Fortschritt wird nur in diesem Browser gespeichert, ohne Mehrspieler.',
     lang: 'PL', sound: 'Ton', tip_lang: 'Sprache / Language', tip_snd: 'Ton und Musik', snd_on: '♪ Ton', snd_off: '♪ Aus',
@@ -226,6 +230,7 @@ const D = {
   },
   // Polish (added 2026-12-19): the same core set as German. Any key not listed here falls back to the Czech text (t() reads D.cs).
   pl: {
+    spd_label: 'Prędkość',
     sub: 'Pikselowa horda do kieszeni', login: 'Zaloguj', register: 'Rejestracja', guest: 'Graj jako gość', nick: 'Nick', pass: 'Hasło (min. 6 znaków)', logout: 'Wyloguj',
     guest_note: 'Gość: postęp zapisuje się tylko w tej przeglądarce.', offline_note: 'Wersja offline: postęp zapisuje się tylko w tej przeglądarce, bez gry wieloosobowej.',
     lang: 'RU', sound: 'Dźwięk', tip_lang: 'Język / Language', tip_snd: 'Dźwięk i muzyka', snd_on: '♪ Dźwięk', snd_off: '♪ Wyciszony',
@@ -259,6 +264,7 @@ const D = {
     sr_levelup: 'Awans. Wybierz ulepszenie, wybór: {n}. {list}.', sr_boss: 'Boss {k} z {n} jest tutaj: {name}.', sr_win: 'Zwycięstwo. Czas {time}, zabójstwa {kills}.', sr_lose: 'Koniec. Czas {time}, zabójstwa {kills}.',
   },
   ru: {
+    spd_label: 'Скорость',
     sub: 'Пиксельная орда в кармане', login: 'Войти', register: 'Регистрация', guest: 'Играть как гость', nick: 'Ник', pass: 'Пароль (мин. 6 символов)', logout: 'Выйти',
     guest_note: 'Гость: прогресс сохраняется только в этом браузере.', offline_note: 'Офлайн-версия: прогресс сохраняется только в этом браузере, без игры по сети.',
     lang: 'CS', sound: 'Звук', tip_lang: 'Язык / Language', tip_snd: 'Звук и музыка', snd_on: '♪ Звук', snd_off: '♪ Выключен',

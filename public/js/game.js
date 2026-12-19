@@ -643,7 +643,7 @@ export class Run {
   // replay speed buttons (0.5x, 1x, 2x, 4x) in the top row; the log's events stay keyed by tick, so the hash does not change
   mountSpeed() {
     const box = document.createElement('div'); box.className = 'spds'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', t('spd_label'));
-    box.innerHTML = [0.5, 1, 2, 4].map((s) => `<button class="icon-btn spdbtn" data-spd="${s}" aria-pressed="${s === this.speed}">${s}×</button>`).join('');
+    box.innerHTML = [0.5, 1, 2, 4].map((s) => `<button class="icon-btn spdbtn" data-spd="${s}" aria-label="${t('spd_label')} ${s}×" aria-pressed="${s === this.speed}">${s}×</button>`).join('');
     this.q('.toprow').append(box);
     this.on(box, 'click', (e) => {
       const b = e.target.closest('[data-spd]'); if (!b) return;
