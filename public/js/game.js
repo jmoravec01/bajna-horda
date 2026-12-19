@@ -157,7 +157,7 @@ export class Run {
       const h0 = this.q('.hint'); if (h0) { h0.textContent = wl ? `${t('replay_badge')} · ${t('killed_by')}: ${wl.killer}` : t('replay_badge'); h0.classList.remove('gone'); }
       this.speed = wl ? 0.5 : 1; this.mountSpeed();   // the watch starts at slow-mo (0.5x)
     } else if (this.mode === 'single') {
-      const meta = runMeta({ seed: this.seed ?? ((Math.random() * 2 ** 31) | 0), dun: this.dun, char: this.char, mods: this.mods || runMods(this.curses, this.mutator), skin: this.skin, comp: this.comp });
+      const meta = runMeta({ seed: this.seed ?? ((Math.random() * 2 ** 31) | 0), dun: this.dun, char: this.char, mods: this.mods || runMods(this.curses, this.mutator), skin: this.skin, comp: this.comp, practice: this.practice });
       this.sim = makeSim(meta); this.rec = new Recorder(meta);   // the input log of this run (seed, hero, mods, moves, picks)
     }
     if (this.mode === 'single') this.push(this.sim.snapshot(1));

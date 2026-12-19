@@ -5,8 +5,13 @@ import { Sim } from './sim.js';
 import { DT } from './data.js';
 
 // the Sim arguments of a run; the log keeps the same values (a JSON copy taken before the sim sees the hero)
-export const runMeta = ({ seed, dun, char, mods, skin, comp }) => JSON.parse(JSON.stringify({ v: 1, seed, dun, char, mods: mods || null, skin: skin || '', comp: comp || '' }));
-export const makeSim = (meta) => new Sim({ seed: meta.seed, dungeonId: meta.dun, players: [meta.char], mods: meta.mods });
+// practice: { stage } = a boss practice run (Sim.startPractice); the key is absent on every other run, so their logs keep their shape
+export const runMeta = ({ seed, dun, char, mods, skin, comp, practice }) => JSON.parse(JSON.stringify({ v: 1, seed, dun, char, mods: mods || null, skin: skin || '', comp: comp || '', ...(practice ? { practice: { stage: practice.stage | 0 } } : {}) }));
+export const makeSim = (meta) => {
+  const sim = new Sim({ seed: meta.seed, dungeonId: meta.dun, players: [meta.char], mods: meta.mods });
+  if (meta.practice) sim.startPractice(meta.practice.stage);
+  return sim;
+};
 
 // FNV-1a (32 bit) over a canonical subset of the state. Only sim numbers go in, so the same run gives the same hash.
 export function stateHash(sim) {

@@ -10,6 +10,7 @@ const PERSONAL = new Set(['L', 'u', 'x', 'g', '$', '+', 'M', 'C', 'm', 'v']);   
 const FX_FIRE = new Set(['proj', 'boomerang', 'homing', 'turret', 'sweep']);   // weapon kinds that send an 'f' cast event (pulse, chain, zone and bomb have their own events or none)
 const FX_GAP = 3;                   // ticks (150 ms at 20 Hz) between two 'f' events of one weapon: at most ~6.7 per second
 const HARD_END = 480;               // seconds; the last boss has three minutes, then the run fails
+export const PRACTICE_LEVEL = 20, PRACTICE_WEAPONS = 3;   // boss practice: the hero's level and its non-held weapon count (Rust sim.rs PRACTICE_LEVEL)
 export const ENDLESS_STEP = 0.15;   // endless: enemy hp and damage +15 % for every full minute after the last boss (Rust sim.rs ENDLESS_STEP)
 export const endlessMul = (secs) => 1 + ENDLESS_STEP * Math.floor(secs / 60);
 const ARENA_R = 900;
@@ -102,7 +103,7 @@ export class Sim {
       this.noHeal = !!mods.noHeal;
       this.dun = { ...this.dun, diff: this.dun.diff * m(mods.hp), hit: this.dun.hit * m(mods.dmg), spawn: this.dun.spawn * m(mods.spawn) };
     }
-    this.tick = 0; this.nid = 1;
+    this.tick = 0; this.nid = 1; this.practice = false;
     this.players = []; this.enemies = []; this.objs = []; this.ebul = []; this.picks = []; this.hazards = []; this.echoQ = []; this.echoing = false;   // s21: the echoes waiting to come back
    
     this.cw = -1; this.ev = []; this.over = null; this.spawnAcc = 0; this.eliteDone = 0; this.miniDone = 0; this.miniKilled = false; this.bossN = 0; this.piles = []; this.gust = null; this.chain = null; this.mark = null;   // r2: the horn's mark { pid, until }
@@ -120,6 +121,26 @@ export class Sim {
       p.reward = Math.min(4, Math.max(1, this.eMul / dpow(p.power / 100, 0.5)));
       if (n > 1) { const a = i / n * 6.283; p.x = dcos(a) * 12; p.y = dsin(a) * 12; }
     }
+  }
+
+  // boss practice (a local run that starts at a stage boss): the clock starts at that boss's time, the earlier mini-bosses are
+  // counted as done, and every hero is PRACTICE_LEVEL with PRACTICE_WEAPONS non-held weapons (its class weapon, then the first
+  // weapons of WEAPONS not yet held). Only before the first tick; returns false otherwise. Nothing here is saved by the client.
+  startPractice(stage) {
+    const st = BOSS_STAGES[stage];
+    if (!st || this.tick !== 0 || this.practice) return false;
+    this.practice = true;
+    this.tick = Math.round(st.at / DT); this.bossN = stage;
+    this.miniDone = this.dun.mini.filter((t) => t < st.at).length;
+    for (const p of this.players) {
+      p.level = PRACTICE_LEVEL; p.xp = 0;
+      for (const def of WEAPONS) {
+        if (p.weapons.filter((w) => !WEAPONS[WEAPON_IDX[w.id]].held).length >= PRACTICE_WEAPONS) break;
+        if (def.held || p.weapons.some((w) => w.id === def.id)) continue;
+        p.weapons.push({ id: def.id, lvl: 1, cd: 0.3, ang: 0 });
+      }
+    }
+    return true;
   }
 
   makePlayer(id, c) {

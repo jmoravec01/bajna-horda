@@ -538,9 +538,10 @@ const SCREENS = {
       <div class="curses"><span>📅 ${t('daily')}</span><button class="chip${S.daily ? ' on' : ''}" data-daily="1">${t('daily_seed')}</button></div>
       <div class="dailybd">${S.daily ? `${t('daily_d')}<br>${mutLine(weeklyMutator())}` : ''}</div>
       <div class="curses"><span>☠ ${t('curses')}</span>${CURSES.map((c) => `<button class="chip${S.curses.includes(c.id) ? ' on' : ''}" data-curse="${c.id}"${!S.curses.includes(c.id) && S.curses.length >= MAX_CURSES ? ' disabled' : ''}>${t('curse_' + c.id)} +${Math.round(c.bonus * 100)}%</button>`).join('')}</div>
-      <div class="row"><button class="btn alt" data-go="custom">${t('custom')}</button></div></div><p class="msg">${esc(S.msg)}</p></div>`, (root) => wire(root, (e) => {
+      <div class="row"><button class="btn alt" data-go="custom">${t('custom')}</button><button class="btn alt" data-act="practice">${t('practice')}</button></div></div><p class="msg">${esc(S.msg)}</p></div>`, (root) => wire(root, (e) => {
       const dl = e.target.closest('[data-daily]'); if (dl) { S.daily = !S.daily; sfx('click'); return SCREENS.single(); }
       const k = e.target.closest('[data-curse]'); if (k) { const i = S.curses.indexOf(k.dataset.curse); if (i >= 0) S.curses.splice(i, 1); else if (S.curses.length < MAX_CURSES) S.curses.push(k.dataset.curse); sfx('click'); return SCREENS.single(); }
+      if (e.target.closest('[data-act=practice]')) { S.msg = ''; return withHelp(() => startPractice(lastDun().id)); }
       const d = e.target.closest('[data-d]'); if (d && d.getAttribute('aria-disabled') !== 'true') { S.msg = ''; withHelp(() => startSingle(d.dataset.d)); }   // a locked node stays focusable (its hint is read out) but does not start
     }));
     if (!OFFLINE) fillBoard(lastDun().id, 'single');
@@ -736,7 +737,7 @@ const SCREENS = {
     const rw = res.reward || {}, di = DUNGEONS.single.findIndex((d) => d.id === res.dun), nx = res.cleared && di >= 0 ? DUNGEONS.single[di + 1] : null, nxt = res.custom ? null : nx && unlocked(profile.p, nx) ? nx : null;   // 'next dungeon' only once it is open; a custom run has none
     const modList = res.custom ? MODS.map(([k, lab]) => `${t(lab)} ×${res.mods[k].toFixed(1)}`).join(' · ') : '';   // which modifiers the run used
     // personal best on every result (win or lose): the fastest clear of this dungeon, or 'no record yet'; a custom or debug run saves nothing, so it has none
-    const noRec = !!(res.custom || res.debug);
+    const noRec = !!(res.custom || res.debug || res.practice);
     // the device-local run history (Bestiary > Runs): solo runs that count for records, newest first, the last 20
     if (!noRec && !res.multi && !savedRunRes.has(res)) {
       savedRunRes.add(res);
@@ -763,9 +764,9 @@ const SCREENS = {
     const rIcons = relicList.map((id) => { const r = RELICS.find((x) => x.id === id); return `<i class="rel" title="${esc(t('relic_' + id))}" style="background:${r.col};color:${relicInk(r.col)}">${r.g}</i>`; });
     if (amu) rIcons.push(`<i class="rel amu" title="${esc(t('amulet_' + amu))}">◉</i>`);
     const buildBox = bIcons.length || rIcons.length ? `<div class="build"><span>${t('build')}</span><div class="bicons">${bIcons.join('')}${rIcons.join('')}</div></div>` : '';
-    view(`<div class="screen result fit"><h1 class="${res.cleared ? 'win' : 'lose'}">${res.cleared ? t('win') : t('lose')}</h1>${res.custom ? `<h2 class="crun">${t('custom_run')}</h2>` : ''}
+    view(`<div class="screen result fit"><h1 class="${res.cleared ? 'win' : 'lose'}">${res.cleared ? t('win') : t('lose')}</h1>${res.custom ? `<h2 class="crun">${t('custom_run')}</h2>` : res.practice ? `<h2 class="crun">${t('practice_run')}</h2>` : ''}
       <div class="grow">${hero}<div class="card stats">${bestRow}${endRow}${buildBox}
-      ${res.custom ? `<div><span>${t('mods')}</span><b>${esc(modList)}</b></div><p class="note">${t('custom_note')}</p>` : `<div><span>${t('xp')}</span><b>+${rw.xp ?? 0}</b></div>`}
+      ${res.custom ? `<div><span>${t('mods')}</span><b>${esc(modList)}</b></div><p class="note">${t('custom_note')}</p>` : res.practice ? `<p class="note">${t('practice_note')}</p>` : `<div><span>${t('xp')}</span><b>+${rw.xp ?? 0}</b></div>`}
       ${res.drops?.length ? `<div class="loot"><span>${t('boss_drops')}</span>${res.drops.map((id) => wTile(id)).join('')}</div>` : ''}${res.carry > 1.05 ? `<div><span>${t('carry')}</span><b>×${res.carry.toFixed(1)}</b></div>` : ''}${res.levelUp > 0 ? `<div class="up"><span>${t('lvlup')}</span><b>${res.level}</b></div>` : ''}</div>
       ${!noRec && !res.multi ? `<div class="card brdbox"><h3>${t('board_title')}</h3><div class="brd" data-brd>${OFFLINE ? '' : t('board_loading')}</div></div>` : ''}
       ${res.debug ? `<p class="note">${t('dbg_result')}</p>` : ''}${teamBox(res.team)}${res.chest ? chestBox() : ''}${res.verified != null ? `<p class="note">${res.verified ? t('replay_ok') : t('replay_bad')}</p>` : ''}</div><div class="acts">${res.multi ? `<button class="btn big" data-act="back">${t('back')}</button>` : `<button class="btn big" data-act="again">${t('again')}</button>${res.replay && !res.custom ? `<button class="btn alt" data-act="replay">▶ ${t('replay')}</button>${res.lost ? `<button class="btn alt" data-act="watch">⏪ ${t('watch_last')}</button>` : ''}<button class="btn ghost" data-act="dl">⬇ ${t('replay_dl')}</button>` : ''}${nxt ? `<button class="btn alt" data-act="next">${t('next_dun')}: ${esc(nm(nxt))}</button>` : ''}<button class="btn ghost" data-act="back">${t('menu')}</button>`}
@@ -985,6 +986,18 @@ function startCustom(dunId, mods) {
     go('result', { dun: dunId, custom: true, mods, cleared: st.cleared, time: st.timeSec, kills: st.kills, reward: null, party: [{ name: c.name, cls: c.cls, level: c.level }] });
   } });
   setDungeonGrade(dunId);      // per-dungeon colour tint over the game
+  S.run.start();
+}
+
+// boss practice: a local run that starts at the dungeon's first stage boss (Sim.startPractice, practice: {stage}). Nothing is earned or saved:
+// no XP, coins, chest, board, run history, streak or achievements. The replay can still be watched (it is in the result).
+function startPractice(dunId) {
+  const c = activeChar(); S.curDun = dunId;
+  S.run = new Run({ root: $app, mode: 'single', dun: dunId, practice: { stage: 0 }, curses: [], mutator: '', players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, comp: profile.p.companion, skin: profile.p.skins?.sel || '', char: { ...c, talents: profile.p.talents, companion: profile.p.companion }, onEnd: (over, st) => {
+    S.run = null;
+    go('result', { dun: dunId, practice: true, cleared: st.cleared, lost: st.lost, time: st.timeSec, kills: st.kills, reward: null, replay: st.log, party: [{ name: c.name, cls: c.cls, level: c.level }] });
+  } });
+  setDungeonGrade(dunId);
   S.run.start();
 }
 

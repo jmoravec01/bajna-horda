@@ -23,6 +23,8 @@ const ROOT_CD: f64 = 4.0;
 const ROOT_MAX: usize = 2;
 const MINE_RING: f64 = 30.0;      // mines sit on a ring this far from the boss
 const ARENA_R: f64 = 900.0;
+pub const PRACTICE_LEVEL: u32 = 20;   // boss practice: the hero's level (shared/sim.js PRACTICE_LEVEL)
+pub const PRACTICE_WEAPONS: usize = 3;   // boss practice: non-held weapons per hero (shared/sim.js PRACTICE_WEAPONS)
 const WALL_HOLD: f64 = 0.5;   // a player the wind or a gate puts into a boss arena is held this far inside its wall (float rounding must not read as outside)
 /// s13 Houska: the two hell gates (radius 14; a player through one comes out of the other)
 const GATES: [(f64, f64); 2] = [(-180.0, 0.0), (180.0, 0.0)];       // the play area is a ring this wide: the vortex pull and the leap / blink landings use it
@@ -311,6 +313,7 @@ pub struct Sim {
     mini_done: u32,
     mini_killed: bool,   // the first mini-boss of the run drops a relic for sure
     boss_n: usize,
+    pub practice: bool,   // boss practice: a local run that starts at a stage boss (Sim::start_practice); never saved
     grid: HashMap<i64, Vec<usize>>,
     pub threat: f64,
     pub e_mul: f64,
@@ -351,7 +354,7 @@ impl Sim {
         let dun = dungeon(dungeon_id).expect("dungeon");
         let mut sim = Sim {
             rnd: Rng::new(seed), dun, tick: 0, nid: 1, players: vec![], enemies: vec![], objs: vec![], ebul: vec![], hazards: vec![], picks: vec![], ev: vec![], over: None,
-            spawn_acc: 0.0, elite_done: 0, mini_done: 0, mini_killed: false, boss_n: 0, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, endless: false, endless_t: 0.0, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, fx_at: HashMap::new(), mods: mods.fixed(), piles: vec![], gust: None, mark: None, chain: None, boss_arena: None, aura: None, echo_q: vec![], echoing: false, cw: None,
+            spawn_acc: 0.0, elite_done: 0, mini_done: 0, mini_killed: false, boss_n: 0, practice: false, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, endless: false, endless_t: 0.0, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, fx_at: HashMap::new(), mods: mods.fixed(), piles: vec![], gust: None, mark: None, chain: None, boss_arena: None, aura: None, echo_q: vec![], echoing: false, cw: None,
         };
         for (i, c) in players.into_iter().enumerate() { let p = sim.make_player(i as u32 + 1, c); sim.players.push(p); }
         let k = dun.shrines;                                   // team dungeons: shrines on a ring; no RNG is used when there are none
@@ -434,6 +437,26 @@ impl Sim {
         (p.st.cd * (1.0 - 0.06 * Self::pl(p, "spech") as f64) * Self::relic_mul(p, "quick", 0.92)).max(0.4)
     }
     fn now(&self) -> f64 { self.tick as f64 * data().consts.dt }
+    /// Boss practice (the twin of Sim.startPractice in shared/sim.js): before the first tick only. The clock starts at the
+    /// stage boss's time, the earlier mini-bosses count as done, and every hero is PRACTICE_LEVEL with PRACTICE_WEAPONS
+    /// non-held weapons (its class weapon, then the first weapons not yet held). Returns false when it does not apply.
+    pub fn start_practice(&mut self, stage: usize) -> bool {
+        let at = match self.dun.stages().get(stage) { Some(st) => st.at, None => return false };
+        if self.tick != 0 || self.practice { return false; }
+        self.practice = true;
+        self.tick = (at / data().consts.dt).round() as u64; self.boss_n = stage;
+        self.mini_done = self.dun.mini.iter().filter(|&&t| t < at).count() as u32;
+        let d = data();
+        for p in self.players.iter_mut() {
+            p.level = PRACTICE_LEVEL; p.xp = 0.0;
+            for (wi, def) in d.weapons.iter().enumerate() {
+                if p.weapons.iter().filter(|w| !d.weapons[w.wix].held).count() >= PRACTICE_WEAPONS { break; }
+                if def.held || p.weapons.iter().any(|w| w.wix == wi) { continue; }
+                p.weapons.push(PWeapon { wix: wi, lvl: 1, cd: 0.3, ang: 0.0 });
+            }
+        }
+        true
+    }
     /// m5 Rusalka Lake: the shore radius at time t (600 + 280 cos, 90 s period); every other dungeon keeps ARENA_R
     /// s27 Kolovrat track: four arms (angle a + k * pi/2, length SPOKE_LEN, half width SPOKE_HALF) turn round the centre; a hero the arm touches is hurt (no rnd)
     fn spoke_hurt(&mut self, t: f64, alive: &[usize]) {
@@ -3778,6 +3801,32 @@ mod tests {
         assert!((sim.enemies[b].x - 110.0).abs() < 0.5, "pulled 5 px: {}", sim.enemies[b].x);
     }
 
+
+    /// The twin of test/boss-practice.test.js: a bohatyr starts a practice run at the first stage boss (1:00), level 20 with three
+    /// non-held weapons; 600 ticks standing. The same state hash as the JS sim (PRACTICE_STATE_HASH there).
+    #[test]
+    fn boss_practice_state_hash_matches_the_js_sim() {
+        let mut sim = Sim::new(7, "s1", vec![input("bohatyr", 1)], Mods::default());
+        assert!(sim.start_practice(0));
+        assert!(!sim.start_practice(0), "practice runs once");
+        assert_eq!(sim.tick, 1200, "60 s at 20 ticks a second");
+        for _ in 0..600 { sim.step(); }
+        assert_eq!(sim.state_hash(), "b2056841", "the same number as PRACTICE_STATE_HASH in test/boss-practice.test.js");
+    }
+
+    /// Boss practice on the third stage (5:00): the mini-bosses before it count as done, the hero is level 20 with 3 non-held weapons.
+    #[test]
+    fn boss_practice_third_stage_counts_the_minis_before() {
+        let mut sim = Sim::new(7, "s1", vec![input("bohatyr", 1)], Mods::default());
+        assert!(sim.start_practice(2));
+        sim.step();
+        assert_eq!(sim.boss_n, 3);
+        let before = sim.dun.mini.iter().filter(|&&t| t < 300.0).count() as u32;
+        assert_eq!(sim.mini_done, before);
+        let p = &sim.players[0];
+        assert_eq!(p.level, PRACTICE_LEVEL);
+        assert_eq!(p.weapons.iter().filter(|w| !data().weapons[w.wix].held).count(), PRACTICE_WEAPONS);
+    }
 
     /// The same run as the JS side: seed 7, s1, one bohatyr holding staff1, a boss with `rain`, a standing player.
     #[test]
