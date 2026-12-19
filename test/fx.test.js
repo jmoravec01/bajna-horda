@@ -22,7 +22,7 @@ test('a boss entrance and a boss death push particles, a banner and a flash thro
   const host = el(), realDoc = globalThis.document;
   globalThis.document = { createElement: () => el(), querySelector: () => host, body: {}, addEventListener() {}, documentElement: {} };
   const run = Object.create(Run.prototype);
-  Object.assign(run, { dunData: DUNGEON['s1'], meId: 1, bossKills: 0, scene: { fx: [] }, callAt: {}, toast() {} });
+  Object.assign(run, { dunData: DUNGEON['s1'], meId: 1, bossKills: 0, scene: { fx: [] }, callAt: {}, toast() {}, streak: { n: 0, at: -Infinity } });   // streak: what the constructor sets (killstreak.js newStreak)
   const me = [1, 100, 100], p = [me];
   try {
     const parts = () => run.scene.fx.filter((f) => f.k === 'p').length;
