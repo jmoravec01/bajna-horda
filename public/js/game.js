@@ -18,7 +18,7 @@ import { introFx, killFx, bossDeathFx, banner, shake, flash, prefs } from './fx.
 import { keyName, actionFor, ARROW_OF, stickVec, padPressed } from './controls.js';
 import { fxPool, fxEvents, fxSnapshot, loadPixelFx } from './pixelfx.js';
 import { vibrateFor, shouldAutoPause, lowHpOn } from './haptics.js';
-import { hitStopHeld } from './hitstop.js';
+import { hitStopHeld, ELITE_HITSTOP_MS, HITSTOP_MS } from './hitstop.js';
 import { frameDue } from './frame-cap.js';
 import { addKillDecal, addBossDecal, addStreak, addPop, addShock, addDmg, mergeDmg, addCritBurst, setLowHp, bossIntro } from './juice.js';
 import { initHud, updateHud, cardRarity, cardBadge, cardLevelText } from './ui-polish.js';
@@ -385,7 +385,7 @@ export class Run {
       this.drawAt = now;
       this.ctx.setTransform(view.res, 0, 0, view.res, 0, 0);
       const r0 = PERF ? performance.now() : 0;
-      if (!hitStopHeld(now, this.hitStopAt, prefs.reduce)) render(this.ctx, this.W, this.H, this.scene, now, dir[0] || dir[1] ? 1 : 0);   // hitstop: a boss death holds the last picture for 90 ms
+      if (!hitStopHeld(now, this.hitStopAt, prefs.reduce, this.hitStopMs || HITSTOP_MS)) render(this.ctx, this.W, this.H, this.scene, now, dir[0] || dir[1] ? 1 : 0);   // hitstop: a boss death holds the last picture for 90 ms, an elite 50 ms
       if (PERF) perfRender(performance.now() - r0, this.scene.dbgCam, this.scene.fa);
       if (prefs.rscale === 'auto') {                           // Auto: the frame's work time decides 1x or 2x (render-scale.js)
         const next = autoStep(this.rauto, now, performance.now() - f0);
@@ -447,11 +447,11 @@ export class Run {
         case 'd': {
           if (v[3] === 2) {
             sfx('boom'); sfx('bossdie'); if (!this.replay) vibrateFor('boss', prefs);
-            this.bossKills++; this.hitStopAt = performance.now();   // boss death: the picture holds for a moment (hitstop.js)
+            this.bossKills++; this.hitStopAt = performance.now(); this.hitStopMs = HITSTOP_MS;   // boss death: the picture holds for a moment (hitstop.js)
             bossDeathFx(this.scene.fx, v[1], v[2], this.bossKills === this.dunData.stages.length);
             addBossDecal(v[1], v[2], this.dunData.deco);
             banner([[(this.bossName || t('boss')) + ' · ' + t('boss_down'), 1]], 1600, 'dead');
-          } else { sfx(v[3] ? 'boom' : 'kill'); killFx(this.scene.fx, v[1], v[2], v[3] === 1); addKillDecal(v[1], v[2], this.dunData.deco); }
+          } else { if (v[3] === 1) { this.hitStopAt = performance.now(); this.hitStopMs = ELITE_HITSTOP_MS; } sfx(v[3] ? 'boom' : 'kill'); killFx(this.scene.fx, v[1], v[2], v[3] === 1); addKillDecal(v[1], v[2], this.dunData.deco); }
           break;
         }
         case 'B': { const n = this.dunData.stages.length, k = v[1] || n; this.bossPhase2 = false; this.bossSeen = true; sfx('boss'); sfx('quake'); this.callAt[k] = performance.now(); roar(this.dunData.boss.designs[k - 1], k < n); setTempo(1 + 0.33 * k); this.bossName = this.dunData.boss.names[k - 1]; this.toast(`${t('boss')} ${k}/${n} · ${this.bossName}`); announce(bossLine(k, n, this.bossName), true);
