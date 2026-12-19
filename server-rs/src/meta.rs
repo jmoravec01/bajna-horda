@@ -925,9 +925,11 @@ mod mutator_tests {
         assert_eq!(weekly_mutator(4), "glass");   // week 1 -> index 1
         assert_eq!(weekly_mutator(10), "glass");  // Sunday 1970-01-11 is the same week
         assert_eq!(weekly_mutator(11), "nohl");   // Monday after
-        assert_eq!(weekly_mutator(4 + 7 * 4), "upir");    // week 5 -> index 5 of 11 (v1.2 added three: the cycle is 11 weeks)
+        assert_eq!(weekly_mutator(4 + 7 * 4), "upir");    // week 5 -> index 5 (v1.2 added three; v1.3 two more: the cycle is 13 weeks)
         assert_eq!(weekly_mutator(4 + 7 * 8), "obrnenci"); // week 9 -> index 9 (was glass under the 8-week cycle)
-        assert_eq!(weekly_mutator(4 + 7 * 11), "glass");   // the cycle repeats every 11 weeks
+        assert_eq!(weekly_mutator(4 + 7 * 10), "dvoji");   // v1.3: week 11 -> index 11 of 13
+        assert_eq!(weekly_mutator(4 + 7 * 11), "vlci");
+        assert_eq!(weekly_mutator(4 + 7 * 12), "fast");   // the cycle repeats every 13 weeks
     }
 
     #[test]

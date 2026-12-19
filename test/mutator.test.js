@@ -63,12 +63,23 @@ test('the glass cannon run gives the pinned snapshot fold', () => {
 });
 
 // v1.1: four more mutators (appended, so the first four weeks keep their mutator); each one changes the sim in one place
-test('the cycle is eleven weeks and the new mutators sit after the old eight', () => {
-  assert.equal(MUTATORS.length, 11);
+test('the cycle is thirteen weeks and the new mutators sit after the old eight', () => {
+  assert.equal(MUTATORS.length, 13);
   assert.deepEqual(MUTATORS.slice(0, 8).map((m) => m.id), ['fast', 'glass', 'nohl', 'slow', 'hejno', 'upir', 'lehka', 'elitni']);
   assert.equal(weeklyMutator(4 + 7 * 4), 'upir');   // week 5 -> index 5
   assert.equal(weeklyMutator(4 + 7 * 8), 'obrnenci'); // week 9 -> index 9 (glass under the old 8-week cycle)
-  assert.equal(weeklyMutator(4 + 7 * 11), 'glass'); // index 1 again after eleven weeks
+  assert.equal(weeklyMutator(4 + 7 * 10), 'dvoji'); // week 11 -> index 11 (v1.3)
+  assert.equal(weeklyMutator(4 + 7 * 11), 'vlci');  // index 12
+  assert.equal(weeklyMutator(4 + 7 * 12), 'fast'); // index 0 again after thirteen weeks
+});
+
+test('v1.3 mutators: dvoji (xp x2 on the reward only), vlci (1.5x spawn, enemy hits 1.2x)', () => {
+  const r = { timeSec: 60, kills: 10, coinsPicked: 100, cleared: true, dungeonId: 's1' };
+  const plain = runReward(r), dv = runReward({ ...r, mutator: 'dvoji' });
+  assert.equal(dv.xp, plain.xp * 2);
+  assert.equal(dv.coins, plain.coins);
+  const v = runMods([], 'vlci');
+  assert.equal(v.spawn, 1.5); assert.equal(v.dmg, 1.2);
 });
 
 test('v1.2 mutators: zlatokop (fragile, coins x1.6 on the reward only), obrnenci (slow and tanky), mekke (enemy damage x0.75)', () => {

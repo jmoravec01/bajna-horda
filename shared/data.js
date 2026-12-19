@@ -641,6 +641,9 @@ export const MUTATORS = [
   { id: 'zlatokop', mods: { php: 0.8 }, coins: 1.6 },   // Zlatokop: hero max hp x0.8 (fragile), coins paid x1.6 (reward only)
   { id: 'obrnenci', mods: { spd: 0.8, hp: 1.2 } },      // Obrněnci: enemies move at 0.8x speed, with 1.2x hp (bosses too)
   { id: 'mekke',   mods: { dmg: 0.75 } },               // Měkké rány: enemy hits deal 0.75x damage
+  // appended in v1.3: the cycle is now 13 weeks
+  { id: 'dvoji',  mods: {}, xp: 2 },                     // Dvojí zkušenost: hero XP x2 (reward only, the fight is the same)
+  { id: 'vlci',   mods: { spawn: 1.5, dmg: 1.2 } },      // Vlčí smečka: 1.5x monsters, enemy hits 1.2x damage
 ];
 
 // ---- weapon evolutions: a chest offers level MAX_ITEM_LVL + 1 for a maxed weapon whose partner passive is owned ----

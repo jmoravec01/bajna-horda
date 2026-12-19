@@ -6520,6 +6520,18 @@
    "mods": {
     "dmg": 0.75
    }
+  },
+  {
+   "id": "dvoji",
+   "mods": {},
+   "xp": 2
+  },
+  {
+   "id": "vlci",
+   "mods": {
+    "spawn": 1.5,
+    "dmg": 1.2
+   }
   }
  ],
  "evolutions": [
