@@ -19,6 +19,7 @@ import { keyName, actionFor, ARROW_OF, stickVec, padPressed } from './controls.j
 import { fxPool, fxEvents, fxSnapshot, loadPixelFx } from './pixelfx.js';
 import { vibrateFor, shouldAutoPause, lowHpOn } from './haptics.js';
 import { hitStopHeld, ELITE_HITSTOP_MS, HITSTOP_MS } from './hitstop.js';
+import { newStreak, streakKill, streakLine } from './killstreak.js';
 import { frameDue } from './frame-cap.js';
 import { addKillDecal, addBossDecal, addStreak, addPop, addShock, addDmg, mergeDmg, addCritBurst, setLowHp, bossIntro } from './juice.js';
 import { initHud, updateHud, cardRarity, cardBadge, cardLevelText } from './ui-polish.js';
@@ -118,6 +119,7 @@ export class Run {
     this.dunData = DUNGEON[this.dun];
     this.scene = new Scene(this.dunData, this.meId, this.players); this.scene.comp = this.comp || ''; this.scene.skin = this.skin || ''; this.jit = new Jitter();
     this.dir = [0, 0]; this.keys = new Set(); this.touch = null; this.paused = false; this.ended = false;
+    this.streak = newStreak();   // kill chain of this run (killstreak.js)
     this.padDir = [0, 0]; this.padPrev = new Set(); this.padSel = 0; this.padUp = false; this.padDn = false;   // gamepad: stick move, edge-detected buttons, d-pad card highlight
     this.cdt = new CdTracker(); this.wpKey = ''; this.wpEls = new Map();   // weapon cooldown row (the 'Show cooldowns' setting)
     this.frozen = false; this.stepReq = false; this.dbgUsed = false;   // debug panel: freeze the sim, one step on request; dbgUsed: the run is not saved
@@ -445,6 +447,8 @@ export class Run {
         case 'x': sfx('die'); break;
         case 'u': sfx('hurt'); if (v[1] === this.meId) { shake(2, 150); if (!this.replay) vibrateFor('hit', prefs); flash(120, 'rgba(255,0,0,0.25)'); } break;   // my own hit: a small shake and a red vignette
         case 'd': {
+          const ks = streakKill(this.streak, performance.now());   // every kill counts; a milestone shows the chain
+          if (ks) { const line = streakLine(ks); banner([[line, 1]], 900, 'streak'); announce(line); }
           if (v[3] === 2) {
             sfx('boom'); sfx('bossdie'); if (!this.replay) vibrateFor('boss', prefs);
             this.bossKills++; this.hitStopAt = performance.now(); this.hitStopMs = HITSTOP_MS;   // boss death: the picture holds for a moment (hitstop.js)

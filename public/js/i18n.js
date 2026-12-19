@@ -75,6 +75,7 @@ const D = {
     custom: 'Vlastní', custom_run: 'Vlastní run', custom_start: 'Spustit vlastní run', custom_note: 'Vlastní run: žádné zkušenosti, mince, truhly ani postup – jen hra.',
     mods: 'Úpravy', mod_hp: 'HP nepřátel', mod_dmg: 'Poškození nepřátel', mod_spd: 'Rychlost nepřátel', mod_spawn: 'Četnost vlny',
     save: 'Uložit obrázek', saved: 'Obrázek stažen', close: 'Zavřít', share_err: 'Obrázek se nepovedlo udělat.',
+    streak_n: 'Série {n}!',
     sr_levelup: 'Level up. Vyber vylepšení, možnosti: {n}. {list}.', sr_boss: 'Přichází boss {k} z {n}: {name}.', sr_win: 'Vítězství. Čas {time}, zabití {kills}.', sr_lose: 'Konec hry. Čas {time}, zabití {kills}.',
   },
   en: {
@@ -152,6 +153,7 @@ const D = {
     custom: 'Custom', custom_run: 'Custom Run', custom_start: 'Start Custom Run', custom_note: 'Custom run: no XP, coins, chests or progress — just play.',
     mods: 'Modifiers', mod_hp: 'Enemy HP', mod_dmg: 'Enemy damage', mod_spd: 'Enemy speed', mod_spawn: 'Spawn rate',
     save: 'Save image', saved: 'Image saved', close: 'Close', share_err: 'The image could not be made.',
+    streak_n: '{n} in a row!',
     sr_levelup: 'Level up. Choose an upgrade, options: {n}. {list}.', sr_boss: 'Boss {k} of {n} is here: {name}.', sr_win: 'Victory. Time {time}, kills {kills}.', sr_lose: 'Game over. Time {time}, kills {kills}.',
   },
   // Slovak (added 2026-12-18): the core UI (menus, settings, in-run HUD, result, errors, guide). Any key not listed here falls back to the Czech text (t() reads D.cs), which Slovak players read fine.
@@ -185,6 +187,7 @@ const D = {
     chest: 'Truhlica', chest_open: 'Otvoriť truhlicu!', boss_drops: 'Z bossa spadlo',
     help_title: 'Ovládanie a cieľ', help_touch: 'Telefón / tablet', help_touch_d: 'Ťahaj prstom kamkoľvek na obrazovke: hrdina ide za prstom. Zbrane strieľajú samy, nič netreba stláčať.', help_kb: 'Klávesnica', help_kb_d: 'WASD alebo šípky = pohyb. Esc = pauza (ukáže zbrane a vylepšenia). Zbrane strieľajú samy.', help_go: 'Rozumiem, poďme na to',
     hint_move: 'Ťahaj prstom na pohyb. Zbrane strieľajú samy.', hint_move_kb: 'WASD alebo šípky = pohyb. Zbrane strieľajú samy. Esc = pauza.',
+    streak_n: 'Séria {n}!',
     sr_levelup: 'Level up. Vyber vylepšenie, možnosti: {n}. {list}.', sr_boss: 'Prichádza boss {k} z {n}: {name}.', sr_win: 'Víťazstvo. Čas {time}, zabitia {kills}.', sr_lose: 'Koniec hry. Čas {time}, zabitia {kills}.',
   },
   // German (added 2026-12-19): the same core set as Slovak. Any key not listed here falls back to the Czech text (t() reads D.cs).
@@ -218,6 +221,7 @@ const D = {
     chest: 'Truhe', chest_open: 'Truhe öffnen!', boss_drops: 'Vom Boss gefallen',
     help_title: 'Steuerung und Ziel', help_touch: 'Handy / Tablet', help_touch_d: 'Zieh den Finger irgendwo über den Bildschirm: der Held folgt dem Finger. Waffen schießen von selbst, du musst nichts drücken.', help_kb: 'Tastatur', help_kb_d: 'WASD oder Pfeile = Bewegung. Esc = Pause (dort siehst du Waffen und Verbesserungen). Waffen schießen von selbst.', help_go: 'Verstanden, los geht’s',
     hint_move: 'Zieh den Finger zum Bewegen. Waffen schießen von selbst.', hint_move_kb: 'WASD oder Pfeile = Bewegung. Waffen schießen von selbst. Esc = Pause.',
+    streak_n: '{n} in Folge!',
     sr_levelup: 'Level-Up. Wähle eine Verbesserung, Auswahl: {n}. {list}.', sr_boss: 'Boss {k} von {n} ist da: {name}.', sr_win: 'Sieg. Zeit {time}, Abschüsse {kills}.', sr_lose: 'Spielende. Zeit {time}, Abschüsse {kills}.',
   },
   // Polish (added 2026-12-19): the same core set as German. Any key not listed here falls back to the Czech text (t() reads D.cs).
@@ -251,6 +255,7 @@ const D = {
     chest: 'Skrzynia', chest_open: 'Otwórz skrzynię!', boss_drops: 'Upuszczone przez bossa',
     help_title: 'Sterowanie i cel', help_touch: 'Telefon / tablet', help_touch_d: 'Przeciągnij palcem po ekranie: bohater podąża za palcem. Bronie strzelają same, nic nie musisz wciskać.', help_kb: 'Klawiatura', help_kb_d: 'WASD lub strzałki = ruch. Esc = pauza (tam widzisz broń i ulepszenia). Bronie strzelają same.', help_go: 'Jasne, zaczynamy',
     hint_move: 'Przeciągnij palcem, aby się ruszać. Bronie strzelają same.', hint_move_kb: 'WASD lub strzałki = ruch. Bronie strzelają same. Esc = pauza.',
+    streak_n: 'Seria {n}!',
     sr_levelup: 'Awans. Wybierz ulepszenie, wybór: {n}. {list}.', sr_boss: 'Boss {k} z {n} jest tutaj: {name}.', sr_win: 'Zwycięstwo. Czas {time}, zabójstwa {kills}.', sr_lose: 'Koniec. Czas {time}, zabójstwa {kills}.',
   },
   ru: {
@@ -283,6 +288,7 @@ const D = {
     chest: 'Сундук', chest_open: 'Открой сундук!', boss_drops: 'Добыча босса',
     help_title: 'Управление и цель', help_touch: 'Телефон / планшет', help_touch_d: 'Проведи пальцем по экрану: герой идёт за пальцем. Оружие стреляет само, ничего нажимать не нужно.', help_kb: 'Клавиатура', help_kb_d: 'WASD или стрелки = движение. Esc = пауза (там видно оружие и улучшения). Оружие стреляет само.', help_go: 'Понятно, поехали',
     hint_move: 'Проведи пальцем, чтобы двигаться. Оружие стреляет само.', hint_move_kb: 'WASD или стрелки = движение. Оружие стреляет само. Esc = пауза.',
+    streak_n: 'Серия {n}!',
     sr_levelup: 'Повышение. Выбери улучшение, вариантов: {n}. {list}.', sr_boss: 'Босс {k} из {n} здесь: {name}.', sr_win: 'Победа. Время {time}, убийства {kills}.', sr_lose: 'Конец. Время {time}, убийства {kills}.',
   },
 };
