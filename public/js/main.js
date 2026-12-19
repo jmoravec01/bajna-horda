@@ -4,7 +4,7 @@ import { dailySeed, weeklyMutator, curseBonus, charStats, power, xpNeed, upgrade
 import { t, nm, ds, setLang, getLang, nextLang, detectLang, errText } from './i18n.js';
 import { MON_GOAL, MON_CAP, monTypes, monCoinMul } from '../shared/achievements.js';
 import { store, profile, Net, OFFLINE, publicRooms } from './net.js';
-import { inviteCode, inviteLink, spectateCode, spectateLink } from './invite.js';
+import { inviteCode, inviteLink, spectateCode, spectateLink, quickPick } from './invite.js';
 import { Run, buildOf } from './game.js';
 import { toHorde, openHorde, hordeName, MAX_BYTES } from '../shared/replay-file.js';
 import { deathOf, LAST_TICKS } from '../shared/replay.js';
@@ -576,6 +576,7 @@ const SCREENS = {
   multi() {
     S.args = []; S.combo ||= []; const c = activeChar();
     view(`<div class="screen multi fit">${topbar('home')}<h2>${t('multi')}</h2><div class="grow">${charCard(c, true)}
+      <button class="btn big" data-act="quick">${t('quick')}</button><p class="note">${t('quick_d')}</p>
       <button class="btn big ${profile.room ? '' : 'locked'}" data-act="mine" ${profile.room ? '' : 'aria-disabled="true"'}>${t('mp_create')}</button>${profile.room ? '' : `<p class="note">${t('guest_mp')}</p>`}
       <h3>${t('join')}</h3><div class="row"><input id="jcode" aria-label="${t('join_ph')}" placeholder="${t('join_ph')}" autocomplete="off" autocapitalize="off"><button class="btn small" data-act="joinlink">${t('join_go')}</button></div>
       <h3>${t('pub_rooms')}</h3><div class="mems pubrooms" id="pubrooms"><p class="note">${t('pub_loading')}</p></div>
@@ -584,7 +585,8 @@ const SCREENS = {
         <div class="picker">${CLASSES.map((c, i) => `<button class="face" data-face="${i}" aria-label="${esc(nm(CLASSES[i]))}">${heroCv(c.id, 3)}</button>`).join('')}</div></details></div>
       <p class="msg">${esc(S.msg)}</p></div>`, (root) => wire(root, (e) => {
       S.msg = '';
-      if (e.target.closest('[data-act=mine]')) { if (!profile.room) return popup(t('need_login'), t('need_login_d')); S.combo = []; return go('mpcreate'); }
+      if (e.target.closest('[data-act=quick]')) return quickMatch();
+      if (e.target.closest('[data-act=mine]')) { if (!profile.room) return popup(t('need_login'), t('need_login_d')); S.combo = []; S.quick = false; return go('mpcreate'); }
       if (e.target.closest('[data-join]')) return withHelp(() => joinRoom(e.target.closest('[data-join]').dataset.join));   // a public room from the list
       if (e.target.closest('[data-act=joinlink]')) {       // a pasted invite link (…?room=CODE) or the bare code
         const v = root.querySelector('#jcode').value.trim(), watch = spectateCode(v), code = inviteCode(v) || (/^[A-Za-z0-9]{3,12}$/.test(v) ? v.toUpperCase() : '');
@@ -946,6 +948,16 @@ async function refreshPublic() {
   }).join('') : `<p class="note">${t('pub_none')}</p>`;
 }
 
+// Quick match: join the fullest public room with a free seat; none free: a logged-in player opens create and the new room is set public.
+async function quickMatch() {
+  let rooms;
+  try { rooms = (await publicRooms()).rooms || []; } catch { S.msg = t('pub_err'); return go('multi'); }
+  const code = quickPick(rooms);
+  if (code) { S.quick = false; return withHelp(() => joinRoom(code)); }   // guests can join too
+  if (!profile.room) return popup(t('need_login'), t('need_login_d'));   // creating a room needs an account
+  S.combo = []; S.quick = true; return go('mpcreate');
+}
+
 // ---------- flows ----------
 async function copyText(s) {
   try { await navigator.clipboard.writeText(s); return true; } catch { /* no clipboard API (http) or denied: fall back to a selection */ }
@@ -1083,6 +1095,7 @@ function onNet(m) {
     case 'room':
       S.room = m; if (!S.run && S.screen !== 'result') go('lobby');
       if (S.wantDun && m.hostId === m.you && m.state === 'lobby') { S.net.send({ t: 'dun', dun: S.wantDun }); S.wantDun = null; }      // "create run" picked the dungeon first
+      if (S.quick && m.hostId === m.you && m.state === 'lobby') { S.quick = false; if (!m.public) S.net.send({ t: 'public', v: true }); }   // quick match found no room: the new one is listed at once
       break;
     case 'err': { if (S.spectating) return spectEnd(t({ not_found: 'not_found', not_running: 'spec_none', ended: 'spec_ended', gone: 'spec_gone', spec_full: 'spec_full' }[m.code] || 'err_x'));
       if (S.screen === 'result') return popup(t('need_login'), t('need_login_d'));
