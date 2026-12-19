@@ -152,7 +152,7 @@ function atkFx(x, kind, wix, hx, hy, ang, t, skin, sleeve, held, now, weaponLeve
       } else {                                                            // club / fist: a wide overhead swing with a trail
         const a = ang - 1.4 + 2.8 * Math.min(1, t * 1.5), r = 8, ex = hx + Math.cos(a) * r, ey = hy + Math.sin(a) * r;
         hand(ex, ey, true); if (!held) obj(ex + Math.cos(a) * 4, ey + Math.sin(a) * 4, a);
-        if (t < 0.8) for (let i = 1; i <= 5; i++) { const b = a - i * 0.3; x.globalAlpha = (1 - i / 6) * (1 - t); x.fillStyle = '#fff'; x.fillRect(R(hx + Math.cos(b) * 13), R(hy + Math.sin(b) * 13), 1, 1); x.globalAlpha = 1; }
+        if (t < 0.8 && prefs.wtrail !== false) for (let i = 1; i <= 5; i++) { const b = a - i * 0.3; x.globalAlpha = (1 - i / 6) * (1 - t); x.fillStyle = '#fff'; x.fillRect(R(hx + Math.cos(b) * 13), R(hy + Math.sin(b) * 13), 1, 1); x.globalAlpha = 1; }
       }
       break;
     case 'sweep': {                                                       // kosa: the blade swings across the same arc the sim hits
