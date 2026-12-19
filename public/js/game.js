@@ -18,6 +18,7 @@ import { introFx, killFx, bossDeathFx, banner, shake, flash, prefs } from './fx.
 import { keyName, actionFor, ARROW_OF, stickVec, padPressed } from './controls.js';
 import { fxPool, fxEvents, fxSnapshot, loadPixelFx } from './pixelfx.js';
 import { vibrateFor, shouldAutoPause, lowHpOn } from './haptics.js';
+import { hitStopHeld } from './hitstop.js';
 import { frameDue } from './frame-cap.js';
 import { addKillDecal, addBossDecal, addStreak, addPop, addShock, addDmg, mergeDmg, addCritBurst, setLowHp, bossIntro } from './juice.js';
 import { initHud, updateHud, cardRarity, cardBadge, cardLevelText } from './ui-polish.js';
@@ -384,7 +385,7 @@ export class Run {
       this.drawAt = now;
       this.ctx.setTransform(view.res, 0, 0, view.res, 0, 0);
       const r0 = PERF ? performance.now() : 0;
-      render(this.ctx, this.W, this.H, this.scene, now, dir[0] || dir[1] ? 1 : 0);
+      if (!hitStopHeld(now, this.hitStopAt, prefs.reduce)) render(this.ctx, this.W, this.H, this.scene, now, dir[0] || dir[1] ? 1 : 0);   // hitstop: a boss death holds the last picture for 90 ms
       if (PERF) perfRender(performance.now() - r0, this.scene.dbgCam, this.scene.fa);
       if (prefs.rscale === 'auto') {                           // Auto: the frame's work time decides 1x or 2x (render-scale.js)
         const next = autoStep(this.rauto, now, performance.now() - f0);
@@ -446,7 +447,7 @@ export class Run {
         case 'd': {
           if (v[3] === 2) {
             sfx('boom'); sfx('bossdie'); if (!this.replay) vibrateFor('boss', prefs);
-            this.bossKills++;
+            this.bossKills++; this.hitStopAt = performance.now();   // boss death: the picture holds for a moment (hitstop.js)
             bossDeathFx(this.scene.fx, v[1], v[2], this.bossKills === this.dunData.stages.length);
             addBossDecal(v[1], v[2], this.dunData.deco);
             banner([[(this.bossName || t('boss')) + ' · ' + t('boss_down'), 1]], 1600, 'dead');
