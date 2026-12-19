@@ -18,6 +18,7 @@ import { introFx, killFx, bossDeathFx, banner, shake, flash, prefs } from './fx.
 import { keyName, actionFor, ARROW_OF, stickVec, padPressed } from './controls.js';
 import { fxPool, fxEvents, fxSnapshot, loadPixelFx } from './pixelfx.js';
 import { vibrateFor, shouldAutoPause, lowHpOn } from './haptics.js';
+import { WakeLock, wantAwake } from './wakelock.js';
 import { hitStopHeld, ELITE_HITSTOP_MS, HITSTOP_MS } from './hitstop.js';
 import { newStreak, streakKill, streakLine } from './killstreak.js';
 import { frameDue } from './frame-cap.js';
@@ -351,6 +352,7 @@ export class Run {
   // ---- loop ----
   frame(now) {
     if (this.ended) return;
+    (this.wake ||= new WakeLock(navigator)).sync(wantAwake({ mode: this.mode, replay: this.replay, spectate: this.spectate, paused: this.paused, ended: this.ended, hidden: document.hidden }));   // screen stays on during a live solo run
     const f0 = performance.now();
     if (PERF) perfTick(now, { ents: this.sim?.enemies?.length ?? null, rtt: this.net?.rtt ?? null });
     const dt = Math.min(0.1, (now - (this.prevT || now)) / 1000); this.prevT = now;
@@ -655,11 +657,11 @@ export class Run {
 
   finishRun(over) {
     if (this.ended) return;
-    this.ended = true; cancelAnimationFrame(this.raf); ambient(null);
+    this.ended = true; cancelAnimationFrame(this.raf); ambient(null); this.wake?.sync(false);
     for (const off of this.offs || []) off();
     const c = this.scene.cur, m = c?.me;
     const mp = this.sim?.players.find((p) => p.id === this.meId);     // the bestiary counts also a run that was quit
     this.onEnd(over, { lost: !!over && !over.cleared, dbg: !!this.dbgUsed, log: this.rec && !this.dbgUsed ? this.rec.finish(this.sim) : null, verified: this.rp ? this.rp.ok : null, kills: m?.kills || 0, coinsPicked: Math.floor(m?.coins || 0), timeSec: Math.floor(over ? over.time : (c?.T || 0)), endless: over?.endless || 0, cleared: !!over?.cleared, build: buildOf(m), kinds: mp?.kinds || {}, evo: mp ? mp.weapons.filter((w) => w.lvl > MAX_ITEM_LVL).length : 0, relics: mp?.relics || [], amulet: mp?.amulet || '' });
   }
-  destroy() { this.ended = true; cancelAnimationFrame(this.raf); for (const off of this.offs || []) off(); this.offs = []; }
+  destroy() { this.ended = true; cancelAnimationFrame(this.raf); this.wake?.sync(false); for (const off of this.offs || []) off(); this.offs = []; }
 }
