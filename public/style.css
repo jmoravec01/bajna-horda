@@ -92,6 +92,11 @@ input, select { font: inherit; font-size: 16px; color: var(--text); background: 
 .lvlup { align-items: center; }
 .lvpanel { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 360px; box-sizing: border-box; padding: 14px 12px 12px; background: var(--bg); box-shadow: 0 -3px 0 #000, 0 3px 0 #000, -3px 0 0 #000, 3px 0 0 #000, inset 0 0 0 2px #ffd23f66; }
 .lvlup.mp { background: #0004; pointer-events: none; } .lvlup.mp .lvpanel { pointer-events: auto; background: #1a1426ee; }
+/* level-up sheet entrance (D1): the panel steps up, then each card flips in after the one before (--i, 60 ms apart); fill both = hidden until its turn; still (in-game reduce) and the OS reduce rule switch it off */
+@keyframes lvpanel-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes lvcard-in { 0% { opacity: 0; transform: scaleY(.15); } 50% { opacity: 1; transform: scaleY(1.06); } 100% { transform: none; } }
+.lvlup:not([hidden]) .lvpanel { animation: lvpanel-in .22s steps(4) both; }
+.lvlup:not([hidden]):not(.still) button.card { animation: lvcard-in .2s steps(3) both; animation-delay: calc(var(--i, 0) * 60ms + 120ms); }
 .lvlup button.card { all: unset; position: relative; box-sizing: border-box; display: grid; grid-template-columns: 44px 1fr; gap: 2px 10px; background: var(--panel); padding: 10px; cursor: pointer; box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge); margin: 3px; }
 button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; height: 44px; background: #0006; } button.card .ct { display: flex; justify-content: space-between; align-items: center; font-size: 17px; } button.card .ct small { color: var(--gold); } button.card .cd { color: var(--dim); font-size: 13px; } button.card:active { background: #3d2f5c; }
 .pausebox > * { width: 100%; max-width: 420px; align-self: center; }   /* the sheet is full-screen; its content stays phone-wide */

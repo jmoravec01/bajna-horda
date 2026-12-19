@@ -567,6 +567,7 @@ export class Run {
     if (!key || key === this.picked || this.rp) { box.hidden = true; this.shown = null; return; }
     if (this.shown === key) return;
     this.shown = key; box.hidden = false; box.classList.toggle('mp', this.mode === 'multi');
+    box.classList.toggle('still', !!prefs.reduce);      // in-game reduced motion: the sheet appears at once (CSS keyframes off)
     const ownedWeapons = (m.w || []).map(([wix]) => WEAPONS[wix].id);
     const ownedPassives = Object.keys(m.ps || {});
     const cards = m.ch.map(([k, id, lvl], i) => {
@@ -598,7 +599,7 @@ export class Run {
       const lvTxt = cardLevelText(lv, rarity);
       const tags = badge || lvTxt ? `<span class="tags">${badge ? `<span class="card-badge ${badge.toLowerCase()}">${esc(badge)}</span>` : ''}${lvTxt ? `<small class="lv">${lvTxt}</small>` : ''}</span>` : '';
       const evoHtml = evoSuffix ? `<span class="evo-badge" style="background:${evoTint}">${esc(evoSuffix)}</span>` : '';
-      return `<button class="card${evoSuffix ? ' evolved' : ''}" data-i="${i}" data-rarity="${rarity}"${evoTint ? ` style="--evo-tint:${evoTint}"` : ''}>${m.bn > 0 && k !== 'h' ? `<span class="ban" data-ban="${i}" title="${t('banish')}">✕</span>` : ''}<span class="ic" data-k="${k === 'h' ? 'p' : k}" data-id="${k === 'h' ? 'srdce' : esc(id)}"></span><span class="ct"><b>${esc(name)}${evoHtml}</b>${tags}</span><span class="fx">${esc(fx)}</span>${cd ? `<span class="cd">${esc(cd)}</span>` : ''}</button>`;
+      return `<button class="card${evoSuffix ? ' evolved' : ''}" data-i="${i}" data-rarity="${rarity}" style="--i:${i}${evoTint ? `;--evo-tint:${evoTint}` : ''}">${m.bn > 0 && k !== 'h' ? `<span class="ban" data-ban="${i}" title="${t('banish')}">✕</span>` : ''}<span class="ic" data-k="${k === 'h' ? 'p' : k}" data-id="${k === 'h' ? 'srdce' : esc(id)}"></span><span class="ct"><b>${esc(name)}${evoHtml}</b>${tags}</span><span class="fx">${esc(fx)}</span>${cd ? `<span class="cd">${esc(cd)}</span>` : ''}</button>`;
     }).join('');
     const rr = `<div class="lvtools">${m.rr > 0 ? `<button class="lvrr" data-rr>⟳ ${t('reroll')} ×${m.rr}</button>` : ''}${m.bn > 0 ? `<span class="lvbn">✕ ${t('banish')} ×${m.bn}</span>` : ''}</div>`;
     box.innerHTML = `<div class="lvpanel"><h2>${t('levelup')}</h2><p>${t('choose')}</p>${cards}${rr}</div>`;
