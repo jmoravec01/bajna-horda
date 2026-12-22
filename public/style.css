@@ -141,7 +141,7 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
 .baggrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; } .baggrid .atile { min-height: 58px; }
 .baggrid .note { grid-column: 1 / -1; }
 .talgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .talcol { display: flex; flex-direction: column; gap: 6px; } .talcol h3 { margin: 0; font-size: 13px; }
-@media (max-width: 520px) { .talgrid.elites { grid-template-columns: repeat(2, minmax(0, 1fr)); } }   /* 3 columns made the 105 px elite cards wrap names and descriptions (360 px) */
+@media (max-width: 520px) { .talgrid.elites { grid-template-columns: repeat(2, minmax(0, 1fr)); } .talcol .talnode { padding: 6px 3px; } }   /* 3 columns made the 105 px elite cards wrap names and descriptions (360 px) */
 .talnode { display: flex; flex-direction: column; gap: 3px; padding: 6px; background: var(--panel); } .talnode canvas { image-rendering: pixelated; align-self: center; } .talnode.locked b { color: var(--dim); } canvas.silhouette { filter: brightness(0); } .talnode.on { box-shadow: 0 0 0 2px var(--gold); } .talnode b small { color: var(--dim); font-weight: 400; } .talnode .btn { font-size: 12px; }
 .loot { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; margin: 6px 0; } .loot > span { flex-basis: 100%; text-align: center; color: var(--dim); font-size: 14px; }
 .loot .atile { width: 64px; min-height: 0; cursor: default; padding: 2px 2px 3px; } .loot .atile small { font-size: 10px; line-height: 1; text-align: center; color: var(--text); }
@@ -167,7 +167,7 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
 .stats .build > span { flex: none; }
 .stats .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .stats .chips i { font-style: normal; font-size: 14px; padding: 2px 8px; border: 1px solid var(--dim); border-radius: 10px; }
-.stats .bicons { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 6px; }   /* the result's build: icons with their level, then relics and the amulet */
+.stats .bicons { padding-right: 4px; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 6px; }   /* the result's build: icons with their level, then relics and the amulet */
 .stats .bi { position: relative; display: inline-block; line-height: 0; }
 .stats .bi small { position: absolute; right: -4px; bottom: -4px; font-size: 11px; line-height: 12px; padding: 0 2px; background: #000; color: #fff; }
 .stats .bi canvas { display: block; image-rendering: pixelated; }
@@ -206,7 +206,7 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
 .bossintro.dunintro.still { animation: none; opacity: 1; }
 @keyframes dunfade { 0% { opacity: 0; } 25%, 75% { opacity: 1; } 100% { opacity: 0; } }
 
-.lvrr { all: unset; align-self: center; cursor: pointer; padding: 8px 18px; background: var(--panel); color: var(--fg, #fff); font-size: 16px; box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge); } .lvrr:active { background: #3d2f5c; }
+.lvrr { all: unset; white-space: nowrap; align-self: center; cursor: pointer; padding: 8px 18px; background: var(--panel); color: var(--fg, #fff); font-size: 16px; box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge); } .lvrr:active { background: #3d2f5c; }
 .lvlup .ban { position: absolute; bottom: -6px; right: -6px; width: 26px; height: 26px; line-height: 26px; text-align: center; background: #5a1a1a; color: #fff; font-size: 14px; box-shadow: 0 0 0 2px #000; } .lvlup .ban:active { background: #a02020; }
 .curses { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
 .curses .chip { padding: 6px 10px; border: 1px solid var(--gold); border-radius: 14px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
@@ -520,13 +520,13 @@ img, canvas { -webkit-user-drag: none; }
 .tabbar .tbadge { position: absolute; top: 3px; left: calc(50% + 8px); font-style: normal; font-size: 11px; line-height: 14px; padding: 0 4px; background: var(--red); color: #fff; box-shadow: 0 0 0 1px var(--edge); }
 .tabbar button:disabled .ti { opacity: .5; }
 .tabbar button:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
-.tabbar button { all: unset; box-sizing: border-box; position: relative; flex: 1 1 0; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 4px 2px; color: var(--dim); cursor: pointer; text-align: center; }
+.tabbar button { all: unset; box-sizing: border-box; position: relative; flex: 1 1 auto; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 4px 2px; color: var(--dim); cursor: pointer; text-align: center; }
 .tabbar button:active:not(:disabled) { background: #3d2f5c; }
 .tabbar button:disabled { opacity: .4; cursor: default; }
 .tabbar button:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
 .screen.home { padding-top: 2px; padding-bottom: 0; gap: 6px; }
 .screen.home.fit > .grow { padding: 2px 14px; }
-.screen.home .homegrid { justify-content: center; gap: 6px; }
+.screen.home .homegrid { justify-content: center; justify-content: safe center; gap: 6px; }   /* safe: a tall column starts at the top and scrolls, centring alone cut the hero card off under the top bar */
 .screen.home .cscroll { height: clamp(160px, 30vh, 300px); }
 .homerow { flex-wrap: wrap; } .homerow .btn { flex: 1 1 auto; min-width: 0; margin: 2px; }
 /* weekly goals panel on the home hub: three rows, 360 px wide ok (names ellipsis, the button never wraps) */
@@ -543,7 +543,7 @@ img, canvas { -webkit-user-drag: none; }
 /* short phones (360x640 and the like): the carousel gives up some height so the weekly goals fit above the tab bar */
 @media (max-height: 700px) { .screen.home .cscroll { height: clamp(110px, 18vh, 130px); } .btn.playbtn { padding: 8px 12px; font-size: 20px; } }
 .screen.home .tabbar { margin: 0 -14px; flex: none; }
-@media (max-height: 520px) { .tabbar button { min-height: 48px; } .tabbar .ti { width: 18px; height: 18px; } .tabbar button span { font-size: 12px; } }
+@media (max-height: 520px) { .screen.home .tabbar { margin: 0 -12px; } .tabbar button { min-height: 48px; } .tabbar .ti { width: 18px; height: 18px; } .tabbar button span { font-size: 12px; } }
 
 /* class select (B2): a grid of classes with a stat preview and the unlock hint; portrait stacks, landscape puts the grid left and the preview right, nothing scrolls */
 .screen.create.fit > .grow.cbody { padding: 4px 14px 0; gap: 4px; }
@@ -559,16 +559,24 @@ img, canvas { -webkit-user-drag: none; }
 .cbody .card.detail { margin: 0; padding: 6px 10px; }
 .cbody .card.detail .hero { zoom: .6; }
 .cbody .detail .info p { font-size: 14px; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.cbody .detail .sw { min-width: 0; } .cbody .detail .sw small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.cbody .detail .sw { min-width: 0; } .cbody .detail .sw small { line-height: 1.1; min-width: 0; }
 .cbody .stbar { grid-template-columns: 74px 1fr; font-size: 13px; line-height: 1.1; }
 .cbody .stbar .mini { height: 7px; }
 .cbody .lockinfo { font-size: 14px; line-height: 1.2; margin: 2px 0 0; }
 .cbody .lockinfo.ok { color: var(--green) !important; }
 .cbody .msg { min-height: 16px; margin: 0; }
 .cbody > .btn { margin: 0; }
+/* phones in portrait: the class description and the start weapon need the room; a narrower scene, smaller tiles and no empty message line pay for it */
+@media (max-width: 500px) and (orientation: portrait) {
+  .cbody .card.detail { gap: 8px; }
+  .cbody .cscene { width: 84px; }
+  .cbody .detail .info p { -webkit-line-clamp: 5; }
+  .cbody .cpick .tile canvas { zoom: .65; }
+  .cbody .msg:empty { min-height: 0; }
+}
 @media (min-width: 600px) and (orientation: landscape) {
   #app:has(.home), #app:has(.create) { max-width: 780px; }
-  .screen.home .homegrid { flex-direction: row; align-items: center; gap: 16px; }
+  .screen.home .homegrid { flex-direction: row; align-items: center; align-items: safe center; gap: 16px; }
   .screen.home .homecol { flex: 1 1 0; min-width: 0; }
   .screen.create.fit > .grow.cbody { display: grid; grid-template-columns: minmax(0, 1fr) 290px; grid-template-rows: auto; column-gap: 14px; row-gap: 6px; align-content: start; padding: 6px 14px 0; }
   .cbody .cpick { grid-column: 1; grid-row: 1 / span 6; }
@@ -577,6 +585,8 @@ img, canvas { -webkit-user-drag: none; }
   .cpick .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .cbody .card.detail .hero { zoom: .5; }
   .cbody .card.detail { padding: 6px 8px; }
+  .cbody .detail .info p { -webkit-line-clamp: 5; }
+  .cbody .cscene { width: 84px; } .cbody .card.detail { gap: 8px; }
 }
 
 /* co-op: public room list and host toggle */
@@ -626,7 +636,7 @@ img, canvas { -webkit-user-drag: none; }
 .dnode .star { position: absolute; right: -7px; top: -9px; color: var(--gold); font-size: 14px; line-height: 1; }
 .dnode .star.tw { animation: dtw 1.2s steps(2) infinite; }
 .dnode .padlk { position: absolute; right: -6px; bottom: -6px; font-size: 12px; line-height: 1; }
-.dnode .dlab { position: absolute; top: 48px; left: calc(22px - 8cqw); width: calc(16cqw - 2px); text-align: center; font-size: 11px; line-height: 13px; color: var(--text); max-height: 26px; overflow: hidden; }
+.dnode .dlab { position: absolute; top: 48px; left: calc(22px - 8cqw); width: calc(16cqw - 2px); text-align: center; font-size: 11px; line-height: 12px; color: var(--text); max-height: 36px; overflow: hidden; }
 .dnode.locked .dlab { color: var(--gold); }
 .dmap.still .star.tw { animation: none; }
 @keyframes dtw { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
