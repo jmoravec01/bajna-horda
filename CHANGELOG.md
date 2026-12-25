@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-25 (hills and hollows easier to see)
+- Heights are lit from the north-west: a bright lip where the ground rises, a cliff with streaks of rock and a soft shadow where it falls, sparse marks on hills and in hollows. Drawing only, no outlines, no sim change.
+- How far a hill or a hollow stands from the floor follows how light the floor is: dark maps (Blaník, crypt, abyss) get brighter hills and lips, light ones (meadow, glacier) keep their floor and get darker hollows. `heightTones` in `public/js/terrain-view.js`.
+
 ## 2026-12-25 (roads, woods, springs, stone circles, witch rings, bones)
 - Roads: a hero on one is 20 % faster. On 12 maps people walk through (`ROADS` in `shared/data.js`), one every 660 px each way; they bend between the pools and never cross one.
 - Woods, and heaps of skulls on the bone maps (s2, s11, r1): a monster's shot that flies in is stopped, one fired from inside flies out. A hero inside is 10 % slower.

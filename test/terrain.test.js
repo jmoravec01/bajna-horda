@@ -8,7 +8,7 @@ const { DUNGEONS, DUNGEON, DT, POOLS, WEAPONS, WEAPON_IDX } = await import('../s
 const { Sim } = await import('../shared/sim.js');
 const { newChar } = await import('../shared/meta.js');
 const { stateHash } = await import('../shared/replay.js');
-const { TerrainView, POOL_COL, HOLLOW, groundUnder } = await import('../public/js/terrain-view.js');
+const { TerrainView, POOL_COL, groundUnder } = await import('../public/js/terrain-view.js');
 globalThis.document.documentElement ??= {};
 const { t, setLang } = await import('../public/js/i18n.js');
 const { ground, PICK_COLS } = await import('../public/js/sprites.js');
@@ -146,7 +146,7 @@ test('bullets, gems and hazards stand out on hills, in hollows and on every pool
     for (const c of [...BULLET_COL, ...PICK_COLS, HAZARD_COL]) { const k = Math.max(...hex(c).map((v, i) => Math.abs(v - bg[i]))); assert.ok(k >= 0.25, `${c} on ${what}: ${k.toFixed(2)}`); }
     const w = contrast('#ffffff', bg); assert.ok(w >= 3, `white on ${what}: ${w.toFixed(2)}`);
   };
-  for (const d of ALL) { const a = groundAvg(d); check(over(a, new TerrainView(d).hill), d.id + ' hill'); check(over(a, HOLLOW), d.id + ' hollow'); }
+  for (const d of ALL) { const a = groundAvg(d); const T = new TerrainView(d).tone; check(over(a, T.hill), d.id + ' hill'); check(over(a, T.hollow), d.id + ' hollow'); }
   for (const [k, p] of Object.entries(POOL_COL)) for (const t of ['rim', 'deep', 'core']) check(hex(p[t]), k + ' ' + t);
 });
 

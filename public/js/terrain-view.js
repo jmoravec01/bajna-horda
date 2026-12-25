@@ -1,16 +1,22 @@
-// Draws the terrain of shared/terrain.js (its sites and roads: terrain-sites.js): heights as three shades of the dungeon's own floor with a bank and a shadow on the south side
-// of whatever is higher, and the pools. No outlines. Client only. Everything still is painted once onto small canvases (a chunk of
+// Draws the terrain of shared/terrain.js (its sites and roads: terrain-sites.js): heights as three shades of the dungeon's own floor, lit from the
+// north-west (a lit lip where the ground rises, a cliff with its shadow where it falls to the south), and the pools. No outlines. Client only. Everything still is painted once onto small canvases (a chunk of
 // ground, one picture per pool) and only copied each frame; the moving part is a handful of glints per pool.
 import { Terrain, BLOCK, CELL, HILL_RANGE, ROAD_FAST, COVER_SLOW, SPRING_TO, CIRCLE_DMG, RING_XP } from '../shared/terrain.js';
 import { POOLS } from '../shared/data.js';
-import { siteArt, bonePit, live, roadCols, roadBlock, hand, tuft } from './terrain-sites.js';
+import { siteArt, bonePit, live, roadCols, roadBlock, hand, tuft, dice } from './terrain-sites.js';
 import { tuneHex } from './biome.js';
 
 export const FOOT = 6;          // the sim counts a hero's middle, his feet are drawn lower: the ground is drawn 6 px lower too, so the feet decide
 export const CHUNK = 128;       // world px per ground chunk
 const MAX_CHUNKS = 48, MAX_POOLS = 48, N = CHUNK / BLOCK;
-export const HOLLOW = 'rgba(0,0,0,0.24)';
-const HILL_L = 0.45, BANK = 'rgba(0,0,0,0.46)', SHADE = 'rgba(0,0,0,0.26)';
+// the tones of the heights for a floor colour. How far they stand from the floor depends on how light it is: a dark floor cannot get much darker, so its
+// hills and lips are lifted more; a bright one (meadow, glacier) hardly gets lighter, so bullets and gems still stand out, and its hollows carry the contrast
+export function heightTones(hex) {
+  const rgb = (h) => [1, 3, 5].map((o) => parseInt(h.substr(o, 2), 16)), c = rgb(hex), L = (Math.max(...c) + Math.min(...c)) / 510, dark = Math.min(1, Math.max(0, (0.36 - L) / 0.24));
+  const lift = (by, a) => `rgba(${rgb(tuneHex(hex, 1.15, (L + by) / Math.max(L, 0.02)))},${a})`, black = (a) => `rgba(0,0,0,${a.toFixed(2)})`;
+  return { hill: lift(0.02 + 0.09 * dark, (0.5 + 0.25 * dark).toFixed(2)), hollow: black(0.24 + 0.18 * dark), lip: lift(0.17 + 0.05 * dark, 0.8), glow: lift(0.12 + 0.04 * dark, 0.55),
+    cliff: black(0.5 + 0.08 * dark), rock: lift(0.03 + 0.05 * dark, 0.5), shade: black(0.3), soft: black(0.15) };
+}
 // rim = the shallow blocks, deep = further in, core = the middle, fleck = short still streaks (ripples, crust plates, cracks, weed),
 // bank = the shaded north side (the pool lies below the ground), glint = the moving light.
 // lava is dark red with black crust plates: the warm hazards are flat bright orange discs with a white or yellow ring, so the two do not mix
@@ -56,23 +62,31 @@ const MARKS = new Set(['spring', 'circle', 'ring']), MARK_R = 1000;       // the
 
 export class TerrainView {
   constructor(dun) {
-    // a hill is a lighter tone of the dungeon's own floor; on the bright floors (meadow, glacier) only a little, so bullets and gems still stand out
-    const rgb = (h) => [1, 3, 5].map((o) => parseInt(h.substr(o, 2), 16)), c = rgb(dun.bg[2]), L = (Math.max(...c) + Math.min(...c)) / 510;
-    this.hill = `rgba(${rgb(tuneHex(dun.bg[2], 1.2, Math.min(1.35, Math.max(1.05, HILL_L / L))))},0.5)`;
+    this.tone = heightTones(dun.bg[2]);
     this.roads = roadCols(dun); this.id = dun.id; this.t = new Terrain(dun); this.kind = dun.terrain.pool; this.chunks = new Map(); this.pools = new Map();
   }
 
   makeChunk(cx, cy) {
-    const c = canvas(CHUNK, CHUNK), g = c.getContext('2d'), W = N, lv = new Int8Array(W * (N + 2));
-    for (let j = 0; j < N + 2; j++) for (let i = 0; i < W; i++) lv[j * W + i] = this.t.level(cx * CHUNK + i * BLOCK, cy * CHUNK + (j - 2) * BLOCK);
-    const at = (i, j) => lv[(j + 2) * W + i];
+    const c = canvas(CHUNK, CHUNK), g = c.getContext('2d'), W = N + 2, T = this.tone, lv = new Int8Array(W * (N + 4));     // with 3 rows more to the north, 1 to each other side
+    for (let j = 0; j < N + 4; j++) for (let i = 0; i < W; i++) lv[j * W + i] = this.t.level(cx * CHUNK + (i - 1) * BLOCK, cy * CHUNK + (j - 3) * BLOCK);
+    const at = (i, j) => lv[(j + 3) * W + i + 1];
     if (this.t.cfg.road) {
       const rd = new Uint8Array((N + 2) * (N + 2)), on = (i, j) => rd[(j + 1) * (N + 2) + i + 1];
       for (let j = -1; j <= N; j++) for (let i = -1; i <= N; i++) rd[(j + 1) * (N + 2) + i + 1] = this.t.road(cx * CHUNK + i * BLOCK, cy * CHUNK + j * BLOCK);
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (on(i, j)) roadBlock(g, this.roads, i * BLOCK, j * BLOCK, cx * N + i, cy * N + j, !on(i - 1, j) || !on(i + 1, j) || !on(i, j - 1) || !on(i, j + 1));
     }
-    paint(g, N, N, (i, j) => (at(i, j) > 0 ? this.hill : at(i, j) < 0 ? HOLLOW : null));
-    paint(g, N, N, (i, j) => (at(i, j - 1) > at(i, j) ? BANK : at(i, j - 2) > at(i, j) ? SHADE : null));   // the step down seen from the south, and its shadow
+    paint(g, N, N, (i, j) => (at(i, j) > 0 ? T.hill : at(i, j) < 0 ? T.hollow : null));
+    paint(g, N, N, (i, j) => { const v = at(i, j); return at(i, j - 1) > v ? T.cliff : at(i, j - 2) > v ? T.shade : at(i, j - 3) > v ? T.soft : null; });   // the step down seen from the south, and its shadow
+    const px = (col, i, j, x, y, w, h) => { g.fillStyle = col; g.fillRect(i * BLOCK + x, j * BLOCK + y, w, h); };
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const v = at(i, j), n = at(i, j - 1), w = at(i - 1, j), u = dice(cx * N + i, cy * N + j, 9);
+      if (n > v) { if (u < 0.55) px(T.rock, i, j, Math.floor(u * 6), 0, 1, u < 0.25 ? 4 : 2); }     // streaks of rock down the cliff
+      else if (n < v) px(T.lip, i, j, 0, 0, 4, 2);                                                  // the ground rises here: a lit lip
+      if (at(i, j + 1) < v) px(T.glow, i, j, 0, 3, 4, 1);                                           // the brink above a cliff
+      if (w < v) px(T.glow, i, j, 0, 0, 1, 4); else if (w > v) px(T.shade, i, j, 0, 0, 2, 4);
+      if (at(i + 1, j) < v) px(T.shade, i, j, 3, 0, 1, 4);
+      if (v && n === v && w === v && u > 0.965) { px(v > 0 ? T.glow : T.shade, i, j, 0, 1, 3, 1); px(v > 0 ? T.glow : T.shade, i, j, 1, v > 0 ? 0 : 2, 1, 1); }   // sparse marks: tips of light on a hill, dents in a hollow
+    }
     return c;
   }
 
