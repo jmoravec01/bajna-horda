@@ -2,6 +2,7 @@
 import { weaponStats, applyEvolution } from '../shared/sim.js';
 import { runMeta, makeSim, Recorder, Replayer } from '../shared/replay.js';
 import { frozenAcc } from '../shared/debug.js';
+import { Terrain } from '../shared/terrain.js';
 import { mountDebugPanel } from './debug-panel.js';
 import { perfHeader } from './perf-line.js';
 import { shotName, saveCanvas, hudLine, composeShot } from './shot.js';
@@ -408,8 +409,9 @@ export class Run {
   predict(dir, dt, now) {
     const c = this.scene.cur; if (!c) return;
     const me = c.p.find((p) => p[0] === this.meId); if (!me) return;
-    const spd = c.me.spd, dead = me[5];
+    const dead = me[5];
     if (!this.pp) this.pp = [me[1], me[2]];
+    const spd = c.me.spd * (this.terr ||= new Terrain(this.dunData)).walk(this.pp[0], this.pp[1], dir[0], dir[1]);   // slopes and pools, as the server counts them
     const lat = (this.net.rtt / 2 + this.jit.delay + now - this.scene.tCur) / 1000;
     const tx = me[1] + (dead ? 0 : dir[0] * spd * lat), ty = me[2] + (dead ? 0 : dir[1] * spd * lat);
     if (!dead) { this.pp[0] += dir[0] * spd * dt; this.pp[1] += dir[1] * spd * dt; }

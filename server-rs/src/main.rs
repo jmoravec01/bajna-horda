@@ -7,6 +7,7 @@ mod meta;
 mod replay;
 mod rooms;
 mod sim;
+mod terrain;
 
 use axum::body::Body;
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};

@@ -172,11 +172,11 @@ export const PASSIVE = Object.fromEntries(PASSIVES.map((p) => [p.id, p]));
 // leshyspawn (roots: rooted, a slow root under a hero every 2.5 s), rusalka (lure: keeps 130 px, every 3 s pulls the heroes within 150 px 20 px toward her)
 export const ARCH = {
   slime:  { hp: 8,  dmg: 6,  spd: 22, r: 5, xp: 1, beh: 'chase' },
-  bat:    { hp: 5,  dmg: 5,  spd: 40, r: 4, xp: 1, beh: 'zig' },
+  bat:    { hp: 5,  dmg: 5,  spd: 40, r: 4, xp: 1, beh: 'zig', fly: true },
   skel:   { hp: 14, dmg: 8,  spd: 26, r: 5, xp: 2, beh: 'chase' },
   wolf:   { hp: 12, dmg: 9,  spd: 42, r: 5, xp: 2, beh: 'chase' },
   spider: { hp: 10, dmg: 7,  spd: 28, r: 5, xp: 2, beh: 'shoot' },
-  ghost:  { hp: 16, dmg: 10, spd: 24, r: 5, xp: 3, beh: 'ghost' },
+  ghost:  { hp: 16, dmg: 10, spd: 24, r: 5, xp: 3, beh: 'ghost', fly: true },
   ogre:   { hp: 60, dmg: 16, spd: 17, r: 9, xp: 8, beh: 'chase' },
   boar:   { hp: 26, dmg: 14, spd: 24, r: 7, xp: 5, beh: 'dash' },
   imp:    { hp: 9,  dmg: 8,  spd: 33, r: 5, xp: 2, beh: 'shoot' },
@@ -191,13 +191,13 @@ export const ARCH = {
   frostwolf:   { hp: 13, dmg: 9,  spd: 28, r: 6, xp: 3, beh: 'volley' },
   // wave B
   vodyanoy:    { hp: 18, dmg: 6,  spd: 18, r: 7, xp: 3, beh: 'drown' },
-  strzyga:     { hp: 11, dmg: 9,  spd: 46, r: 5, xp: 2, beh: 'flit' },
+  strzyga:     { hp: 11, dmg: 9,  spd: 46, r: 5, xp: 2, beh: 'flit', fly: true },
   leshyspawn:  { hp: 24, dmg: 6,  spd: 6,  r: 8, xp: 3, beh: 'roots' },
   rusalka:     { hp: 13, dmg: 7,  spd: 24, r: 6, xp: 3, beh: 'lure' },
   // wave C
   rakev:       { hp: 22, dmg: 9,  spd: 0,  r: 7, xp: 3, beh: 'coffin' },
   hrobnik:     { hp: 16, dmg: 7,  spd: 14, r: 7, xp: 3, beh: 'grave' },
-  bludicka:    { hp: 9,  dmg: 2,  spd: 26, r: 5, xp: 3, beh: 'wisp' },
+  bludicka:    { hp: 9,  dmg: 2,  spd: 26, r: 5, xp: 3, beh: 'wisp', fly: true },
   // wave C, batch 2
   hejkal:      { hp: 14, dmg: 8, spd: 30, r: 7, xp: 3, beh: 'blink' },
   polednice_m: { hp: 12, dmg: 6, spd: 22, r: 6, xp: 3, beh: 'thorns' },
@@ -218,25 +218,25 @@ export const ARCH = {
   strasidlo_helma:     { hp: 30, dmg: 9, spd: 12, r: 7, xp: 4, beh: 'helma' },
   morous:              { hp: 26, dmg: 11, spd: 14, r: 7, xp: 4, beh: 'morous' },
   kostej_pul:          { hp: 24, dmg: 8, spd: 16, r: 6, xp: 4, beh: 'kostej' },
-  lebka_leta:          { hp: 9, dmg: 5, spd: 34, r: 5, xp: 2, beh: 'orbit' },
+  lebka_leta:          { hp: 9, dmg: 5, spd: 34, r: 5, xp: 2, beh: 'orbit', fly: true },
   // wave D, batch 3
-  duch_dama:           { hp: 16, dmg: 9, spd: 9, r: 5, xp: 3, beh: 'wraith' },
+  duch_dama:           { hp: 16, dmg: 9, spd: 9, r: 5, xp: 3, beh: 'wraith', fly: true },
   snezny_muz:          { hp: 40, dmg: 12, spd: 14, r: 8, xp: 4, beh: 'yeti' },
   mrazik:              { hp: 14, dmg: 6, spd: 16, r: 5, xp: 2, beh: 'frost' },
   ledova_panna:        { hp: 14, dmg: 9, spd: 22, r: 6, xp: 3, beh: 'fanner' },
   // wave E, batch 1
-  jeskynni_netopyr:    { hp: 9, dmg: 6, spd: 30, r: 5, xp: 2, beh: 'swoop' },
+  jeskynni_netopyr:    { hp: 9, dmg: 6, spd: 30, r: 5, xp: 2, beh: 'swoop', fly: true },
   trpaslik_zly:        { hp: 20, dmg: 9, spd: 18, r: 6, xp: 3, beh: 'dig' },
   kamenny_obr:         { hp: 220, dmg: 14, spd: 5, r: 10, xp: 9, beh: 'golem' },
   salamandr:           { hp: 16, dmg: 8, spd: 20, r: 6, xp: 3, beh: 'spit' },
   // wave E, batch 2
   troll_most:          { hp: 30, dmg: 6, spd: 10, r: 12, xp: 7, beh: 'club' },
-  vichrice:            { hp: 16, dmg: 4, spd: 18, r: 7, xp: 3, beh: 'whirl' },
-  drak_maly:           { hp: 40, dmg: 10, spd: 16, r: 8, xp: 5, beh: 'breath' },
+  vichrice:            { hp: 16, dmg: 4, spd: 18, r: 7, xp: 3, beh: 'whirl', fly: true },
+  drak_maly:           { hp: 40, dmg: 10, spd: 16, r: 8, xp: 5, beh: 'breath', fly: true },
   // wave F, batch 1
   cernoknaznik:        { hp: 46, dmg: 10, spd: 12, r: 7, xp: 5, beh: 'orbs' },
   cert_pekelnik:       { hp: 70, dmg: 12, spd: 18, r: 8, xp: 5, beh: 'grab' },
-  svatojansky_brouk:   { hp: 14, dmg: 12, spd: 20, r: 6, xp: 3, beh: 'flash' },
+  svatojansky_brouk:   { hp: 14, dmg: 12, spd: 20, r: 6, xp: 3, beh: 'flash', fly: true },
   // wave G, batch 2
   frankenstein:        { hp: 80, dmg: 14, spd: 6, r: 12, xp: 8, beh: 'bolt' },
   mumie:               { hp: 30, dmg: 8, spd: 9, r: 8, xp: 4, beh: 'sand' },
@@ -251,7 +251,7 @@ export const ARCH = {
   strasak:             { hp: 24, dmg: 8, spd: 0, r: 7, xp: 3, beh: 'scarecrow' },  // the field turret of s6: stands on its pole until a hero comes within 180 px, then crows
   medved_kouzelny:     { hp: 120, dmg: 14, spd: 13, r: 10, xp: 6, beh: 'bear' },   // the forest brute of s4: winds up for a second, then charges
   // wave G, batch 5: a ghostly hag on a sleeper; she drifts at the hero, and her circle drains the heroes inside it (at most one on the field)
-  mara:                { hp: 26, dmg: 4, spd: 9, r: 7, xp: 3, beh: 'hag' },
+  mara:                { hp: 26, dmg: 4, spd: 9, r: 7, xp: 3, beh: 'hag', fly: true },
   // wave G, batch 1 (the hut's imps use the imp archetype, see HUT_IMP in sim.js)
   baba_jaga_hut:       { hp: 44, dmg: 10, spd: 11, r: 8, xp: 6, beh: 'hut' },
   morena:              { hp: 60, dmg: 16, spd: 17, r: 9, xp: 8, beh: 'boss' },   // the snow boss of s12 (the ogre's numbers: the boss keeps its size and speed)
@@ -266,7 +266,23 @@ function stronger(m, isStar) { if (!isStar) return m; return { ...m, n: (m.n || 
 // The boss, its helpers and every other enemy stay inside; a player outside is hurt after `grace` s by base + slope * (s past grace)
 // of his max HP per second, capped at `cap`. r ~ one phone screen (180 x 400 world px) plus a margin. A dungeon may override any key in `arena`.
 export const ARENA = { r: 180, grow: 1.5, grace: 1.5, base: 0.02, slope: 0.03, cap: 0.12 };
-const dun = (o) => ({ ...(o.mode === 'multi' ? { secs: TEAM_SECONDS, stages: TEAM_STAGES, shrines: 3, pace: 0.9, spawn: 1.2, hit: 1.5 } : { secs: RUN_SECONDS, stages: BOSS_STAGES, shrines: 0, pace: PACE, spawn: 1.25, hit: 1.5 }), ...o, arena: { ...ARENA, ...(o.arena || {}) } });
+// ---- terrain (shared/terrain.js) ----
+// what a pool does: slow = the share of speed it takes from whoever wades in it, dmg = what it burns a hero for every 0.5 s (monsters are only slowed)
+export const POOLS = { water: { slow: 0.35, dmg: 0 }, lava: { slow: 0.2, dmg: 4 }, ice: { slow: 0.25, dmg: 0 }, bog: { slow: 0.4, dmg: 0 }, tar: { slow: 0.4, dmg: 0 } };
+// dungeon -> [pool kind, share of the 220 px cells that hold a pool, hill threshold (lower = more hills and hollows)]
+// a dungeon whose own mechanic is already a pool (peat s10, mud s14, lava cracks s18, flood s22, tide m5) gets another kind
+export const TERRAIN = {
+  s1: ['water', 0.6, 0.15], s2: ['bog', 0.45, 0.17], s3: ['lava', 0.6, 0.14], s4: ['water', 0.55, 0.15], s5: ['bog', 0.45, 0.13],
+  s6: ['water', 0.45, 0.17], s7: ['water', 0.45, 0.11], s8: ['bog', 0.5, 0.15], s9: ['ice', 0.55, 0.11], s10: ['water', 0.6, 0.18],
+  s11: ['bog', 0.45, 0.16], s12: ['ice', 0.6, 0.13], s13: ['lava', 0.55, 0.15], s14: ['water', 0.6, 0.18], s15: ['bog', 0.4, 0.14],
+  s16: ['ice', 0.6, 0.11], s17: ['water', 0.55, 0.13], s18: ['tar', 0.5, 0.14], s19: ['water', 0.45, 0.16], s20: ['water', 0.5, 0.13],
+  s21: ['water', 0.55, 0.13], s22: ['bog', 0.45, 0.16], s23: ['water', 0.45, 0.15], s24: ['lava', 0.4, 0.12], s25: ['water', 0.6, 0.14],
+  s26: ['bog', 0.45, 0.15], s27: ['ice', 0.55, 0.16], s28: ['lava', 0.4, 0.11],
+  m1: ['water', 0.5, 0.14], m2: ['bog', 0.65, 0.18], m3: ['ice', 0.65, 0.13], m4: ['lava', 0.4, 0.14], m5: ['bog', 0.45, 0.17],
+  r1: ['bog', 0.5, 0.14], r2: ['water', 0.5, 0.14], r3: ['bog', 0.4, 0.14], r4: ['ice', 0.55, 0.14], r5: ['lava', 0.4, 0.15],
+};
+const terrainOf = (id) => { const [pool, n, hill] = TERRAIN[id]; return { pool, ...POOLS[pool], n, hill }; };
+const dun = (o) => ({ ...(o.mode === 'multi' ? { secs: TEAM_SECONDS, stages: TEAM_STAGES, shrines: 3, pace: 0.9, spawn: 1.2, hit: 1.5 } : { secs: RUN_SECONDS, stages: BOSS_STAGES, shrines: 0, pace: PACE, spawn: 1.25, hit: 1.5 }), ...o, arena: { ...ARENA, ...(o.arena || {}) }, terrain: terrainOf(o.id) });
 export const DUNGEONS = {
   single: [
     dun({ id: 's1', mode: 'single', cs: 'Louka', en: 'Meadow', diff: 1.7, xp: 1, bg: ['#3d7a3a', '#356d33', '#4f8f45', '#2d5e2b'], deco: 'grass',

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-25 (terrain)
+- Every map has terrain: hills, hollows and pools (water, lava, ice, bog or tar, one kind per map, `TERRAIN` in `shared/data.js`). The start (200 px) is flat and dry; two pools are never closer than 44 px.
+- Uphill 25 % slower, downhill 15 % faster, heroes and monsters alike. A hero on a hill: pickup radius +20 %, weapon area and aiming distance +15 % (the flight time of a shot stays).
+- Pools slow whoever wades in them (water 35 %, ice 25 %, bog and tar 40 %, lava 20 %). Lava also takes 4 hp from a hero every 0.5 s; monsters are never hurt. While a boss arena stands the lava is a cold crust and burns nobody. Bosses ignore terrain, so do fliers and ghosts.
+- A pure function of the map id and the place (`shared/terrain.js`, `server-rs/src/terrain.rs`): no rnd, no new snapshot field, no protocol change.
+- Replays: a `.horde` file saved before this no longer replays; the file version is 2 and an older one is refused as an unsupported version.
+
 ## 2026-12-18 (artifact slot)
 - Artifact slot: one artifact per hero per run, from the boss chest (a boss kill drops it). Three: Živý kámen (first fall: up at half hp, 2 s invulnerable, once), Kohout (+25 % xp, +1 reroll), Perunův hrom (every 8 s, 30 damage to the nearest three monsters within 220 px).
 - JS and Rust in parity (artifact test, pinned scene). Boss kills now drop one more chest, so the scripted mini-boss, relic and long scenes are re-pinned.

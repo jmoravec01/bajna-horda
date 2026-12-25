@@ -87,7 +87,7 @@ test('s22 flood: a hero outside the line is slowed by FLOOD_SLOW and pushed in a
   const sim = new Sim({ seed: 3, dungeonId: 's22', players: [ch('bohatyr')] });
   const p = at(sim, 905, 0);
   sim.setInput(1, 1, 0); keepAlive(sim); sim.step();
-  const R = floodR(DT), sp = p.spd * FLOOD_SLOW;
+  const R = floodR(DT), sp = p.spd * FLOOD_SLOW * sim.terr.walk(905, 0, 1, 0);   // the slope under him counts too
   const x1 = 905 + sp * DT;                                // walk, slowed (the hero is outside the line at 905 > 900)
   const k = Math.min(x1 - R, FLOOD_PUSH * DT) / x1;        // then pushed in, at most FLOOD_PUSH px/s
   assert.ok(Math.abs(p.x - x1 * (1 - k)) < 1e-9, 'x ' + p.x + ' want ' + x1 * (1 - k));

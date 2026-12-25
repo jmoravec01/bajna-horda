@@ -606,7 +606,7 @@ test('the two sims produce the same wind and gate snapshots (wd, gt)', () => {
   }
   assert.equal(h, SNAPSHOT_CHECKSUM_WIND_GATE);
 });
-const SNAPSHOT_CHECKSUM_WIND_GATE = 927469713;   // the same number as the Rust test the_same_wind_and_gate_snapshot_checksum_as_the_js_sim
+const SNAPSHOT_CHECKSUM_WIND_GATE = 49784972;   // the same number as the Rust test the_same_wind_and_gate_snapshot_checksum_as_the_js_sim
 
 // the boss arena: seed 7, s1, the first boss (rain), one bohatyr standing in the middle; he walks 4 s east (out of the ring), 4 s back
 // in, then stands. Snapshots at 0.5, 2, 3.75, 5, 6, 7.5, 8.5, 10, 13 s after the spawn carry ar (in and out of the ring).
@@ -871,7 +871,7 @@ test('s13 gates: a player comes out of the other gate and rests 2.5 s; half the 
     run.setInput(1, 0, 0); run.players[0].hp = run.players[0].maxHp; run.step();
     for (const e of run.enemies) if (!seen.has(e.id)) { seen.add(e.id); if (first.length < 5) first.push([i, e.id, Math.round(e.x * 100), Math.round(e.y * 100)]); }
   }
-  assert.deepEqual(first, [[23, 1, 24465, -3579], [45, 2, -17972, -1179], [66, 3, -18138, 1144], [87, 4, -17081, 932], [108, 6, -23175, -8129]]);
+  assert.deepEqual(first, [[23, 1, 24507, -3586], [45, 2, -17972, -1179], [66, 3, -18138, 1144], [87, 4, -17081, 932], [108, 6, -23175, -8129]]);
   assert.equal(run.nid, 206); assert.equal(seen.size, 35);
 });
 

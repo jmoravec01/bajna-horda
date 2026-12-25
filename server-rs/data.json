@@ -1002,7 +1002,8 @@
    "spd": 40,
    "r": 4,
    "xp": 1,
-   "beh": "zig"
+   "beh": "zig",
+   "fly": true
   },
   "skel": {
    "hp": 14,
@@ -1034,7 +1035,8 @@
    "spd": 24,
    "r": 5,
    "xp": 3,
-   "beh": "ghost"
+   "beh": "ghost",
+   "fly": true
   },
   "ogre": {
    "hp": 60,
@@ -1146,7 +1148,8 @@
    "spd": 46,
    "r": 5,
    "xp": 2,
-   "beh": "flit"
+   "beh": "flit",
+   "fly": true
   },
   "leshyspawn": {
    "hp": 24,
@@ -1186,7 +1189,8 @@
    "spd": 26,
    "r": 5,
    "xp": 3,
-   "beh": "wisp"
+   "beh": "wisp",
+   "fly": true
   },
   "hejkal": {
    "hp": 14,
@@ -1314,7 +1318,8 @@
    "spd": 34,
    "r": 5,
    "xp": 2,
-   "beh": "orbit"
+   "beh": "orbit",
+   "fly": true
   },
   "duch_dama": {
    "hp": 16,
@@ -1322,7 +1327,8 @@
    "spd": 9,
    "r": 5,
    "xp": 3,
-   "beh": "wraith"
+   "beh": "wraith",
+   "fly": true
   },
   "snezny_muz": {
    "hp": 40,
@@ -1354,7 +1360,8 @@
    "spd": 30,
    "r": 5,
    "xp": 2,
-   "beh": "swoop"
+   "beh": "swoop",
+   "fly": true
   },
   "trpaslik_zly": {
    "hp": 20,
@@ -1394,7 +1401,8 @@
    "spd": 18,
    "r": 7,
    "xp": 3,
-   "beh": "whirl"
+   "beh": "whirl",
+   "fly": true
   },
   "drak_maly": {
    "hp": 40,
@@ -1402,7 +1410,8 @@
    "spd": 16,
    "r": 8,
    "xp": 5,
-   "beh": "breath"
+   "beh": "breath",
+   "fly": true
   },
   "cernoknaznik": {
    "hp": 46,
@@ -1426,7 +1435,8 @@
    "spd": 20,
    "r": 6,
    "xp": 3,
-   "beh": "flash"
+   "beh": "flash",
+   "fly": true
   },
   "frankenstein": {
    "hp": 80,
@@ -1514,7 +1524,8 @@
    "spd": 9,
    "r": 7,
    "xp": 3,
-   "beh": "hag"
+   "beh": "hag",
+   "fly": true
   },
   "baba_jaga_hut": {
    "hp": 44,
@@ -1568,6 +1579,13 @@
     "base": 0.02,
     "slope": 0.03,
     "cap": 0.12
+   },
+   "terrain": {
+    "pool": "water",
+    "slow": 0.35,
+    "dmg": 0,
+    "n": 0.6,
+    "hill": 0.15
    },
    "roster": [
     {
@@ -1661,6 +1679,13 @@
     "base": 0.02,
     "slope": 0.03,
     "cap": 0.12
+   },
+   "terrain": {
+    "pool": "bog",
+    "slow": 0.4,
+    "dmg": 0,
+    "n": 0.45,
+    "hill": 0.17
    },
    "roster": [
     {
@@ -1758,6 +1783,13 @@
     "base": 0.02,
     "slope": 0.03,
     "cap": 0.12
+   },
+   "terrain": {
+    "pool": "lava",
+    "slow": 0.2,
+    "dmg": 4,
+    "n": 0.6,
+    "hill": 0.14
    },
    "roster": [
     {
@@ -1862,6 +1894,13 @@
     "slope": 0.03,
     "cap": 0.12
    },
+   "terrain": {
+    "pool": "water",
+    "slow": 0.35,
+    "dmg": 0,
+    "n": 0.55,
+    "hill": 0.15
+   },
    "roster": [
     {
      "arch": "wolf",
@@ -1960,6 +1999,13 @@
     "base": 0.02,
     "slope": 0.03,
     "cap": 0.12
+   },
+   "terrain": {
+    "pool": "bog",
+    "slow": 0.4,
+    "dmg": 0,
+    "n": 0.45,
+    "hill": 0.13
    },
    "roster": [
     {
@@ -2071,6 +2117,13 @@
     "base": 0.02,
     "slope": 0.03,
     "cap": 0.12
+   },
+   "terrain": {
+    "pool": "water",
+    "slow": 0.35,
+    "dmg": 0,
+    "n": 0.45,
+    "hill": 0.17
    },
    "roster": [
     {
@@ -2195,6 +2248,13 @@
     "slope": 0.03,
     "cap": 0.12
    },
+   "terrain": {
+    "pool": "water",
+    "slow": 0.35,
+    "dmg": 0,
+    "n": 0.45,
+    "hill": 0.11
+   },
    "roster": [
     {
      "arch": "imp",
@@ -2317,6 +2377,13 @@
     "base": 0.02,
     "slope": 0.03,
     "cap": 0.12
+   },
+   "terrain": {
+    "pool": "bog",
+    "slow": 0.4,
+    "dmg": 0,
+    "n": 0.5,
+    "hill": 0.15
    },
    "roster": [
     {
@@ -2456,6 +2523,13 @@
     "slope": 0.03,
     "cap": 0.12
    },
+   "terrain": {
+    "pool": "ice",
+    "slow": 0.25,
+    "dmg": 0,
+    "n": 0.55,
+    "hill": 0.11
+   },
    "roster": [
     {
      "arch": "wolf",
@@ -2580,6 +2654,13 @@
     "slope": 0.03,
     "cap": 0.12
    },
+   "terrain": {
+    "pool": "water",
+    "slow": 0.35,
+    "dmg": 0,
+    "n": 0.6,
+    "hill": 0.18
+   },
    "roster": [
     {
      "arch": "slime",
@@ -2695,6 +2776,13 @@
     "slope": 0.03,
     "cap": 0.12
    },
+   "terrain": {
+    "pool": "bog",
+    "slow": 0.4,
+    "dmg": 0,
+    "n": 0.45,
+    "hill": 0.16
+   },
    "roster": [
     {
      "arch": "skel",
@@ -2803,6 +2891,13 @@
     "base": 0.02,
     "slope": 0.03,
     "cap": 0.12
+   },
+   "terrain": {
+    "pool": "ice",
+    "slow": 0.25,
+    "dmg": 0,
+    "n": 0.6,
+    "hill": 0.13
    },
    "roster": [
     {
@@ -2934,6 +3029,13 @@
     "slope": 0.03,
     "cap": 0.12
    },
+   "terrain": {
+    "pool": "lava",
+    "slow": 0.2,
+    "dmg": 4,
+    "n": 0.55,
+    "hill": 0.15
+   },
    "roster": [
     {
      "arch": "imp",
@@ -3047,6 +3149,13 @@
     "slope": 0.03,
     "cap": 0.12
    },
+   "terrain": {
+    "pool": "water",
+    "slow": 0.35,
+    "dmg": 0,
+    "n": 0.6,
+    "hill": 0.18
+   },
    "roster": [
     {
      "arch": "slime",
@@ -3156,6 +3265,13 @@
     "base": 0.02,
     "slope": 0.03,
     "cap": 0.12
+   },
+   "terrain": {
+    "pool": "bog",
+    "slow": 0.4,
+    "dmg": 0,
+    "n": 0.4,
+    "hill": 0.14
    },
    "roster": [
     {
@@ -3277,6 +3393,13 @@
     "slope": 0.03,
     "cap": 0.12
    },
+   "terrain": {
+    "pool": "ice",
+    "slow": 0.25,
+    "dmg": 0,
+    "n": 0.6,
+    "hill": 0.11
+   },
    "roster": [
     {
      "arch": "wolf",
@@ -3394,6 +3517,13 @@
     "base": 0.02,
     "slope": 0.03,
     "cap": 0.12
+   },
+   "terrain": {
+    "pool": "water",
+    "slow": 0.35,
+    "dmg": 0,
+    "n": 0.55,
+    "hill": 0.13
    },
    "roster": [
     {
@@ -3518,6 +3648,13 @@
     "base": 0.02,
     "slope": 0.03,
     "cap": 0.12
+   },
+   "terrain": {
+    "pool": "tar",
+    "slow": 0.4,
+    "dmg": 0,
+    "n": 0.5,
+    "hill": 0.14
    },
    "roster": [
     {
@@ -3647,6 +3784,13 @@
     "slope": 0.03,
     "cap": 0.12
    },
+   "terrain": {
+    "pool": "water",
+    "slow": 0.35,
+    "dmg": 0,
+    "n": 0.45,
+    "hill": 0.16
+   },
    "roster": [
     {
      "arch": "spider",
@@ -3770,6 +3914,13 @@
     "base": 0.02,
     "slope": 0.03,
     "cap": 0.12
+   },
+   "terrain": {
+    "pool": "water",
+    "slow": 0.35,
+    "dmg": 0,
+    "n": 0.5,
+    "hill": 0.13
    },
    "roster": [
     {
@@ -3898,6 +4049,13 @@
     "slope": 0.03,
     "cap": 0.12
    },
+   "terrain": {
+    "pool": "water",
+    "slow": 0.35,
+    "dmg": 0,
+    "n": 0.55,
+    "hill": 0.13
+   },
    "roster": [
     {
      "arch": "bat",
@@ -4022,6 +4180,13 @@
     "base": 0.02,
     "slope": 0.03,
     "cap": 0.12
+   },
+   "terrain": {
+    "pool": "bog",
+    "slow": 0.4,
+    "dmg": 0,
+    "n": 0.45,
+    "hill": 0.16
    },
    "roster": [
     {
@@ -4151,6 +4316,13 @@
     "slope": 0.03,
     "cap": 0.12
    },
+   "terrain": {
+    "pool": "water",
+    "slow": 0.35,
+    "dmg": 0,
+    "n": 0.45,
+    "hill": 0.15
+   },
    "roster": [
     {
      "arch": "vichrice",
@@ -4276,6 +4448,13 @@
     "slope": 0.03,
     "cap": 0.12
    },
+   "terrain": {
+    "pool": "lava",
+    "slow": 0.2,
+    "dmg": 4,
+    "n": 0.4,
+    "hill": 0.12
+   },
    "roster": [
     {
      "arch": "vodyanoy",
@@ -4400,6 +4579,13 @@
     "slope": 0.03,
     "cap": 0.12
    },
+   "terrain": {
+    "pool": "water",
+    "slow": 0.35,
+    "dmg": 0,
+    "n": 0.6,
+    "hill": 0.14
+   },
    "roster": [
     {
      "arch": "boar",
@@ -4519,6 +4705,13 @@
     "slope": 0.03,
     "cap": 0.12
    },
+   "terrain": {
+    "pool": "bog",
+    "slow": 0.4,
+    "dmg": 0,
+    "n": 0.45,
+    "hill": 0.15
+   },
    "roster": [
     {
      "arch": "wolf",
@@ -4637,6 +4830,13 @@
     "base": 0.02,
     "slope": 0.03,
     "cap": 0.12
+   },
+   "terrain": {
+    "pool": "ice",
+    "slow": 0.25,
+    "dmg": 0,
+    "n": 0.55,
+    "hill": 0.16
    },
    "roster": [
     {
@@ -4764,6 +4964,13 @@
     "slope": 0.03,
     "cap": 0.12
    },
+   "terrain": {
+    "pool": "lava",
+    "slow": 0.2,
+    "dmg": 4,
+    "n": 0.4,
+    "hill": 0.11
+   },
    "roster": [
     {
      "arch": "skel",
@@ -4884,6 +5091,13 @@
     "slope": 0.03,
     "cap": 0.12
    },
+   "terrain": {
+    "pool": "water",
+    "slow": 0.35,
+    "dmg": 0,
+    "n": 0.5,
+    "hill": 0.14
+   },
    "roster": [
     {
      "arch": "slime",
@@ -4981,6 +5195,13 @@
     "slope": 0.03,
     "cap": 0.12
    },
+   "terrain": {
+    "pool": "bog",
+    "slow": 0.4,
+    "dmg": 0,
+    "n": 0.65,
+    "hill": 0.18
+   },
    "roster": [
     {
      "arch": "slime",
@@ -5076,6 +5297,13 @@
     "base": 0.02,
     "slope": 0.03,
     "cap": 0.12
+   },
+   "terrain": {
+    "pool": "ice",
+    "slow": 0.25,
+    "dmg": 0,
+    "n": 0.65,
+    "hill": 0.13
    },
    "roster": [
     {
@@ -5190,6 +5418,13 @@
     "slope": 0.03,
     "cap": 0.12
    },
+   "terrain": {
+    "pool": "lava",
+    "slow": 0.2,
+    "dmg": 4,
+    "n": 0.4,
+    "hill": 0.14
+   },
    "roster": [
     {
      "arch": "spider",
@@ -5303,6 +5538,13 @@
     "base": 0.02,
     "slope": 0.03,
     "cap": 0.12
+   },
+   "terrain": {
+    "pool": "bog",
+    "slow": 0.4,
+    "dmg": 0,
+    "n": 0.5,
+    "hill": 0.14
    },
    "roster": [
     {
@@ -5437,6 +5679,13 @@
     "slope": 0.03,
     "cap": 0.12
    },
+   "terrain": {
+    "pool": "bog",
+    "slow": 0.4,
+    "dmg": 0,
+    "n": 0.45,
+    "hill": 0.17
+   },
    "roster": [
     {
      "arch": "slime",
@@ -5558,6 +5807,13 @@
     "base": 0.02,
     "slope": 0.03,
     "cap": 0.12
+   },
+   "terrain": {
+    "pool": "water",
+    "slow": 0.35,
+    "dmg": 0,
+    "n": 0.5,
+    "hill": 0.14
    },
    "roster": [
     {
@@ -5681,6 +5937,13 @@
     "base": 0.02,
     "slope": 0.03,
     "cap": 0.12
+   },
+   "terrain": {
+    "pool": "bog",
+    "slow": 0.4,
+    "dmg": 0,
+    "n": 0.4,
+    "hill": 0.14
    },
    "roster": [
     {
@@ -5812,6 +6075,13 @@
     "base": 0.02,
     "slope": 0.03,
     "cap": 0.12
+   },
+   "terrain": {
+    "pool": "ice",
+    "slow": 0.25,
+    "dmg": 0,
+    "n": 0.55,
+    "hill": 0.14
    },
    "roster": [
     {
@@ -5950,6 +6220,13 @@
     "base": 0.02,
     "slope": 0.03,
     "cap": 0.12
+   },
+   "terrain": {
+    "pool": "lava",
+    "slow": 0.2,
+    "dmg": 4,
+    "n": 0.4,
+    "hill": 0.15
    },
    "roster": [
     {

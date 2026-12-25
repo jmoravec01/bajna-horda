@@ -114,6 +114,6 @@ test('the torch is drawn with no outline: a dark pole, an iron bowl, then the fl
 
 test('the render calls the torches under the sprites and only from the render path', () => {
   const src = readFileSync(new URL('../public/js/render.js', import.meta.url), 'utf8');
-  assert.match(src, /drawTorches\(ctx, d\?\.id, camX, camY, W, H, sx, sy, now, prefs\.gfx === 'hd'\)/);
+  assert.match(src, /drawTorches\(ctx, d\?\.id, camX, camY, W, H, sx, sy, now, prefs\.gfx === 'hd', /);
   assert.ok(src.indexOf('drawTorches(') < src.indexOf('// m5 tide'), 'drawn before the entities');
 });

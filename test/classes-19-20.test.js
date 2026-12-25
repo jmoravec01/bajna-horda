@@ -101,7 +101,7 @@ const foldAnvil = (h, sim) => {
   push(sim.enemies.filter((e) => !e.dead).length);
   return h;
 };
-const ANVIL_MARK_CHECKSUM = 727268420;   // the same number as the Rust test the_same_anvil_and_mark_checksum_as_the_js_sim
+const ANVIL_MARK_CHECKSUM = 748050089;   // the same number as the Rust test the_same_anvil_and_mark_checksum_as_the_js_sim
 test('the anvil and mark scene: the two sims produce the same numbers (checksum pinned)', () => {
   const lvl1 = (cls) => ({ ...newChar(1, 't', cls), level: 1, held: 'staff1', arms: { staff1: 0 } });   // the same heroes as the Rust input(cls, 1)
   const sim = new Sim({ seed: 11, dungeonId: 's1', players: [lvl1('svarozic'), lvl1('lesij')] });

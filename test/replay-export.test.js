@@ -41,7 +41,7 @@ test('export -> import round trip: same final hash as the run', () => {
 test('the file keeps the spec keys: v, seed, hero, inputs, finalHash, build', () => {
   const o = toHorde(recorded());
   for (const k of ['v', 'seed', 'hero', 'inputs', 'finalHash', 'build']) assert.ok(k in o, k);
-  assert.equal(o.v, 1);
+  assert.equal(o.v, 2);
   assert.doesNotThrow(() => checkHorde(o));
 });
 
@@ -61,7 +61,7 @@ test('oversize file is rejected before parsing (2 MB cap)', () => {
 
 test('wrong version, unknown fields and bad types are rejected, never evaluated', () => {
   const base = toHorde(recorded());
-  assert.throws(() => openHorde(JSON.stringify({ ...base, v: 2 })), (e) => e.code === 'version');
+  assert.throws(() => openHorde(JSON.stringify({ ...base, v: 1 })), (e) => e.code === 'version');
   assert.throws(() => openHorde(JSON.stringify({ ...base, extra: 1 })), (e) => e.code === 'bad');
   assert.throws(() => openHorde(JSON.stringify({ ...base, dun: 'nope' })), (e) => e.code === 'bad');
   assert.throws(() => openHorde(JSON.stringify({ ...base, seed: 1.5 })), (e) => e.code === 'bad');

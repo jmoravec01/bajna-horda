@@ -118,8 +118,8 @@ test('s25 and s26 scenes (seed 7, hero standing still): pinned, the Rust sim pin
     const sim = new Sim({ seed: 7, dungeonId: 's26', players: [ch('bohatyr')] });
     for (let i = 0; i < 300; i++) { sim.setInput(1, 0, 0); keepAlive(sim); sim.step(); }
     assert.equal(sim.enemies.length, 12);
-    assert.equal(Math.round(sum(sim, 'x') * 10), 3630);
-    assert.equal(Math.round(sum(sim, 'y') * 10), -1221);
+    assert.equal(Math.round(sum(sim, 'x') * 10), 3632);
+    assert.equal(Math.round(sum(sim, 'y') * 10), -1226);
     const z = sim.hazards.filter((r) => r.thicket);
     assert.equal(z.length, 1);
     assert.equal(Math.round(z[0].x * 100), -17482);

@@ -159,7 +159,7 @@ function newMonstersChecksum() {
   for (let i = 1; i <= 20 * 3; i++) { hero(bomb).hp = hero(bomb).maxHp; bomb.setInput(1, 0, 0); bomb.step(); if (i % 10 === 0) h = fold(h, bomb.snapshot(1)); }
   return h;
 }
-const NEW_MONSTERS_CHECKSUM = 40155652;   // pinned below; the same number as the Rust test the_same_new_monsters_checksum_as_the_js_sim
+const NEW_MONSTERS_CHECKSUM = 948723459;   // pinned below; the same number as the Rust test the_same_new_monsters_checksum_as_the_js_sim
 
 test('the scripted scene of the three new monsters: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(newMonstersChecksum(), NEW_MONSTERS_CHECKSUM);
@@ -285,7 +285,7 @@ function waveAChecksum() {
   h = waveARun(h, 's6', 'frostwolf', 10, 20, []);         // volleys from 120 px
   return h;
 }
-const WAVE_A_CHECKSUM = 442920941;   // the same number as the Rust test the_same_wave_a_checksum_as_the_js_sim
+const WAVE_A_CHECKSUM = 273705704;   // the same number as the Rust test the_same_wave_a_checksum_as_the_js_sim
 
 test('the wave-A scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveAChecksum(), WAVE_A_CHECKSUM);
@@ -442,7 +442,7 @@ function waveBChecksum() {
   h = waveARun(h, 's12', 'leshyspawn', 10, 20, []);      // roots in the blizzard
   return h;
 }
-const WAVE_B_CHECKSUM = 354985089;   // the same number as the Rust test the_same_wave_b_checksum_as_the_js_sim
+const WAVE_B_CHECKSUM = 16455647;   // the same number as the Rust test the_same_wave_b_checksum_as_the_js_sim
 
 test('the wave-B scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveBChecksum(), WAVE_B_CHECKSUM);
@@ -678,7 +678,7 @@ function waveC2Checksum() {
   run('s14', 'kikimora', 12, 20, 120);         // hooks and pulls
   return h;
 }
-const WAVE_C2_CHECKSUM = 572379823;   // the same number as the Rust test the_same_wave_c2_checksum_as_the_js_sim
+const WAVE_C2_CHECKSUM = 471949467;   // the same number as the Rust test the_same_wave_c2_checksum_as_the_js_sim
 
 test('the wave-C2 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveC2Checksum(), WAVE_C2_CHECKSUM);
@@ -989,7 +989,7 @@ function waveDChecksum() {
   h = waveCRun(h, 's5', 'vampyr_maly', 12, 20, 60);              // bites, drains, dives
   return h;
 }
-const WAVE_D_CHECKSUM = 787110416;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_d_checksum_as_the_js_sim
+const WAVE_D_CHECKSUM = 740362194;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_d_checksum_as_the_js_sim
 
 test('the wave-D scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveDChecksum(), WAVE_D_CHECKSUM);
@@ -1105,7 +1105,7 @@ function waveD2Checksum() {
   h = waveD2Run(h, 's9', 'lebka_leta', 12, 20, 90);            // circles, rams
   return h;
 }
-const WAVE_D2_CHECKSUM = 851949768;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_d2_checksum_as_the_js_sim
+const WAVE_D2_CHECKSUM = 247095742;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_d2_checksum_as_the_js_sim
 
 test('the wave-D2 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveD2Checksum(), WAVE_D2_CHECKSUM);
@@ -1228,7 +1228,7 @@ function waveD3Checksum() {
   h = waveD3Run(h, 's16', 'ledova_panna', 12, 20, 120);        // stands at 120 px, fires
   return h;
 }
-const WAVE_D3_CHECKSUM = 745309648;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_d3_checksum_as_the_js_sim
+const WAVE_D3_CHECKSUM = 183923644;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_d3_checksum_as_the_js_sim
 
 test('the wave-D3 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveD3Checksum(), WAVE_D3_CHECKSUM);
@@ -1340,7 +1340,7 @@ function waveE1Checksum() {
   h = waveE1Run(h, 's18', 'salamandr', 12, 20, 150);          // spits from 150 px
   return h;
 }
-const WAVE_E1_CHECKSUM = 146427588;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_e1_checksum_as_the_js_sim
+const WAVE_E1_CHECKSUM = 979017318;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_e1_checksum_as_the_js_sim
 
 test('the wave-E1 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveE1Checksum(), WAVE_E1_CHECKSUM);
@@ -1466,7 +1466,7 @@ function waveE2Checksum() {
   h = waveE2Run(h, 's3', 'drak_maly', 12, 20, 150);           // stands at 150 px, breathes
   return h;
 }
-const WAVE_E2_CHECKSUM = 447202487;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_e2_checksum_as_the_js_sim
+const WAVE_E2_CHECKSUM = 53640245;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_e2_checksum_as_the_js_sim
 
 test('the wave-E2 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveE2Checksum(), WAVE_E2_CHECKSUM);
@@ -1577,7 +1577,7 @@ function waveF1Checksum() {
   h = waveF1Run(h, 's6', 'svatojansky_brouk', 12, 20, 100);
   return h;
 }
-const WAVE_F1_CHECKSUM = 947646959;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_f1_checksum_as_the_js_sim
+const WAVE_F1_CHECKSUM = 142617746;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_f1_checksum_as_the_js_sim
 
 test('the wave-F1 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveF1Checksum(), WAVE_F1_CHECKSUM);
@@ -2065,7 +2065,7 @@ function waveG4Checksum() {
   h = waveG2Run(h, 's17', (s) => s.spawn([hero(s)], rosterIdx('s17', 'medved_kouzelny'), false), 12, 20, 200);                      // the bear: the wind-up and the charge
   return h;
 }
-const WAVE_G4_CHECKSUM = 449084073;   // re-pinned 2026-12-17 for the elite modifiers (s13 haste, s15 bounty elites); was 745991781   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_g4_checksum_as_the_js_sim
+const WAVE_G4_CHECKSUM = 39726251;   // re-pinned 2026-12-17 for the elite modifiers (s13 haste, s15 bounty elites); was 745991781   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_g4_checksum_as_the_js_sim
 
 test('the wave-G4 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveG4Checksum(), WAVE_G4_CHECKSUM);

@@ -89,7 +89,7 @@ const foldSong = (h, sim) => {
   push(sim.enemies.filter((e) => !e.dead).length);
   return h;
 };
-const SONG_CHECKSUM = 971550528;   // the same number as the Rust test the_same_song_checksum_as_the_js_sim
+const SONG_CHECKSUM = 641669311;   // the same number as the Rust test the_same_song_checksum_as_the_js_sim
 test('the song scene: the two sims produce the same numbers (checksum pinned)', () => {
   const lvl1 = (cls) => ({ ...newChar(1, 't', cls), level: 1, held: 'staff1', arms: { staff1: 0 } });   // the same heroes as the Rust input(cls, 1)
   const sim = new Sim({ seed: 9, dungeonId: 's1', players: [lvl1('sumar'), lvl1('bohatyr')] });

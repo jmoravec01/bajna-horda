@@ -4,6 +4,7 @@ use crate::meta::{arm_of, char_stats, js_round, power, talent_fx, Char, Stats};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 use crate::det::Det;
+use crate::terrain::{Terrain, HILL_PICK, HILL_REACH, LAVA_EVERY};
 
 pub const CULL: f64 = 290.0;     // a full-HD window shows up to ~275 px from the hero
 const BASE_SPEED: f64 = 52.0;
@@ -207,7 +208,7 @@ pub struct Player {
     pub power: i64,
     pub x: f64, pub y: f64, dx: f64, dy: f64, face: i32,
     pub hp: f64, pub max_hp: f64, pub spd: f64,
-    inv: f64, th_acc: f64, pub dead: bool, rev: f64,
+    inv: f64, th_acc: f64, lav_acc: f64, hill: bool, pub dead: bool, rev: f64,
     pub level: u32, xp: f64, pub kills: u32, pub kinds: BTreeMap<String, u32>, pub coins: f64,
     pub weapons: Vec<PWeapon>,
     pub passives: Vec<(usize, u32)>,
@@ -234,6 +235,7 @@ pub struct Enemy {
     burn_until: f64, burn_dps: f64, burn_owner: Option<usize>, hm: HashMap<i64, f64>,
     boss: bool, stage: usize, elite: bool, big: bool, st: f64, dash_x: f64, dash_y: f64, bt: f64, bs: f64, arch_spd: f64, hunt: bool,
     mlist: Vec<(String, MoveParams)>, mt: Vec<f64>, mhold: f64, mv: Option<MvState>, last_move: String, ph2: bool,   // ph2: the boss is in phase 2 (below half hp)
+    fly: bool,   // a flier or a ghost: slopes and pools do not touch it (ARCH in shared/data.js)
     under: bool, child: bool,   // a mole under the ground (untargetable, no bite); a swarmling from a brood (60 % size, no split)
     risen: bool, fx: f64, fy: f64,   // a revenant has risen once (wave A); a knight's facing (unit vector)
     mark_until: f64, mark_f: f64,   // Leší's mark: the foe takes +mark_f from every hero until mark_until
@@ -297,6 +299,7 @@ pub struct SimPlayerIn { pub name: String, pub cls: String, pub level: u32, pub 
 pub struct Sim {
     rnd: Rng,
     dun: &'static Dungeon,
+    terr: Terrain,
     pub tick: u64,
     cw: Option<usize>,
     nid: i64,
@@ -353,7 +356,7 @@ impl Sim {
     pub fn new(seed: u32, dungeon_id: &str, players: Vec<SimPlayerIn>, mods: Mods) -> Sim {
         let dun = dungeon(dungeon_id).expect("dungeon");
         let mut sim = Sim {
-            rnd: Rng::new(seed), dun, tick: 0, nid: 1, players: vec![], enemies: vec![], objs: vec![], ebul: vec![], hazards: vec![], picks: vec![], ev: vec![], over: None,
+            rnd: Rng::new(seed), dun, terr: Terrain::new(dun), tick: 0, nid: 1, players: vec![], enemies: vec![], objs: vec![], ebul: vec![], hazards: vec![], picks: vec![], ev: vec![], over: None,
             spawn_acc: 0.0, elite_done: 0, mini_done: 0, mini_killed: false, boss_n: 0, practice: false, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, endless: false, endless_t: 0.0, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, fx_at: HashMap::new(), mods: mods.fixed(), piles: vec![], gust: None, mark: None, chain: None, boss_arena: None, aura: None, echo_q: vec![], echoing: false, cw: None,
         };
         for (i, c) in players.into_iter().enumerate() { let p = sim.make_player(i as u32 + 1, c); sim.players.push(p); }
@@ -378,7 +381,7 @@ impl Sim {
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
         let rerolls = 2 + talent_fx(&c.talents).reroll as u32;
         let mut p = Player { id, cl, st: char_stats(&ch, &c.talents, &c.companion), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
-            root_at: -1e9, mk: false, stun_until: 0.0, inv: 0.0, th_acc: 0.0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, last_hurt: -9.0, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), anvil_cd: cl.anvil.map(|a| a.every).unwrap_or(0.0), mark_cd: cl.mark.map(|m| m.every).unwrap_or(0.0), mend_cd: cl.mend.map(|m| m.every).unwrap_or(0.0), brew_cd: cl.brew.map(|b| b.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0, amulet: String::new(), art: String::new(), art_spent: false, art_cd: 0 };
+            root_at: -1e9, mk: false, stun_until: 0.0, inv: 0.0, th_acc: 0.0, lav_acc: 0.0, hill: false, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, last_hurt: -9.0, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), anvil_cd: cl.anvil.map(|a| a.every).unwrap_or(0.0), mark_cd: cl.mark.map(|m| m.every).unwrap_or(0.0), mend_cd: cl.mend.map(|m| m.every).unwrap_or(0.0), brew_cd: cl.brew.map(|b| b.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0, amulet: String::new(), art: String::new(), art_spent: false, art_cd: 0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         let held_id = arm_of(&ch).0.id.trim_end_matches(|c: char| c.is_ascii_digit()).to_string();   // the main-hand attack of the weapon in the hero's hand
         p.weapons.push(PWeapon { wix: weapon_idx(&format!("h_{}", held_id)), lvl: 1, cd: 0.7, ang: 0.0 });
@@ -558,6 +561,19 @@ impl Sim {
             p.hp -= p.max_hp * (a.base + a.slope * over).min(a.cap) * dt;
             let id = p.id;
             if self.tick % 10 == 0 { self.emit(Ev::Personal('u', id)); }
+            if self.players[pi].hp <= 0.0 && !self.art_saves(pi) { let p = &mut self.players[pi]; p.hp = 0.0; p.dead = true; p.rev = 0.0; p.mk = false; self.emit(Ev::Personal('x', id)); }
+        }
+    }
+    /// The lava of the terrain: a hero who stands in it loses terrain.dmg every LAVA_EVERY s (plain hp loss, see lavaHurt in shared/sim.js).
+    /// Not called while a boss arena stands: the lava is cold then.
+    fn lava_hurt(&mut self, alive: &[usize]) {
+        for &pi in alive {
+            let p = &mut self.players[pi];
+            if p.dead || !self.terr.pool(p.x, p.y) { p.lav_acc = 0.0; continue; }
+            p.lav_acc += data().consts.dt;
+            if p.lav_acc < LAVA_EVERY { continue; }
+            p.lav_acc -= LAVA_EVERY; p.hp -= self.terr.cfg.dmg;
+            let id = p.id; self.emit(Ev::Personal('u', id));
             if self.players[pi].hp <= 0.0 && !self.art_saves(pi) { let p = &mut self.players[pi]; p.hp = 0.0; p.dead = true; p.rev = 0.0; p.mk = false; self.emit(Ev::Personal('x', id)); }
         }
     }
@@ -943,7 +959,9 @@ impl Sim {
             if self.players[pi].stun_until > self.now() { sp = 0.0; }   // wave G: a lightning pulse stuns (0.5 s): no walking
             {
                 let p = &mut self.players[pi];
+                sp *= self.terr.walk(p.x, p.y, p.dx, p.dy);   // slopes and pools
                 p.x += p.dx * sp * dt; p.y += p.dy * sp * dt;
+                p.hill = self.terr.level(p.x, p.y) > 0;
                 if p.dx != 0.0 { p.face = if p.dx > 0.0 { 1 } else { -1 }; }
                 if p.cl.regen != 0.0 { p.hp = (p.hp + p.cl.regen * dt).min(p.max_hp); }
                 if Self::rel(p, "rusalka") { p.hp = (p.hp + 0.5 * dt).min(p.max_hp); }   // rusalka: +0.5 hp per second
@@ -1019,7 +1037,7 @@ impl Sim {
         if self.dun.mech == "spoke" { self.spoke_hurt(t, &alive); }   // s27: the sun-wheel's arms hurt the heroes they touch
         if self.dun.mech == "chain" { self.tether(t); }   // r4: the chain pulls a stretched pair back
         if self.dun.mech == "tide" && self.tick % 10 == 0 { let rr = self.arena_r(t); for &pi in &alive { let (x, y) = (self.players[pi].x, self.players[pi].y); if (x * x + y * y).sqrt() > rr { self.players[pi].inv = 0.0; self.hurt_player(pi, data().consts.water_dmg, x, y); } } }   // m5: the water hurts every 0.5 s (its own hits ignore the 0.5 s invulnerability)
-        if self.boss_arena.is_some() { self.arena_hurt(&alive); }
+        if self.boss_arena.is_some() { self.arena_hurt(&alive); } else if self.dun.terrain.dmg != 0.0 { self.lava_hurt(&alive); }
         self.update_minions(&alive);
         self.objs.retain(|o| !o.dummy);
         self.director(t, &alive);
@@ -1266,7 +1284,7 @@ impl Sim {
         let spd = arch.spd * if boss { 0.8 } else { 1.0 } * (1.0 + self.rnd.next() * 0.12) * self.mods.spd;
         let mut e = Enemy { id, typ: idx, kid, beh: arch.beh.clone(), x: spx, y: spy, hp, max_hp: hp,
             dmg: arch.dmg * if boss { 1.3 * bst.map_or(1.0, |b| b.dmg) } else if idx >= 10 && idx != HUT_IMP { 1.4 } else if mini { 1.2 } else { 1.0 } * ts_dmg * self.d_mul * (d.diff * self.mods.hp).sqrt() * d.hit * self.mods.dmg * em * nd, spd, r: arch.r * scale, xp: arch.xp * if elite || mini { 6.0 } else if idx >= 10 && idx != HUT_IMP { 4.0 } else { 1.0 },
-            t: self.rnd.next() * 3.0, boss, elite, mini, big: arch.r * scale >= 8.0, arch_spd: arch.spd,
+            t: self.rnd.next() * 3.0, boss, elite, mini, big: arch.r * scale >= 8.0, arch_spd: arch.spd, fly: arch.fly,
             hunt: self.mark.is_some_and(|(_, until)| t < until) && idx < d.roster.len() && d.roster[idx].arch == "wolf", em: if elite { d.em.clone() } else { String::new() }, shield: if elite && d.em == "shield" { hp * 0.25 } else { 0.0 }, ..Default::default() };   // a hound that comes during the mark hunts the marked player
         if arch.beh == "pack" { e.st = 0.7; e.dash_x = -a.dcos(); e.dash_y = -a.dsin(); }   // a vlčí mládě dashes at the hero from its spawn spot for 0.7 s
         if elite && d.em == "haste" { e.spd *= 1.5; e.hp = hp * 0.75; e.max_hp = hp * 0.75; }   // Ukvapená: a quarter less life, half again as fast
@@ -1869,6 +1887,7 @@ impl Sim {
             }
             if self.enemies[i].rush_until > t { sp *= 3.0; }   // Nabíjející: three times faster while its charge lasts
             if let Some(mv) = &self.enemies[i].mv { if mv.drive { mx = mv.dx; my = mv.dy; } }   // charge / leap / vortex / blink steer the boss themselves
+            { let e = &self.enemies[i]; if !e.boss && !e.fly && !e.under { sp *= self.terr.walk(e.x, e.y, mx, my); } }   // slopes and pools (a boss, a flier and a mole under the ground do not mind)
             { let e = &mut self.enemies[i]; e.x += mx * sp * dt; e.y += my * sp * dt; }
             if self.dun.mech == "gravity" && !self.enemies[i].boss { let (gx, gy) = grav_step(self.enemies[i].x, self.enemies[i].y, t, dt); let e = &mut self.enemies[i]; e.x += gx; e.y += gy; }   // s24: the wells pull the monsters too
             // light separation (half of the enemies each step)
@@ -2277,12 +2296,13 @@ impl Sim {
         let dt = data().consts.dt;
         let dm = self.dmg_mul(pi); let cm = self.cd_mul(pi);
         let extra = self.players[pi].cl.extra as usize;
+        let hi = if self.players[pi].hill { HILL_REACH } else { 1.0 };   // from a hill the hero aims farther and his weapons cover more
         for wi in 0..self.players[pi].weapons.len() {
             let (wix, lvl) = { let w = &self.players[pi].weapons[wi]; (w.wix, w.lvl) };
             let d = &data().weapons[wix];
             let mut st = weapon_stats(wix, lvl, extra);
             let dmg = st.dmg * dm;
-            self.cw = Some(wix);
+            st.area *= hi; self.cw = Some(wix);
             if d.kind == "orbit" { self.orbit(pi, wi, &st, wix, dmg, t); continue; }
             self.players[pi].weapons[wi].cd -= dt;
             if self.players[pi].weapons[wi].cd > 0.0 { continue; }
@@ -2293,7 +2313,7 @@ impl Sim {
             let mut fa: Option<f64> = None;                    // the direction of the shot, when the weapon has one (the 'f' event)
             match d.kind.as_str() {
                 "proj" => {
-                    let ts = self.nearest(px, py, 140.0, st.count, &[]);
+                    let ts = self.nearest(px, py, 140.0 * hi, st.count, &[]);
                     if ts.is_empty() { self.players[pi].weapons[wi].cd = 0.0; continue; }
                     fa = Some((self.enemies[ts[0]].y - py).datan2(self.enemies[ts[0]].x - px));
                     for k in 0..st.count {
@@ -2306,7 +2326,7 @@ impl Sim {
                     self.players[pi].weapons[wi].cd = cd;
                 }
                 "boomerang" => {
-                    let ts = self.nearest(px, py, 150.0, st.count, &[]);
+                    let ts = self.nearest(px, py, 150.0 * hi, st.count, &[]);
                     if ts.is_empty() { self.players[pi].weapons[wi].cd = 0.0; continue; }
                     fa = Some((self.enemies[ts[0]].y - py).datan2(self.enemies[ts[0]].x - px));
                     for k in 0..st.count {
@@ -2319,7 +2339,7 @@ impl Sim {
                     self.players[pi].weapons[wi].cd = cd;
                 }
                 "homing" => {                                   // duch: orbs that turn toward the nearest enemy
-                    let ts = self.nearest(px, py, 140.0, st.count, &[]);
+                    let ts = self.nearest(px, py, 140.0 * hi, st.count, &[]);
                     if ts.is_empty() { self.players[pi].weapons[wi].cd = 0.0; continue; }
                     fa = Some((self.enemies[ts[0]].y - py).datan2(self.enemies[ts[0]].x - px));
                     for k in 0..st.count {
@@ -2360,7 +2380,7 @@ impl Sim {
                     self.players[pi].weapons[wi].cd = cd;
                 }
                 "chain" => {
-                    let first = self.nearest(px, py, 100.0, 1, &[]).first().copied();
+                    let first = self.nearest(px, py, 100.0 * hi, 1, &[]).first().copied();
                     let Some(first) = first else { self.players[pi].weapons[wi].cd = 0.0; continue; };
                     let mut hit: Vec<usize> = vec![]; let mut pts = vec![r1(px), r1(py)];
                     let mut cur = Some(first); let mut dd = dmg;
@@ -2376,7 +2396,7 @@ impl Sim {
                     self.players[pi].weapons[wi].cd = cd;
                 }
                 "bomb" => {
-                    let ts = self.nearest(px, py, 130.0, 6, &[]);
+                    let ts = self.nearest(px, py, 130.0 * hi, 6, &[]);
                     if ts.is_empty() { self.players[pi].weapons[wi].cd = 0.0; continue; }
                     for _ in 0..st.count {
                         let tg = ts[(self.rnd.next() * ts.len() as f64).floor() as usize % ts.len()];
@@ -2387,7 +2407,7 @@ impl Sim {
                     self.players[pi].weapons[wi].cd = cd;
                 }
                 "zone" => {
-                    let ts = self.nearest(px, py, 130.0, st.count.max(3), &[]);
+                    let ts = self.nearest(px, py, 130.0 * hi, st.count.max(3), &[]);
                     if ts.is_empty() { self.players[pi].weapons[wi].cd = 0.0; continue; }
                     let zs = self.players[pi].cl.zone_slow;
                     for k in 0..st.count {
@@ -2568,7 +2588,7 @@ impl Sim {
             for &pi in alive {
                 let p = &self.players[pi];
                 let d2 = dist2(p.x, p.y, g.x, g.y);
-                let rad = if g.tier <= 3 { PICKUP_R * p.st.magnet * or1(p.cl.magnet) * (1.0 + 0.25 * Self::pl(p, "magnet") as f64) * Self::relic_mul(p, "lodestone", 1.3) } else { TOUCH_R };
+                let rad = if g.tier <= 3 { PICKUP_R * p.st.magnet * or1(p.cl.magnet) * (1.0 + 0.25 * Self::pl(p, "magnet") as f64) * Self::relic_mul(p, "lodestone", 1.3) * if p.hill { HILL_PICK } else { 1.0 } } else { TOUCH_R };
                 if d2 < bd { bd = d2; best = Some(pi); }
                 if g.mag || d2 < rad * rad { g.mag = true; best = Some(pi); bd = d2; break; }
             }
@@ -3130,6 +3150,7 @@ mod tests {
 
     // Port of tools/bot.js: flees from enemies, collects gems, always takes the first upgrade.
     const ARENA_EDGE: f64 = 25.0;   // tools/bot.js ARENA_EDGE: the bot walks back in once it is this far from the arena wall
+    const LAVA_MARGIN: f64 = 18.0;   // the bot starts to turn away from a lava pool this many px before its edge (= tools/bot.js)
     fn bot_step(sim: &mut Sim, pi: usize) {
         let id = sim.players[pi].id;
         if sim.players[pi].dead { sim.set_input(id, 0.0, 0.0); return; }
@@ -3148,6 +3169,12 @@ mod tests {
             let r = if h.slow > 0.0 { 40.0 } else { h.r + 8.0 };   // peat: keep 40 units away
             if h.kind == AOE && h.fuse >= 1.6 { continue; } // only flee aoe when fuse < 1.6s
             if d2 < r * r && d2 > 0.01 { let d = d2.sqrt(); let w = (r - d) / r; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; }
+        }
+        if sim.terr.cfg.dmg > 0.0 && sim.boss_arena.is_none() {   // lava: keep out of the pools, each disc like a hazard with a margin (= tools/bot.js)
+            for (cx, cy) in (-1..=1).flat_map(|a| (-1..=1).map(move |b| (a, b))) {
+                let Some(c) = sim.terr.cell((px / crate::terrain::CELL).floor() as i32 + cx, (py / crate::terrain::CELL).floor() as i32 + cy) else { continue };
+                for (lx, ly, lr) in c { let (dx, dy) = (px - lx, py - ly); let d = (dx * dx + dy * dy).sqrt(); let r = lr + LAVA_MARGIN; if d < r && d > 0.1 { let w = ((r - d) / LAVA_MARGIN).min(1.0) * 1.5; fx += dx / d * w; fy += dy / d * w; } }
+            }
         }
         if sim.dun.mech == "tide" {          // m5: near the shore the bot keeps its centre-seeking move
             let (rr, d) = (sim.arena_r(sim.now()), (px * px + py * py).sqrt());
@@ -3696,7 +3723,7 @@ mod tests {
     /// The same scene as test/class-sumar.test.js `the song scene`: seed 9, s1, a sumar and a bohatyr 60 px apart, both standing still for 600 ticks; the fold is every 100 ticks and at the end.
     #[test]
     fn the_same_song_checksum_as_the_js_sim() {
-        const SONG_CHECKSUM: i64 = 971_550_528;   // the same number as test/class-sumar.test.js
+        const SONG_CHECKSUM: i64 = 641_669_311;   // the same number as test/class-sumar.test.js
         let mut sim = Sim::new(9, "s1", vec![input("sumar", 1), input("bohatyr", 1)], Mods::default());
         sim.players[0].x = 0.0; sim.players[0].y = 0.0; sim.players[1].x = 60.0; sim.players[1].y = 0.0;
         let mut h = 0i64;
@@ -3730,7 +3757,7 @@ mod tests {
     /// The same scene as test/classes-19-20.test.js `the anvil and mark scene`: seed 11, s1, a svarozic and a lesij 30 px apart, both standing still for 600 ticks.
     #[test]
     fn the_same_anvil_and_mark_checksum_as_the_js_sim() {
-        const ANVIL_MARK_CHECKSUM: i64 = 727_268_420;   // the same number as test/classes-19-20.test.js
+        const ANVIL_MARK_CHECKSUM: i64 = 748_050_089;   // the same number as test/classes-19-20.test.js
         let mut sim = Sim::new(11, "s1", vec![input("svarozic", 1), input("lesij", 1)], Mods::default());
         sim.players[0].x = 0.0; sim.players[0].y = 0.0; sim.players[1].x = 30.0; sim.players[1].y = 0.0;
         let mut h = 0i64;
@@ -3860,7 +3887,7 @@ mod tests {
             gates.set_input(1, 0.0, 0.0); gates.players[0].hp = gates.players[0].max_hp; gates.step();
             if i == 100 { fp_snapshot(&mut h, &gates.snapshot(1, None)); }
         }
-        assert_eq!(h, 927_469_713);   // the same number as SNAPSHOT_CHECKSUM_WIND_GATE in test/sim.test.js
+        assert_eq!(h, 49_784_972);   // the same number as SNAPSHOT_CHECKSUM_WIND_GATE in test/sim.test.js
     }
 
 
@@ -4252,7 +4279,7 @@ mod tests {
             run.set_input(1, 0.0, 0.0); run.players[0].hp = run.players[0].max_hp; run.step();
             for e in &run.enemies { if seen.insert(e.id) && first.len() < 5 { first.push((i, e.id, (e.x * 100.0).round() as i64, (e.y * 100.0).round() as i64)); } }
         }
-        assert_eq!(first, vec![(23, 1, 24465, -3579), (45, 2, -17972, -1179), (66, 3, -18138, 1144), (87, 4, -17081, 932), (108, 6, -23175, -8129)]);
+        assert_eq!(first, vec![(23, 1, 24507, -3586), (45, 2, -17972, -1179), (66, 3, -18138, 1144), (87, 4, -17081, 932), (108, 6, -23175, -8129)]);
         assert_eq!(run.nid, 206);
         assert_eq!(seen.len(), 35);
     }
@@ -4414,7 +4441,7 @@ mod tests {
         }
         assert_eq!(h, ELITE_VARIANTS_CHECKSUM);   // the same number as ELITE_CHECKSUM in test/elite-variants.test.js
     }
-    const ELITE_VARIANTS_CHECKSUM: i64 = 839_349_828;   // s1..s28 (s1..s26 gave 935_099_405 before s27-s28)
+    const ELITE_VARIANTS_CHECKSUM: i64 = 885_538_776;   // s1..s28 (s1..s26 gave 935_099_405 before s27-s28)
     /// The scripted mini-boss scene of test/mini-bosses.test.js (`miniChecksum`): s1 for 110 s, the hero standing still,
     /// the mini-boss (1:30) hit for 30 at 92.5 s. Pinned by the same number as MINI_CHECKSUM there.
     #[test]
@@ -4496,7 +4523,7 @@ mod tests {
         }
         assert_eq!(h, ARTIFACT_CHECKSUM);   // the same number as ARTIFACT_CHECKSUM in test/artifacts.test.js
     }
-    const ARTIFACT_CHECKSUM: i64 = 93_022_354;
+    const ARTIFACT_CHECKSUM: i64 = 554_189_118;
 
     // ---------- amulets: test/amulets.test.js (the same chest, effects and numbers) ----------
     fn amulet_pick(tier: u8, v: f64) -> Pick { Pick { id: 1, tier, x: 0.0, y: 0.0, v, mag: false } }
@@ -4975,7 +5002,7 @@ mod tests {
             bomb.players[0].hp = bomb.players[0].max_hp; bomb.set_input(1, 0.0, 0.0); bomb.step();
             if i % 10 == 0 { fp_snapshot(&mut h, &bomb.snapshot(1, None)); }
         }
-        assert_eq!(h, 40_155_652);   // the same number as NEW_MONSTERS_CHECKSUM in test/monsters-per-map.test.js
+        assert_eq!(h, 948_723_459);   // the same number as NEW_MONSTERS_CHECKSUM in test/monsters-per-map.test.js
     }
 
     // ---- wave A: six more monsters (test/monsters-per-map.test.js holds the same behaviour tests and the same scene) ----
@@ -5090,7 +5117,7 @@ mod tests {
         wave_a_run(&mut h, "s4", "werewolf", 8, 10, &[]);
         wave_a_run(&mut h, "s5", "knight", 10, 20, &[]);
         wave_a_run(&mut h, "s6", "frostwolf", 10, 20, &[]);
-        assert_eq!(h, 442_920_941);   // the same number as WAVE_A_CHECKSUM in test/monsters-per-map.test.js
+        assert_eq!(h, 273_705_704);   // the same number as WAVE_A_CHECKSUM in test/monsters-per-map.test.js
     }
 
     #[test]
@@ -5139,7 +5166,7 @@ mod tests {
         wave_a_run(&mut h, "s10", "vodyanoy", 10, 20, &[]);
         wave_a_run(&mut h, "s11", "strzyga", 8, 20, &[30]);
         wave_a_run(&mut h, "s12", "leshyspawn", 10, 20, &[]);
-        assert_eq!(h, 354_985_089);   // the same number as WAVE_B_CHECKSUM in test/monsters-per-map.test.js
+        assert_eq!(h, 16_455_647);   // the same number as WAVE_B_CHECKSUM in test/monsters-per-map.test.js
     }
 
     /// The twin of waveCRun in test/monsters-per-map.test.js: one standing hero, one monster, placed `near` px east of the hero (0 = where it spawned).
@@ -5169,7 +5196,7 @@ mod tests {
         wave_c_run(&mut h, "s4", "hejkal", 12, 20, 200.0);          // blinks, then walks in
         wave_c_run(&mut h, "s17", "polednice_m", 12, 20, 150.0);    // stops at 110 px, throws its rings
         wave_c_run(&mut h, "s14", "kikimora", 12, 20, 120.0);       // hooks and pulls
-        assert_eq!(h, 572_379_823);   // the same number as WAVE_C2_CHECKSUM in test/monsters-per-map.test.js
+        assert_eq!(h, 471_949_467);   // the same number as WAVE_C2_CHECKSUM in test/monsters-per-map.test.js
     }
 
     #[test]
@@ -5221,7 +5248,7 @@ mod tests {
         wave_c_run(&mut h, "s11", "kostlivec_lucistnik", 12, 20, 200.0);   // shoots, backs off
         wave_c_run(&mut h, "s8", "umrlec", 12, 20, 60.0);                   // slow, heals
         wave_c_run(&mut h, "s5", "vampyr_maly", 12, 20, 60.0);              // bites, drains, dives
-        assert_eq!(h, 787_110_416);   // the same number as WAVE_D_CHECKSUM in test/monsters-per-map.test.js
+        assert_eq!(h, 740_362_194);   // the same number as WAVE_D_CHECKSUM in test/monsters-per-map.test.js
     }
 
     #[test]
@@ -5271,7 +5298,7 @@ mod tests {
         wave_d2_run(&mut h, "s20", "morous", 12, 20, 150.0, 0);
         wave_d2_run(&mut h, "s13", "kostej_pul", 12, 20, 0.0, 80);
         wave_d2_run(&mut h, "s9", "lebka_leta", 12, 20, 90.0, 0);
-        assert_eq!(h, 851_949_768);   // the same number as WAVE_D2_CHECKSUM in test/monsters-per-map.test.js
+        assert_eq!(h, 247_095_742);   // the same number as WAVE_D2_CHECKSUM in test/monsters-per-map.test.js
     }
 
     // the wave-D3 scene (as waveD3Run in test/monsters-per-map.test.js): a snezny_muz in s12 (walks in, slams), a duch_dama in s19 (drifts), a mrazik in m3 (a hit every 1.5 s), a ledova_panna in s16 (120 px); seed 7
@@ -5294,7 +5321,7 @@ mod tests {
         wave_d3_run(&mut h, "s19", "duch_dama", 12, 20, 0.0, 0);
         wave_d3_run(&mut h, "s9", "mrazik", 12, 20, 0.0, 30);
         wave_d3_run(&mut h, "s16", "ledova_panna", 12, 20, 120.0, 0);
-        assert_eq!(h, 745_309_648);   // the same number as WAVE_D3_CHECKSUM in test/monsters-per-map.test.js
+        assert_eq!(h, 183_923_644);   // the same number as WAVE_D3_CHECKSUM in test/monsters-per-map.test.js
     }
 
     // the wave-E1 scene (as waveE1Run in test/monsters-per-map.test.js): a jeskynni netopyr in s16 (swoops), a zlý trpaslík in s16 (digs), a kamenný obr in s7 (boulders), a salamandr in s18 (150 px, spits); seed 7
@@ -5316,7 +5343,7 @@ mod tests {
         wave_e1_run(&mut h, "s16", "trpaslik_zly", 12, 20, 0.0);
         wave_e1_run(&mut h, "s7", "kamenny_obr", 12, 20, 0.0);
         wave_e1_run(&mut h, "s18", "salamandr", 12, 20, 150.0);
-        assert_eq!(h, 146_427_588);   // the same number as WAVE_E1_CHECKSUM in test/monsters-per-map.test.js
+        assert_eq!(h, 979_017_318);   // the same number as WAVE_E1_CHECKSUM in test/monsters-per-map.test.js
     }
 
     // the wave-E2 scene (as waveE2Run in test/monsters-per-map.test.js): a mostní troll in s12 (walks in, swings), a vichřice in s7 (120 px, gusts), a dráček in s3 (150 px, breathes); seed 7
@@ -5337,7 +5364,7 @@ mod tests {
         wave_e2_run(&mut h, "s12", "troll_most", 12, 20, 0.0);
         wave_e2_run(&mut h, "s7", "vichrice", 12, 20, 120.0);
         wave_e2_run(&mut h, "s3", "drak_maly", 12, 20, 150.0);
-        assert_eq!(h, 447_202_487);   // the same number as WAVE_E2_CHECKSUM in test/monsters-per-map.test.js
+        assert_eq!(h, 53_640_245);   // the same number as WAVE_E2_CHECKSUM in test/monsters-per-map.test.js
     }
 
     // the wave-F1 scene (as waveF1Run in test/monsters-per-map.test.js): a mage in s15 (60 px, the orbs circle), a čert in s13 (150 px, drags), a firefly in s6 (100 px, lights and bursts); seed 7
@@ -5358,7 +5385,7 @@ mod tests {
         wave_f1_run(&mut h, "s15", "cernoknaznik", 12, 20, 60.0);
         wave_f1_run(&mut h, "s13", "cert_pekelnik", 12, 20, 150.0);
         wave_f1_run(&mut h, "s6", "svatojansky_brouk", 12, 20, 100.0);
-        assert_eq!(h, 947_646_959);   // the same number as WAVE_F1_CHECKSUM in test/monsters-per-map.test.js
+        assert_eq!(h, 142_617_746);   // the same number as WAVE_F1_CHECKSUM in test/monsters-per-map.test.js
     }
 
     // the wave-G1 scene (as waveG1Run in test/monsters-per-map.test.js): a hut in s4 (150 px, stomps, imps), morena's stage boss in s12 (100 px, the cold, the sweep), zmej's stage boss in s7 (150 px, the heads); seed 7
@@ -5434,7 +5461,7 @@ mod tests {
         wave_g2_run(&mut h, "s15", roster_idx("s15", "cernokneznik_faust"), 12, 20, 120.0, false);
         wave_g2_run(&mut h, "s19", roster_idx("s19", "strasak"), 12, 20, 150.0, false);
         wave_g2_run(&mut h, "s17", roster_idx("s17", "medved_kouzelny"), 12, 20, 200.0, false);
-        assert_eq!(h, 449_084_073);   // the same number as WAVE_G4_CHECKSUM in test/monsters-per-map.test.js (re-pinned for the elite modifiers)
+        assert_eq!(h, 39_726_251);   // the same number as WAVE_G4_CHECKSUM in test/monsters-per-map.test.js (re-pinned for the elite modifiers)
     }
 
     // the wave-G5 scene (as waveG5Checksum in test/monsters-per-map.test.js): mara in s20's bat slot (150 px: she walks in and stops at 40 px, her circle drains); seed 7
@@ -5907,7 +5934,7 @@ mod s21_22 {
         sim.set_input(1, 1.0, 0.0); sim.players[0].hp = sim.players[0].max_hp; sim.step();
         let p = &sim.players[0];
         let r = flood_r(data().consts.dt);
-        let sp = p.spd * FLOOD_SLOW;
+        let sp = p.spd * FLOOD_SLOW * sim.terr.walk(905.0, 0.0, 1.0, 0.0);   // the slope under him counts too
         let x1 = 905.0 + sp * data().consts.dt;
         let k = (x1 - r).min(FLOOD_PUSH * data().consts.dt) / x1;
         assert!((p.x - x1 * (1.0 - k)).abs() < 1e-9, "x {} want {}", p.x, x1 * (1.0 - k));
@@ -5949,10 +5976,10 @@ mod s21_22 {
         let sumx: f64 = sim.enemies.iter().map(|e| e.x).sum();
         let sumy: f64 = sim.enemies.iter().map(|e| e.y).sum();
         assert_eq!(sim.enemies.len(), 21);
-        assert_eq!(((sumx * 10.0).round()) as i64, 2831);
-        assert_eq!(((sumy * 10.0).round()) as i64, 12223);
-        assert_eq!((sim.players[0].x * 10.0).round() as i64, 223);
-        assert_eq!((sim.players[0].y * 10.0).round() as i64, 806);
+        assert_eq!(((sumx * 10.0).round()) as i64, 2806);
+        assert_eq!(((sumy * 10.0).round()) as i64, 12239);
+        assert_eq!((sim.players[0].x * 10.0).round() as i64, 221);
+        assert_eq!((sim.players[0].y * 10.0).round() as i64, 804);
         assert_eq!(sim.snapshot(1, None)["tr"].as_f64(), Some(850.0));
     }
 }
@@ -6049,8 +6076,8 @@ mod s23_24 {
         let sumx: f64 = sim.enemies.iter().map(|e| e.x).sum();
         let sumy: f64 = sim.enemies.iter().map(|e| e.y).sum();
         assert_eq!(sim.enemies.len(), 21);
-        assert_eq!((sumx * 10.0).round() as i64, -1047);
-        assert_eq!((sumy * 10.0).round() as i64, -4352);
+        assert_eq!((sumx * 10.0).round() as i64, -1195);
+        assert_eq!((sumy * 10.0).round() as i64, -4241);
         assert_eq!(((sim.players[0].x * 10.0).round() as i64, (sim.players[0].y * 10.0).round() as i64), (0, 0), "the two wells pull the centre hero evenly");
         let gw = sim.snapshot(1, None)["gw"].clone();
         assert_eq!(gw, json!([[84.2, 91.7], [-84.2, -91.7]]));
@@ -6135,8 +6162,8 @@ mod s27_28 {
         let sx: f64 = b.enemies.iter().map(|e| e.x).sum();
         let sy: f64 = b.enemies.iter().map(|e| e.y).sum();
         assert_eq!(b.enemies.len(), 10);
-        assert_eq!(r(sx * 10.0), -609);
-        assert_eq!(r(sy * 10.0), 5108);
+        assert_eq!(r(sx * 10.0), 2549);
+        assert_eq!(r(sy * 10.0), 4042);
         let f: Vec<&Hazard> = b.hazards.iter().filter(|h| h.quake).collect();
         assert_eq!(f.len(), 5);
         assert_eq!(r(f[0].x * 100.0), 1890);
@@ -6233,7 +6260,7 @@ mod s25_26 {
         for _ in 0..300 { keep(&mut sim); sim.step(); }
         assert_eq!(sim.enemies.len(), 12);
         let sx: f64 = sim.enemies.iter().map(|e| e.x).sum(); let sy: f64 = sim.enemies.iter().map(|e| e.y).sum();
-        assert_eq!(((sx * 10.0).round() as i64, (sy * 10.0).round() as i64), (3630, -1221));
+        assert_eq!(((sx * 10.0).round() as i64, (sy * 10.0).round() as i64), (3632, -1226));
         let z: Vec<(i64, i64)> = sim.hazards.iter().filter(|h| h.thicket).map(|h| ((h.x * 100.0).round() as i64, (h.y * 100.0).round() as i64)).collect();
         assert_eq!(z, vec![(-17482, 4280)]);
     }

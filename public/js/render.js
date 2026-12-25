@@ -5,7 +5,7 @@ import { bossSprite } from './bosses.js';
 import { companionSprite, armSprite, armGlow, heroSkin, heroSprite, wornSkin, enemySprite, enemyRadius, enemyFor, objSprite, pickSprite, bulletSprite, ground, text, textWidth, contrasted } from './sprites.js';
 import { shakeOffset, drawParticle, drawCrack, prefs } from './fx.js';
 import { fxPool } from './pixelfx.js';
-import { fireOn, fxOn, drawFire, drawBurnFlame, drawTorches, trailAngle, bulletSheet, shotSheet } from './fire.js';
+import { still, fireOn, fxOn, drawFire, drawBurnFlame, drawTorches, trailAngle, bulletSheet, shotSheet } from './fire.js';
 import { bossTrailStep, drawBossTrail } from './boss-trail.js';
 import { drawDecals, drawJuice, pruneJuice, getWhiteSilhouette, hitFlashState, drawHitSparks, drawHitFeedback, drawBossIntro } from './juice.js';
 import { weatherFor, drawWeather } from './weather.js';
@@ -14,6 +14,7 @@ import { cbPalette, CB_PAL } from './cb.js';
 import { drawActorShadow } from './actor-shadow.js';
 import { drawPickupGlow } from './pickup-glow.js';
 import { groundVarPattern } from './ground-var.js';
+import { TerrainView, FOOT } from './terrain-view.js';
 import { heroPoolTint } from './hero-light.js';
 import { offChip, drawOffChip, OFF_COL } from './offscreen.js';
 import { miniDots, MM_COL, MM_SIZE } from './minimap.js';
@@ -217,13 +218,15 @@ export function render(ctx, W, H, sc, now, lastDir) {
   ctx.restore();
   const vp = groundVarPattern(ctx, d?.id, prefs.gfx);   // HD only: sparse light and dark patches over the floor
   if (vp) { ctx.save(); ctx.fillStyle = vp; ctx.translate(-((camX % gp.size) + gp.size) % gp.size, -((camY % gp.size) + gp.size) % gp.size); ctx.fillRect(0, 0, W + gp.size, H + gp.size); ctx.restore(); }
-  drawDecals(ctx, camX, camY, W, H, d?.deco, now);
   const sx = (x) => Math.round((x - camX) * R) / R, sy = (y) => Math.round((y - camY) * R) / R;
+  const tv = d.terrain && (sc.terrain ||= new TerrainView(d));   // hills, hollows and pools (terrain-view.js)
+  if (tv) tv.draw(ctx, camX, camY, W, H, sx, sy, now, { low: view.low, still: still(), cold: !!c.ar });
+  drawDecals(ctx, camX, camY, W, H, d?.deco, now);
   const vis = (x, y, m = 20) => x > camX - m && x < camX + W + m && y > camY - m && y < camY + H + m;
   // off-screen chips (chests, shrines, partners): the distance is from my hero (lerped), the clamp box is sc.offIns (set by game.js)
   const hwx = lerp(pme[1], me[1], a), hwy = lerp(pme[2], me[2], a), offIns = sc.offIns;
   // torches and braziers on the floor of the dark biomes (fire.js): under the sprites, off on graphics low
-  drawTorches(ctx, d?.id, camX, camY, W, H, sx, sy, now, prefs.gfx === 'hd');
+  drawTorches(ctx, d?.id, camX, camY, W, H, sx, sy, now, prefs.gfx === 'hd', (x, y) => !!tv && tv.t.pool(x, y - FOOT));   // none stands in a pool
 
   // m5 tide: the water outside the shore is a flat blue wash, the shore a pale ring (tr = shore radius)
   if (c.tr) {

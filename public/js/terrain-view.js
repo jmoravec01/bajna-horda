@@ -1,0 +1,96 @@
+// Draws the terrain of shared/terrain.js: heights as three shades of the dungeon's own floor with a bank and a shadow on the south side
+// of whatever is higher, and the pools. No outlines. Client only. Everything still is painted once onto small canvases (a chunk of
+// ground, one picture per pool) and only copied each frame; the moving part is a handful of glints per pool.
+import { Terrain, BLOCK, CELL } from '../shared/terrain.js';
+import { tuneHex } from './biome.js';
+
+export const FOOT = 6;          // the sim counts a hero's middle, his feet are drawn lower: the ground is drawn 6 px lower too, so the feet decide
+export const CHUNK = 128;       // world px per ground chunk
+const MAX_CHUNKS = 48, MAX_POOLS = 40, N = CHUNK / BLOCK;
+export const HOLLOW = 'rgba(0,0,0,0.24)';
+const HILL_L = 0.45, BANK = 'rgba(0,0,0,0.46)', SHADE = 'rgba(0,0,0,0.26)';
+// rim = the shallow blocks, deep = further in, core = the middle, fleck = short still streaks (ripples, crust plates, cracks, weed),
+// bank = the shaded north side (the pool lies below the ground), glint = the moving light.
+// lava is dark red with black crust plates: the warm hazards are flat bright orange discs with a white or yellow ring, so the two do not mix
+export const POOL_COL = {
+  water: { rim: '#34799a', deep: '#286788', core: '#205674', fleck: '#4590b0', bank: '#173f58', glint: '#b8ecff' },
+  lava: { rim: '#4c1210', deep: '#6c1c0c', core: '#8c300c', fleck: '#3a0f0c', bank: '#3a0a0a', glint: '#ffb347' },
+  cold: { rim: '#3a2c2a', deep: '#46332f', core: '#4c3833', fleck: '#2c2020', bank: '#241a1a', glint: '#5a4540' },     // lava while a boss arena stands: a crust that burns nobody
+  ice: { rim: '#4d7690', deep: '#57829c', core: '#5f8ba6', fleck: '#a9cfe0', bank: '#45697f', glint: '#f4fdff' },
+  bog: { rim: '#4a4420', deep: '#3a3818', core: '#302f13', fleck: '#5c6428', bank: '#24220e', glint: '#8f9a4a' },
+  tar: { rim: '#241c1c', deep: '#1a1416', core: '#120e10', fleck: '#3a3032', bank: '#0c0a0b', glint: '#8a7a78' },
+};
+
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const keep = (map, max, key, make) => {      // a small cache: the oldest entry goes when it is full
+  let v = map.get(key);
+  if (v === undefined) { if (map.size >= max) map.delete(map.keys().next().value); map.set(key, v = make()); }
+  return v;
+};
+// fills the blocks of a w x h grid by colour (col(i, j), null = nothing), one rectangle per run of equal blocks in a row
+function paint(x, w, h, col) {
+  for (let j = 0; j < h; j++) for (let i = 0, k; i < w; i = k) {
+    const c = col(i, j);
+    for (k = i + 1; k < w && col(k, j) === c; k++);
+    if (c) { x.fillStyle = c; x.fillRect(i * BLOCK, j * BLOCK, (k - i) * BLOCK, BLOCK); }
+  }
+}
+
+export class TerrainView {
+  constructor(dun) {
+    // a hill is a lighter tone of the dungeon's own floor; on the bright floors (meadow, glacier) only a little, so bullets and gems still stand out
+    const rgb = (h) => [1, 3, 5].map((o) => parseInt(h.substr(o, 2), 16)), c = rgb(dun.bg[2]), L = (Math.max(...c) + Math.min(...c)) / 510;
+    this.hill = `rgba(${rgb(tuneHex(dun.bg[2], 1.2, Math.min(1.35, Math.max(1.05, HILL_L / L))))},0.5)`;
+    this.t = new Terrain(dun); this.kind = dun.terrain.pool; this.chunks = new Map(); this.pools = new Map();
+  }
+
+  makeChunk(cx, cy) {
+    const c = canvas(CHUNK, CHUNK), g = c.getContext('2d'), W = N, lv = new Int8Array(W * (N + 2));
+    for (let j = 0; j < N + 2; j++) for (let i = 0; i < W; i++) lv[j * W + i] = this.t.level(cx * CHUNK + i * BLOCK, cy * CHUNK + (j - 2) * BLOCK);
+    const at = (i, j) => lv[(j + 2) * W + i];
+    paint(g, N, N, (i, j) => (at(i, j) > 0 ? this.hill : at(i, j) < 0 ? HOLLOW : null));
+    paint(g, N, N, (i, j) => (at(i, j - 1) > at(i, j) ? BANK : at(i, j - 2) > at(i, j) ? SHADE : null));   // the step down seen from the south, and its shadow
+    return c;
+  }
+
+  makePool(cx, cy, cold) {
+    const discs = this.t.cell(cx, cy);
+    if (!discs) return null;
+    const lo = (k) => Math.floor(Math.min(...discs.map((d) => d[k] - d[2])) / BLOCK) * BLOCK, hi = (k) => Math.ceil(Math.max(...discs.map((d) => d[k] + d[2])) / BLOCK) * BLOCK;
+    const x0 = lo(0), y0 = lo(1), w = (hi(0) - x0) / BLOCK, h = (hi(1) - y0) / BLOCK, col = POOL_COL[cold ? 'cold' : this.kind];
+    const c = canvas(w * BLOCK, h * BLOCK), g = c.getContext('2d'), d = (i, j) => this.t.shore((i + 0.5) * BLOCK + x0, (j + 0.5) * BLOCK + y0);
+    paint(g, w, h, (i, j) => {
+      const s = d(i, j);
+      return s >= 0 ? null : d(i, j - 1) >= 0 ? col.bank : s > -5 ? col.rim : j % 3 === 1 && (i + j * 5) % 9 < 2 ? col.fleck : s > -14 ? col.deep : col.core;
+    });
+    const spots = [];                        // where the glints sit: blocks of deep water on a loose grid
+    for (let j = 2; j < h - 1; j += 3) for (let i = 1 + (j % 2) * 2; i < w - 1; i += 5) if (d(i, j) < -7) spots.push([x0 + i * BLOCK, y0 + j * BLOCK, (i * 7 + j * 13) % 11]);
+    return { c, x: x0, y: y0, spots, glint: col.glint };
+  }
+
+  // camX, camY: the world point of the canvas corner; sx, sy: world -> canvas px (render.js). low: no glints; still: glints that do not move; cold: a boss arena stands
+  draw(ctx, camX, camY, W, H, sx, sy, now, { low = false, still = false, cold = false } = {}) {
+    const y0 = camY - FOOT, cx0 = Math.floor(camX / CHUNK), cx1 = Math.floor((camX + W) / CHUNK), cy0 = Math.floor(y0 / CHUNK), cy1 = Math.floor((y0 + H) / CHUNK);
+    let spare = 1;                           // chunks just out of view are made ahead, one a frame, so a step never needs a whole row at once
+    for (let cy = cy0 - 1; cy <= cy1 + 1; cy++) for (let cx = cx0 - 1; cx <= cx1 + 1; cx++) {
+      const seen = cx >= cx0 && cx <= cx1 && cy >= cy0 && cy <= cy1, key = cx + ',' + cy;
+      if (!seen && (this.chunks.has(key) || spare-- <= 0)) continue;
+      const c = keep(this.chunks, MAX_CHUNKS, key, () => this.makeChunk(cx, cy));
+      if (seen) ctx.drawImage(c, sx(cx * CHUNK), sy(cy * CHUNK + FOOT));
+    }
+    cold = cold && this.kind === 'lava';
+    for (let cy = Math.floor(y0 / CELL); cy <= Math.floor((y0 + H) / CELL); cy++) for (let cx = Math.floor(camX / CELL); cx <= Math.floor((camX + W) / CELL); cx++) {
+      const p = keep(this.pools, MAX_POOLS, cx + ',' + cy + (cold ? 'c' : ''), () => this.makePool(cx, cy, cold));
+      if (!p) continue;
+      ctx.drawImage(p.c, sx(p.x), sy(p.y + FOOT));
+      if (low || cold) continue;
+      ctx.fillStyle = p.glint;
+      for (const [x, y, ph] of p.spots) {
+        const u = still ? 0.5 : (now / 2600 + ph / 11) % 1, a = Math.sin(u * Math.PI);
+        ctx.globalAlpha = 0.75 * a;
+        ctx.fillRect(sx(x + Math.round(u * 4)), sy(y + FOOT), 1 + Math.round(a * 4), 1);
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+}

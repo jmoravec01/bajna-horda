@@ -301,7 +301,7 @@ function eliteChecksum() {
   }
   return h;
 }
-const ELITE_CHECKSUM = 839349828;   // pinned below (s1..s28, re-pinned in s27-s28; s1..s26 gave 935099405 before); the same number as the Rust test the_same_elite_variants_checksum_as_the_js_sim
+const ELITE_CHECKSUM = 885538776;   // pinned below (s1..s28, re-pinned in s27-s28; s1..s26 gave 935099405 before); the same number as the Rust test the_same_elite_variants_checksum_as_the_js_sim
 
 test('the scripted elite scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(eliteChecksum(), ELITE_CHECKSUM);

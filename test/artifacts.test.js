@@ -123,4 +123,4 @@ test('the pinned artifact scene: the same checksum as the Rust test the_same_art
   }
   assert.equal(h, ARTIFACT_CHECKSUM);
 });
-const ARTIFACT_CHECKSUM = 93022354;   // the same number as the Rust test the_same_artifact_checksum_as_the_js_sim
+const ARTIFACT_CHECKSUM = 554189118;   // the same number as the Rust test the_same_artifact_checksum_as_the_js_sim

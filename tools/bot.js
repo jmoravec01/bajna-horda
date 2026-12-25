@@ -1,5 +1,6 @@
 // Bot that plays a run headless: flees from enemies, collects gems, picks upgrades. Used for balance checks and tests.
 import { Sim, GATES, gravWells, GRAV_R, floodR, THORNS, THORN_HURT, SPOKE_W, SPOKE_LEN, SPOKE_HALF } from '../shared/sim.js';
+import { CELL } from '../shared/terrain.js';
 import { DT, CLASSES, LEGEND_OF, MAX_PLUS } from '../shared/data.js';
 import { newChar } from '../shared/meta.js';
 
@@ -7,6 +8,7 @@ export const ARENA_EDGE = 25;   // the bot walks back in once it is this far fro
 // bot-crowd (s21+ only, so the s1-s20 controls do not move): crowd escape and the s27/s28 hazard margins
 export const CROWD_R = 120, CROWD_N = 12, CROWD_W = 1.5;   // monsters within 120 px; from 12 up, push away from their centroid
 export const SPOKE_MARGIN = 20;                              // s27: step out of an arm's line within half width + 20 px
+export const LAVA_MARGIN = 18;                               // terrain lava: the bot starts to turn away this many px before a pool's edge
 export const QUAKE_MARGIN = 14;                              // s28: keep 14 px more than the fissure circle's radius
 
 // a character with typical gear for its level: every slot at 1 + level/6, a plain sword upgraded as far.
@@ -37,6 +39,13 @@ export function botStep(sim, p) {
   if (p.gateCd > 0) for (const g of GATES) {           // s13: keep 34 units away from the gate it just came out of, for the rest
     const dx = p.x - g[0], dy = p.y - g[1], d2 = dx * dx + dy * dy, R = 34;
     if (d2 < R * R && d2 > 0.01) { const d = Math.sqrt(d2), w = (R - d) / R; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; }
+  }
+  if (sim.dun.terrain.dmg && !sim.bossArena) {            // lava: keep out of the pools, each disc like a hazard with a margin
+    const cx = Math.floor(p.x / CELL), cy = Math.floor(p.y / CELL);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [lx, ly, lr] of sim.terr.cell(cx + i, cy + j) || []) {
+      const dx = p.x - lx, dy = p.y - ly, d = Math.sqrt(dx * dx + dy * dy), R = lr + LAVA_MARGIN;
+      if (d < R && d > 0.1) { const w = Math.min(1, (R - d) / LAVA_MARGIN) * 1.5; fx += dx / d * w; fy += dy / d * w; }
+    }
   }
   if (sim.dun.mech === 'tide') {                        // m5: near the shore the bot keeps its centre-seeking move
     const R = sim.arenaR(sim.tick * DT), d = Math.hypot(p.x, p.y);

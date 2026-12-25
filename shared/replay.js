@@ -3,6 +3,7 @@
 // matched the run. Nothing here touches the profile, XP or coins.
 import { Sim } from './sim.js';
 import { DT } from './data.js';
+import { LAVA_EVERY } from './terrain.js';
 
 // the Sim arguments of a run; the log keeps the same values (a JSON copy taken before the sim sees the hero)
 // practice: { stage } = a boss practice run (Sim.startPractice); the key is absent on every other run, so their logs keep their shape
@@ -76,6 +77,7 @@ const SHOT = 300;   // [guess] a monster this near counts as the source when not
 // The source of a hit, looked at just before a step: a hazard about to hit the hero, else the nearest monster in range, else
 // the tide (a dungeon whose water hurts the heroes outside the shore). The sim keeps no killer, so this is a derivation.
 export function hitSource(sim, p) {
+  if (sim.dun.terrain.dmg && !sim.bossArena && p.lavAcc + DT >= LAVA_EVERY && sim.terr.pool(p.x, p.y)) return { hz: 'lava' };   // the terrain's lava is about to burn him
   for (const h of sim.hazards) {
     if (!(h.dmg > 0) || (h.fuse || 0) > DT) continue;
     const d2 = (p.x - h.x) ** 2 + (p.y - h.y) ** 2;

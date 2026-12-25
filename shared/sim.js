@@ -2,6 +2,7 @@
 // and on the server (co-op). Everything random goes through this.rnd(), never Math.random().
 import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_KINDS, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES, BOSS_PHASE, EVOLUTIONS, EVOLUTION_CONFIG, WATER_DMG, heldAttack, RELICS, MAX_RELICS, AMULETS, ARTIFACTS } from './data.js';
 import { charStats, power, armOf, talentFx } from './meta.js';
+import { Terrain, HILL_PICK, HILL_REACH, LAVA_EVERY } from './terrain.js';
 import { dsin, dcos, datan2, dpow } from './det.js';   // deterministic trig and pow (the Rust sim uses the same, server-rs/src/det.rs)
 export const CULL = 290;            // entities farther than this from a player are not sent to him (the Rust server uses the same 290)
 const BASE_SPEED = 52, BASE_HP = 100, PICKUP_R = 26, TOUCH_R = 10, CELL = 24;
@@ -103,7 +104,7 @@ export class Sim {
       this.noHeal = !!mods.noHeal;
       this.dun = { ...this.dun, diff: this.dun.diff * m(mods.hp), hit: this.dun.hit * m(mods.dmg), spawn: this.dun.spawn * m(mods.spawn) };
     }
-    this.tick = 0; this.nid = 1; this.practice = false;
+    this.tick = 0; this.nid = 1; this.practice = false; this.terr = new Terrain(this.dun);
     this.players = []; this.enemies = []; this.objs = []; this.ebul = []; this.picks = []; this.hazards = []; this.echoQ = []; this.echoing = false;   // s21: the echoes waiting to come back
    
     this.cw = -1; this.ev = []; this.over = null; this.spawnAcc = 0; this.eliteDone = 0; this.miniDone = 0; this.miniKilled = false; this.bossN = 0; this.piles = []; this.gust = null; this.chain = null; this.mark = null;   // r2: the horn's mark { pid, until }
@@ -146,7 +147,7 @@ export class Sim {
   makePlayer(id, c) {
     const cl = CLASS[c.cls], st = charStats(c, c.talents, c.companion);
     const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0, gateCd: 0,
-      rootAt: -1e9, inv: 0, thAcc: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, anvilCd: cl.anvil ? cl.anvil.every : 0, markCd: cl.mark ? cl.mark.every : 0, mendCd: cl.mend ? cl.mend.every : 0, brewCd: cl.brew ? cl.brew.every : 0, mn: null, relics: [], relShield: 0, relCd: 0, mk: false, amulet: null, art: null, artSpent: false, artCd: 0 };   // art: the artifact id or null; artSpent: zivy_kmen already used; artCd: ticks toward the next perunuv_hrom bolt   // amulet: the one amulet id of the run (AMULETS) or null   // relics: the held ids (MAX_RELICS); relShield: a bulwark charge (1 = up), relCd: ticks toward the next one   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
+      rootAt: -1e9, inv: 0, thAcc: 0, lavAcc: 0, hill: false, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, anvilCd: cl.anvil ? cl.anvil.every : 0, markCd: cl.mark ? cl.mark.every : 0, mendCd: cl.mend ? cl.mend.every : 0, brewCd: cl.brew ? cl.brew.every : 0, mn: null, relics: [], relShield: 0, relCd: 0, mk: false, amulet: null, art: null, artSpent: false, artCd: 0 };   // art: the artifact id or null; artSpent: zivy_kmen already used; artCd: ticks toward the next perunuv_hrom bolt   // amulet: the one amulet id of the run (AMULETS) or null   // relics: the held ids (MAX_RELICS); relShield: a bulwark charge (1 = up), relCd: ticks toward the next one   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
     p.weapons.push({ id: cl.weapon, lvl: 1, cd: 0.4, ang: 0 });
     p.weapons.push({ id: heldAttack(armOf(c)[0].id), lvl: 1, cd: 0.7, ang: 0 });   // the main-hand attack of the weapon in the hero's hand
     this.recalc(p); p.hp = p.maxHp;
@@ -278,6 +279,17 @@ export class Sim {
       if (over <= 0) continue;
       p.hp -= p.maxHp * Math.min(A.cap, A.base + A.slope * over) * DT;
       if (this.tick % 10 === 0) this.emit('u', p.id);
+      if (p.hp <= 0 && !this.artSaves(p)) { p.hp = 0; p.dead = true; p.rev = 0; p.mk = false; this.emit('x', p.id); }
+    }
+  }
+  // the lava of the terrain: a hero who stands in it loses terrain.dmg every LAVA_EVERY s (plain hp loss like the arena's: no rnd, no dodge,
+  // and no invulnerability that would shield him from the monsters). Not called while a boss arena stands: the lava is cold then.
+  lavaHurt(alive) {
+    for (const p of alive) {
+      if (p.dead || !this.terr.pool(p.x, p.y)) { p.lavAcc = 0; continue; }
+      p.lavAcc += DT;
+      if (p.lavAcc < LAVA_EVERY) continue;
+      p.lavAcc -= LAVA_EVERY; p.hp -= this.dun.terrain.dmg; this.emit('u', p.id);
       if (p.hp <= 0 && !this.artSaves(p)) { p.hp = 0; p.dead = true; p.rev = 0; p.mk = false; this.emit('x', p.id); }
     }
   }
@@ -581,7 +593,9 @@ export class Sim {
       if (this.dun.mech === 'flood' && Math.sqrt(p.x * p.x + p.y * p.y) > floodR(T)) sp *= 1 - FLOOD_SLOW;   // s22: outside the water a hero is slowed
       if (this.rel(p, 'hastrman') && p.hp < p.maxHp / 2) sp *= 1.2;   // hastrman: +20 % move speed below half hp
       if (p.stunUntil > this.tick * DT) sp = 0;   // a lightning pulse stuns: no walking until it passes (0.5 s)
+      sp *= this.terr.walk(p.x, p.y, p.dx, p.dy);   // slopes and pools
       p.x += p.dx * sp * DT; p.y += p.dy * sp * DT;
+      p.hill = this.terr.level(p.x, p.y) > 0;
       if (this.dun.mech === 'gates') {          // s13: a gate sends the player to the other one, then 2.5 s of rest
         p.gateCd = Math.max(0, p.gateCd - DT);
         if (p.gateCd <= 0) for (const [i, g] of GATES.entries()) if ((p.x - g[0]) ** 2 + (p.y - g[1]) ** 2 < 14 * 14) { const o = GATES[1 - i]; p.x = o[0]; p.y = o[1]; if (this.bossArena) [p.x, p.y] = this.inArena(p.x, p.y, WALL_HOLD); p.gateCd = 2.5; break; }   // inside a boss arena the exit is held by its wall
@@ -623,7 +637,7 @@ export class Sim {
     if (this.dun.mech === 'tide' && this.tick % 10 === 0) { const R = this.arenaR(T); for (const p of alive) if (Math.sqrt(p.x * p.x + p.y * p.y) > R) { p.inv = 0; this.hurtPlayer(p, WATER_DMG, p.x, p.y); } }   // m5: the water hurts every 0.5 s (its own hits ignore the 0.5 s invulnerability, so they land on time)
     if (this.dun.mech === 'spoke') this.spokeHurt(T, alive);   // s27: the sun-wheel's arms hurt the heroes they touch
     if (this.dun.mech === 'chain') this.tether(T);   // r4: the chain pulls a stretched pair back
-    if (this.bossArena) this.arenaHurt(alive);
+    if (this.bossArena) this.arenaHurt(alive); else if (this.dun.terrain.dmg) this.lavaHurt(alive);
     this.updateMinions(T, alive);
     this.objs = this.objs.filter((o) => !o.dummy);   // orbit blades are rebuilt every step
     this.director(T, alive);
@@ -1080,6 +1094,7 @@ export class Sim {
       }
       if (e.rushUntil > T) sp *= 3;   // Nabíjející: three times faster while its charge lasts
       if (e.mv && e.mv.drive) { mx = e.mv.dx; my = e.mv.dy; }   // charge / leap / vortex / blink steer the boss themselves
+      if (!e.boss && !e.arch.fly && !e.under) sp *= this.terr.walk(e.x, e.y, mx, my);   // slopes and pools (a boss, a flier and a mole under the ground do not mind)
       e.x += mx * sp * DT; e.y += my * sp * DT;
       if (this.dun.mech === 'gravity' && !e.boss) { const [gx, gy] = gravStep(e.x, e.y, T); e.x += gx; e.y += gy; }   // s24: the wells pull the monsters too
       // light separation (half of the enemies each step)
@@ -1377,11 +1392,11 @@ export class Sim {
   }
 
   fire(p, T) {
-    const dm = this.dmgMul(p), cm = this.cdMul(p);
+    const dm = this.dmgMul(p), cm = this.cdMul(p), hi = p.hill ? HILL_REACH : 1;   // hi: from a hill the hero aims farther and his weapons cover more (area; the flight time of a shot stays)
     for (const [wi, w] of p.weapons.entries()) {
       const d = WEAPON[w.id], st = weaponStats(w.id, w.lvl, p.cl.extra || 0), wix = WEAPON_IDX[w.id];
       const dmg = st.dmg * dm;
-      this.cw = wix;
+      st.area *= hi; this.cw = wix;
       if (d.kind === 'orbit') { this.orbit(p, w, st, wi, wix, dmg, T); continue; }
       if ((w.cd -= DT) > 0) continue;
       const cd = st.cd * cm;
@@ -1390,7 +1405,7 @@ export class Sim {
       let fa = null;                                          // the direction of the shot, when the weapon has one
       switch (d.kind) {
         case 'proj': {
-          const ts = this.nearest(p.x, p.y, 140, st.count);
+          const ts = this.nearest(p.x, p.y, 140 * hi, st.count);
           if (!ts.length) { w.cd = 0; break; }
           fa = datan2(ts[0].y - p.y, ts[0].x - p.x);
           for (let i = 0; i < st.count; i++) {
@@ -1400,7 +1415,7 @@ export class Sim {
           w.cd = cd; break;
         }
         case 'boomerang': {
-          const ts = this.nearest(p.x, p.y, 150, st.count);
+          const ts = this.nearest(p.x, p.y, 150 * hi, st.count);
           if (!ts.length) { w.cd = 0; break; }
           fa = datan2(ts[0].y - p.y, ts[0].x - p.x);
           for (let i = 0; i < st.count; i++) {
@@ -1410,7 +1425,7 @@ export class Sim {
           w.cd = cd; break;
         }
         case 'homing': {                                      // duch: orbs that turn toward the nearest enemy
-          const ts = this.nearest(p.x, p.y, 140, st.count);
+          const ts = this.nearest(p.x, p.y, 140 * hi, st.count);
           if (!ts.length) { w.cd = 0; break; }
           fa = datan2(ts[0].y - p.y, ts[0].x - p.x);
           for (let i = 0; i < st.count; i++) {
@@ -1446,7 +1461,7 @@ export class Sim {
           w.cd = cd; break;
         }
         case 'chain': {
-          const first = this.nearest(p.x, p.y, 100, 1)[0];
+          const first = this.nearest(p.x, p.y, 100 * hi, 1)[0];
           if (!first) { w.cd = 0; break; }
           const hit = [], pts = [r1(p.x), r1(p.y)]; let cur = first, dd = dmg;
           for (let i = 0; i < st.count && cur; i++) {
@@ -1456,7 +1471,7 @@ export class Sim {
           this.emit('c', pts); w.cd = cd; break;
         }
         case 'bomb': {
-          const ts = this.nearest(p.x, p.y, 130, 6);
+          const ts = this.nearest(p.x, p.y, 130 * hi, 6);
           if (!ts.length) { w.cd = 0; break; }
           for (let i = 0; i < st.count; i++) {
             const t = ts[Math.floor(this.rnd() * ts.length)];
@@ -1465,7 +1480,7 @@ export class Sim {
           w.cd = cd; break;
         }
         case 'zone': {
-          const ts = this.nearest(p.x, p.y, 130, Math.max(3, st.count));
+          const ts = this.nearest(p.x, p.y, 130 * hi, Math.max(3, st.count));
           if (!ts.length) { w.cd = 0; break; }
           for (let i = 0; i < st.count; i++) {
             const t = ts[i % ts.length];
@@ -1582,7 +1597,7 @@ export class Sim {
       let taken = false, best = null, bd = Infinity;
       for (const p of alive) {
         // only xp gems and coins (tiers 0-3) are pulled in; hearts, magnets and chests (upgrades) must be walked over
-        const d2 = (p.x - g.x) ** 2 + (p.y - g.y) ** 2, rad = g.tier <= 3 ? PICKUP_R * p.st.magnet * (p.cl.magnet || 1) * (1 + 0.25 * this.pl(p, 'magnet')) * (this.rel(p, 'lodestone') ? 1.3 : 1) : TOUCH_R;
+        const d2 = (p.x - g.x) ** 2 + (p.y - g.y) ** 2, rad = g.tier <= 3 ? PICKUP_R * p.st.magnet * (p.cl.magnet || 1) * (1 + 0.25 * this.pl(p, 'magnet')) * (this.rel(p, 'lodestone') ? 1.3 : 1) * (p.hill ? HILL_PICK : 1) : TOUCH_R;
         if (d2 < bd) { bd = d2; best = p; }
         if (g.mag || d2 < rad * rad) { g.mag = true; best = p; bd = d2; break; }
       }

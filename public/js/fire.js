@@ -13,7 +13,7 @@ export const FIRE_WEAPON_IDS = new Set(['duch']);  // hero weapons drawn as fire
 export const ICE_WEAPON_IDS = new Set(['led']);    // hero weapons drawn as ice balls: the ice shards (a slowing proj)
 export const POISON_WEAPON_IDS = new Set();        // no hero projectile is poison yet (jed is a poison cloud, a zone, not a shot)
 
-const still = () => prefs.reduce || globalThis.matchMedia?.(RM).matches === true;
+export const still = () => prefs.reduce || globalThis.matchMedia?.(RM).matches === true;
 // a sheet is on when the graphics setting is not low and the manifest loaded it
 export const fxOn = (key) => prefs.gfx !== 'low' && !!fxPool.sheets[key];
 // the fire sheets (the fireball streak and the burning flame) are on together
@@ -115,9 +115,9 @@ function drawTorch(ctx, px, py, now, phase, hd) {
 
 // draws the torches of a dungeon for the view (camX, camY, W, H in world px; sx/sy: world -> canvas px, as in render.js).
 // Off when the graphics setting is low or the sheet did not load (fireOn); reduced motion holds the flame on frame 0. Returns the count drawn.
-export function drawTorches(ctx, dunId, camX, camY, W, H, sx, sy, now, hd = false) {
+export function drawTorches(ctx, dunId, camX, camY, W, H, sx, sy, now, hd = false, skip = null) {   // skip(wx, wy): no torch there
   if (!TORCH_DUNGEONS.has(dunId) || !fireOn()) return 0;
-  const list = torchesIn(dunId, camX - 16, camY - 32, camX + W + 16, camY + H + 16);
+  const list = torchesIn(dunId, camX - 16, camY - 32, camX + W + 16, camY + H + 16).filter(([x, y]) => !skip?.(x, y));
   for (const [wx, wy, phase] of list) drawTorch(ctx, Math.round(sx(wx)), Math.round(sy(wy)), now, phase, hd);
   return list.length;
 }
