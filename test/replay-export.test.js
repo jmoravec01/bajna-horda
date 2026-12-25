@@ -41,7 +41,7 @@ test('export -> import round trip: same final hash as the run', () => {
 test('the file keeps the spec keys: v, seed, hero, inputs, finalHash, build', () => {
   const o = toHorde(recorded());
   for (const k of ['v', 'seed', 'hero', 'inputs', 'finalHash', 'build']) assert.ok(k in o, k);
-  assert.equal(o.v, 2);
+  assert.equal(o.v, 3);
   assert.doesNotThrow(() => checkHorde(o));
 });
 
