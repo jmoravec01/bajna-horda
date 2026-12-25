@@ -226,7 +226,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
   // off-screen chips (chests, shrines, partners): the distance is from my hero (lerped), the clamp box is sc.offIns (set by game.js)
   const hwx = lerp(pme[1], me[1], a), hwy = lerp(pme[2], me[2], a), offIns = sc.offIns;
   // torches and braziers on the floor of the dark biomes (fire.js): under the sprites, off on graphics low
-  drawTorches(ctx, d?.id, camX, camY, W, H, sx, sy, now, prefs.gfx === 'hd', (x, y) => !!tv && tv.t.pool(x, y - FOOT));   // none stands in a pool
+  drawTorches(ctx, d?.id, camX, camY, W, H, sx, sy, now, prefs.gfx === 'hd', (x, y) => !!tv && (!!tv.t.under(x, y - FOOT) || tv.t.road(x, y - FOOT)));   // none stands in a pool, on a site or a road
 
   // m5 tide: the water outside the shore is a flat blue wash, the shore a pale ring (tr = shore radius)
   if (c.tr) {
@@ -355,6 +355,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
       else if (fl & 2048) ctx.globalAlpha = 0.5;   // s21: an echo, a half-seen double of its monster
       ctx.drawImage(img, -(w >> 1), -(h >> 1), w, h);
       ctx.restore();
+      if (tv && !boss && !ARCH[arch].fly && !(fl & 32)) tv.feet(ctx, x, y, px, py + (h >> 1), now, still());
       if (hf && hf.kind > 1) drawHitSparks(ctx, px, py - (boss ? 0 : h >> 1), w, h, hf.kind, hf.age, hf.a);
       if ((fl & 4) && fire) drawBurnFlame(ctx, px, py - (boss ? 0 : h >> 1) - (h >> 1) + 2, now);   // burning: a small flame stands on the sprite's top edge (drawn from the sheet, reduced motion: frame 0)
       if (fl & 16) { const rr = (Math.max(w, h) >> 1) + 3, cy = py - (boss ? 0 : h >> 1); disc(ctx, px, cy, rr, '#7ad8ff', 0.18); ring(ctx, px, cy, rr, '#bfeaff', 0.5 + 0.3 * Math.sin(now / 200)); }       // a shielded boss
@@ -387,6 +388,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
         if (arm && !(atk && ARM_IN_HAND.has(atk[0]))) drawHeld(ctx, arm, pl.cls === 'golem' ? 7 : 5, 2 + fr, 0.45, now);     // idle: in the right hand
       }
       ctx.restore();
+      if (tv && !e[5]) tv.feet(ctx, x, y, px, py + 9, now, still());
       if (atk) {
         const meWeapon = c.me?.w?.find(([wi]) => wi === atk[1]);
         const weaponLevel = meWeapon ? meWeapon[1] : 1;
@@ -581,7 +583,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
     if (prefs.minimap && (!view.low || sc.mmN % 4 === 1)) {
       const mc = sc.mmCtx || (sc.mmCtx = sc.mmCv.getContext('2d')), S = MM_SIZE;
       mc.clearRect(0, 0, S, S); mc.fillStyle = MM_COL.bg; mc.fillRect(0, 0, S, S);
-      for (const q of miniDots(c, cx, cy, sc.meId, view.low)) { mc.globalAlpha = q.alpha; mc.fillStyle = q.col; mc.fillRect(q.x, q.y, q.s, q.s); }
+      for (const q of miniDots(c, cx, cy, sc.meId, view.low, tv ? tv.marks(cx, cy) : [])) { mc.globalAlpha = q.alpha; mc.fillStyle = q.col; mc.fillRect(q.x, q.y, q.s, q.s); }
       mc.globalAlpha = 1;
     }
   }

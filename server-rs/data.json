@@ -1011,7 +1011,8 @@
    "spd": 26,
    "r": 5,
    "xp": 2,
-   "beh": "chase"
+   "beh": "chase",
+   "undead": true
   },
   "wolf": {
    "hp": 12,
@@ -1100,7 +1101,8 @@
    "spd": 22,
    "r": 6,
    "xp": 3,
-   "beh": "revive"
+   "beh": "revive",
+   "undead": true
   },
   "mudman": {
    "hp": 22,
@@ -1173,7 +1175,8 @@
    "spd": 0,
    "r": 7,
    "xp": 3,
-   "beh": "coffin"
+   "beh": "coffin",
+   "undead": true
   },
   "hrobnik": {
    "hp": 16,
@@ -1270,7 +1273,8 @@
    "spd": 22,
    "r": 6,
    "xp": 3,
-   "beh": "bow"
+   "beh": "bow",
+   "undead": true
   },
   "umrlec": {
    "hp": 40,
@@ -1278,7 +1282,8 @@
    "spd": 9,
    "r": 7,
    "xp": 4,
-   "beh": "regen"
+   "beh": "regen",
+   "undead": true
   },
   "vampyr_maly": {
    "hp": 18,
@@ -1286,7 +1291,8 @@
    "spd": 30,
    "r": 6,
    "xp": 4,
-   "beh": "drain"
+   "beh": "drain",
+   "undead": true
   },
   "strasidlo_helma": {
    "hp": 30,
@@ -1310,7 +1316,8 @@
    "spd": 16,
    "r": 6,
    "xp": 4,
-   "beh": "kostej"
+   "beh": "kostej",
+   "undead": true
   },
   "lebka_leta": {
    "hp": 9,
@@ -1452,7 +1459,8 @@
    "spd": 9,
    "r": 8,
    "xp": 4,
-   "beh": "sand"
+   "beh": "sand",
+   "undead": true
   },
   "zombie_horda": {
    "hp": 12,
@@ -1460,7 +1468,8 @@
    "spd": 10,
    "r": 5,
    "xp": 1,
-   "beh": "horde"
+   "beh": "horde",
+   "undead": true
   },
   "dracula": {
    "hp": 60,
@@ -1583,9 +1592,31 @@
    "terrain": {
     "pool": "water",
     "slow": 0.35,
+    "foe": 0.35,
     "dmg": 0,
     "n": 0.6,
-    "hill": 0.15
+    "hill": 0.15,
+    "road": true,
+    "clear": 200,
+    "sites": [
+     [
+      "wood",
+      0.1
+     ],
+     [
+      "spring",
+      0.05
+     ],
+     [
+      "circle",
+      0.05
+     ],
+     [
+      "ring",
+      0.06
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -1681,11 +1712,25 @@
     "cap": 0.12
    },
    "terrain": {
-    "pool": "bog",
-    "slow": 0.4,
+    "pool": "bones",
+    "slow": 0.3,
+    "foe": 0.6,
     "dmg": 0,
     "n": 0.45,
-    "hill": 0.17
+    "hill": 0.17,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "skulls",
+      0.18
+     ],
+     [
+      "holy",
+      0.14
+     ]
+    ],
+    "holy": true
    },
    "roster": [
     {
@@ -1787,9 +1832,19 @@
    "terrain": {
     "pool": "lava",
     "slow": 0.2,
+    "foe": 0.2,
     "dmg": 4,
     "n": 0.6,
-    "hill": 0.14
+    "hill": 0.14,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "circle",
+      0.07
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -1897,9 +1952,31 @@
    "terrain": {
     "pool": "water",
     "slow": 0.35,
+    "foe": 0.35,
     "dmg": 0,
     "n": 0.55,
-    "hill": 0.15
+    "hill": 0.15,
+    "road": true,
+    "clear": 200,
+    "sites": [
+     [
+      "wood",
+      0.22
+     ],
+     [
+      "spring",
+      0.07
+     ],
+     [
+      "circle",
+      0.05
+     ],
+     [
+      "ring",
+      0.07
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -2003,9 +2080,27 @@
    "terrain": {
     "pool": "bog",
     "slow": 0.4,
+    "foe": 0.4,
     "dmg": 0,
     "n": 0.45,
-    "hill": 0.13
+    "hill": 0.13,
+    "road": true,
+    "clear": 200,
+    "sites": [
+     [
+      "wood",
+      0.08
+     ],
+     [
+      "spring",
+      0.05
+     ],
+     [
+      "circle",
+      0.08
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -2121,9 +2216,31 @@
    "terrain": {
     "pool": "water",
     "slow": 0.35,
+    "foe": 0.35,
     "dmg": 0,
     "n": 0.45,
-    "hill": 0.17
+    "hill": 0.17,
+    "road": true,
+    "clear": 200,
+    "sites": [
+     [
+      "wood",
+      0.1
+     ],
+     [
+      "spring",
+      0.05
+     ],
+     [
+      "circle",
+      0.08
+     ],
+     [
+      "ring",
+      0.07
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -2251,9 +2368,27 @@
    "terrain": {
     "pool": "water",
     "slow": 0.35,
+    "foe": 0.35,
     "dmg": 0,
     "n": 0.45,
-    "hill": 0.11
+    "hill": 0.11,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "wood",
+      0.06
+     ],
+     [
+      "spring",
+      0.05
+     ],
+     [
+      "circle",
+      0.1
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -2381,9 +2516,23 @@
    "terrain": {
     "pool": "bog",
     "slow": 0.4,
+    "foe": 0.4,
     "dmg": 0,
     "n": 0.5,
-    "hill": 0.15
+    "hill": 0.15,
+    "road": true,
+    "clear": 200,
+    "sites": [
+     [
+      "wood",
+      0.1
+     ],
+     [
+      "ring",
+      0.08
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -2526,9 +2675,27 @@
    "terrain": {
     "pool": "ice",
     "slow": 0.25,
+    "foe": 0.25,
     "dmg": 0,
     "n": 0.55,
-    "hill": 0.11
+    "hill": 0.11,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "wood",
+      0.16
+     ],
+     [
+      "spring",
+      0.05
+     ],
+     [
+      "circle",
+      0.1
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -2657,9 +2824,27 @@
    "terrain": {
     "pool": "water",
     "slow": 0.35,
+    "foe": 0.35,
     "dmg": 0,
     "n": 0.6,
-    "hill": 0.18
+    "hill": 0.18,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "wood",
+      0.08
+     ],
+     [
+      "spring",
+      0.05
+     ],
+     [
+      "ring",
+      0.07
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -2777,11 +2962,25 @@
     "cap": 0.12
    },
    "terrain": {
-    "pool": "bog",
-    "slow": 0.4,
+    "pool": "bones",
+    "slow": 0.3,
+    "foe": 0.6,
     "dmg": 0,
     "n": 0.45,
-    "hill": 0.16
+    "hill": 0.16,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "skulls",
+      0.18
+     ],
+     [
+      "holy",
+      0.14
+     ]
+    ],
+    "holy": true
    },
    "roster": [
     {
@@ -2895,9 +3094,23 @@
    "terrain": {
     "pool": "ice",
     "slow": 0.25,
+    "foe": 0.25,
     "dmg": 0,
     "n": 0.6,
-    "hill": 0.13
+    "hill": 0.13,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "wood",
+      0.14
+     ],
+     [
+      "circle",
+      0.06
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -3032,9 +3245,19 @@
    "terrain": {
     "pool": "lava",
     "slow": 0.2,
+    "foe": 0.2,
     "dmg": 4,
     "n": 0.55,
-    "hill": 0.15
+    "hill": 0.15,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "circle",
+      0.07
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -3152,9 +3375,27 @@
    "terrain": {
     "pool": "water",
     "slow": 0.35,
+    "foe": 0.35,
     "dmg": 0,
     "n": 0.6,
-    "hill": 0.18
+    "hill": 0.18,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "wood",
+      0.1
+     ],
+     [
+      "circle",
+      0.05
+     ],
+     [
+      "ring",
+      0.08
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -3269,9 +3510,19 @@
    "terrain": {
     "pool": "bog",
     "slow": 0.4,
+    "foe": 0.4,
     "dmg": 0,
     "n": 0.4,
-    "hill": 0.14
+    "hill": 0.14,
+    "road": true,
+    "clear": 200,
+    "sites": [
+     [
+      "spring",
+      0.06
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -3396,9 +3647,23 @@
    "terrain": {
     "pool": "ice",
     "slow": 0.25,
+    "foe": 0.25,
     "dmg": 0,
     "n": 0.6,
-    "hill": 0.11
+    "hill": 0.11,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "spring",
+      0.06
+     ],
+     [
+      "circle",
+      0.1
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -3521,9 +3786,31 @@
    "terrain": {
     "pool": "water",
     "slow": 0.35,
+    "foe": 0.35,
     "dmg": 0,
     "n": 0.55,
-    "hill": 0.13
+    "hill": 0.13,
+    "road": true,
+    "clear": 200,
+    "sites": [
+     [
+      "wood",
+      0.18
+     ],
+     [
+      "spring",
+      0.07
+     ],
+     [
+      "circle",
+      0.07
+     ],
+     [
+      "ring",
+      0.06
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -3652,9 +3939,19 @@
    "terrain": {
     "pool": "tar",
     "slow": 0.4,
+    "foe": 0.4,
     "dmg": 0,
     "n": 0.5,
-    "hill": 0.14
+    "hill": 0.14,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "circle",
+      0.07
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -3787,9 +4084,27 @@
    "terrain": {
     "pool": "water",
     "slow": 0.35,
+    "foe": 0.35,
     "dmg": 0,
     "n": 0.45,
-    "hill": 0.16
+    "hill": 0.16,
+    "road": true,
+    "clear": 380,
+    "sites": [
+     [
+      "wood",
+      0.1
+     ],
+     [
+      "spring",
+      0.09
+     ],
+     [
+      "ring",
+      0.07
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -3918,9 +4233,27 @@
    "terrain": {
     "pool": "water",
     "slow": 0.35,
+    "foe": 0.35,
     "dmg": 0,
     "n": 0.5,
-    "hill": 0.13
+    "hill": 0.13,
+    "road": true,
+    "clear": 200,
+    "sites": [
+     [
+      "wood",
+      0.12
+     ],
+     [
+      "circle",
+      0.07
+     ],
+     [
+      "ring",
+      0.07
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -4052,9 +4385,23 @@
    "terrain": {
     "pool": "water",
     "slow": 0.35,
+    "foe": 0.35,
     "dmg": 0,
     "n": 0.55,
-    "hill": 0.13
+    "hill": 0.13,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "spring",
+      0.1
+     ],
+     [
+      "ring",
+      0.1
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -4184,9 +4531,27 @@
    "terrain": {
     "pool": "bog",
     "slow": 0.4,
+    "foe": 0.4,
     "dmg": 0,
     "n": 0.45,
-    "hill": 0.16
+    "hill": 0.16,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "wood",
+      0.12
+     ],
+     [
+      "spring",
+      0.05
+     ],
+     [
+      "ring",
+      0.07
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -4319,9 +4684,27 @@
    "terrain": {
     "pool": "water",
     "slow": 0.35,
+    "foe": 0.35,
     "dmg": 0,
     "n": 0.45,
-    "hill": 0.15
+    "hill": 0.15,
+    "road": true,
+    "clear": 200,
+    "sites": [
+     [
+      "wood",
+      0.06
+     ],
+     [
+      "spring",
+      0.05
+     ],
+     [
+      "circle",
+      0.08
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -4451,9 +4834,19 @@
    "terrain": {
     "pool": "lava",
     "slow": 0.2,
+    "foe": 0.2,
     "dmg": 4,
     "n": 0.4,
-    "hill": 0.12
+    "hill": 0.12,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "circle",
+      0.12
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -4582,9 +4975,19 @@
    "terrain": {
     "pool": "water",
     "slow": 0.35,
+    "foe": 0.35,
     "dmg": 0,
     "n": 0.6,
-    "hill": 0.14
+    "hill": 0.14,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "spring",
+      0.1
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -4708,9 +5111,27 @@
    "terrain": {
     "pool": "bog",
     "slow": 0.4,
+    "foe": 0.4,
     "dmg": 0,
     "n": 0.45,
-    "hill": 0.15
+    "hill": 0.15,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "wood",
+      0.3
+     ],
+     [
+      "spring",
+      0.05
+     ],
+     [
+      "ring",
+      0.08
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -4834,9 +5255,23 @@
    "terrain": {
     "pool": "ice",
     "slow": 0.25,
+    "foe": 0.25,
     "dmg": 0,
     "n": 0.55,
-    "hill": 0.16
+    "hill": 0.16,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "spring",
+      0.05
+     ],
+     [
+      "circle",
+      0.1
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -4967,9 +5402,19 @@
    "terrain": {
     "pool": "lava",
     "slow": 0.2,
+    "foe": 0.2,
     "dmg": 4,
     "n": 0.4,
-    "hill": 0.11
+    "hill": 0.11,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "circle",
+      0.08
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -5094,9 +5539,23 @@
    "terrain": {
     "pool": "water",
     "slow": 0.35,
+    "foe": 0.35,
     "dmg": 0,
     "n": 0.5,
-    "hill": 0.14
+    "hill": 0.14,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "spring",
+      0.05
+     ],
+     [
+      "ring",
+      0.08
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -5198,9 +5657,27 @@
    "terrain": {
     "pool": "bog",
     "slow": 0.4,
+    "foe": 0.4,
     "dmg": 0,
     "n": 0.65,
-    "hill": 0.18
+    "hill": 0.18,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "wood",
+      0.12
+     ],
+     [
+      "spring",
+      0.05
+     ],
+     [
+      "ring",
+      0.07
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -5301,9 +5778,19 @@
    "terrain": {
     "pool": "ice",
     "slow": 0.25,
+    "foe": 0.25,
     "dmg": 0,
     "n": 0.65,
-    "hill": 0.13
+    "hill": 0.13,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "circle",
+      0.07
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -5421,9 +5908,19 @@
    "terrain": {
     "pool": "lava",
     "slow": 0.2,
+    "foe": 0.2,
     "dmg": 4,
     "n": 0.4,
-    "hill": 0.14
+    "hill": 0.14,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "ring",
+      0.08
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -5540,11 +6037,25 @@
     "cap": 0.12
    },
    "terrain": {
-    "pool": "bog",
-    "slow": 0.4,
+    "pool": "bones",
+    "slow": 0.3,
+    "foe": 0.6,
     "dmg": 0,
     "n": 0.5,
-    "hill": 0.14
+    "hill": 0.14,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "skulls",
+      0.2
+     ],
+     [
+      "circle",
+      0.08
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -5682,9 +6193,27 @@
    "terrain": {
     "pool": "bog",
     "slow": 0.4,
+    "foe": 0.4,
     "dmg": 0,
     "n": 0.45,
-    "hill": 0.17
+    "hill": 0.17,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "wood",
+      0.1
+     ],
+     [
+      "spring",
+      0.1
+     ],
+     [
+      "ring",
+      0.08
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -5811,9 +6340,27 @@
    "terrain": {
     "pool": "water",
     "slow": 0.35,
+    "foe": 0.35,
     "dmg": 0,
     "n": 0.5,
-    "hill": 0.14
+    "hill": 0.14,
+    "road": true,
+    "clear": 200,
+    "sites": [
+     [
+      "wood",
+      0.2
+     ],
+     [
+      "circle",
+      0.07
+     ],
+     [
+      "ring",
+      0.06
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -5941,9 +6488,27 @@
    "terrain": {
     "pool": "bog",
     "slow": 0.4,
+    "foe": 0.4,
     "dmg": 0,
     "n": 0.4,
-    "hill": 0.14
+    "hill": 0.14,
+    "road": true,
+    "clear": 200,
+    "sites": [
+     [
+      "wood",
+      0.08
+     ],
+     [
+      "spring",
+      0.05
+     ],
+     [
+      "circle",
+      0.07
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -6079,9 +6644,23 @@
    "terrain": {
     "pool": "ice",
     "slow": 0.25,
+    "foe": 0.25,
     "dmg": 0,
     "n": 0.55,
-    "hill": 0.14
+    "hill": 0.14,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "wood",
+      0.1
+     ],
+     [
+      "circle",
+      0.07
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {
@@ -6224,9 +6803,19 @@
    "terrain": {
     "pool": "lava",
     "slow": 0.2,
+    "foe": 0.2,
     "dmg": 4,
     "n": 0.4,
-    "hill": 0.15
+    "hill": 0.15,
+    "road": false,
+    "clear": 200,
+    "sites": [
+     [
+      "circle",
+      0.1
+     ]
+    ],
+    "holy": false
    },
    "roster": [
     {

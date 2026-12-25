@@ -2,7 +2,7 @@
 // and on the server (co-op). Everything random goes through this.rnd(), never Math.random().
 import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_KINDS, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES, BOSS_PHASE, EVOLUTIONS, EVOLUTION_CONFIG, WATER_DMG, heldAttack, RELICS, MAX_RELICS, AMULETS, ARTIFACTS } from './data.js';
 import { charStats, power, armOf, talentFx } from './meta.js';
-import { Terrain, HILL_PICK, HILL_REACH, HILL_RANGE, DOWNHILL, WET_SHOCK, ICE_BLOW, MELEE, LAVA_EVERY, LAVA_FOE } from './terrain.js';
+import { Terrain, HILL_PICK, HILL_REACH, HILL_RANGE, DOWNHILL, WET_SHOCK, ICE_BLOW, MELEE, LAVA_EVERY, LAVA_FOE, HOLY_FOE, SPRING_HEAL, SPRING_TO, CIRCLE_DMG, RING_XP } from './terrain.js';
 import { dsin, dcos, datan2, dpow } from './det.js';   // deterministic trig and pow (the Rust sim uses the same, server-rs/src/det.rs)
 export const CULL = 290;            // entities farther than this from a player are not sent to him (the Rust server uses the same 290)
 const BASE_SPEED = 52, BASE_HP = 100, PICKUP_R = 26, TOUCH_R = 10, CELL = 24;
@@ -147,7 +147,7 @@ export class Sim {
   makePlayer(id, c) {
     const cl = CLASS[c.cls], st = charStats(c, c.talents, c.companion);
     const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0, gateCd: 0,
-      rootAt: -1e9, inv: 0, thAcc: 0, lavAcc: 0, ground: 0, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, anvilCd: cl.anvil ? cl.anvil.every : 0, markCd: cl.mark ? cl.mark.every : 0, mendCd: cl.mend ? cl.mend.every : 0, brewCd: cl.brew ? cl.brew.every : 0, mn: null, relics: [], relShield: 0, relCd: 0, mk: false, amulet: null, art: null, artSpent: false, artCd: 0 };   // art: the artifact id or null; artSpent: zivy_kmen already used; artCd: ticks toward the next perunuv_hrom bolt   // amulet: the one amulet id of the run (AMULETS) or null   // relics: the held ids (MAX_RELICS); relShield: a bulwark charge (1 = up), relCd: ticks toward the next one   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
+      rootAt: -1e9, inv: 0, thAcc: 0, lavAcc: 0, ground: 0, site: '', dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, anvilCd: cl.anvil ? cl.anvil.every : 0, markCd: cl.mark ? cl.mark.every : 0, mendCd: cl.mend ? cl.mend.every : 0, brewCd: cl.brew ? cl.brew.every : 0, mn: null, relics: [], relShield: 0, relCd: 0, mk: false, amulet: null, art: null, artSpent: false, artCd: 0 };   // art: the artifact id or null; artSpent: zivy_kmen already used; artCd: ticks toward the next perunuv_hrom bolt   // amulet: the one amulet id of the run (AMULETS) or null   // relics: the held ids (MAX_RELICS); relShield: a bulwark charge (1 = up), relCd: ticks toward the next one   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
     p.weapons.push({ id: cl.weapon, lvl: 1, cd: 0.4, ang: 0 });
     p.weapons.push({ id: heldAttack(armOf(c)[0].id), lvl: 1, cd: 0.7, ang: 0 });   // the main-hand attack of the weapon in the hero's hand
     this.recalc(p); p.hp = p.maxHp;
@@ -177,7 +177,7 @@ export class Sim {
     if (this.rel(p, 'vlkodlak') && p.hp < 0.3 * p.maxHp) m *= 1.15;   // vlkodlak: +15 % below 30 % hp
     if (this.rel(p, 'lektvar')) m *= 1 + Math.min(0.15, 0.005 * Math.max(0, this.tick * DT - Math.max(0, p.lastHurt)));   // jezibaba: +0.5 % a second without a hit taken, cap 15 %
     if (p.cl.ramp) { const s = this.tick * DT; m *= s < 120 ? 0.7 : 0.7 + 0.9 * Math.min(1, (s - 120) / 360); }
-    return m * this.songMul(p);
+    return m * (p.site === 'circle' ? CIRCLE_DMG : 1) * this.songMul(p);   // a stone circle: +20 % while he stands in it
   }
   // Šumař's song: a singer's own +self, and +f for every other hero within his song radius (the singers add up; a dead singer adds nothing; no singer, exactly 1)
   songMul(p) {
@@ -283,20 +283,21 @@ export class Sim {
     }
   }
   // the lava of the terrain: a hero who stands in it loses terrain.dmg every LAVA_EVERY s (plain hp loss like the arena's: no rnd, no dodge,
-  // and no invulnerability that would shield him from the monsters). Not called while a boss arena stands: the lava is cold then.
+  // and no invulnerability that would shield him from the monsters). Not called while a boss arena stands: the lava is cold then, and so is holy ground.
   lavaHurt(alive) {
-    for (const p of alive) {
+    const hot = this.dun.terrain.dmg > 0;
+    if (hot) for (const p of alive) {
       if (p.dead || !this.terr.pool(p.x, p.y)) { p.lavAcc = 0; continue; }
       p.lavAcc += DT;
       if (p.lavAcc < LAVA_EVERY) continue;
       p.lavAcc -= LAVA_EVERY; p.hp -= this.dun.terrain.dmg; this.emit('u', p.id);
       if (p.hp <= 0 && !this.artSaves(p)) { p.hp = 0; p.dead = true; p.rev = 0; p.mk = false; this.emit('x', p.id); }
     }
-    // the monsters in it: every 10 ticks (spread by id) a share of their max hp, past any shield like a burn; the kill goes to the nearest hero, who lured it there
+    // the monsters in it, or the undead on holy ground: every 10 ticks (spread by id) a share of their max hp, past any shield like a burn; the kill goes to the nearest hero, who lured it there
     for (let i = 0, n = this.enemies.length; i < n; i++) {
       const e = this.enemies[i];
-      if ((this.tick + e.id) % 10 || e.dead || e.boss || e.arch.fly || e.under || !this.terr.pool(e.x, e.y)) continue;
-      const d = e.maxHp * LAVA_FOE; e.hp -= d; e.flash = 2; this.emit('h', r1(e.x), r1(e.y), Math.ceil(d), 1);
+      if ((this.tick + e.id) % 10 || e.dead || e.boss || e.arch.fly || e.under || !(hot ? this.terr.pool(e.x, e.y) : e.arch.undead && this.terr.site(e.x, e.y) === 'holy')) continue;
+      const d = e.maxHp * (hot ? LAVA_FOE : HOLY_FOE); e.hp -= d; e.flash = 2; this.emit('h', r1(e.x), r1(e.y), Math.ceil(d), 1);
       if (e.hp > 0) continue;
       let q = alive[0], bd = Infinity;
       for (const p of alive) { const d2 = (p.x - e.x) ** 2 + (p.y - e.y) ** 2; if (d2 < bd) { bd = d2; q = p; } }
@@ -610,9 +611,11 @@ export class Sim {
       if (this.dun.mech === 'flood' && Math.sqrt(p.x * p.x + p.y * p.y) > floodR(T)) sp *= 1 - FLOOD_SLOW;   // s22: outside the water a hero is slowed
       if (this.rel(p, 'hastrman') && p.hp < p.maxHp / 2) sp *= 1.2;   // hastrman: +20 % move speed below half hp
       if (p.stunUntil > this.tick * DT) sp = 0;   // a lightning pulse stuns: no walking until it passes (0.5 s)
-      sp *= this.terr.walk(p.x, p.y, p.dx, p.dy);   // slopes and pools
+      sp *= this.terr.walk(p.x, p.y, p.dx, p.dy);   // slopes, pools, roads and cover
       p.x += p.dx * sp * DT; p.y += p.dy * sp * DT;
       p.ground = this.terr.level(p.x, p.y);   // -1 hollow, 0 flat, 1 hill
+      p.site = this.terr.site(p.x, p.y);      // the wood, circle, ... he stands in, or ''
+      if (p.site === 'spring' && p.hp < p.maxHp * SPRING_TO) p.hp = Math.min(p.maxHp * SPRING_TO, p.hp + p.maxHp * SPRING_HEAL * DT);
       if (this.dun.mech === 'gates') {          // s13: a gate sends the player to the other one, then 2.5 s of rest
         p.gateCd = Math.max(0, p.gateCd - DT);
         if (p.gateCd <= 0) for (const [i, g] of GATES.entries()) if ((p.x - g[0]) ** 2 + (p.y - g[1]) ** 2 < 14 * 14) { const o = GATES[1 - i]; p.x = o[0]; p.y = o[1]; if (this.bossArena) [p.x, p.y] = this.inArena(p.x, p.y, WALL_HOLD); p.gateCd = 2.5; break; }   // inside a boss arena the exit is held by its wall
@@ -654,7 +657,7 @@ export class Sim {
     if (this.dun.mech === 'tide' && this.tick % 10 === 0) { const R = this.arenaR(T); for (const p of alive) if (Math.sqrt(p.x * p.x + p.y * p.y) > R) { p.inv = 0; this.hurtPlayer(p, WATER_DMG, p.x, p.y); } }   // m5: the water hurts every 0.5 s (its own hits ignore the 0.5 s invulnerability, so they land on time)
     if (this.dun.mech === 'spoke') this.spokeHurt(T, alive);   // s27: the sun-wheel's arms hurt the heroes they touch
     if (this.dun.mech === 'chain') this.tether(T);   // r4: the chain pulls a stretched pair back
-    if (this.bossArena) this.arenaHurt(alive); else if (this.dun.terrain.dmg) this.lavaHurt(alive);
+    if (this.bossArena) this.arenaHurt(alive); else if (this.dun.terrain.dmg || this.dun.terrain.holy) this.lavaHurt(alive);
     this.updateMinions(T, alive);
     this.objs = this.objs.filter((o) => !o.dummy);   // orbit blades are rebuilt every step
     this.director(T, alive);
@@ -1111,7 +1114,7 @@ export class Sim {
       }
       if (e.rushUntil > T) sp *= 3;   // Nabíjející: three times faster while its charge lasts
       if (e.mv && e.mv.drive) { mx = e.mv.dx; my = e.mv.dy; }   // charge / leap / vortex / blink steer the boss themselves
-      if (!e.boss && !e.arch.fly && !e.under) sp *= this.terr.walk(e.x, e.y, mx, my);   // slopes and pools (a boss, a flier and a mole under the ground do not mind)
+      if (!e.boss && !e.arch.fly && !e.under) sp *= this.terr.walk(e.x, e.y, mx, my, true);   // slopes and pools (a boss, a flier and a mole under the ground do not mind)
       e.x += mx * sp * DT; e.y += my * sp * DT;
       if (this.dun.mech === 'gravity' && !e.boss) { const [gx, gy] = gravStep(e.x, e.y, T); e.x += gx; e.y += gy; }   // s24: the wells pull the monsters too
       // light separation (half of the enemies each step)
@@ -1141,6 +1144,7 @@ export class Sim {
     }
     // enemy bullets
     for (const b of this.ebul) {
+      const x0 = b.x, y0 = b.y;
       if (this.gust) { b.x += this.gust.dx * DT; b.y += this.gust.dy * DT; }   // the gust carries the bullets too
       if (b.home) {          // a crow homes: its direction turns `home` of the way to the nearest hero each tick (a lerp, no trig); its speed stays
         let hp = null, hd = Infinity;
@@ -1156,6 +1160,7 @@ export class Sim {
         const A = this.bossArena, dx = b.x - A.x, dy = b.y - A.y, d = Math.sqrt(dx * dx + dy * dy), dot = b.vx * dx / d + b.vy * dy / d;
         if (d > A.R) { b.bounce = false; if (dot > 0) { const nx = dx / d, ny = dy / d; b.vx -= 2 * dot * nx; b.vy -= 2 * dot * ny; b.x = A.x + nx * A.R; b.y = A.y + ny * A.R; } }
       }
+      if (this.terr.cover(b.x, b.y) && !this.terr.cover(x0, y0)) { b.life = 0; continue; }   // trees and skulls stop a shot that flies in; one fired from inside flies out
       for (const p of alive) if ((p.x - b.x) ** 2 + (p.y - b.y) ** 2 < 36) { this.hurtPlayer(p, b.dmg, b.x, b.y); b.life = 0; break; }
     }
     this.ebul = this.ebul.filter((b) => b.life > 0);
@@ -1631,7 +1636,7 @@ export class Sim {
   take(p, g, alive) {
     switch (g.tier) {
       case 0: case 1: case 2: {
-        this.addXp(p, g.v);
+        this.addXp(p, g.v * (p.site === 'ring' ? RING_XP : 1));   // a witch ring: +30 % xp for the one who picks it up inside
         for (const q of alive) if (q !== p && (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 150 * 150) this.addXp(q, g.v * 0.5);
         this.emit('g', p.id); break;
       }

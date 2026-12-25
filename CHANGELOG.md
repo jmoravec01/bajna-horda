@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-25 (roads, woods, springs, stone circles, witch rings, bones)
+- Roads: a hero on one is 20 % faster. On 12 maps people walk through (`ROADS` in `shared/data.js`), one every 660 px each way; they bend between the pools and never cross one.
+- Woods, and heaps of skulls on the bone maps (s2, s11, r1): a monster's shot that flies in is stopped, one fired from inside flies out. A hero inside is 10 % slower.
+- Healing spring: 1.5 % of max hp a second, only up to half of max hp. Stone circle: +20 % damage while the hero stands in it. Witch ring: +30 % xp from gems picked up inside.
+- Bone maps: the bog of s2, s11 and r1 is now a bone pit: monsters 60 % slower, the hero 30 %. Holy ground with candles (s2, s11) takes 4 % of max hp every 0.5 s from the undead in it; the kill goes to the nearest hero, bosses and fliers do not mind, and in a boss arena the candles are out.
+- One thing per 220 px cell (`SITES`), so nothing overlaps a pool; nothing within 200 px of the start (s19: 380).
+- HUD badge and a line in the Terrain help card for each, in six languages; springs, circles and rings are marked on the minimap.
+- No rnd, no snapshot field, no protocol change; the `.horde` version stays 3 (3 was not deployed before this).
+
 ## 2026-12-25 (terrain bonuses)
 - From a hill the ranged weapons aim and fly 25 % farther (was: aim 15 %, flight unchanged): thrown and shot weapons, boomerang, homing orbs, the hut's shots, the first jump of a chain, bombs and clouds. Melee weapons keep the +15 % area; the orbiting ones gain next to nothing.
 - A ranged hit on a monster on lower ground than the hero: +15 % damage. Lightning (the chain weapons) on a monster in water: +30 %. A melee hit on a monster on ice: +20 %. These numbers show in the bonus colour.

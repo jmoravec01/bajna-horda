@@ -1466,7 +1466,7 @@ function waveE2Checksum() {
   h = waveE2Run(h, 's3', 'drak_maly', 12, 20, 150);           // stands at 150 px, breathes
   return h;
 }
-const WAVE_E2_CHECKSUM = 53640245;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_e2_checksum_as_the_js_sim
+const WAVE_E2_CHECKSUM = 584091752;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_e2_checksum_as_the_js_sim
 
 test('the wave-E2 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveE2Checksum(), WAVE_E2_CHECKSUM);

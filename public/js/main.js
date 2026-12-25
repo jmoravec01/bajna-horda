@@ -21,6 +21,7 @@ import { stickVec, clampDz, DZ_MIN, DZ_MAX, DZ_STEP } from './controls.js';
 
 import { bossSprite } from './bosses.js';
 import { drawHeld, generateResultImage } from './render.js';
+import { terText, HELP_KINDS } from './terrain-view.js';
 import { prefs, loadPrefs, PARTS } from './fx.js';
 import { keyName, bindableKey, assignKey, assignPad, DEFAULT_KEYS, DEFAULT_PAD, KEY_ACTIONS, PAD_ACTIONS } from './controls.js';
 import { nodeStates, mapPositions, mapDots, mapRows, unlockFrom, MAP_ROW_H } from './dunmap.js';
@@ -382,7 +383,7 @@ const SCREENS = {
     view(`<div class="screen help fit"><div class="top"><button class="icon-btn" data-act="helpok" aria-label="${t('back')}">‹</button><span class="who"></span><button class="icon-btn" data-act="lang">${t('lang')}</button><button class="icon-btn" data-act="snd">♪${isMuted() ? '<i class="mute"></i>' : ''}</button></div>
       <h2>${t('help_title')}</h2>
       <div class="grow"><div class="card"><h3>${t('help_touch')}</h3><p>${t('help_touch_d')}</p></div><div class="card"><h3>${t('help_kb')}</h3><p>${t('help_kb_d')}</p></div>
-      <div class="card"><h3>${t('help_goal')}</h3><p>${t('help_goal_d')}</p></div><div class="card"><h3>${t('help_ter')}</h3><p>${t('help_ter_d')}</p></div><div class="card"><h3>${t('help_team')}</h3><p>${t('help_team_d')}</p></div></div>
+      <div class="card"><h3>${t('help_goal')}</h3><p>${t('help_goal_d')}</p></div><div class="card"><h3>${t('help_ter')}</h3><p>${t('help_ter_d')}</p><ul class="terl">${HELP_KINDS.map((k) => `<li class="ter" data-k="${k}"><i></i><b>${terText(t, k)}</b></li>`).join('')}</ul></div><div class="card"><h3>${t('help_team')}</h3><p>${t('help_team_d')}</p></div></div>
       <button class="btn big" data-act="helpok">${S.afterHelp ? t('help_go') : t('back')}</button></div>`, (root) => wire(root, (e) => {
       if (!e.target.closest('[data-act=helpok]')) return;
       const f = S.afterHelp; S.afterHelp = null;

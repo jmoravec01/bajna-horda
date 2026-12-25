@@ -173,7 +173,7 @@ export const PASSIVE = Object.fromEntries(PASSIVES.map((p) => [p.id, p]));
 export const ARCH = {
   slime:  { hp: 8,  dmg: 6,  spd: 22, r: 5, xp: 1, beh: 'chase' },
   bat:    { hp: 5,  dmg: 5,  spd: 40, r: 4, xp: 1, beh: 'zig', fly: true },
-  skel:   { hp: 14, dmg: 8,  spd: 26, r: 5, xp: 2, beh: 'chase' },
+  skel:   { hp: 14, dmg: 8,  spd: 26, r: 5, xp: 2, beh: 'chase', undead: true },
   wolf:   { hp: 12, dmg: 9,  spd: 42, r: 5, xp: 2, beh: 'chase' },
   spider: { hp: 10, dmg: 7,  spd: 28, r: 5, xp: 2, beh: 'shoot' },
   ghost:  { hp: 16, dmg: 10, spd: 24, r: 5, xp: 3, beh: 'ghost', fly: true },
@@ -184,7 +184,7 @@ export const ARCH = {
   brood:  { hp: 10, dmg: 6,  spd: 26, r: 6, xp: 1, beh: 'split' },
   bomb:   { hp: 7,  dmg: 8,  spd: 34, r: 5, xp: 2, beh: 'bomb' },
   caterpillar: { hp: 16, dmg: 7,  spd: 14, r: 6, xp: 2, beh: 'split' },
-  revenant:    { hp: 14, dmg: 10, spd: 22, r: 6, xp: 3, beh: 'revive' },
+  revenant:    { hp: 14, dmg: 10, spd: 22, r: 6, xp: 3, beh: 'revive', undead: true },
   mudman:      { hp: 22, dmg: 8,  spd: 20, r: 7, xp: 3, beh: 'mud' },
   werewolf:    { hp: 20, dmg: 13, spd: 30, r: 6, xp: 4, beh: 'leap' },
   knight:      { hp: 30, dmg: 12, spd: 16, r: 7, xp: 4, beh: 'shield' },
@@ -195,7 +195,7 @@ export const ARCH = {
   leshyspawn:  { hp: 24, dmg: 6,  spd: 6,  r: 8, xp: 3, beh: 'roots' },
   rusalka:     { hp: 13, dmg: 7,  spd: 24, r: 6, xp: 3, beh: 'lure' },
   // wave C
-  rakev:       { hp: 22, dmg: 9,  spd: 0,  r: 7, xp: 3, beh: 'coffin' },
+  rakev:       { hp: 22, dmg: 9,  spd: 0,  r: 7, xp: 3, beh: 'coffin', undead: true },
   hrobnik:     { hp: 16, dmg: 7,  spd: 14, r: 7, xp: 3, beh: 'grave' },
   bludicka:    { hp: 9,  dmg: 2,  spd: 26, r: 5, xp: 3, beh: 'wisp', fly: true },
   // wave C, batch 2
@@ -211,13 +211,13 @@ export const ARCH = {
   bahnak:         { hp: 16, dmg: 7, spd: 18, r: 7, xp: 3, beh: 'bog' },
   hastrman_elder: { hp: 22, dmg: 6, spd: 14, r: 7, xp: 4, beh: 'pot' },
   // wave D, batch 1
-  kostlivec_lucistnik: { hp: 12, dmg: 6, spd: 22, r: 6, xp: 3, beh: 'bow' },
-  umrlec:              { hp: 40, dmg: 7, spd: 9,  r: 7, xp: 4, beh: 'regen' },
-  vampyr_maly:         { hp: 18, dmg: 8, spd: 30, r: 6, xp: 4, beh: 'drain' },
+  kostlivec_lucistnik: { hp: 12, dmg: 6, spd: 22, r: 6, xp: 3, beh: 'bow', undead: true },
+  umrlec:              { hp: 40, dmg: 7, spd: 9,  r: 7, xp: 4, beh: 'regen', undead: true },
+  vampyr_maly:         { hp: 18, dmg: 8, spd: 30, r: 6, xp: 4, beh: 'drain', undead: true },
   // wave D, batch 2
   strasidlo_helma:     { hp: 30, dmg: 9, spd: 12, r: 7, xp: 4, beh: 'helma' },
   morous:              { hp: 26, dmg: 11, spd: 14, r: 7, xp: 4, beh: 'morous' },
-  kostej_pul:          { hp: 24, dmg: 8, spd: 16, r: 6, xp: 4, beh: 'kostej' },
+  kostej_pul:          { hp: 24, dmg: 8, spd: 16, r: 6, xp: 4, beh: 'kostej', undead: true },
   lebka_leta:          { hp: 9, dmg: 5, spd: 34, r: 5, xp: 2, beh: 'orbit', fly: true },
   // wave D, batch 3
   duch_dama:           { hp: 16, dmg: 9, spd: 9, r: 5, xp: 3, beh: 'wraith', fly: true },
@@ -239,8 +239,8 @@ export const ARCH = {
   svatojansky_brouk:   { hp: 14, dmg: 12, spd: 20, r: 6, xp: 3, beh: 'flash', fly: true },
   // wave G, batch 2
   frankenstein:        { hp: 80, dmg: 14, spd: 6, r: 12, xp: 8, beh: 'bolt' },
-  mumie:               { hp: 30, dmg: 8, spd: 9, r: 8, xp: 4, beh: 'sand' },
-  zombie_horda:        { hp: 12, dmg: 6, spd: 10, r: 5, xp: 1, beh: 'horde' },
+  mumie:               { hp: 30, dmg: 8, spd: 9, r: 8, xp: 4, beh: 'sand', undead: true },
+  zombie_horda:        { hp: 12, dmg: 6, spd: 10, r: 5, xp: 1, beh: 'horde', undead: true },
   // wave G, batch 3 (the two boss arches keep the ogre's numbers, like morena; bubak is an ambusher)
   dracula:             { hp: 60, dmg: 16, spd: 17, r: 9, xp: 8, beh: 'boss' },    // the castle boss of s13
   kostlivy_kral:       { hp: 60, dmg: 16, spd: 17, r: 9, xp: 8, beh: 'boss' },    // the crypt boss of s2
@@ -267,21 +267,36 @@ function stronger(m, isStar) { if (!isStar) return m; return { ...m, n: (m.n || 
 // of his max HP per second, capped at `cap`. r ~ one phone screen (180 x 400 world px) plus a margin. A dungeon may override any key in `arena`.
 export const ARENA = { r: 180, grow: 1.5, grace: 1.5, base: 0.02, slope: 0.03, cap: 0.12 };
 // ---- terrain (shared/terrain.js) ----
-// what a pool does: slow = the share of speed it takes from whoever wades in it, dmg = what it burns a hero for every 0.5 s (monsters are only slowed)
-export const POOLS = { water: { slow: 0.35, dmg: 0 }, lava: { slow: 0.2, dmg: 4 }, ice: { slow: 0.25, dmg: 0 }, bog: { slow: 0.4, dmg: 0 }, tar: { slow: 0.4, dmg: 0 } };
+// what a pool does: slow = the share of speed it takes from a hero who wades in it, foe = from a monster, dmg = what it burns a hero for every 0.5 s
+// bones: a pit full of bones whose hands hold the monsters much harder than the hero, so it is a trap for them
+const pool = (slow, dmg = 0, foe = slow) => ({ slow, foe, dmg });
+export const POOLS = { water: pool(0.35), lava: pool(0.2, 4), ice: pool(0.25), bog: pool(0.4), tar: pool(0.4), bones: pool(0.3, 0, 0.6) };
 // dungeon -> [pool kind, share of the 220 px cells that hold a pool, hill threshold (lower = more hills and hollows)]
 // a dungeon whose own mechanic is already a pool (peat s10, mud s14, lava cracks s18, flood s22, tide m5) gets another kind
 export const TERRAIN = {
-  s1: ['water', 0.6, 0.15], s2: ['bog', 0.45, 0.17], s3: ['lava', 0.6, 0.14], s4: ['water', 0.55, 0.15], s5: ['bog', 0.45, 0.13],
+  s1: ['water', 0.6, 0.15], s2: ['bones', 0.45, 0.17], s3: ['lava', 0.6, 0.14], s4: ['water', 0.55, 0.15], s5: ['bog', 0.45, 0.13],
   s6: ['water', 0.45, 0.17], s7: ['water', 0.45, 0.11], s8: ['bog', 0.5, 0.15], s9: ['ice', 0.55, 0.11], s10: ['water', 0.6, 0.18],
-  s11: ['bog', 0.45, 0.16], s12: ['ice', 0.6, 0.13], s13: ['lava', 0.55, 0.15], s14: ['water', 0.6, 0.18], s15: ['bog', 0.4, 0.14],
+  s11: ['bones', 0.45, 0.16], s12: ['ice', 0.6, 0.13], s13: ['lava', 0.55, 0.15], s14: ['water', 0.6, 0.18], s15: ['bog', 0.4, 0.14],
   s16: ['ice', 0.6, 0.11], s17: ['water', 0.55, 0.13], s18: ['tar', 0.5, 0.14], s19: ['water', 0.45, 0.16], s20: ['water', 0.5, 0.13],
   s21: ['water', 0.55, 0.13], s22: ['bog', 0.45, 0.16], s23: ['water', 0.45, 0.15], s24: ['lava', 0.4, 0.12], s25: ['water', 0.6, 0.14],
   s26: ['bog', 0.45, 0.15], s27: ['ice', 0.55, 0.16], s28: ['lava', 0.4, 0.11],
   m1: ['water', 0.5, 0.14], m2: ['bog', 0.65, 0.18], m3: ['ice', 0.65, 0.13], m4: ['lava', 0.4, 0.14], m5: ['bog', 0.45, 0.17],
-  r1: ['bog', 0.5, 0.14], r2: ['water', 0.5, 0.14], r3: ['bog', 0.4, 0.14], r4: ['ice', 0.55, 0.14], r5: ['lava', 0.4, 0.15],
+  r1: ['bones', 0.5, 0.14], r2: ['water', 0.5, 0.14], r3: ['bog', 0.4, 0.14], r4: ['ice', 0.55, 0.14], r5: ['lava', 0.4, 0.15],
 };
-const terrainOf = (id) => { const [pool, n, hill] = TERRAIN[id]; return { pool, ...POOLS[pool], n, hill }; };
+// what else lies on the ground, by the theme of the map: the share of all the 220 px cells that hold one (with the pools at most 1 together, a cell holds one thing).
+// wood, skulls = cover from shots; spring, circle, ring = rare; holy = burns the undead (what each does: shared/terrain.js)
+export const SITES = {
+  s1: { wood: 0.1, spring: 0.05, circle: 0.05, ring: 0.06 }, s2: { skulls: 0.18, holy: 0.14 }, s3: { circle: 0.07 }, s4: { wood: 0.22, spring: 0.07, circle: 0.05, ring: 0.07 },
+  s5: { wood: 0.08, spring: 0.05, circle: 0.08 }, s6: { wood: 0.1, spring: 0.05, circle: 0.08, ring: 0.07 }, s7: { wood: 0.06, spring: 0.05, circle: 0.1 }, s8: { wood: 0.1, ring: 0.08 },
+  s9: { wood: 0.16, spring: 0.05, circle: 0.1 }, s10: { wood: 0.08, spring: 0.05, ring: 0.07 }, s11: { skulls: 0.18, holy: 0.14 }, s12: { wood: 0.14, circle: 0.06 }, s13: { circle: 0.07 },
+  s14: { wood: 0.1, circle: 0.05, ring: 0.08 }, s15: { spring: 0.06 }, s16: { spring: 0.06, circle: 0.1 }, s17: { wood: 0.18, spring: 0.07, circle: 0.07, ring: 0.06 }, s18: { circle: 0.07 },
+  s19: { wood: 0.1, spring: 0.09, ring: 0.07 }, s20: { wood: 0.12, circle: 0.07, ring: 0.07 }, s21: { spring: 0.1, ring: 0.1 }, s22: { wood: 0.12, spring: 0.05, ring: 0.07 },
+  s23: { wood: 0.06, spring: 0.05, circle: 0.08 }, s24: { circle: 0.12 }, s25: { spring: 0.1 }, s26: { wood: 0.3, spring: 0.05, ring: 0.08 }, s27: { spring: 0.05, circle: 0.1 }, s28: { circle: 0.08 },
+  m1: { spring: 0.05, ring: 0.08 }, m2: { wood: 0.12, spring: 0.05, ring: 0.07 }, m3: { circle: 0.07 }, m4: { ring: 0.08 }, m5: { wood: 0.1, spring: 0.1, ring: 0.08 },
+  r1: { skulls: 0.2, circle: 0.08 }, r2: { wood: 0.2, circle: 0.07, ring: 0.06 }, r3: { wood: 0.08, spring: 0.05, circle: 0.07 }, r4: { wood: 0.1, circle: 0.07 }, r5: { circle: 0.1 },
+};
+export const ROADS = ['s1', 's4', 's5', 's6', 's8', 's15', 's17', 's19', 's20', 's23', 'r2', 'r3'];   // the maps people walk through: two bands of roads, one every 660 px each way
+const terrainOf = (id) => { const [pool, n, hill] = TERRAIN[id]; return { pool, ...POOLS[pool], n, hill, road: ROADS.includes(id), clear: id === 's19' ? 380 : 200, sites: Object.entries(SITES[id]), holy: !!SITES[id].holy }; };   // clear: no site or road this near the start (s19: past its thorn hedges)
 const dun = (o) => ({ ...(o.mode === 'multi' ? { secs: TEAM_SECONDS, stages: TEAM_STAGES, shrines: 3, pace: 0.9, spawn: 1.2, hit: 1.5 } : { secs: RUN_SECONDS, stages: BOSS_STAGES, shrines: 0, pace: PACE, spawn: 1.25, hit: 1.5 }), ...o, arena: { ...ARENA, ...(o.arena || {}) }, terrain: terrainOf(o.id) });
 export const DUNGEONS = {
   single: [

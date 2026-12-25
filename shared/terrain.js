@@ -1,4 +1,5 @@
-// The lay of the land: heights (hollow -1, flat 0, hill 1) and pools (water, lava, ice, bog, tar; one kind per dungeon, TERRAIN in data.js).
+// The lay of the land: heights (hollow -1, flat 0, hill 1), pools (water, lava, ice, bog, tar, bones; one kind per dungeon, TERRAIN in data.js),
+// sites (woods, skull heaps, springs, stone circles, witch rings, holy ground; SITES) and roads (ROADS).
 // A pure function of (dungeon id, x, y): nothing is drawn from the run's rnd and nothing goes over the network, so the client,
 // this sim and the Rust server (server-rs/src/terrain.rs, the same operations in the same order) all see the same ground.
 export const BLOCK = 4;               // px: the ground is made of 4 px blocks, so what is drawn is exactly what counts
@@ -11,7 +12,15 @@ export const DOWNHILL = 1.15, WET_SHOCK = 1.3, ICE_BLOW = 1.2;
 export const MELEE = new Set(['sweep', 'pulse', 'orbit']);   // the weapon kinds that strike round the hero; every other kind is ranged
 export const LAVA_EVERY = 0.5;        // s between two burns of a hero who stands in lava
 export const LAVA_FOE = 0.04;         // the share of its max hp a monster in hot lava loses every 10 ticks (0.5 s)
-export const CELL = 220, SHORE = 22;  // at most one pool per 220 px cell and at least 22 px from the cell's edge: two pools are never closer than 44 px
+export const CELL = 220, SHORE = 22;  // at most one pool or site per 220 px cell and at least 22 px from the cell's edge: two of them are never closer than 44 px
+export const ROAD_FAST = 1.2, COVER_SLOW = 0.1;   // a hero on a road is 20 % faster, among trees or skulls 10 % slower (monsters mind neither)
+export const SPRING_HEAL = 0.015, SPRING_TO = 0.5; // a spring gives 1.5 % of max hp a second, but only up to half of max hp: a rescue, no place to camp
+export const CIRCLE_DMG = 1.2, RING_XP = 1.3;     // inside a stone circle: damage; inside a witch ring: the xp of the gems picked up there
+export const HOLY_FOE = 0.04;                     // the share of its max hp an undead monster on holy ground loses every 10 ticks (as LAVA_FOE; cold in a boss arena too)
+// kind -> [smallest radius, what the hash adds to it, 1 = three overlapping discs like a pool, 0 = one disc]
+export const SHAPE = { pool: [22, 16, 1], wood: [34, 14, 1], skulls: [20, 10, 1], spring: [16, 0, 0], circle: [34, 0, 0], ring: [24, 0, 0], holy: [30, 8, 0] };
+export const COVER = new Set(['wood', 'skulls']);  // sites that stop the monsters' shots
+export const ROAD_EACH = 3, ROAD_HALF = 12, ROAD_BEND = 60;   // a road follows every third cell line, 24 px wide, and bends up to 60 px off it to pass between the pools and sites
 const RAMP = 120;                     // px outside SAFE_R over which the heights grow to full
 
 const hash = (x, y, s) => {
@@ -34,10 +43,14 @@ export class Terrain {
     this.cfg = dun.terrain;            // { pool, slow, dmg, n: the share of cells with a pool, hill: how far from the middle the ground must be to count as a hill or a hollow }
     this.salt = 0x811c9dc5 | 0;
     for (const c of dun.id) this.salt = Math.imul(this.salt ^ c.charCodeAt(0), 0x01000193);
-    this.cells = new Map();
+    this.cells = new Map(); this.bends = new Map();
+    const h = (k) => Math.floor(hash(7, k, this.salt) * ROAD_EACH);
+    this.first = [h(1), h(2)];         // which cell lines carry a road: x lines, y lines
   }
   // the pool of a cell: three overlapping discs [x, y, r] (the first is the biggest), or null
-  cell(cx, cy) {
+  cell(cx, cy) { const s = this.spot(cx, cy); return s && s.k === 'pool' ? s.d : null; }
+  // what lies in a cell: { k: 'pool' or a site's kind, d: its three discs (a site of one disc has two empty ones) }, or null
+  spot(cx, cy) {
     const key = cx * 65536 + cy;
     let c = this.cells.get(key);
     if (c === undefined) this.cells.set(key, c = this.makeCell(cx, cy));
@@ -45,22 +58,61 @@ export class Terrain {
   }
   makeCell(cx, cy) {
     const h = (k) => hash(cx, cy, this.salt + k | 0);
-    if (h(1) >= this.cfg.n) return null;
-    const r = 22 + 16 * h(2), m = 1.35 * r + SHORE;                                 // every disc stays within 1.35 r of the centre on each axis
+    let k = 'pool', u = h(1) - this.cfg.n;
+    if (u >= 0) { k = ''; for (const [id, share] of this.cfg.sites) { if (u < share) { k = id; break; } u -= share; } }
+    if (!k) return null;
+    const [r0, dr, wide] = SHAPE[k], r = r0 + dr * h(2), m = (wide ? 1.35 : 1) * r + SHORE;   // every disc stays within 1.35 r of the centre on each axis
     const x = cx * CELL + m + h(3) * (CELL - 2 * m), y = cy * CELL + m + h(4) * (CELL - 2 * m);
-    if (Math.sqrt(x * x + y * y) < SAFE_R + 1.7 * r) return null;
+    if (Math.sqrt(x * x + y * y) < (k === 'pool' ? SAFE_R : this.cfg.clear) + 1.7 * r) return null;
+    if (!wide) return { k, d: [[x, y, r], [x, y, 0], [x, y, 0]] };
     const off = (k) => (h(k) * 2 - 1) * 0.75 * r;
-    return [[x, y, r], [x + off(5), y + off(6), 0.6 * r], [x + off(7), y + off(8), 0.6 * r]];
+    return { k, d: [[x, y, r], [x + off(5), y + off(6), 0.6 * r], [x + off(7), y + off(8), 0.6 * r]] };
   }
-  // px from the edge of the cell's pool (negative inside it); 1e9 = the cell has none
+  // px from the edge of the cell's pool or site (negative inside it); 1e9 = the cell has none
   shore(x, y) {
-    const c = this.cell(Math.floor(x / CELL), Math.floor(y / CELL));
+    const c = this.spot(Math.floor(x / CELL), Math.floor(y / CELL));
     let d = 1e9;
-    if (c) for (const [px, py, r] of c) d = Math.min(d, Math.sqrt((x - px) * (x - px) + (y - py) * (y - py)) - r);
+    if (c) for (const [px, py, r] of c.d) d = Math.min(d, Math.sqrt((x - px) * (x - px) + (y - py) * (y - py)) - r);
     return d;
   }
-  pool(x, y) { return this.shore(block(x), block(y)) < 0; }
-  // -1 hollow, 0 flat, 1 hill; the ground is flat at the start and round a pool
+  // the kind of what lies under (x, y): 'pool', a site's kind or ''
+  under(x, y) {
+    x = block(x); y = block(y);
+    const c = this.spot(Math.floor(x / CELL), Math.floor(y / CELL));
+    return c && this.shore(x, y) < 0 ? c.k : '';
+  }
+  pool(x, y) { return this.under(x, y) === 'pool'; }
+  site(x, y) { const k = this.under(x, y); return k === 'pool' ? '' : k; }
+  cover(x, y) { return COVER.has(this.under(x, y)); }
+  // how far a road along cell line k (axis 0: x = k * CELL, running in y) is off its line in the middle of cell row j: a hashed place
+  // between the pools and sites on both sides in the rows j - 1 .. j + 1, so the smooth curve between two rows never touches one
+  bend(axis, k, j) {
+    const key = (k * 65536 + j) * 2 + axis;
+    let o = this.bends.get(key);
+    if (o !== undefined) return o;
+    let lo = -ROAD_BEND, hi = ROAD_BEND;
+    for (let i = j - 1; i <= j + 1; i++) {
+      const a = axis ? this.spot(i, k - 1) : this.spot(k - 1, i), b = axis ? this.spot(i, k) : this.spot(k, i);
+      if (a) for (const c of a.d) lo = Math.max(lo, c[axis] + c[2] - k * CELL + ROAD_HALF + 4);
+      if (b) for (const c of b.d) hi = Math.min(hi, c[axis] - c[2] - k * CELL - ROAD_HALF - 4);
+    }
+    this.bends.set(key, o = lo + (hi - lo) * hash(k, j, this.salt + 21 + axis | 0));
+    return o;
+  }
+  road(x, y) {
+    if (!this.cfg.road) return false;
+    x = block(x); y = block(y);
+    if (x * x + y * y < this.cfg.clear * this.cfg.clear) return false;
+    for (let axis = 0; axis < 2; axis++) {
+      const p = axis ? y : x, q = axis ? x : y;
+      const k = Math.floor((p / CELL - this.first[axis]) / ROAD_EACH + 0.5) * ROAD_EACH + this.first[axis], d = p - k * CELL;
+      if (Math.abs(d) >= ROAD_BEND + ROAD_HALF) continue;
+      const g = q / CELL - 0.5, j = Math.floor(g), u = g - j, a = this.bend(axis, k, j), b = this.bend(axis, k, j + 1);
+      if (Math.abs(d - (a + (b - a) * (u * u * (3 - 2 * u)))) < ROAD_HALF) return true;
+    }
+    return false;
+  }
+  // -1 hollow, 0 flat, 1 hill; the ground is flat at the start and round a pool or a site
   level(x, y) {
     x = block(x); y = block(y);
     let f = clamp1((Math.sqrt(x * x + y * y) - SAFE_R) / RAMP);
@@ -70,10 +122,13 @@ export class Terrain {
     const e = (noise(u, v, 150, this.salt + 11 | 0) * 0.75 + noise(u, v, 55, this.salt + 12 | 0) * 0.25 - 0.5) * f;
     return e > this.cfg.hill ? 1 : e < -this.cfg.hill ? -1 : 0;
   }
-  // the speed factor of a walker at (x, y) heading (dx, dy): the slope, then the pool
-  walk(x, y, dx, dy) {
+  // the speed factor of a walker at (x, y) heading (dx, dy): the slope, then the pool, and for a hero the cover or the road (foe = a monster)
+  walk(x, y, dx, dy, foe = false) {
     const a = this.level(x - dx * LOOK, y - dy * LOOK), b = this.level(x + dx * LOOK, y + dy * LOOK);
     const m = b > a ? UP : b < a ? DOWN : 1;
-    return this.pool(x, y) ? m * (1 - this.cfg.slow) : m;
+    const k = this.under(x, y);
+    if (k === 'pool') return m * (1 - (foe ? this.cfg.foe : this.cfg.slow));
+    if (foe) return m;
+    return COVER.has(k) ? m * (1 - COVER_SLOW) : !k && this.road(x, y) ? m * ROAD_FAST : m;
   }
 }

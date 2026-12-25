@@ -18,18 +18,19 @@ const ALL = [...DUNGEONS.single, ...DUNGEONS.multi];
 const run = (dun) => new Sim({ seed: 3, dungeonId: dun, players: [newChar(1, 'T', 'bohatyr')] });
 // the middle of the first pool outside the safe area, and the first spot of a height
 const poolOf = (t) => { for (let i = 1; ; i++) for (let j = -i; j <= i; j++) { const c = t.cell(i, j); if (c) return c[0]; } };
-const spotOf = (t, lvl) => { for (let x = 330; ; x += BLOCK) if (t.level(x, 0) === lvl && t.level(x + 40, 0) === lvl && t.level(x - 40, 0) === lvl) return [x, 0]; };
+const spotOf = (t, lvl) => { for (let x = 330; ; x += BLOCK) if (!t.under(x, 0) && !t.road(x, 0) && t.level(x, 0) === lvl && t.level(x + 40, 0) === lvl && t.level(x - 40, 0) === lvl) return [x, 0]; };
 
 // PIN_TERRAIN: the Rust test in server-rs/src/terrain.rs folds the same samples and must get the same number
-const PIN_TERRAIN = 141294408;
+const PIN_TERRAIN = 575128709;
+const KINDS = ['', 'pool', 'wood', 'skulls', 'spring', 'circle', 'ring', 'holy'];   // = enum Kind in terrain.rs
 test('JS and Rust see the same ground (400 points on every map)', () => {
   let h = 7;
   for (const d of ALL) {
     const t = new Terrain(d);
     for (let k = 0; k < 400; k++) {
       const x = (k * 37) % 2003 - 1001.7, y = (k * 91) % 1999 - 999.3, a = k * 0.25 - 50;
-      h = (h * 31 + (t.level(x, y) + 1) * 2 + (t.pool(x, y) ? 1 : 0)) % 1000000007;
-      h = (h * 31 + Math.floor(t.walk(x, y, a / 50, 1 - Math.abs(a / 50)) * 1000 + 0.5)) % 1000000007;
+      h = (h * 31 + (t.level(x, y) + 1) * 16 + KINDS.indexOf(t.under(x, y)) * 2 + (t.road(x, y) ? 1 : 0)) % 1000000007;
+      for (const foe of [false, true]) h = (h * 31 + Math.floor(t.walk(x, y, a / 50, 1 - Math.abs(a / 50), foe) * 1000 + 0.5)) % 1000000007;
     }
   }
   assert.equal(h, PIN_TERRAIN);
@@ -65,7 +66,7 @@ test('slopes and pools change the walk: uphill slower, downhill faster, a pool s
   assert.equal(t.walk(px, py, 0.01, 0), 1 - POOLS.water.slow);
   let up = 0, down = 0;
   for (let x = 330; x < 1500; x += 4) {
-    const a = t.level(x - 16, 0), b = t.level(x + 16, 0); if (t.pool(x, 0)) continue;
+    const a = t.level(x - 16, 0), b = t.level(x + 16, 0); if (t.under(x, 0) || t.road(x, 0)) continue;
     const w = t.walk(x, 0, 1, 0), back = t.walk(x, 0, -1, 0);
     if (b > a) { up++; assert.equal(w, UP); assert.equal(back, DOWN); } else if (b < a) { down++; assert.equal(w, DOWN); assert.equal(back, UP); } else assert.equal(w, 1);
   }
@@ -87,7 +88,7 @@ test('lava burns a hero 4 hp every half second, not in a boss arena; water never
 });
 
 // PIN_WALK: the Rust test the_same_walk_over_lava_and_hills_as_js runs the same steps and must end in the same state
-const PIN_WALK = 'f0602571';
+const PIN_WALK = 'ece3c696';
 test('a walk over lava and hills ends in the same state in both sims', () => {
   const sim = run('s3'), p = sim.players[0], [x, y] = poolOf(sim.terr); let burns = 0, hills = 0;
   p.x = x - 120; p.y = y;
@@ -128,7 +129,7 @@ test('a pool slows a walking monster but not a flier or a boss', () => {
 
 test('the view paints chunks and pools once, then only copies them; low graphics have no glints', () => {
   const v = new TerrainView(DUNGEON.s3), [x, y] = poolOf(v.t); let images = 0, rects = 0;
-  const ctx = { fillStyle: '', globalAlpha: 1, drawImage() { images++; }, fillRect() { rects++; } }, id = (n) => n;
+  const ctx = { fillStyle: '', globalAlpha: 1, drawImage() { images++; }, fillRect() { if (this.fillStyle === POOL_COL.lava.glint) rects++; } }, id = (n) => n;
   const frame = (o) => { images = rects = 0; v.draw(ctx, x - 90, y - 200, 180, 400, id, id, 1300, o); return [images, rects]; };
   for (let i = 0; i < 30; i++) frame({});
   const made = v.chunks.size, [img, gl] = frame({});
@@ -224,7 +225,7 @@ test('hot lava burns the monsters in it and pays the nearest hero; never in a bo
 });
 
 // PIN_BONUS: the Rust test the_same_bonus_scene_as_js runs the same steps and must end in the same states
-const PIN_BONUS = ['755f5304', '28f4b4aa', '988ad071'];
+const PIN_BONUS = ['765efbf6', '0bd2f039', '30b6d38b'];
 test('a fight on hills, in water, on ice and in lava ends in the same state in both sims', () => {
   assert.deepEqual(['s1', 's9', 's3'].map((dun) => {
     const sim = run(dun), p = sim.players[0], [x, y] = poolOf(sim.terr); let up = 0;
@@ -242,7 +243,7 @@ test('a fight on hills, in water, on ice and in lava ends in the same state in b
 });
 
 test('the HUD badge names the ground: hill, the pool, lava cold in an arena, nothing on the flat', () => {
-  for (const [dun, kind] of [['s1', 'water'], ['s2', 'bog'], ['s3', 'lava'], ['s9', 'ice'], ['s18', 'tar']]) {
+  for (const [dun, kind] of [['s1', 'water'], ['s2', 'bones'], ['s5', 'bog'], ['s3', 'lava'], ['s9', 'ice'], ['s18', 'tar']]) {
     const t = new Terrain(DUNGEON[dun]), [x, y] = poolOf(t);
     assert.equal(groundUnder(t, x, y, false), kind); assert.equal(groundUnder(t, x, y, true), kind === 'lava' ? 'cold' : kind);
     assert.equal(groundUnder(t, ...spotOf(t, 1), false), 'hill'); assert.equal(groundUnder(t, 0, 0, false), ''); assert.equal(groundUnder(t, ...spotOf(t, -1), false), '');

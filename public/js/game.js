@@ -2,8 +2,8 @@
 import { weaponStats, applyEvolution } from '../shared/sim.js';
 import { runMeta, makeSim, Recorder, Replayer } from '../shared/replay.js';
 import { frozenAcc } from '../shared/debug.js';
-import { Terrain, HILL_RANGE } from '../shared/terrain.js';
-import { groundUnder } from './terrain-view.js';
+import { Terrain } from '../shared/terrain.js';
+import { groundUnder, terText } from './terrain-view.js';
 import { mountDebugPanel } from './debug-panel.js';
 import { perfHeader } from './perf-line.js';
 import { shotName, saveCanvas, hudLine, composeShot } from './shot.js';
@@ -529,7 +529,7 @@ export class Run {
     // what the ground under the hero does to him; off ('') the badge keeps its last text while it fades
     set('ter', '.ter', me[5] ? '' : groundUnder(this.terr ||= new Terrain(this.dunData), me[1], me[2], !!snap.ar), (e, v) => {
       e.classList.toggle('on', !!v); if (!v) return;
-      e.dataset.k = v; e.lastChild.textContent = t('ter_' + v).replace('{n}', Math.round((v === 'hill' ? HILL_RANGE - 1 : this.dunData.terrain.slow) * 100));
+      e.dataset.k = v; e.lastChild.textContent = terText(t, v);
     });
     // low-HP pulse
     const hpRatio = me[4] > 0 ? me[3] / me[4] : 1;

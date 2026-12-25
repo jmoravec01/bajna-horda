@@ -157,6 +157,8 @@ pub struct Arch {
     pub beh: String,
     #[serde(default)]
     pub fly: bool,   // a flier or a ghost: slopes and pools do not touch it (terrain.rs)
+    #[serde(default)]
+    pub undead: bool,   // holy ground burns it (terrain.rs)
 }
 
 #[derive(Deserialize, Debug)]
@@ -198,9 +200,10 @@ pub struct MoveParams {
 pub struct ArenaCfg { pub r: f64, pub grow: f64, pub grace: f64, pub base: f64, pub slope: f64, pub cap: f64 }
 
 /// The terrain numbers of a dungeon (TERRAIN and POOLS in shared/data.js): n = the share of cells with a pool, hill = the height threshold,
-/// pool = the kind of its pools (water, lava, ice, bog, tar), slow and dmg = what they do.
+/// pool = the kind of its pools (water, lava, ice, bog, tar, bones), slow (a hero), foe (a monster) and dmg = what they do;
+/// sites = what else lies in the cells (kind, share), road = it has roads, clear = no site or road this near the start, holy = it has holy ground.
 #[derive(Deserialize, Debug, Clone)]
-pub struct TerrainCfg { pub pool: String, pub n: f64, pub hill: f64, pub slow: f64, pub dmg: f64 }
+pub struct TerrainCfg { pub pool: String, pub n: f64, pub hill: f64, pub slow: f64, pub foe: f64, pub dmg: f64, pub road: bool, pub clear: f64, pub sites: Vec<(String, f64)>, pub holy: bool }
 
 fn one() -> f64 { 1.0 }   // serde default for Dungeon.cap
 

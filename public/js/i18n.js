@@ -1,7 +1,7 @@
 // UI strings (Czech default, English toggle). Names/descriptions of classes, weapons and dungeons live in shared/data.js.
 const D = {
   cs: {
-    ter_hill: 'Kopec: dostřel +{n} %', ter_water: 'Voda: pomalý −{n} %', ter_ice: 'Led: pomalý −{n} %', ter_bog: 'Bažina: pomalý −{n} %', ter_tar: 'Dehet: pomalý −{n} %', ter_lava: 'Láva: pálí', ter_cold: 'Chladná láva: −{n} %', help_ter: 'Terén', help_ter_d: 'Z kopce střílíš dál a dolů silněji. Kaluže zpomalují, láva pálí i příšery. Ve vodě je víc bolí blesk, na ledě rány zblízka.',
+    ter_hill: 'Kopec: dostřel +{n} %', ter_water: 'Voda: pomalý −{n} %', ter_ice: 'Led: pomalý −{n} %', ter_bog: 'Bažina: pomalý −{n} %', ter_tar: 'Dehet: pomalý −{n} %', ter_lava: 'Láva: pálí', ter_cold: 'Chladná láva: −{n} %', ter_road: 'Cesta: rychlost +{n} %', ter_hillroad: 'Kopec +{n} %, cesta +{m} %', ter_wood: 'Les: kryt, pomalý −{n} %', ter_skulls: 'Lebky: kryt, pomalý −{n} %', ter_spring: 'Pramen: léčí do {n} %', ter_circle: 'Kamenný kruh: síla +{n} %', ter_ring: 'Houbový kruh: XP +{n} %', ter_bones: 'Kosti: ty −{n}, oni −{m} %', ter_holy: 'Svatá půda: pálí nemrtvé', help_ter: 'Terén', help_ter_d: 'Z kopce střílíš dál a dolů silněji. Kaluže zpomalují, láva pálí i příšery. Ve vodě je víc bolí blesk, na ledě rány zblízka.',
     spd_label: 'Rychlost',
     ob_title: 'Průvodce', ob_1: 'Tohle je tvůj hrdina. Tažením nahoru a dolů vyber jiného.', ob_2: 'Záložka Hrát dole otevře mapu dungeonů. Vyber dungeon a klepni na něj.', ob_3: 'V běhu se hýbeš šipkami nebo WASD, na telefonu tažením po hrací ploše. Zbraně střílí samy.', ob_4: 'Mince utrácej v Obchodu (záložka dole) a ve Svatyni: trvalá vylepšení pro všechny postavy.', ob_next: 'Dál', ob_done: 'Hotovo', ob_skip: 'Přeskočit', ob_again: 'Spustit průvodce znovu', streak_n: 'Série: {n}', streak_d: 'Dní po sobě, kdy jsi otevřel hlavní menu. Bez bonusu.',
     tut_move: 'Přetáhni palcem a pohni hrdinou.', tut_fight: 'Hrdina střílí sám. Drž se blízko nepřátel.', tut_cards: 'Level up: vyber kartu, novou zbraň nebo vylepšení.', tut_boss: 'Boss přijde: řádek pod lištou ukáže jeho další útok.', tut_skip: 'klepni = přeskočit',
@@ -82,7 +82,7 @@ const D = {
     sr_levelup: 'Level up. Vyber vylepšení, možnosti: {n}. {list}.', sr_boss: 'Přichází boss {k} z {n}: {name}.', sr_win: 'Vítězství. Čas {time}, zabití {kills}.', sr_lose: 'Konec hry. Čas {time}, zabití {kills}.',
   },
   en: {
-    ter_hill: 'Hill: range +{n} %', ter_water: 'Water: slow −{n} %', ter_ice: 'Ice: slow −{n} %', ter_bog: 'Bog: slow −{n} %', ter_tar: 'Tar: slow −{n} %', ter_lava: 'Lava: burns', ter_cold: 'Cold lava: −{n} %', help_ter: 'Terrain', help_ter_d: 'From a hill you shoot farther, and harder at foes below. Pools slow you, lava burns monsters too. Lightning hurts them more in water, close blows on ice.',
+    ter_hill: 'Hill: range +{n} %', ter_water: 'Water: slow −{n} %', ter_ice: 'Ice: slow −{n} %', ter_bog: 'Bog: slow −{n} %', ter_tar: 'Tar: slow −{n} %', ter_lava: 'Lava: burns', ter_cold: 'Cold lava: −{n} %', ter_road: 'Road: speed +{n} %', ter_hillroad: 'Hill +{n} %, road +{m} %', ter_wood: 'Wood: cover, slow −{n} %', ter_skulls: 'Skulls: cover, slow −{n} %', ter_spring: 'Spring: heals to {n} %', ter_circle: 'Stone circle: power +{n} %', ter_ring: 'Witch ring: XP +{n} %', ter_bones: 'Bones: you −{n} foe −{m} %', ter_holy: 'Holy soil: burns undead', help_ter: 'Terrain', help_ter_d: 'From a hill you shoot farther, and harder at foes below. Pools slow you, lava burns monsters too. Lightning hurts them more in water, close blows on ice.',
     spd_label: 'Speed',
     ob_title: 'Guide', ob_1: 'This is your hero. Drag up and down to pick another one.', ob_2: 'The Play tab at the bottom opens the dungeon map. Pick a dungeon and tap it.', ob_3: 'In a run move with the arrow keys or WASD, on a phone drag on the play area. Weapons fire by themselves.', ob_4: 'Spend coins in the Shop (tab at the bottom) and at the Shrine: permanent upgrades for all your heroes.', ob_next: 'Next', ob_done: 'Done', ob_skip: 'Skip', ob_again: 'Start the guide again', streak_n: 'Streak: {n}', streak_d: 'Days in a row you opened the main menu. No bonus.',
     tut_move: 'Drag with your thumb to move your hero.', tut_fight: 'Your hero shoots on its own. Stay near the enemies.', tut_cards: 'Level up: pick a card, a new weapon or an upgrade.', tut_boss: 'A boss is coming: the line under its bar shows its next attack.', tut_skip: 'tap = skip',
@@ -164,7 +164,7 @@ const D = {
   },
   // Slovak (added 2026-12-18): the core UI (menus, settings, in-run HUD, result, errors, guide). Any key not listed here falls back to the Czech text (t() reads D.cs), which Slovak players read fine.
   sk: {
-    ter_hill: 'Kopec: dostrel +{n} %', ter_water: 'Voda: pomalý −{n} %', ter_ice: 'Ľad: pomalý −{n} %', ter_bog: 'Močiar: pomalý −{n} %', ter_tar: 'Decht: pomalý −{n} %', ter_lava: 'Láva: páli', ter_cold: 'Chladná láva: −{n} %', help_ter: 'Terén', help_ter_d: 'Z kopca strieľaš ďalej a nadol silnejšie. Kaluže spomaľujú, láva páli aj príšery. Vo vode ich viac bolí blesk, na ľade rany zblízka.',
+    ter_hill: 'Kopec: dostrel +{n} %', ter_water: 'Voda: pomalý −{n} %', ter_ice: 'Ľad: pomalý −{n} %', ter_bog: 'Močiar: pomalý −{n} %', ter_tar: 'Decht: pomalý −{n} %', ter_lava: 'Láva: páli', ter_cold: 'Chladná láva: −{n} %', ter_road: 'Cesta: rýchlosť +{n} %', ter_hillroad: 'Kopec +{n} %, cesta +{m} %', ter_wood: 'Les: kryt, pomalý −{n} %', ter_skulls: 'Lebky: kryt, pomalý −{n} %', ter_spring: 'Prameň: lieči do {n} %', ter_circle: 'Kamenný kruh: sila +{n} %', ter_ring: 'Hubový kruh: XP +{n} %', ter_bones: 'Kosti: ty −{n}, oni −{m} %', ter_holy: 'Svätá pôda: páli nemŕtvych', help_ter: 'Terén', help_ter_d: 'Z kopca strieľaš ďalej a nadol silnejšie. Kaluže spomaľujú, láva páli aj príšery. Vo vode ich viac bolí blesk, na ľade rany zblízka.',
     mutator: 'Týždenný mutátor',
     mut_fast: 'Víchrica',
     mut_fast_d: 'Nepriatelia sa pohybujú 2× rýchlejšie.',
@@ -245,7 +245,7 @@ const D = {
   },
   // German (added 2026-12-19): the same core set as Slovak. Any key not listed here falls back to the Czech text (t() reads D.cs).
   de: {
-    ter_hill: 'Hügel: Reichweite +{n} %', ter_water: 'Wasser: Tempo −{n} %', ter_ice: 'Eis: Tempo −{n} %', ter_bog: 'Sumpf: Tempo −{n} %', ter_tar: 'Teer: Tempo −{n} %', ter_lava: 'Lava: brennt', ter_cold: 'Kalte Lava: −{n} %', help_ter: 'Gelände', help_ter_d: 'Vom Hügel schießt du weiter und nach unten stärker. Tümpel bremsen, Lava verbrennt auch Monster. Im Wasser trifft sie Blitz härter, auf Eis der Nahkampf.',
+    ter_hill: 'Hügel: Reichweite +{n} %', ter_water: 'Wasser: Tempo −{n} %', ter_ice: 'Eis: Tempo −{n} %', ter_bog: 'Sumpf: Tempo −{n} %', ter_tar: 'Teer: Tempo −{n} %', ter_lava: 'Lava: brennt', ter_cold: 'Kalte Lava: −{n} %', ter_road: 'Weg: Tempo +{n} %', ter_hillroad: 'Hügel +{n}, Weg +{m} %', ter_wood: 'Wald: Deckung, −{n} %', ter_skulls: 'Schädel: Deckung, −{n} %', ter_spring: 'Quelle: heilt bis {n} %', ter_circle: 'Steinkreis: Schaden +{n} %', ter_ring: 'Hexenring: XP +{n} %', ter_bones: 'Gebein: du −{n} sie −{m} %', ter_holy: 'Weihboden: brennt Untote', help_ter: 'Gelände', help_ter_d: 'Vom Hügel schießt du weiter und nach unten stärker. Tümpel bremsen, Lava verbrennt auch Monster. Im Wasser trifft sie Blitz härter, auf Eis der Nahkampf.',
     mutator: 'Wöchentlicher Mutator',
     mut_fast: 'Sturmböe',
     mut_fast_d: 'Gegner bewegen sich 2× schneller.',
@@ -326,7 +326,7 @@ const D = {
   },
   // Polish (added 2026-12-19): the same core set as German. Any key not listed here falls back to the Czech text (t() reads D.cs).
   pl: {
-    ter_hill: 'Wzgórze: zasięg +{n} %', ter_water: 'Woda: wolniej −{n} %', ter_ice: 'Lód: wolniej −{n} %', ter_bog: 'Bagno: wolniej −{n} %', ter_tar: 'Smoła: wolniej −{n} %', ter_lava: 'Lawa: parzy', ter_cold: 'Zimna lawa: −{n} %', help_ter: 'Teren', help_ter_d: 'Ze wzgórza strzelasz dalej, a w dół mocniej. Kałuże spowalniają, lawa parzy też potwory. W wodzie mocniej rani je błyskawica, na lodzie ciosy z bliska.',
+    ter_hill: 'Wzgórze: zasięg +{n} %', ter_water: 'Woda: wolniej −{n} %', ter_ice: 'Lód: wolniej −{n} %', ter_bog: 'Bagno: wolniej −{n} %', ter_tar: 'Smoła: wolniej −{n} %', ter_lava: 'Lawa: parzy', ter_cold: 'Zimna lawa: −{n} %', ter_road: 'Droga: szybkość +{n} %', ter_hillroad: 'Wzgórze +{n}, droga +{m} %', ter_wood: 'Las: osłona, tempo −{n} %', ter_skulls: 'Czaszki: osłona, −{n} %', ter_spring: 'Źródło: leczy do {n} %', ter_circle: 'Kamienny krąg: siła +{n} %', ter_ring: 'Czarci krąg: XP +{n} %', ter_bones: 'Kości: ty −{n}, oni −{m} %', ter_holy: 'Święta ziemia: pali umarłe', help_ter: 'Teren', help_ter_d: 'Ze wzgórza strzelasz dalej, a w dół mocniej. Kałuże spowalniają, lawa parzy też potwory. W wodzie mocniej rani je błyskawica, na lodzie ciosy z bliska.',
     mutator: 'Tygodniowy mutator',
     mut_fast: 'Wichura',
     mut_fast_d: 'Wrogowie poruszają się 2× szybciej.',
@@ -406,7 +406,7 @@ const D = {
     sr_levelup: 'Awans. Wybierz ulepszenie, wybór: {n}. {list}.', sr_boss: 'Boss {k} z {n} jest tutaj: {name}.', sr_win: 'Zwycięstwo. Czas {time}, zabójstwa {kills}.', sr_lose: 'Koniec. Czas {time}, zabójstwa {kills}.',
   },
   ru: {
-    ter_hill: 'Холм: дальность +{n} %', ter_water: 'Вода: скорость −{n} %', ter_ice: 'Лёд: скорость −{n} %', ter_bog: 'Болото: скорость −{n} %', ter_tar: 'Смола: скорость −{n} %', ter_lava: 'Лава: жжёт', ter_cold: 'Остывшая лава: −{n} %', help_ter: 'Местность', help_ter_d: 'С холма ты стреляешь дальше, а вниз сильнее. Лужи замедляют, лава жжёт и монстров. В воде их сильнее бьёт молния, на льду удары вблизи.',
+    ter_hill: 'Холм: дальность +{n} %', ter_water: 'Вода: скорость −{n} %', ter_ice: 'Лёд: скорость −{n} %', ter_bog: 'Болото: скорость −{n} %', ter_tar: 'Смола: скорость −{n} %', ter_lava: 'Лава: жжёт', ter_cold: 'Остывшая лава: −{n} %', ter_road: 'Дорога: скорость +{n} %', ter_hillroad: 'Холм +{n} %, дорога +{m} %', ter_wood: 'Лес: укрытие, −{n} %', ter_skulls: 'Черепа: укрытие, −{n} %', ter_spring: 'Родник: лечит до {n} %', ter_circle: 'Круг камней: урон +{n} %', ter_ring: 'Ведьмин круг: XP +{n} %', ter_bones: 'Кости: ты −{n}, они −{m} %', ter_holy: 'Святая земля: жжёт нежить', help_ter: 'Местность', help_ter_d: 'С холма ты стреляешь дальше, а вниз сильнее. Лужи замедляют, лава жжёт и монстров. В воде их сильнее бьёт молния, на льду удары вблизи.',
     mutator: 'Еженедельный мутатор',
     mut_fast: 'Буря',
     mut_fast_d: 'Враги двигаются в 2× быстрее.',
