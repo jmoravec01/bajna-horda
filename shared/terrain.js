@@ -5,8 +5,12 @@ export const BLOCK = 4;               // px: the ground is made of 4 px blocks, 
 export const SAFE_R = 200;            // px round the start: flat and dry
 export const LOOK = 16;               // a slope reaches 16 px to each side of a height edge
 export const UP = 0.75, DOWN = 1.15;  // walking uphill / downhill
-export const HILL_PICK = 1.2, HILL_REACH = 1.15;   // a hero on a hill: pickup radius; weapon area and aiming distance
+export const HILL_PICK = 1.2, HILL_REACH = 1.15, HILL_RANGE = 1.25;   // a hero on a hill: pickup radius; weapon area; how far his ranged weapons aim and their shots fly
+// what the ground under a monster adds to a hit: a ranged hit from higher ground; a chain (lightning) hit in water; a melee hit on ice
+export const DOWNHILL = 1.15, WET_SHOCK = 1.3, ICE_BLOW = 1.2;
+export const MELEE = new Set(['sweep', 'pulse', 'orbit']);   // the weapon kinds that strike round the hero; every other kind is ranged
 export const LAVA_EVERY = 0.5;        // s between two burns of a hero who stands in lava
+export const LAVA_FOE = 0.04;         // the share of its max hp a monster in hot lava loses every 10 ticks (0.5 s)
 export const CELL = 220, SHORE = 22;  // at most one pool per 220 px cell and at least 22 px from the cell's edge: two pools are never closer than 44 px
 const RAMP = 120;                     // px outside SAFE_R over which the heights grow to full
 

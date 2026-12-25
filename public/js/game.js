@@ -2,7 +2,8 @@
 import { weaponStats, applyEvolution } from '../shared/sim.js';
 import { runMeta, makeSim, Recorder, Replayer } from '../shared/replay.js';
 import { frozenAcc } from '../shared/debug.js';
-import { Terrain } from '../shared/terrain.js';
+import { Terrain, HILL_RANGE } from '../shared/terrain.js';
+import { groundUnder } from './terrain-view.js';
 import { mountDebugPanel } from './debug-panel.js';
 import { perfHeader } from './perf-line.js';
 import { shotName, saveCanvas, hudLine, composeShot } from './shot.js';
@@ -134,7 +135,7 @@ export class Run {
       <div class="hud"><div class="xpcoin" role="img"><b class="lv"></b></div>
         <div class="toprow"><span class="goldcol"><span class="bank"></span><div class="kills" title="${t('kills')}" aria-label="${t('kills')}"><b>0</b><i class="mon"></i></div></span>${this.mutator && mutatorOf(this.mutator) ? `<span class="badge cust" title="${t('mut_' + this.mutator + '_d')}">⚡ ${t('mut_' + this.mutator)}</span>` : ''}${this.mods ? `<span class="badge cust">${t('custom')}</span>` : this.curses?.length ? `<span class="badge cust">☠ +${Math.round(curseBonus(this.curses) * 100)}%</span>` : ''}<button class="icon-btn pbtn" aria-label="${t('pause')}">II</button></div>
         <div class="prog"><i></i><span class="tm"></span>${this.dunData.stages.map((b, n) => `<canvas class="bm" width="20" height="20" data-d="${this.dunData.boss.designs[n]}" style="left:${b.at / this.dunData.secs * 100}%"></canvas>`).join('')}</div>
-        <div class="hpt"><span>♥</span> <b></b></div><div class="relics"></div><div class="wpns" hidden></div>${this.dunData.shrines ? '<div class="shr"></div>' : ''}<div class="bossbar"><i></i><b>${t('boss')}</b><div class="bbl" aria-hidden="true"></div></div><div class="team"></div><button class="spec" hidden></button>${this.mode === 'multi' ? `<button class="icon-btn pingbtn" aria-label="${t('ping_title')}">📣</button><div class="pingwheel" hidden>${[0, 1, 2, 3, 4].map((k) => `<button data-mk="${k}" title="${t('ping_' + k)}" aria-label="${t('ping_' + k)}">${EMO.ping[k]}</button>`).join('')}${[0, 1, 2, 3, 4, 5].map((k) => `<button data-say="${k}" class="say" title="${t('say_' + k)}" aria-label="${t('say_' + k)}">${EMO.say[k]}</button>`).join('')}${[0, 1, 2, 3].map((k) => `<button data-emo="${k}" class="emo" title="${EMO.emo[k]} (${k + 6})" aria-label="${EMO.emo[k]}">${EMO.emo[k]}</button>`).join('')}</div>` : ''}
+        <div class="hpt"><span>♥</span> <b></b></div><div class="relics"></div><div class="ter"><i></i><b></b></div><div class="wpns" hidden></div>${this.dunData.shrines ? '<div class="shr"></div>' : ''}<div class="bossbar"><i></i><b>${t('boss')}</b><div class="bbl" aria-hidden="true"></div></div><div class="team"></div><button class="spec" hidden></button>${this.mode === 'multi' ? `<button class="icon-btn pingbtn" aria-label="${t('ping_title')}">📣</button><div class="pingwheel" hidden>${[0, 1, 2, 3, 4].map((k) => `<button data-mk="${k}" title="${t('ping_' + k)}" aria-label="${t('ping_' + k)}">${EMO.ping[k]}</button>`).join('')}${[0, 1, 2, 3, 4, 5].map((k) => `<button data-say="${k}" class="say" title="${t('say_' + k)}" aria-label="${t('say_' + k)}">${EMO.say[k]}</button>`).join('')}${[0, 1, 2, 3].map((k) => `<button data-emo="${k}" class="emo" title="${EMO.emo[k]} (${k + 6})" aria-label="${EMO.emo[k]}">${EMO.emo[k]}</button>`).join('')}</div>` : ''}
         <div class="hint">${this.dunData.shrines ? t('hint_team') : matchMedia('(pointer: coarse)').matches ? t('hint_move') : t('hint_move_kb')}</div><div class="toast"></div><div class="bsub" aria-hidden="true"></div></div>
       <canvas class="mm" width="96" height="96" aria-hidden="true" ${prefs.minimap ? '' : 'hidden'}></canvas>
       <div class="stick"><div class="knob"></div></div>
@@ -525,6 +526,11 @@ export class Run {
     updateHud(snap, me, performance.now());
     set('rl', '.relics', (m.rl || []).join(',') + '|' + (m.am || '') + '|' + (m.ar || ''), (e) => { e.innerHTML = (m.rl || []).map((id) => { const r = RELICS.find((x) => x.id === id); return r ? `<i class="rel" title="${t('relic_' + id)}: ${t('relic_' + id + '_d')}" style="background:${r.col};color:${relicInk(r.col)}">${r.g}</i>` : ''; }).join('') + (m.am ? `<i class="rel amu" title="${t('amulet_' + m.am)}: ${t('amulet_' + m.am + '_d')}">◉</i>` : '') + (m.ar ? `<i class="rel art" title="${t('art_' + m.ar)}: ${t('art_' + m.ar + '_d')}">✦</i>` : ''); });   // relic icons and the amulet (one), name and effect as tooltip
     set('hpt', '.hpt b', me[3] + '/' + me[4], (e, v) => { e.textContent = v; });
+    // what the ground under the hero does to him; off ('') the badge keeps its last text while it fades
+    set('ter', '.ter', me[5] ? '' : groundUnder(this.terr ||= new Terrain(this.dunData), me[1], me[2], !!snap.ar), (e, v) => {
+      e.classList.toggle('on', !!v); if (!v) return;
+      e.dataset.k = v; e.lastChild.textContent = t('ter_' + v).replace('{n}', Math.round((v === 'hill' ? HILL_RANGE - 1 : this.dunData.terrain.slow) * 100));
+    });
     // low-HP pulse
     const hpRatio = me[4] > 0 ? me[3] / me[4] : 1;
     setLowHp(lowHpOn(prefs, hpRatio), hpRatio);

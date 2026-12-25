@@ -36,6 +36,9 @@ function paint(x, w, h, col) {
   }
 }
 
+// the ground at (x, y) as the HUD badge names it: 'hill', the pool's kind, 'cold' (lava while a boss arena stands) or '' (nothing special)
+export const groundUnder = (t, x, y, cold) => (t.level(x, y) > 0 ? 'hill' : !t.pool(x, y) ? '' : cold && t.cfg.pool === 'lava' ? 'cold' : t.cfg.pool);
+
 export class TerrainView {
   constructor(dun) {
     // a hill is a lighter tone of the dungeon's own floor; on the bright floors (meadow, glacier) only a little, so bullets and gems still stand out

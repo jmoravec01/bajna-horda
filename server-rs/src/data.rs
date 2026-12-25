@@ -198,9 +198,9 @@ pub struct MoveParams {
 pub struct ArenaCfg { pub r: f64, pub grow: f64, pub grace: f64, pub base: f64, pub slope: f64, pub cap: f64 }
 
 /// The terrain numbers of a dungeon (TERRAIN and POOLS in shared/data.js): n = the share of cells with a pool, hill = the height threshold,
-/// slow and dmg = what its pools do. The pool kind (water, lava, ice, bog) only matters to the client.
+/// pool = the kind of its pools (water, lava, ice, bog, tar), slow and dmg = what they do.
 #[derive(Deserialize, Debug, Clone)]
-pub struct TerrainCfg { pub n: f64, pub hill: f64, pub slow: f64, pub dmg: f64 }
+pub struct TerrainCfg { pub pool: String, pub n: f64, pub hill: f64, pub slow: f64, pub dmg: f64 }
 
 fn one() -> f64 { 1.0 }   // serde default for Dungeon.cap
 

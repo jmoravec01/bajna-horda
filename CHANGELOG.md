@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-25 (terrain bonuses)
+- From a hill the ranged weapons aim and fly 25 % farther (was: aim 15 %, flight unchanged): thrown and shot weapons, boomerang, homing orbs, the hut's shots, the first jump of a chain, bombs and clouds. Melee weapons keep the +15 % area; the orbiting ones gain next to nothing.
+- A ranged hit on a monster on lower ground than the hero: +15 % damage. Lightning (the chain weapons) on a monster in water: +30 %. A melee hit on a monster on ice: +20 %. These numbers show in the bonus colour.
+- Hot lava takes 4 % of its max hp from a monster every 0.5 s; the kill goes to the nearest hero. Bosses, fliers and ghosts do not mind the ground, and in a boss arena the lava is cold.
+- HUD: a small badge at the bottom centre names the ground under the hero (hill, pool, lava). The help screen has a Terrain card. All six languages.
+- No rnd, no snapshot field, no protocol change.
+
 ## 2026-12-25 (terrain)
 - Every map has terrain: hills, hollows and pools (water, lava, ice, bog or tar, one kind per map, `TERRAIN` in `shared/data.js`). The start (200 px) is flat and dry; two pools are never closer than 44 px.
 - Uphill 25 % slower, downhill 15 % faster, heroes and monsters alike. A hero on a hill: pickup radius +20 %, weapon area and aiming distance +15 % (the flight time of a shot stays).

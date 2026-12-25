@@ -1,14 +1,20 @@
 //! The lay of the land: the twin of shared/terrain.js (the same operations in the same order, so the same bits). See the notes there.
 use crate::data::{Dungeon, TerrainCfg};
 
-const BLOCK: f64 = 4.0;
+pub const BLOCK: f64 = 4.0;
 const SAFE_R: f64 = 200.0;
 const LOOK: f64 = 16.0;
 const UP: f64 = 0.75;
 const DOWN: f64 = 1.15;
 pub const HILL_PICK: f64 = 1.2;
 pub const HILL_REACH: f64 = 1.15;
+pub const HILL_RANGE: f64 = 1.25;
+pub const DOWNHILL: f64 = 1.15;
+pub const WET_SHOCK: f64 = 1.3;
+pub const ICE_BLOW: f64 = 1.2;
+pub const MELEE: [&str; 3] = ["sweep", "pulse", "orbit"];
 pub const LAVA_EVERY: f64 = 0.5;
+pub const LAVA_FOE: f64 = 0.04;
 pub const CELL: f64 = 220.0;
 const SHORE: f64 = 22.0;
 const RAMP: f64 = 120.0;
@@ -113,6 +119,6 @@ mod tests {
             sim.step();
             if i % 20 == 0 { sim.players[0].hp = sim.players[0].max_hp; }
         }
-        assert_eq!(sim.state_hash(), "7996ee8f");
+        assert_eq!(sim.state_hash(), "f0602571");
     }
 }

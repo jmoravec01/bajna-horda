@@ -4,7 +4,7 @@ use crate::meta::{arm_of, char_stats, js_round, power, talent_fx, Char, Stats};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 use crate::det::Det;
-use crate::terrain::{Terrain, HILL_PICK, HILL_REACH, LAVA_EVERY};
+use crate::terrain::{Terrain, HILL_PICK, HILL_REACH, HILL_RANGE, DOWNHILL, WET_SHOCK, ICE_BLOW, MELEE, LAVA_EVERY, LAVA_FOE};
 
 pub const CULL: f64 = 290.0;     // a full-HD window shows up to ~275 px from the hero
 const BASE_SPEED: f64 = 52.0;
@@ -208,7 +208,7 @@ pub struct Player {
     pub power: i64,
     pub x: f64, pub y: f64, dx: f64, dy: f64, face: i32,
     pub hp: f64, pub max_hp: f64, pub spd: f64,
-    inv: f64, th_acc: f64, lav_acc: f64, hill: bool, pub dead: bool, rev: f64,
+    inv: f64, th_acc: f64, lav_acc: f64, ground: i32, pub dead: bool, rev: f64,
     pub level: u32, xp: f64, pub kills: u32, pub kinds: BTreeMap<String, u32>, pub coins: f64,
     pub weapons: Vec<PWeapon>,
     pub passives: Vec<(usize, u32)>,
@@ -381,7 +381,7 @@ impl Sim {
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
         let rerolls = 2 + talent_fx(&c.talents).reroll as u32;
         let mut p = Player { id, cl, st: char_stats(&ch, &c.talents, &c.companion), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
-            root_at: -1e9, mk: false, stun_until: 0.0, inv: 0.0, th_acc: 0.0, lav_acc: 0.0, hill: false, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, last_hurt: -9.0, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), anvil_cd: cl.anvil.map(|a| a.every).unwrap_or(0.0), mark_cd: cl.mark.map(|m| m.every).unwrap_or(0.0), mend_cd: cl.mend.map(|m| m.every).unwrap_or(0.0), brew_cd: cl.brew.map(|b| b.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0, amulet: String::new(), art: String::new(), art_spent: false, art_cd: 0 };
+            root_at: -1e9, mk: false, stun_until: 0.0, inv: 0.0, th_acc: 0.0, lav_acc: 0.0, ground: 0, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, last_hurt: -9.0, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), anvil_cd: cl.anvil.map(|a| a.every).unwrap_or(0.0), mark_cd: cl.mark.map(|m| m.every).unwrap_or(0.0), mend_cd: cl.mend.map(|m| m.every).unwrap_or(0.0), brew_cd: cl.brew.map(|b| b.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0, amulet: String::new(), art: String::new(), art_spent: false, art_cd: 0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         let held_id = arm_of(&ch).0.id.trim_end_matches(|c: char| c.is_ascii_digit()).to_string();   // the main-hand attack of the weapon in the hero's hand
         p.weapons.push(PWeapon { wix: weapon_idx(&format!("h_{}", held_id)), lvl: 1, cd: 0.7, ang: 0.0 });
@@ -576,6 +576,28 @@ impl Sim {
             let id = p.id; self.emit(Ev::Personal('u', id));
             if self.players[pi].hp <= 0.0 && !self.art_saves(pi) { let p = &mut self.players[pi]; p.hp = 0.0; p.dead = true; p.rev = 0.0; p.mk = false; self.emit(Ev::Personal('x', id)); }
         }
+        // the monsters in it: every 10 ticks (spread by id) a share of their max hp, past any shield like a burn; the kill goes to the nearest hero, who lured it there
+        for i in 0..self.enemies.len() {
+            let e = &mut self.enemies[i];
+            if (self.tick as i64 + e.id) % 10 != 0 || e.dead || e.boss || e.fly || e.under || !self.terr.pool(e.x, e.y) { continue; }
+            let d = e.max_hp * LAVA_FOE; e.hp -= d; e.flash = 2;
+            let (x, y, hp) = (e.x, e.y, e.hp);
+            self.emit(Ev::Hit(r1(x), r1(y), d.ceil() as u32, 1));
+            if hp > 0.0 { continue; }
+            let (mut q, mut bd) = (alive[0], f64::INFINITY);
+            for &pi in alive { let p = &self.players[pi]; let d2 = dist2(p.x, p.y, x, y); if d2 < bd { bd = d2; q = pi; } }
+            self.kill(i, Some(q));
+        }
+    }
+    /// The factor the ground adds to a hit of weapon cw (groundMul in shared/sim.js). Bosses, fliers and ghosts do not mind the terrain.
+    fn ground_mul(&self, ei: usize, pi: usize, cw: usize) -> f64 {
+        let e = &self.enemies[ei];
+        if e.boss || e.fly { return 1.0; }
+        let kind = data().weapons[cw].kind.as_str();
+        let (melee, pool) = (MELEE.contains(&kind), self.terr.cfg.pool.as_str());
+        let m = if !melee && self.terr.level(e.x, e.y) < self.players[pi].ground { DOWNHILL } else { 1.0 };
+        let wet = pool == "water" && kind == "chain";
+        if (wet || (pool == "ice" && melee)) && self.terr.pool(e.x, e.y) { m * if wet { WET_SHOCK } else { ICE_BLOW } } else { m }
     }
     /// zivy_kmen (artifact): the first fall of the holder, he gets up at half hp with 2 s of invulnerability (once per run); true = saved
     fn art_saves(&mut self, pi: usize) -> bool {
@@ -617,7 +639,7 @@ impl Sim {
         self.enemies[ei].hit_t = self.now();   // when it was last hit (regen waits for quiet)
         let mut dmg = dmg;
         let mut bf = 0u8;          // what this hit was: 1 = the weapon's type bonus, 2 = a critical hit
-        if let (Some(pi), Some(cw)) = (owner, self.cw) { let (d, f) = self.held_bonus(ei, dmg, pi, cw); dmg = d; bf = f; }
+        if let (Some(pi), Some(cw)) = (owner, self.cw) { let (d, f) = self.held_bonus(ei, dmg, pi, cw); dmg = d; bf = f; let g = self.ground_mul(ei, pi, cw); if g > 1.0 { dmg *= g; bf |= 1; } }
         if self.enemies[ei].mark_until > self.now() { dmg *= 1.0 + self.enemies[ei].mark_f; }   // Leší's mark: +30 % from every hero while it lasts
         if let Some(pi) = owner {      // mora: +12 % against elites, mini-bosses and bosses (no rnd)
             let e = &self.enemies[ei];
@@ -961,7 +983,7 @@ impl Sim {
                 let p = &mut self.players[pi];
                 sp *= self.terr.walk(p.x, p.y, p.dx, p.dy);   // slopes and pools
                 p.x += p.dx * sp * dt; p.y += p.dy * sp * dt;
-                p.hill = self.terr.level(p.x, p.y) > 0;
+                p.ground = self.terr.level(p.x, p.y);   // -1 hollow, 0 flat, 1 hill
                 if p.dx != 0.0 { p.face = if p.dx > 0.0 { 1 } else { -1 }; }
                 if p.cl.regen != 0.0 { p.hp = (p.hp + p.cl.regen * dt).min(p.max_hp); }
                 if Self::rel(p, "rusalka") { p.hp = (p.hp + 0.5 * dt).min(p.max_hp); }   // rusalka: +0.5 hp per second
@@ -2296,7 +2318,7 @@ impl Sim {
         let dt = data().consts.dt;
         let dm = self.dmg_mul(pi); let cm = self.cd_mul(pi);
         let extra = self.players[pi].cl.extra as usize;
-        let hi = if self.players[pi].hill { HILL_REACH } else { 1.0 };   // from a hill the hero aims farther and his weapons cover more
+        let (hi, far) = if self.players[pi].ground > 0 { (HILL_REACH, HILL_RANGE) } else { (1.0, 1.0) };   // from a hill his weapons cover more (hi: area), and the ranged ones aim and fly farther (far)
         for wi in 0..self.players[pi].weapons.len() {
             let (wix, lvl) = { let w = &self.players[pi].weapons[wi]; (w.wix, w.lvl) };
             let d = &data().weapons[wix];
@@ -2313,7 +2335,7 @@ impl Sim {
             let mut fa: Option<f64> = None;                    // the direction of the shot, when the weapon has one (the 'f' event)
             match d.kind.as_str() {
                 "proj" => {
-                    let ts = self.nearest(px, py, 140.0 * hi, st.count, &[]);
+                    let ts = self.nearest(px, py, 140.0 * far, st.count, &[]);
                     if ts.is_empty() { self.players[pi].weapons[wi].cd = 0.0; continue; }
                     fa = Some((self.enemies[ts[0]].y - py).datan2(self.enemies[ts[0]].x - px));
                     for k in 0..st.count {
@@ -2321,12 +2343,12 @@ impl Sim {
                         let (tx, ty) = (self.enemies[tg].x, self.enemies[tg].y);
                         let a = (ty - py).datan2(tx - px) + if k >= ts.len() { (k - ts.len() + 1) as f64 * 0.25 } else { 0.0 };
                         let id = self.nid; self.nid += 1;
-                        self.objs.push(Obj { id, kind: OK::P, wix, x: px, y: py, vx: a.dcos() * st.speed, vy: a.dsin() * st.speed, ang: a, r: st.area, dmg, pierce: st.pierce, life: st.dur, owner: pi, slow: st.slow, ..Default::default() });
+                        self.objs.push(Obj { id, kind: OK::P, wix, x: px, y: py, vx: a.dcos() * st.speed, vy: a.dsin() * st.speed, ang: a, r: st.area, dmg, pierce: st.pierce, life: st.dur * far, owner: pi, slow: st.slow, ..Default::default() });
                     }
                     self.players[pi].weapons[wi].cd = cd;
                 }
                 "boomerang" => {
-                    let ts = self.nearest(px, py, 150.0 * hi, st.count, &[]);
+                    let ts = self.nearest(px, py, 150.0 * far, st.count, &[]);
                     if ts.is_empty() { self.players[pi].weapons[wi].cd = 0.0; continue; }
                     fa = Some((self.enemies[ts[0]].y - py).datan2(self.enemies[ts[0]].x - px));
                     for k in 0..st.count {
@@ -2334,12 +2356,12 @@ impl Sim {
                         let (tx, ty) = (self.enemies[tg].x, self.enemies[tg].y);
                         let a = (ty - py).datan2(tx - px) + if k >= ts.len() { 0.5 * k as f64 } else { 0.0 };
                         let id = self.nid; self.nid += 1;
-                        self.objs.push(Obj { id, kind: OK::B, wix, x: px, y: py, vx: a.dcos() * st.speed, vy: a.dsin() * st.speed, r: st.area, dmg, life: st.dur, max: st.dur, owner: pi, ..Default::default() });
+                        self.objs.push(Obj { id, kind: OK::B, wix, x: px, y: py, vx: a.dcos() * st.speed, vy: a.dsin() * st.speed, r: st.area, dmg, life: st.dur * far, max: st.dur * far, owner: pi, ..Default::default() });
                     }
                     self.players[pi].weapons[wi].cd = cd;
                 }
                 "homing" => {                                   // duch: orbs that turn toward the nearest enemy
-                    let ts = self.nearest(px, py, 140.0 * hi, st.count, &[]);
+                    let ts = self.nearest(px, py, 140.0 * far, st.count, &[]);
                     if ts.is_empty() { self.players[pi].weapons[wi].cd = 0.0; continue; }
                     fa = Some((self.enemies[ts[0]].y - py).datan2(self.enemies[ts[0]].x - px));
                     for k in 0..st.count {
@@ -2347,7 +2369,7 @@ impl Sim {
                         let (tx, ty) = (self.enemies[tg].x, self.enemies[tg].y);
                         let a = (ty - py).datan2(tx - px) + if k >= ts.len() { (k - ts.len() + 1) as f64 * 0.25 } else { 0.0 };
                         let id = self.nid; self.nid += 1;
-                        self.objs.push(Obj { id, kind: OK::H, wix, x: px, y: py, vx: a.dcos() * st.speed, vy: a.dsin() * st.speed, ang: a, r: st.area, dmg, pierce: st.pierce, life: st.dur, owner: pi, ..Default::default() });
+                        self.objs.push(Obj { id, kind: OK::H, wix, x: px, y: py, vx: a.dcos() * st.speed, vy: a.dsin() * st.speed, ang: a, r: st.area, dmg, pierce: st.pierce, life: st.dur * far, owner: pi, ..Default::default() });
                     }
                     self.players[pi].weapons[wi].cd = cd;
                 }
@@ -2380,7 +2402,7 @@ impl Sim {
                     self.players[pi].weapons[wi].cd = cd;
                 }
                 "chain" => {
-                    let first = self.nearest(px, py, 100.0 * hi, 1, &[]).first().copied();
+                    let first = self.nearest(px, py, 100.0 * far, 1, &[]).first().copied();
                     let Some(first) = first else { self.players[pi].weapons[wi].cd = 0.0; continue; };
                     let mut hit: Vec<usize> = vec![]; let mut pts = vec![r1(px), r1(py)];
                     let mut cur = Some(first); let mut dd = dmg;
@@ -2396,7 +2418,7 @@ impl Sim {
                     self.players[pi].weapons[wi].cd = cd;
                 }
                 "bomb" => {
-                    let ts = self.nearest(px, py, 130.0 * hi, 6, &[]);
+                    let ts = self.nearest(px, py, 130.0 * far, 6, &[]);
                     if ts.is_empty() { self.players[pi].weapons[wi].cd = 0.0; continue; }
                     for _ in 0..st.count {
                         let tg = ts[(self.rnd.next() * ts.len() as f64).floor() as usize % ts.len()];
@@ -2407,7 +2429,7 @@ impl Sim {
                     self.players[pi].weapons[wi].cd = cd;
                 }
                 "zone" => {
-                    let ts = self.nearest(px, py, 130.0 * hi, st.count.max(3), &[]);
+                    let ts = self.nearest(px, py, 130.0 * far, st.count.max(3), &[]);
                     if ts.is_empty() { self.players[pi].weapons[wi].cd = 0.0; continue; }
                     let zs = self.players[pi].cl.zone_slow;
                     for k in 0..st.count {
@@ -2558,13 +2580,14 @@ impl Sim {
                     if hd > 40.0 { o.x += hx / hd * 40.0 * dt; o.y += hy / hd * 40.0 * dt; }
                     o.cd -= dt;
                     if o.cd <= 0.0 {
-                        let tg = self.nearest(o.x, o.y, 110.0, 1, &[]).first().copied();
+                        let far = if self.players[o.owner].ground > 0 { HILL_RANGE } else { 1.0 };
+                        let tg = self.nearest(o.x, o.y, 110.0 * far, 1, &[]).first().copied();
                         if let Some(tg) = tg {
                             let a = (self.enemies[tg].y - o.y).datan2(self.enemies[tg].x - o.x);
                             o.cd = 1.0 / o.rate.max(0.2);
                             let id = self.nid; self.nid += 1;
                             // like the JS version, a shot fired this step is moved in the same step
-                            list.push(Obj { id, kind: OK::P, wix: o.wix, x: o.x, y: o.y, vx: a.dcos() * o.speed, vy: a.dsin() * o.speed, ang: a, r: 3.0, dmg: o.dmg, pierce: 0, life: 1.2, owner: o.owner, ..Default::default() });
+                            list.push(Obj { id, kind: OK::P, wix: o.wix, x: o.x, y: o.y, vx: a.dcos() * o.speed, vy: a.dsin() * o.speed, ang: a, r: 3.0, dmg: o.dmg, pierce: 0, life: 1.2 * far, owner: o.owner, ..Default::default() });
                         } else { o.cd = 0.2; }
                     }
                     if o.life <= 0.0 { live = false; }
@@ -2588,7 +2611,7 @@ impl Sim {
             for &pi in alive {
                 let p = &self.players[pi];
                 let d2 = dist2(p.x, p.y, g.x, g.y);
-                let rad = if g.tier <= 3 { PICKUP_R * p.st.magnet * or1(p.cl.magnet) * (1.0 + 0.25 * Self::pl(p, "magnet") as f64) * Self::relic_mul(p, "lodestone", 1.3) * if p.hill { HILL_PICK } else { 1.0 } } else { TOUCH_R };
+                let rad = if g.tier <= 3 { PICKUP_R * p.st.magnet * or1(p.cl.magnet) * (1.0 + 0.25 * Self::pl(p, "magnet") as f64) * Self::relic_mul(p, "lodestone", 1.3) * if p.ground > 0 { HILL_PICK } else { 1.0 } } else { TOUCH_R };
                 if d2 < bd { bd = d2; best = Some(pi); }
                 if g.mag || d2 < rad * rad { g.mag = true; best = Some(pi); bd = d2; break; }
             }
@@ -6426,6 +6449,115 @@ mod r5_parity {
     fn spawn_cap_multiplier_defaults_to_one_outside_r5() {
         for id in ["s1", "s12", "r1", "r2", "r3", "r4"] {
             assert_eq!(crate::data::dungeon(id).unwrap().cap, 1.0, "{id}");
+        }
+    }
+}
+
+/// The bonuses of the ground: the twins of the tests at the end of test/terrain.test.js.
+#[cfg(test)]
+mod terrain_bonus_tests {
+    use super::*;
+    use crate::terrain::BLOCK;
+
+    fn run(dun: &str, heroes: i64) -> Sim {
+        let ps = (0..heroes).map(|i| { let c = crate::meta::new_char(i + 1, "T", "bohatyr"); SimPlayerIn { name: c.name, cls: c.cls, level: c.level, equip: c.equip, arms: c.arms, held: c.held, talents: Default::default(), companion: String::new() } }).collect();
+        Sim::new(3, dun, ps, Mods::default())
+    }
+    fn pool_of(t: &Terrain) -> (f64, f64) { let c = (1..).flat_map(|i| (-i..=i).map(move |j| (i, j))).find_map(|(i, j)| t.cell(i, j)).unwrap()[0]; (c.0, c.1) }
+    fn spot_of(t: &Terrain, lvl: i32) -> f64 { let mut x = 330.0; while [0.0, 40.0, -40.0].iter().any(|d| t.level(x + d, 0.0) != lvl) { x += BLOCK; } x }
+    fn foe(sim: &mut Sim, x: f64, y: f64, hp: f64) { sim.enemies.clear(); sim.spawn(&[0], 0); let e = &mut sim.enemies[0]; e.x = x; e.y = y; e.hp = hp; e.max_hp = hp; }
+    fn wix(id: &str) -> usize { data().weapons.iter().position(|w| w.id == id).unwrap() }
+
+    /// How far a weapon finds a target, and how far its shot then flies.
+    fn reach(w: usize, ground: i32) -> (f64, f64) {
+        let mut sim = run("s1", 1);
+        sim.players[0].weapons = vec![PWeapon { wix: w, lvl: 1, cd: 0.0, ang: 0.0 }]; sim.players[0].ground = ground;
+        let shot = |sim: &mut Sim, d: f64| { foe(sim, d, 0.0, 1e6); sim.objs.clear(); sim.players[0].weapons[0].cd = 0.0; sim.grid_build(); sim.fire(0, 1.0); sim.players[0].weapons[0].cd > 0.0 };
+        let (mut aim, mut far, mut d) = (0.0, 0.0f64, 60.0);
+        while d < 260.0 && shot(&mut sim, d) { aim = d; d += 1.0; }
+        shot(&mut sim, 60.0); sim.enemies.clear(); sim.grid_build();
+        for _ in 0..200 { sim.update_objs(1.0); for o in &sim.objs { far = far.max((o.x * o.x + o.y * o.y).sqrt()); } }
+        (aim, far)
+    }
+    #[test]
+    fn from_a_hill_the_ranged_weapons_reach_a_quarter_farther() {
+        for (w, d) in data().weapons.iter().enumerate() {
+            if MELEE.contains(&d.kind.as_str()) || d.kind == "turret" { continue; }
+            let ((a0, f0), (a1, f1)) = (reach(w, 0), reach(w, 1));
+            assert_eq!(a1, (a0 * 1.25).floor(), "{} aim", d.id);
+            if ["proj", "boomerang", "homing"].contains(&d.kind.as_str()) { assert!((f1 - f0 * 1.25).abs() <= d.speed * data().consts.dt * 1.5, "{} flight {f0} -> {f1}", d.id); }
+        }
+        for (ground, d, want) in [(0, 109.0, true), (0, 130.0, false), (1, 130.0, true)] {   // the hut
+            let mut sim = run("s1", 1); sim.players[0].ground = ground; foe(&mut sim, d, 0.0, 1e6); sim.grid_build();
+            sim.objs = vec![Obj { id: 1, kind: OK::T, wix: wix("chaloupka"), r: 7.0, life: 9.0, rate: 1.0, dmg: 1.0, speed: 100.0, ..Default::default() }];
+            sim.update_objs(1.0);
+            let life = sim.objs.iter().find(|o| o.kind == OK::P).map(|o| o.life);
+            assert_eq!(life.is_some(), want);
+            if let Some(l) = life { let full = if ground > 0 { 1.5 } else { 1.2 }; assert!((l - full).abs() < 0.051, "{l}"); }
+        }
+    }
+
+    /// The factor the ground adds to a real hit of weapon w (hurt_enemy, no crit) on a monster at (x, y).
+    fn factor(dun: &str, w: usize, (x, y): (f64, f64), ground: i32, tweak: fn(&mut Enemy)) -> f64 {
+        let hit = |x: f64, y: f64, g: i32| { let mut sim = run(dun, 1); foe(&mut sim, x, y, 1e6); tweak(&mut sim.enemies[0]); sim.players[0].ground = g; sim.cw = Some(w); sim.hurt_enemy(0, 10.0, Some(0), true); 1e6 - sim.enemies[0].hp };
+        (hit(x, y, ground) / hit(0.0, 0.0, 0) * 1e6).round() / 1e6
+    }
+    #[test]
+    fn downhill_water_and_ice_bonuses_match_js() {
+        let t = Terrain::new(dungeon("s1").unwrap());
+        let (hill, flat, low) = ((spot_of(&t, 1), 0.0), (spot_of(&t, 0), 0.0), (spot_of(&t, -1), 0.0));
+        for (w, d) in data().weapons.iter().enumerate() {
+            let melee = MELEE.contains(&d.kind.as_str());
+            let want = if melee { 1.0 } else { 1.15 };
+            assert_eq!(factor("s1", w, flat, 1, |_| {}), want, "{}", d.id); assert_eq!(factor("s1", w, low, 0, |_| {}), want, "{}", d.id);
+            for (at, g) in [(hill, 1), (flat, 0), (hill, -1)] { assert_eq!(factor("s1", w, at, g, |_| {}), 1.0, "{}", d.id); }
+            for (dun, kind) in [("s1", "water"), ("s2", "bog"), ("s3", "lava"), ("s9", "ice"), ("s18", "tar")] {
+                let want = if kind == "water" && d.kind == "chain" { 1.3 } else if kind == "ice" && melee { 1.2 } else { 1.0 };
+                assert_eq!(factor(dun, w, pool_of(&Terrain::new(dungeon(dun).unwrap())), 0, |_| {}), want, "{dun} {}", d.id);
+            }
+        }
+        assert_eq!(factor("s1", wix("luk"), flat, 1, |e| e.fly = true), 1.0);
+        assert_eq!(factor("s1", wix("luk"), flat, 1, |e| e.boss = true), 1.0);
+        assert_eq!(factor("s1", wix("blesk"), pool_of(&t), 1, |_| {}), 1.495);
+    }
+
+    #[test]
+    fn lava_burns_monsters_and_pays_the_nearest_hero() {
+        let burn = |tweak: fn(&mut Enemy), arena: bool| {
+            let mut sim = run("s3", 2); let (x, y) = pool_of(&sim.terr);
+            for (i, d) in [200.0, 90.0].into_iter().enumerate() { sim.players[i].x = x + d; sim.players[i].y = y; }
+            foe(&mut sim, x, y, 100.0); sim.enemies[0].shield = 50.0; tweak(&mut sim.enemies[0]);
+            let mut n = 0;
+            while n < 300 && !sim.enemies[0].dead { sim.tick += 1; if !arena { sim.lava_hurt(&[0, 1]); } n += 1; }
+            (sim.enemies[0].hp, n, sim.players[0].kills, sim.players[1].kills, sim.picks.iter().any(|g| g.tier < 3 && g.v > 0.0))
+        };
+        let r = burn(|_| {}, false);
+        assert!(r.0 <= 0.0 && r.1 > 240 && r.1 <= 250, "{r:?}"); assert_eq!((r.2, r.3, r.4), (0, 1, true));
+        for f in [(|e| e.boss = true) as fn(&mut Enemy), |e| e.fly = true, |e| e.under = true] { assert_eq!(burn(f, false).0, 100.0); }
+        // whole steps: hot, then with a boss arena standing (cold)
+        for (arena, want) in [(false, 96.0), (true, 100.0)] {
+            let mut sim = run("s3", 1); let (x, y) = pool_of(&sim.terr);
+            sim.players[0].weapons.clear(); sim.players[0].x = x + 200.0; sim.players[0].y = y;
+            foe(&mut sim, x, y, 100.0); sim.enemies[0].spd = 0.0;
+            for _ in 0..10 { if arena { sim.boss_arena = Some(BossArena { x, y, r: 400.0, t0: 0, owner: -1 }); } sim.enemies[0].x = x; sim.enemies[0].y = y; sim.step(); }
+            assert_eq!(sim.enemies[0].hp, want, "arena {arena}");
+        }
+    }
+
+    /// The same steps as PIN_BONUS in test/terrain.test.js.
+    #[test]
+    fn the_same_bonus_scene_as_js() {
+        for (dun, want) in [("s1", "755f5304"), ("s9", "28f4b4aa"), ("s3", "988ad071")] {
+            let mut sim = run(dun, 1); let (x, y) = pool_of(&sim.terr);
+            for id in ["blesk", "luk", "cepice", "duch", "chaloupka", "jed", "kyj"] { sim.players[0].weapons.push(PWeapon { wix: wix(id), lvl: 2, cd: 0.4, ang: 0.0 }); }
+            sim.players[0].x = x - 60.0; sim.players[0].y = y;
+            for i in 0..1200usize {
+                let k = i / 60 % 4;
+                sim.set_input(1, if i < 600 { [1.0, 0.0, -1.0, 0.0][k] } else { 0.8 }, if i < 600 { [0.0, 1.0, 0.0, -1.0][k] } else if i < 900 { 0.6 } else { -0.6 });
+                while !sim.players[0].pending.is_empty() { sim.choose(1, 0); }
+                sim.players[0].hp = sim.players[0].max_hp; sim.step();
+            }
+            assert_eq!(sim.state_hash(), want, "{dun}");
         }
     }
 }
