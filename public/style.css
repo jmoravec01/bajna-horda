@@ -429,6 +429,7 @@ img, canvas { -webkit-user-drag: none; }
 .pingbtn { position: absolute; right: 8px; top: 60px; width: 28px; height: 28px; font-size: 13px; line-height: 1; padding: 0; pointer-events: auto; opacity: .85; }
 /* the host's watch-link button sits beside the ping button; a watcher's banner is at the bottom centre (spectator, ?spectate=CODE) */
 .watchlink { position: absolute; right: 42px; top: 60px; width: 28px; height: 28px; font-size: 13px; line-height: 1; padding: 0; pointer-events: auto; opacity: .85; }
+.bossbar:where(:has(~ .pingbtn)) { right: 80px; }   /* co-op: the boss bar ends before the ping and watch-link buttons instead of running under them */
 .watchbar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 6; display: flex; gap: 10px; align-items: center; padding: 4px 10px; background: rgba(12, 8, 6, .78); color: #fff; font-size: 13px; white-space: nowrap; pointer-events: auto; }
 .pingwheel { position: absolute; right: 8px; top: 94px; display: grid; grid-template-columns: repeat(4, auto); gap: 4px; pointer-events: auto; } .pingwheel[hidden] { display: none; }
 .pingwheel button { min-height: 36px; min-width: 40px; padding: 0 6px; font-size: 20px !important; line-height: 1; background: none; color: #fff; border: 0; text-shadow: 0 0 3px #000, 0 0 6px #000; font: inherit; font-size: 13px; cursor: pointer; }
