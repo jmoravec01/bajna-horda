@@ -234,6 +234,9 @@ pub struct Dungeon {
     pub mech: String,   // the signature mechanic of the dungeon: "" = none
     pub arena: ArenaCfg,
     pub terrain: TerrainCfg,
+    /// the map events in the order they come (EVENTS in shared/data.js)
+    #[serde(default)]
+    pub events: Vec<String>,
     pub roster: Vec<RosterEntry>,
     pub elite: String,
     pub boss: BossDef,

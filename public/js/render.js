@@ -15,6 +15,7 @@ import { drawActorShadow } from './actor-shadow.js';
 import { drawPickupGlow } from './pickup-glow.js';
 import { groundVarPattern } from './ground-var.js';
 import { TerrainView, FOOT } from './terrain-view.js';
+import { EventView } from './events-view.js';
 import { heroPoolTint } from './hero-light.js';
 import { offChip, drawOffChip, OFF_COL } from './offscreen.js';
 import { miniDots, MM_COL, MM_SIZE } from './minimap.js';
@@ -29,6 +30,7 @@ export class Scene {
     this.dun = dun; this.meId = meId; this.players = players;     // players: [{id, name, cls}]
     this.cur = null; this.prev = null; this.pm = { e: new Map(), o: new Map(), p: new Map(), g: new Map() };
     this.tCur = 0; this.interval = 100; this.fx = []; this.atk = new Map(); this.cam = [0, 0];
+    this.ev = new EventView(dun);                               // the map events (events-view.js)
     this.hzFuse = new Map();                                    // hazard id -> the largest fuse seen (the telegraph f0)
   }
   push(snap, now) {
@@ -36,7 +38,7 @@ export class Scene {
       this.interval = Math.min(250, Math.max(40, this.interval * 0.8 + (now - this.tCur) * 0.2));
       this.pm.e = new Map(this.cur.e.map((a) => [a[0], a])); this.pm.o = new Map(this.cur.o.map((a) => [a[0], a])); this.pm.p = new Map(this.cur.p.map((a) => [a[0], a])); this.pm.g = new Map(this.cur.g.map((a) => [a[0], a]));
     }
-    this.prev = this.cur; this.cur = snap; this.tCur = now;
+    this.prev = this.cur; this.cur = snap; this.tCur = now; this.evNew = this.ev.push(snap, this.meId);
     for (const v of snap.v) { this.addFx(v, now); if (v[0] === 'r' && v.length < 6) (this.ringAt ||= new Map()).set(v[4], now); }
     this.idleRings(snap, now);
   }
@@ -222,6 +224,8 @@ export function render(ctx, W, H, sc, now, lastDir) {
   const tv = d.terrain && (sc.terrain ||= new TerrainView(d));   // hills, hollows and pools (terrain-view.js)
   if (tv) tv.draw(ctx, camX, camY, W, H, sx, sy, now, { low: view.low, still: still(), cold: !!c.ar });
   drawDecals(ctx, camX, camY, W, H, d?.deco, now);
+  const evt = sc.ev.at(sc.prev ? lerp(sc.prev.k, c.k, a) : c.k), evv = evt && { camX, camY, W, H, sx, sy, now, still: still(), low: view.low, bright: groundAvg(d, gp).reduce((s, q) => s + q, 0) > 1.35 };
+  if (evt) sc.ev.ground(ctx, evt, evv);                 // map events: the air and the marks on the ground, under everything that stands on it
   const vis = (x, y, m = 20) => x > camX - m && x < camX + W + m && y > camY - m && y < camY + H + m;
   // off-screen chips (chests, shrines, partners): the distance is from my hero (lerped), the clamp box is sc.offIns (set by game.js)
   const hwx = lerp(pme[1], me[1], a), hwy = lerp(pme[2], me[2], a), offIns = sc.offIns;
@@ -436,6 +440,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
     if (evo) { ctx.globalAlpha = 0.35; ctx.drawImage(tinted(s, evo.tint), -(s.width >> 1), -(s.height >> 1)); ctx.globalAlpha = 1; }   // evolution tint follows the sprite silhouette
     ctx.restore();
   }
+  if (evt) { sc.ev.sky(ctx, evt, evv); sc.ev.fog(ctx, evt, evv, sc.spectate ? W / 2 : sx(sc.predicted ? sc.predicted[0] : hwx), sc.spectate ? H / 2 : sy(sc.predicted ? sc.predicted[1] : hwy), groundAvg(d, gp)); }   // riders, bolts, stars; the fog hides the monsters, never a shot or a hazard
   // enemy bullets: the cached cross with a hot centre in a white ring
   for (const b of c.b) if (vis(b[1], b[2])) {
     const col = (cbp ? cbp.bullets : BULLET_COL)[b[3] || 0], px = sx(b[1]), py = sy(b[2]);
@@ -545,6 +550,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
     const bb = (c.e || []).find((e) => e[1] >= 6 && e[1] < 10), msg = t('bm_' + c.me.bm);
     if (bb && msg && vis(bb[2], bb[3], 40)) text(ctx, msg, Math.round(sx(bb[2]) - textWidth(msg) / 2), Math.round(sy(bb[3]) - 40), '#ffd23f');
   }
+  if (evt) sc.ev.guide(ctx, evt, evv, hwx, hwy, offIns);
   // off-screen enemies: an arrow at the screen edge for each boss (red) and elite (amber) out of view, the nearest four, with a short label
   const offs = (c.e || []).filter((e) => (e[1] === 5 || (e[1] >= 6 && e[1] < 10)) && !vis(e[2], e[3], 30))
     .sort((u, v) => ((u[2] - camX - W / 2) ** 2 + (u[3] - camY - H / 2) ** 2) - ((v[2] - camX - W / 2) ** 2 + (v[3] - camY - H / 2) ** 2)).slice(0, 4);

@@ -23,7 +23,7 @@ export const COVER = new Set(['wood', 'skulls']);  // sites that stop the monste
 export const ROAD_EACH = 3, ROAD_HALF = 12, ROAD_BEND = 60;   // a road follows every third cell line, 24 px wide, and bends up to 60 px off it to pass between the pools and sites
 const RAMP = 120;                     // px outside SAFE_R over which the heights grow to full
 
-const hash = (x, y, s) => {
+export const hash = (x, y, s) => {
   let h = Math.imul(x, 0x27d4eb2d) ^ Math.imul(y, 0x165667b1) ^ s;
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;

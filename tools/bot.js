@@ -1,6 +1,7 @@
 // Bot that plays a run headless: flees from enemies, collects gems, picks upgrades. Used for balance checks and tests.
 import { Sim, GATES, gravWells, GRAV_R, floodR, THORNS, THORN_HURT, SPOKE_W, SPOKE_LEN, SPOKE_HALF } from '../shared/sim.js';
 import { CELL } from '../shared/terrain.js';
+import { BOLT_EVERY, BOLT_SEEN, BOLT_N, BOLT_CELL, BOLT_R, WAVE, LANE_SEEN, LANE_HALF, RIDE_N } from '../shared/events.js';
 import { DT, CLASSES, LEGEND_OF, MAX_PLUS } from '../shared/data.js';
 import { newChar } from '../shared/meta.js';
 
@@ -96,6 +97,20 @@ export function botStep(sim, p) {
       if (d2 < R * R && d2 > 0.01) { const d = Math.sqrt(d2), w = (R - d) / R; fx += dx / d * w * 2; fy += dy / d * w * 2; }
     }
   }
+  let star = null;
+  if (sim.evt) {                                        // map events: out of the marked circles and lanes, over to a star
+    const { n, kind, u } = sim.evt, s = Math.floor(u / BOLT_EVERY);
+    if ((kind === 'storm' || kind === 'rocks') && s < BOLT_N && u % BOLT_EVERY >= BOLT_EVERY - BOLT_SEEN) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const b = sim.evs.bolt(n, s, p.x + i * BOLT_CELL, p.y + j * BOLT_CELL); if (!b) continue;
+      const dx = p.x - b[0], dy = p.y - b[1], d = Math.sqrt(dx * dx + dy * dy), R = BOLT_R + 8;
+      if (d < R && d > 0.1) { const w = (R - d) / R; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; }
+    }
+    if (kind === 'hunt' && u % WAVE < LANE_SEEN + RIDE_N) {
+      const l = sim.evs.lane(n, Math.floor(u / WAVE)), q = sim.evs.across(l, p.x, p.y), R = LANE_HALF + 6;
+      if (Math.abs(q) < R) { const w = (1 - Math.abs(q) / R + 0.3) * (q < 0 ? -1.5 : 1.5); fx -= l.s * w; fy += l.c * w; }
+    }
+    if (kind === 'star' && p.starN !== n) star = sim.evs.star(n, p.x, p.y);
+  }
   if (sim.bossArena) {                                  // the boss arena: a bot that drifts to its wall walks back to the middle (the wall hurts outside)
     const a = sim.bossArena, dx = p.x - a.x, dy = p.y - a.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
     if (d > a.R - ARENA_EDGE) { fx -= dx / d * 0.9; fy -= dy / d * 0.9; }
@@ -118,6 +133,7 @@ export function botStep(sim, p) {
     if (sim.bossArena && Math.sqrt((g.x - sim.bossArena.x) ** 2 + (g.y - sim.bossArena.y) ** 2) > sim.bossArena.R - ARENA_EDGE) continue;   // no gems out in the ring
     const d = (g.x - p.x) ** 2 + (g.y - p.y) ** 2; if (d < bd && d < 90 * 90) { bd = d; best = g; }
   }
+  if (star) { bd = (star[0] - p.x) ** 2 + (star[1] - p.y) ** 2; best = bd < 100 ? null : { x: star[0], y: star[1] }; }
   if (best && Math.hypot(fx, fy) < 0.6) { const d = Math.sqrt(bd) || 1; fx += (best.x - p.x) / d * 0.7; fy += (best.y - p.y) / d * 0.7; }
   if (Math.hypot(fx, fy) < 0.05) { const a = sim.tick * 0.02 + p.id; fx = Math.cos(a) * 0.3; fy = Math.sin(a) * 0.3; }
   sim.setInput(p.id, fx, fy);

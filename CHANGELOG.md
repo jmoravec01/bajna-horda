@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-25 (map events)
+- Something happens on the map for 20 s, announced 3 s ahead: Perun's storm, falling rocks (its twin under a roof), the Wild Hunt, a blood moon, fog, a falling star. Single maps at 1:50, 2:35, 3:45 and 4:25, then every 90 s in the endless part; a boss who still stands calls the event off, so an ordinary run gets about three. Never in the first 60 s, in a boss fight, in boss practice or in a raid.
+- Storm and rocks: circles on the ground for 1 s, then a strike: 40 % of max hp from a monster, 8 % from an elite or mini-boss, 10 % from a hero. Hunt: a lane shown for 1.4 s, then four riders, each 15 % from a monster, 3 % from a big one, 5 % from a hero. A hero never loses his last hp to them. The kill goes to the nearest hero, as with lava.
+- Blood moon: monsters 20 % faster, gems worth 50 % more xp. Fog: a monster farther than 90 px does not shoot; the player sees less too. Star: 3 s beside it (not in one go) heals 25 % of max hp and pays half a level, once per hero; an arrow at the edge shows the way.
+- Which events a map has, and in what order: `EVENTS` in `shared/data.js`. No storm, star or moon under a roof, no star where water or thorns bar the way, nothing that doubles the map's own mechanic; the team maps have only fog, hunt and moon.
+- A pure function of the map id, the tick and the place (`shared/events.js`, `server-rs/src/events.rs`): no rnd for the schedule or the spots, no snapshot field, no protocol change. The client works it out from the tick (`public/js/events-view.js`).
+- The bots of both sims step out of the circles and lanes and walk to a star.
+
 ## 2026-12-25 (hills and hollows easier to see)
 - Heights are lit from the north-west: a bright lip where the ground rises, a cliff with streaks of rock and a soft shadow where it falls, sparse marks on hills and in hollows. Drawing only, no outlines, no sim change.
 - How far a hill or a hollow stands from the floor follows how light the floor is: dark maps (Blaník, crypt, abyss) get brighter hills and lips, light ones (meadow, glacier) keep their floor and get darker hollows. `heightTones` in `public/js/terrain-view.js`.

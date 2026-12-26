@@ -3,6 +3,7 @@ import { weaponStats, applyEvolution } from '../shared/sim.js';
 import { runMeta, makeSim, Recorder, Replayer } from '../shared/replay.js';
 import { frozenAcc } from '../shared/debug.js';
 import { Terrain } from '../shared/terrain.js';
+import { EV_LEN } from '../shared/events.js';
 import { groundUnder, terText } from './terrain-view.js';
 import { mountDebugPanel } from './debug-panel.js';
 import { perfHeader } from './perf-line.js';
@@ -120,7 +121,7 @@ export class Run {
   constructor(o) {
     Object.assign(this, o);
     this.dunData = DUNGEON[this.dun];
-    this.scene = new Scene(this.dunData, this.meId, this.players); this.scene.comp = this.comp || ''; this.scene.skin = this.skin || ''; this.jit = new Jitter();
+    this.scene = new Scene(this.dunData, this.meId, this.players); if (this.practice || this.replay?.practice) this.scene.ev.off = true; this.scene.comp = this.comp || ''; this.scene.skin = this.skin || ''; this.jit = new Jitter();
     this.dir = [0, 0]; this.keys = new Set(); this.touch = null; this.paused = false; this.ended = false;
     this.streak = newStreak();   // kill chain of this run (killstreak.js)
     this.padDir = [0, 0]; this.padPrev = new Set(); this.padSel = 0; this.padUp = false; this.padDn = false;   // gamepad: stick move, edge-detected buttons, d-pad card highlight
@@ -135,7 +136,7 @@ export class Run {
       <div class="hud"><div class="xpcoin" role="img"><b class="lv"></b></div>
         <div class="toprow"><span class="goldcol"><span class="bank"></span><div class="kills" title="${t('kills')}" aria-label="${t('kills')}"><b>0</b><i class="mon"></i></div></span>${this.mutator && mutatorOf(this.mutator) ? `<span class="badge cust" title="${t('mut_' + this.mutator + '_d')}">⚡ ${t('mut_' + this.mutator)}</span>` : ''}${this.mods ? `<span class="badge cust">${t('custom')}</span>` : this.curses?.length ? `<span class="badge cust">☠ +${Math.round(curseBonus(this.curses) * 100)}%</span>` : ''}<button class="icon-btn pbtn" aria-label="${t('pause')}">II</button></div>
         <div class="prog"><i></i><span class="tm"></span>${this.dunData.stages.map((b, n) => `<canvas class="bm" width="20" height="20" data-d="${this.dunData.boss.designs[n]}" style="left:${b.at / this.dunData.secs * 100}%"></canvas>`).join('')}</div>
-        <div class="hpt"><span>♥</span> <b></b></div><div class="relics"></div><div class="ter"><i></i><b></b></div><div class="wpns" hidden></div>${this.dunData.shrines ? '<div class="shr"></div>' : ''}<div class="bossbar"><i></i><b>${t('boss')}</b><div class="bbl" aria-hidden="true"></div></div><div class="team"></div><button class="spec" hidden></button>${this.mode === 'multi' ? `<button class="icon-btn pingbtn" aria-label="${t('ping_title')}">📣</button><div class="pingwheel" hidden>${[0, 1, 2, 3, 4].map((k) => `<button data-mk="${k}" title="${t('ping_' + k)}" aria-label="${t('ping_' + k)}">${EMO.ping[k]}</button>`).join('')}${[0, 1, 2, 3, 4, 5].map((k) => `<button data-say="${k}" class="say" title="${t('say_' + k)}" aria-label="${t('say_' + k)}">${EMO.say[k]}</button>`).join('')}${[0, 1, 2, 3].map((k) => `<button data-emo="${k}" class="emo" title="${EMO.emo[k]} (${k + 6})" aria-label="${EMO.emo[k]}">${EMO.emo[k]}</button>`).join('')}</div>` : ''}
+        <div class="hpt"><span>♥</span> <b></b></div><div class="relics"></div><div class="ter"><i></i><b></b></div><div class="evt ter"><i></i><b></b><small></small></div><div class="wpns" hidden></div>${this.dunData.shrines ? '<div class="shr"></div>' : ''}<div class="bossbar"><i></i><b>${t('boss')}</b><div class="bbl" aria-hidden="true"></div></div><div class="team"></div><button class="spec" hidden></button>${this.mode === 'multi' ? `<button class="icon-btn pingbtn" aria-label="${t('ping_title')}">📣</button><div class="pingwheel" hidden>${[0, 1, 2, 3, 4].map((k) => `<button data-mk="${k}" title="${t('ping_' + k)}" aria-label="${t('ping_' + k)}">${EMO.ping[k]}</button>`).join('')}${[0, 1, 2, 3, 4, 5].map((k) => `<button data-say="${k}" class="say" title="${t('say_' + k)}" aria-label="${t('say_' + k)}">${EMO.say[k]}</button>`).join('')}${[0, 1, 2, 3].map((k) => `<button data-emo="${k}" class="emo" title="${EMO.emo[k]} (${k + 6})" aria-label="${EMO.emo[k]}">${EMO.emo[k]}</button>`).join('')}</div>` : ''}
         <div class="hint">${this.dunData.shrines ? t('hint_team') : matchMedia('(pointer: coarse)').matches ? t('hint_move') : t('hint_move_kb')}</div><div class="toast"></div><div class="bsub" aria-hidden="true"></div></div>
       <canvas class="mm" width="96" height="96" aria-hidden="true" ${prefs.minimap ? '' : 'hidden'}></canvas>
       <div class="stick"><div class="knob"></div></div>
@@ -432,7 +433,7 @@ export class Run {
   drain(now) { for (const q of this.jit.due(now)) this.apply(q.snap, q.at); }
   apply(snap, now) {
     this.scene.push(snap, now);
-    this.events(snap); fxEvents(fxPool, snap, this.meId, now); fxSnapshot(fxPool, snap, this.meId, now, this.dunData); this.updateHud(snap); this.bossCalls(snap, now); if (this.guide?.on) this.guideStep(snap);
+    this.events(snap); this.mapEvent(snap); fxEvents(fxPool, snap, this.meId, now); fxSnapshot(fxPool, snap, this.meId, now, this.dunData); this.updateHud(snap); this.bossCalls(snap, now); if (this.guide?.on) this.guideStep(snap);
   }
 
   events(snap) {
@@ -471,6 +472,18 @@ export class Run {
         case 'b': sfx('boom'); break; case 'c': sfx('zap'); break; case 'r': case 'M': sfx('pulse'); break;
       }
     }
+  }
+  // map events (events-view.js): the announcement 3 s ahead, the sounds, and the chip with the seconds left
+  mapEvent(snap) {
+    const sc = this.scene, w = sc.evNew, e = sc.ev.at(snap.k), L = this.lastHud, chip = this.q('.evt');
+    if (w?.say) { const s = t('ev_' + w.say); banner([[t('ev_soon'), 0], [s, 1], [t('ev_' + w.say + '_d'), 0]], 2900, prefs.reduce ? 'evb still' : 'evb'); announce(`${s}. ${t('ev_' + w.say + '_d')}`); sfx(w.say === 'star' ? 'level' : 'quake'); }
+    if (w?.hit) sfx(w.hit === 'storm' ? 'zap' : w.hit === 'rocks' ? 'boom' : 'quake');
+    if (w?.got) { addShock(w.got[0], w.got[1], false); this.toast(t('ev_star_got')); sfx('level'); }
+    const v = !e || e.u < 0 || (e.kind === 'star' && sc.ev.starN === e.n) ? '' : e.kind + Math.ceil((EV_LEN - e.u) / 20);
+    if (!chip || L.evt === v) return; L.evt = v;
+    chip.classList.toggle('on', !!v); if (!v) return;
+    if (chip.dataset.k !== e.kind) { chip.dataset.k = e.kind; chip.children[1].textContent = t('ev_' + e.kind + '_d'); }
+    chip.lastChild.textContent = Math.ceil((EV_LEN - e.u) / 20);
   }
   // a boss calls out now and then, louder the closer it is and from the side it is on, so you can tell which one is near without looking
   bossCalls(snap, now) {

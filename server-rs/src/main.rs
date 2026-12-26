@@ -3,6 +3,7 @@
 mod data;
 mod det;
 mod db;
+mod events;
 mod meta;
 mod replay;
 mod rooms;

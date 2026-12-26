@@ -29,7 +29,7 @@ const ROAD_BEND: f64 = 60.0;
 const SHORE: f64 = 22.0;
 const RAMP: f64 = 120.0;
 
-fn hash(x: i32, y: i32, s: i32) -> f64 {
+pub fn hash(x: i32, y: i32, s: i32) -> f64 {
     let mut h = (x.wrapping_mul(0x27d4eb2d) ^ y.wrapping_mul(0x165667b1) ^ s) as u32;
     h = (h ^ (h >> 15)).wrapping_mul(0x2c1b3c6d);
     h = (h ^ (h >> 12)).wrapping_mul(0x297a2d39);
@@ -58,7 +58,7 @@ impl Kind {
 }
 type Discs = [(f64, f64, f64); 3];
 
-pub struct Terrain { pub cfg: TerrainCfg, salt: i32, sites: Vec<(Kind, f64)>, first: [f64; 2] }
+pub struct Terrain { pub cfg: TerrainCfg, pub salt: i32, sites: Vec<(Kind, f64)>, first: [f64; 2] }
 
 impl Terrain {
     pub fn new(dun: &Dungeon) -> Terrain {
@@ -90,7 +90,7 @@ impl Terrain {
         Some((k, [(x, y, r), (x + off(5), y + off(6), 0.6 * r), (x + off(7), y + off(8), 0.6 * r)]))
     }
     /// The px from the edge of the cell's pool or site (negative inside it; 1e9 = the cell has none), and its kind.
-    fn shore(&self, x: f64, y: f64) -> (f64, Kind) {
+    pub fn shore(&self, x: f64, y: f64) -> (f64, Kind) {
         let mut d: f64 = 1e9;
         let mut kind = Kind::None;
         if let Some((k, c)) = self.spot((x / CELL).floor() as i32, (y / CELL).floor() as i32) {

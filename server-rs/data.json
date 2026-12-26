@@ -1618,6 +1618,12 @@
     ],
     "holy": false
    },
+   "events": [
+    "star",
+    "storm",
+    "hunt",
+    "moon"
+   ],
    "roster": [
     {
      "arch": "slime",
@@ -1732,6 +1738,11 @@
     ],
     "holy": true
    },
+   "events": [
+    "fog",
+    "hunt",
+    "rocks"
+   ],
    "roster": [
     {
      "arch": "skel",
@@ -1846,6 +1857,11 @@
     ],
     "holy": false
    },
+   "events": [
+    "rocks",
+    "moon",
+    "hunt"
+   ],
    "roster": [
     {
      "arch": "imp",
@@ -1978,6 +1994,12 @@
     ],
     "holy": false
    },
+   "events": [
+    "hunt",
+    "fog",
+    "moon",
+    "star"
+   ],
    "roster": [
     {
      "arch": "wolf",
@@ -2102,6 +2124,12 @@
     ],
     "holy": false
    },
+   "events": [
+    "storm",
+    "moon",
+    "star",
+    "hunt"
+   ],
    "roster": [
     {
      "arch": "skel",
@@ -2242,6 +2270,12 @@
     ],
     "holy": false
    },
+   "events": [
+    "moon",
+    "star",
+    "storm",
+    "fog"
+   ],
    "roster": [
     {
      "arch": "wolf",
@@ -2390,6 +2424,12 @@
     ],
     "holy": false
    },
+   "events": [
+    "storm",
+    "star",
+    "hunt",
+    "fog"
+   ],
    "roster": [
     {
      "arch": "imp",
@@ -2534,6 +2574,11 @@
     ],
     "holy": false
    },
+   "events": [
+    "fog",
+    "moon",
+    "hunt"
+   ],
    "roster": [
     {
      "arch": "skel",
@@ -2697,6 +2742,12 @@
     ],
     "holy": false
    },
+   "events": [
+    "star",
+    "fog",
+    "storm",
+    "hunt"
+   ],
    "roster": [
     {
      "arch": "wolf",
@@ -2846,6 +2897,12 @@
     ],
     "holy": false
    },
+   "events": [
+    "fog",
+    "star",
+    "moon",
+    "hunt"
+   ],
    "roster": [
     {
      "arch": "slime",
@@ -2982,6 +3039,11 @@
     ],
     "holy": true
    },
+   "events": [
+    "rocks",
+    "hunt",
+    "fog"
+   ],
    "roster": [
     {
      "arch": "skel",
@@ -3112,6 +3174,11 @@
     ],
     "holy": false
    },
+   "events": [
+    "hunt",
+    "star",
+    "fog"
+   ],
    "roster": [
     {
      "arch": "wolf",
@@ -3259,6 +3326,11 @@
     ],
     "holy": false
    },
+   "events": [
+    "moon",
+    "storm",
+    "hunt"
+   ],
    "roster": [
     {
      "arch": "imp",
@@ -3397,6 +3469,11 @@
     ],
     "holy": false
    },
+   "events": [
+    "fog",
+    "moon",
+    "star"
+   ],
    "roster": [
     {
      "arch": "slime",
@@ -3524,6 +3601,12 @@
     ],
     "holy": false
    },
+   "events": [
+    "storm",
+    "hunt",
+    "moon",
+    "star"
+   ],
    "roster": [
     {
      "arch": "skel",
@@ -3665,6 +3748,11 @@
     ],
     "holy": false
    },
+   "events": [
+    "star",
+    "storm",
+    "fog"
+   ],
    "roster": [
     {
      "arch": "wolf",
@@ -3812,6 +3900,11 @@
     ],
     "holy": false
    },
+   "events": [
+    "hunt",
+    "star",
+    "moon"
+   ],
    "roster": [
     {
      "arch": "wolf",
@@ -3953,6 +4046,11 @@
     ],
     "holy": false
    },
+   "events": [
+    "rocks",
+    "moon",
+    "hunt"
+   ],
    "roster": [
     {
      "arch": "imp",
@@ -4106,6 +4204,11 @@
     ],
     "holy": false
    },
+   "events": [
+    "moon",
+    "fog",
+    "hunt"
+   ],
    "roster": [
     {
      "arch": "spider",
@@ -4255,6 +4358,11 @@
     ],
     "holy": false
    },
+   "events": [
+    "star",
+    "moon",
+    "hunt"
+   ],
    "roster": [
     {
      "arch": "bat",
@@ -4403,6 +4511,11 @@
     ],
     "holy": false
    },
+   "events": [
+    "rocks",
+    "fog",
+    "hunt"
+   ],
    "roster": [
     {
      "arch": "bat",
@@ -4553,6 +4666,11 @@
     ],
     "holy": false
    },
+   "events": [
+    "storm",
+    "moon",
+    "hunt"
+   ],
    "roster": [
     {
      "arch": "rusalka",
@@ -4706,6 +4824,11 @@
     ],
     "holy": false
    },
+   "events": [
+    "star",
+    "hunt",
+    "moon"
+   ],
    "roster": [
     {
      "arch": "vichrice",
@@ -4848,6 +4971,11 @@
     ],
     "holy": false
    },
+   "events": [
+    "rocks",
+    "hunt",
+    "fog"
+   ],
    "roster": [
     {
      "arch": "vodyanoy",
@@ -4989,6 +5117,11 @@
     ],
     "holy": false
    },
+   "events": [
+    "fog",
+    "star",
+    "moon"
+   ],
    "roster": [
     {
      "arch": "boar",
@@ -5133,6 +5266,11 @@
     ],
     "holy": false
    },
+   "events": [
+    "fog",
+    "hunt",
+    "moon"
+   ],
    "roster": [
     {
      "arch": "wolf",
@@ -5273,6 +5411,11 @@
     ],
     "holy": false
    },
+   "events": [
+    "star",
+    "storm",
+    "moon"
+   ],
    "roster": [
     {
      "arch": "wolf",
@@ -5416,6 +5559,11 @@
     ],
     "holy": false
    },
+   "events": [
+    "rocks",
+    "storm",
+    "hunt"
+   ],
    "roster": [
     {
      "arch": "skel",
@@ -5557,6 +5705,10 @@
     ],
     "holy": false
    },
+   "events": [
+    "fog",
+    "hunt"
+   ],
    "roster": [
     {
      "arch": "slime",
@@ -5679,6 +5831,10 @@
     ],
     "holy": false
    },
+   "events": [
+    "moon",
+    "fog"
+   ],
    "roster": [
     {
      "arch": "slime",
@@ -5792,6 +5948,10 @@
     ],
     "holy": false
    },
+   "events": [
+    "hunt",
+    "fog"
+   ],
    "roster": [
     {
      "arch": "imp",
@@ -5922,6 +6082,10 @@
     ],
     "holy": false
    },
+   "events": [
+    "fog",
+    "hunt"
+   ],
    "roster": [
     {
      "arch": "spider",
@@ -6057,6 +6221,7 @@
     ],
     "holy": false
    },
+   "events": [],
    "roster": [
     {
      "arch": "ghost",
@@ -6215,6 +6380,10 @@
     ],
     "holy": false
    },
+   "events": [
+    "moon",
+    "fog"
+   ],
    "roster": [
     {
      "arch": "slime",
@@ -6362,6 +6531,7 @@
     ],
     "holy": false
    },
+   "events": [],
    "roster": [
     {
      "arch": "wolf",
@@ -6510,6 +6680,7 @@
     ],
     "holy": false
    },
+   "events": [],
    "roster": [
     {
      "arch": "ghost",
@@ -6662,6 +6833,7 @@
     ],
     "holy": false
    },
+   "events": [],
    "roster": [
     {
      "arch": "skel",
@@ -6817,6 +6989,7 @@
     ],
     "holy": false
    },
+   "events": [],
    "roster": [
     {
      "arch": "ghost",

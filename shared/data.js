@@ -297,7 +297,20 @@ export const SITES = {
 };
 export const ROADS = ['s1', 's4', 's5', 's6', 's8', 's15', 's17', 's19', 's20', 's23', 'r2', 'r3'];   // the maps people walk through: two bands of roads, one every 660 px each way
 const terrainOf = (id) => { const [pool, n, hill] = TERRAIN[id]; return { pool, ...POOLS[pool], n, hill, road: ROADS.includes(id), clear: id === 's19' ? 380 : 200, sites: Object.entries(SITES[id]), holy: !!SITES[id].holy }; };   // clear: no site or road this near the start (s19: past its thorn hedges)
-const dun = (o) => ({ ...(o.mode === 'multi' ? { secs: TEAM_SECONDS, stages: TEAM_STAGES, shrines: 3, pace: 0.9, spawn: 1.2, hit: 1.5 } : { secs: RUN_SECONDS, stages: BOSS_STAGES, shrines: 0, pace: PACE, spawn: 1.25, hit: 1.5 }), ...o, arena: { ...ARENA, ...(o.arena || {}) }, terrain: terrainOf(o.id) });
+// the map events (shared/events.js) by the theme of the map, in the order they come: an ordinary run has room for four, an endless one goes round the list.
+// Under a roof (crypt, ossuary, caves, abyss) rocks fall in the place of the bolts, and there is neither a moon nor a star; no event that doubles the map's own
+// mechanic (fog s17, lightning s23), no star where the water or the thorns bar the way. The team maps have only what lets a hero hold a shrine, the raids none.
+export const EVENTS = {
+  s1: ['star', 'storm', 'hunt', 'moon'], s2: ['fog', 'hunt', 'rocks'], s3: ['rocks', 'moon', 'hunt'], s4: ['hunt', 'fog', 'moon', 'star'],
+  s5: ['storm', 'moon', 'star', 'hunt'], s6: ['moon', 'star', 'storm', 'fog'], s7: ['storm', 'star', 'hunt', 'fog'], s8: ['fog', 'moon', 'hunt'],
+  s9: ['star', 'fog', 'storm', 'hunt'], s10: ['fog', 'star', 'moon', 'hunt'], s11: ['rocks', 'hunt', 'fog'], s12: ['hunt', 'star', 'fog'],
+  s13: ['moon', 'storm', 'hunt'], s14: ['fog', 'moon', 'star'], s15: ['storm', 'hunt', 'moon', 'star'], s16: ['star', 'storm', 'fog'],
+  s17: ['hunt', 'star', 'moon'], s18: ['rocks', 'moon', 'hunt'], s19: ['moon', 'fog', 'hunt'], s20: ['star', 'moon', 'hunt'], s21: ['rocks', 'fog', 'hunt'],
+  s22: ['storm', 'moon', 'hunt'], s23: ['star', 'hunt', 'moon'], s24: ['rocks', 'hunt', 'fog'], s25: ['fog', 'star', 'moon'], s26: ['fog', 'hunt', 'moon'],
+  s27: ['star', 'storm', 'moon'], s28: ['rocks', 'storm', 'hunt'],
+  m1: ['fog', 'hunt'], m2: ['moon', 'fog'], m3: ['hunt', 'fog'], m4: ['fog', 'hunt'], m5: ['moon', 'fog'], r1: [], r2: [], r3: [], r4: [], r5: [],
+};
+const dun = (o) => ({ ...(o.mode === 'multi' ? { secs: TEAM_SECONDS, stages: TEAM_STAGES, shrines: 3, pace: 0.9, spawn: 1.2, hit: 1.5 } : { secs: RUN_SECONDS, stages: BOSS_STAGES, shrines: 0, pace: PACE, spawn: 1.25, hit: 1.5 }), ...o, arena: { ...ARENA, ...(o.arena || {}) }, terrain: terrainOf(o.id), events: EVENTS[o.id] });
 export const DUNGEONS = {
   single: [
     dun({ id: 's1', mode: 'single', cs: 'Louka', en: 'Meadow', diff: 1.7, xp: 1, bg: ['#3d7a3a', '#356d33', '#4f8f45', '#2d5e2b'], deco: 'grass',

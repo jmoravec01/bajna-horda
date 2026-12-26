@@ -5,6 +5,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 use crate::det::Det;
 use crate::terrain::{Terrain, HILL_PICK, HILL_REACH, HILL_RANGE, DOWNHILL, WET_SHOCK, ICE_BLOW, MELEE, LAVA_EVERY, LAVA_FOE, HOLY_FOE, SPRING_HEAL, SPRING_TO, CIRCLE_DMG, RING_XP, Kind};
+use crate::events::{self, Events, EvKind, MapEvent};
 
 pub const CULL: f64 = 290.0;     // a full-HD window shows up to ~275 px from the hero
 const BASE_SPEED: f64 = 52.0;
@@ -208,7 +209,7 @@ pub struct Player {
     pub power: i64,
     pub x: f64, pub y: f64, dx: f64, dy: f64, face: i32,
     pub hp: f64, pub max_hp: f64, pub spd: f64,
-    inv: f64, th_acc: f64, lav_acc: f64, ground: i32, site: Kind, pub dead: bool, rev: f64,
+    inv: f64, th_acc: f64, lav_acc: f64, ground: i32, site: Kind, star: i64, star_n: i64, pub dead: bool, rev: f64,
     pub level: u32, xp: f64, pub kills: u32, pub kinds: BTreeMap<String, u32>, pub coins: f64,
     pub weapons: Vec<PWeapon>,
     pub passives: Vec<(usize, u32)>,
@@ -301,6 +302,9 @@ pub struct Sim {
     rnd: Rng,
     dun: &'static Dungeon,
     terr: Terrain,
+    evs: Events,
+    evt: Option<MapEvent>,   // the map event of this tick (events.rs)
+    boss_tick: i64,          // the last tick a boss arena stood
     pub tick: u64,
     cw: Option<usize>,
     nid: i64,
@@ -357,7 +361,7 @@ impl Sim {
     pub fn new(seed: u32, dungeon_id: &str, players: Vec<SimPlayerIn>, mods: Mods) -> Sim {
         let dun = dungeon(dungeon_id).expect("dungeon");
         let mut sim = Sim {
-            rnd: Rng::new(seed), dun, terr: Terrain::new(dun), tick: 0, nid: 1, players: vec![], enemies: vec![], objs: vec![], ebul: vec![], hazards: vec![], picks: vec![], ev: vec![], over: None,
+            rnd: Rng::new(seed), dun, terr: Terrain::new(dun), evs: Events::new(dun), evt: None, boss_tick: -1_000_000_000, tick: 0, nid: 1, players: vec![], enemies: vec![], objs: vec![], ebul: vec![], hazards: vec![], picks: vec![], ev: vec![], over: None,
             spawn_acc: 0.0, elite_done: 0, mini_done: 0, mini_killed: false, boss_n: 0, practice: false, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, endless: false, endless_t: 0.0, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, fx_at: HashMap::new(), mods: mods.fixed(), piles: vec![], gust: None, mark: None, chain: None, boss_arena: None, aura: None, echo_q: vec![], echoing: false, cw: None,
         };
         for (i, c) in players.into_iter().enumerate() { let p = sim.make_player(i as u32 + 1, c); sim.players.push(p); }
@@ -382,7 +386,7 @@ impl Sim {
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
         let rerolls = 2 + talent_fx(&c.talents).reroll as u32;
         let mut p = Player { id, cl, st: char_stats(&ch, &c.talents, &c.companion), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
-            root_at: -1e9, mk: false, stun_until: 0.0, inv: 0.0, th_acc: 0.0, lav_acc: 0.0, ground: 0, site: Kind::None, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, last_hurt: -9.0, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), anvil_cd: cl.anvil.map(|a| a.every).unwrap_or(0.0), mark_cd: cl.mark.map(|m| m.every).unwrap_or(0.0), mend_cd: cl.mend.map(|m| m.every).unwrap_or(0.0), brew_cd: cl.brew.map(|b| b.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0, amulet: String::new(), art: String::new(), art_spent: false, art_cd: 0 };
+            root_at: -1e9, mk: false, stun_until: 0.0, inv: 0.0, th_acc: 0.0, lav_acc: 0.0, ground: 0, site: Kind::None, star: 0, star_n: -1, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, last_hurt: -9.0, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), anvil_cd: cl.anvil.map(|a| a.every).unwrap_or(0.0), mark_cd: cl.mark.map(|m| m.every).unwrap_or(0.0), mend_cd: cl.mend.map(|m| m.every).unwrap_or(0.0), brew_cd: cl.brew.map(|b| b.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0, amulet: String::new(), art: String::new(), art_spent: false, art_cd: 0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         let held_id = arm_of(&ch).0.id.trim_end_matches(|c: char| c.is_ascii_digit()).to_string();   // the main-hand attack of the weapon in the hero's hand
         p.weapons.push(PWeapon { wix: weapon_idx(&format!("h_{}", held_id)), lvl: 1, cd: 0.7, ang: 0.0 });
@@ -581,15 +585,70 @@ impl Sim {
         }
         // the monsters in it, or the undead on holy ground: every 10 ticks (spread by id) a share of their max hp, past any shield like a burn; the kill goes to the nearest hero, who lured it there
         for i in 0..self.enemies.len() {
-            let e = &mut self.enemies[i];
+            let e = &self.enemies[i];
             if (self.tick as i64 + e.id) % 10 != 0 || e.dead || e.boss || e.fly || e.under || !(if hot { self.terr.pool(e.x, e.y) } else { e.undead && self.terr.under(e.x, e.y) == Kind::Holy }) { continue; }
-            let d = e.max_hp * if hot { LAVA_FOE } else { HOLY_FOE }; e.hp -= d; e.flash = 2;
-            let (x, y, hp) = (e.x, e.y, e.hp);
-            self.emit(Ev::Hit(r1(x), r1(y), d.ceil() as u32, 1));
-            if hp > 0.0 { continue; }
-            let (mut q, mut bd) = (alive[0], f64::INFINITY);
-            for &pi in alive { let p = &self.players[pi]; let d2 = dist2(p.x, p.y, x, y); if d2 < bd { bd = d2; q = pi; } }
-            self.kill(i, Some(q));
+            self.foe_loses(i, if hot { LAVA_FOE } else { HOLY_FOE }, alive);
+        }
+    }
+    /// A monster loses a share of its max hp to the map itself (foeLoses in shared/sim.js).
+    fn foe_loses(&mut self, i: usize, share: f64, alive: &[usize]) {
+        let e = &mut self.enemies[i];
+        let d = e.max_hp * share; e.hp -= d; e.flash = 2;
+        let (x, y, hp) = (e.x, e.y, e.hp);
+        self.emit(Ev::Hit(r1(x), r1(y), d.ceil() as u32, 1));
+        if hp > 0.0 { return; }
+        let (mut q, mut bd) = (alive[0], f64::INFINITY);
+        for &pi in alive { let p = &self.players[pi]; let d2 = dist2(p.x, p.y, x, y); if d2 < bd { bd = d2; q = pi; } }
+        self.kill(i, Some(q));
+    }
+
+    // ---------- map events (events.rs; see the notes at eventStep in shared/sim.js) ----------
+    fn live_event(&self) -> Option<MapEvent> {
+        if self.practice { return None; }
+        self.evs.at(self.tick as i64).filter(|e| e.u >= 0 && self.boss_tick < self.tick as i64 - e.u - events::EV_WARN)
+    }
+    fn event_step(&mut self, ev: MapEvent, alive: &[usize]) {
+        let MapEvent { n, kind, u } = ev;
+        match kind {
+            EvKind::Storm | EvKind::Rocks => {
+                let s = u / events::BOLT_EVERY;
+                if u % events::BOLT_EVERY == events::BOLT_EVERY - 1 && s < events::BOLT_N {
+                    self.strike(alive, events::HIT_STORM, |sim, x, y| sim.evs.bolt(&sim.terr, n, s, x, y).is_some_and(|b| dist2(b.0, b.1, x, y) < events::BOLT_R * events::BOLT_R));
+                }
+            }
+            EvKind::Hunt => {
+                let (r, l) = (u % events::WAVE - events::LANE_SEEN, self.evs.lane(&self.terr, n, u / events::WAVE));
+                if (0..events::RIDE_N).contains(&r) { self.strike(alive, events::HIT_HUNT, |_, x, y| l.ridden(r, x, y)); }
+            }
+            EvKind::Star if u >= events::STAR_FALL => for &pi in alive {
+                let (px, py, done) = { let p = &self.players[pi]; (p.x, p.y, p.star_n == n) };
+                if done { continue; }
+                let (x, y) = self.evs.star(&self.terr, n, px, py);
+                if dist2(x, y, px, py) >= events::STAR_R * events::STAR_R { continue; }
+                let p = &mut self.players[pi];
+                p.star += 1;
+                if p.star < events::STAR_NEED { continue; }
+                p.star = 0; p.star_n = n; p.hp = (p.hp + p.max_hp * events::STAR_HEAL).min(p.max_hp);
+                let (id, xp) = (p.id, lvl_need(p.level) * events::STAR_XP);
+                self.emit(Ev::Personal('+', id)); self.add_xp(pi, xp);
+            },
+            EvKind::Star if u == 0 => for p in self.players.iter_mut() { p.star = 0; },
+            _ => {}
+        }
+    }
+    fn strike(&mut self, alive: &[usize], (foe, big, hero): (f64, f64, f64), at: impl Fn(&Sim, f64, f64) -> bool) {
+        for &pi in alive {
+            let (x, y, inv) = { let p = &self.players[pi]; (p.x, p.y, p.inv) };
+            if inv > 0.0 || !at(self, x, y) { continue; }
+            let p = &mut self.players[pi];
+            p.hp = p.hp.min((p.hp - p.max_hp * hero).max(1.0));
+            let id = p.id; self.emit(Ev::Personal('u', id));
+        }
+        for i in 0..self.enemies.len() {
+            let e = &self.enemies[i];
+            if e.dead || e.boss || e.under || !at(self, e.x, e.y) { continue; }
+            let share = if e.elite || e.mini || e.typ >= 10 { big } else { foe };
+            self.foe_loses(i, share, alive);
         }
     }
     /// The factor the ground adds to a hit of weapon cw (groundMul in shared/sim.js). Bosses, fliers and ghosts do not mind the terrain.
@@ -938,7 +997,7 @@ impl Sim {
     pub fn step(&mut self) {
         if self.over.is_some() { return; }
         let dt = data().consts.dt;
-        self.tick += 1; self.ev.clear();
+        self.tick += 1; self.ev.clear(); self.evt = self.live_event();
         let t = self.now();
         let alive: Vec<usize> = (0..self.players.len()).filter(|&i| !self.players[i].dead).collect();
         if alive.is_empty() { self.finish(self.won); return; }
@@ -1065,6 +1124,7 @@ impl Sim {
         if self.dun.mech == "chain" { self.tether(t); }   // r4: the chain pulls a stretched pair back
         if self.dun.mech == "tide" && self.tick % 10 == 0 { let rr = self.arena_r(t); for &pi in &alive { let (x, y) = (self.players[pi].x, self.players[pi].y); if (x * x + y * y).sqrt() > rr { self.players[pi].inv = 0.0; self.hurt_player(pi, data().consts.water_dmg, x, y); } } }   // m5: the water hurts every 0.5 s (its own hits ignore the 0.5 s invulnerability)
         if self.boss_arena.is_some() { self.arena_hurt(&alive); } else if self.dun.terrain.dmg != 0.0 || self.dun.terrain.holy { self.lava_hurt(&alive); }
+        if let Some(e) = self.evt { self.event_step(e, &alive); }
         self.update_minions(&alive);
         self.objs.retain(|o| !o.dummy);
         self.director(t, &alive);
@@ -1080,6 +1140,7 @@ impl Sim {
         self.cw = None;
         self.update_picks(&alive);
         self.enemies.retain(|e| !e.dead);
+        if self.boss_arena.is_some() { self.boss_tick = self.tick as i64; }
         if self.over.is_none() && !self.endless && t >= self.hard_end() { self.finish(false); }
     }
 
@@ -1445,6 +1506,7 @@ impl Sim {
     fn update_enemies(&mut self, t: f64, alive: &[usize]) {
         let dt = data().consts.dt;
         let odd = (self.tick & 1) as i64;
+        let (moon, fog) = (self.evt.is_some_and(|e| e.kind == EvKind::Moon), self.evt.is_some_and(|e| e.kind == EvKind::Fog));
         for i in 0..self.enemies.len() {
             if self.enemies[i].dead { continue; }
             if self.enemies[i].burn_until > t {
@@ -1476,6 +1538,7 @@ impl Sim {
             let (mut mx, mut my) = (ux, uy);
             self.enemies[i].t += dt;
             self.elite_tick(i, t, alive, tp, dist, ux, uy);   // the elite modifiers on a clock (summoner, teleport, pull, ...)
+            let shots = self.ebul.len();
             let beh = self.enemies[i].beh.clone();
             match beh.as_str() {
                 "zig" => { let w = (self.enemies[i].t * 5.0).dsin() * 0.8; mx = ux - uy * w; my = uy + ux * w; }
@@ -1912,6 +1975,8 @@ impl Sim {
                 }
                 _ => {}
             }
+            if fog && dist > events::FOG_FAR && !self.enemies[i].boss { self.ebul.truncate(shots); }   // fog: it does not see the hero, its shot never leaves
+            if moon && !self.enemies[i].boss { sp *= events::MOON_SPEED; }
             if self.enemies[i].rush_until > t { sp *= 3.0; }   // Nabíjející: three times faster while its charge lasts
             if let Some(mv) = &self.enemies[i].mv { if mv.drive { mx = mv.dx; my = mv.dy; } }   // charge / leap / vortex / blink steer the boss themselves
             { let e = &self.enemies[i]; if !e.boss && !e.fly && !e.under { sp *= self.terr.walk(e.x, e.y, mx, my, true); } }   // slopes and pools (a boss, a flier and a mole under the ground do not mind)
@@ -2641,9 +2706,10 @@ impl Sim {
         match g.tier {
             0..=2 => {
                 let ring = if self.players[pi].site == Kind::Ring { RING_XP } else { 1.0 };
-                self.add_xp(pi, g.v * ring);   // a witch ring: +30 % xp for the one who picks it up inside
+                let v = g.v * if self.evt.is_some_and(|e| e.kind == EvKind::Moon) { events::MOON_XP } else { 1.0 };
+                self.add_xp(pi, v * ring);   // a witch ring: +30 % xp for the one who picks it up inside
                 let (px, py) = (self.players[pi].x, self.players[pi].y);
-                for &q in alive { if q != pi && dist2(self.players[q].x, self.players[q].y, px, py) < 150.0 * 150.0 { self.add_xp(q, g.v * 0.5); } }
+                for &q in alive { if q != pi && dist2(self.players[q].x, self.players[q].y, px, py) < 150.0 * 150.0 { self.add_xp(q, v * 0.5); } }
                 self.emit(Ev::Personal('g', pid));
             }
             3 => { let m = or1(self.players[pi].cl.coins) * self.players[pi].st.coin * Self::relic_mul(&self.players[pi], "zlatovlas", 1.2) * if self.players[pi].amulet == "veles" { 1.15 } else { 1.0 } * (1.0 + 0.08 * Self::pl(&self.players[pi], "klic") as f64); self.players[pi].coins += g.v * m; self.emit(Ev::Personal('$', pid)); }   // veles (amulet): +15 % coins
@@ -3211,6 +3277,24 @@ mod tests {
             let (rr, d) = (sim.arena_r(sim.now()), (px * px + py * py).sqrt());
             if d > rr - 25.0 { fx -= px / d * 0.9; fy -= py / d * 0.9; }
         }
+        let mut star = None;
+        if let Some(ev) = sim.evt {          // map events: out of the marked circles and lanes, over to a star (= tools/bot.js)
+            let s = ev.u / events::BOLT_EVERY;
+            match ev.kind {
+                EvKind::Storm | EvKind::Rocks if s < events::BOLT_N && ev.u % events::BOLT_EVERY >= events::BOLT_EVERY - events::BOLT_SEEN => for (i, j) in (-1..=1).flat_map(|a| (-1..=1).map(move |b| (a as f64, b as f64))) {
+                    let Some((x, y)) = sim.evs.bolt(&sim.terr, ev.n, s, px + i * events::BOLT_CELL, py + j * events::BOLT_CELL) else { continue };
+                    let (dx, dy) = (px - x, py - y); let d = (dx * dx + dy * dy).sqrt(); let r = events::BOLT_R + 8.0;
+                    if d < r && d > 0.1 { let w = (r - d) / r; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; }
+                },
+                EvKind::Hunt if ev.u % events::WAVE < events::LANE_SEEN + events::RIDE_N => {
+                    let l = sim.evs.lane(&sim.terr, ev.n, ev.u / events::WAVE);
+                    let (q, (nx, ny)) = (l.across(px, py), l.side()); let r = events::LANE_HALF + 6.0;
+                    if q.abs() < r { let w = (1.0 - q.abs() / r + 0.3) * if q < 0.0 { -1.5 } else { 1.5 }; fx += nx * w; fy += ny * w; }
+                }
+                EvKind::Star if sim.players[pi].star_n != ev.n => star = Some(sim.evs.star(&sim.terr, ev.n, px, py)),
+                _ => {}
+            }
+        }
         if let Some(ba) = sim.boss_arena {   // the boss arena: a bot that drifts to its wall walks back to the middle (the wall hurts outside)
             let (dx, dy) = (px - ba.x, py - ba.y); let d = (dx * dx + dy * dy).sqrt().max(1e-9);
             if d > ba.r - ARENA_EDGE { fx -= dx / d * 0.9; fy -= dy / d * 0.9; }
@@ -3231,6 +3315,7 @@ mod tests {
             if let Some(ba) = sim.boss_arena { if dist2(gx, gy, ba.x, ba.y).sqrt() > ba.r - ARENA_EDGE { continue; } }   // no gems out in the ring
             let d = dist2(gx, gy, px, py); if d < bd && d < 90.0 * 90.0 { bd = d; best = Some((gx, gy)); }
         }
+        if let Some((x, y)) = star { best = Some((x, y)); bd = dist2(x, y, px, py); if bd < 100.0 { best = None; } }
         if sim.players[pi].gate_cd > 0.0 {   // s13: keep 34 units away from the gate it just came out of, for the rest
             for g in GATES.iter() { let (dx, dy) = (px - g.0, py - g.1); let d2 = dx * dx + dy * dy; let r = 34.0; if d2 < r * r && d2 > 0.01 { let d = d2.sqrt(); let w = (r - d) / r; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; } }
         }
@@ -6643,5 +6728,98 @@ mod terrain_bonus_tests {
             }
             assert_eq!(sim.state_hash(), want, "{dun}");
         }
+    }
+}
+
+/// The map events: the twins of the tests in test/events.test.js.
+#[cfg(test)]
+mod event_tests {
+    use super::*;
+    use crate::events::*;
+
+    fn hero(i: i64) -> SimPlayerIn { let c = crate::meta::new_char(i, "T", "bohatyr"); SimPlayerIn { name: c.name, cls: c.cls, level: c.level, equip: c.equip, arms: c.arms, held: c.held, talents: Default::default(), companion: String::new() } }
+    /// A run set to the tick `u` of event n of a map.
+    fn run(dun: &str, start: i64, u: i64) -> Sim {
+        let mut sim = Sim::new(3, dun, vec![hero(1)], Mods::default());
+        let at = start * 20;
+        sim.tick = (at + u - 1) as u64; sim.boss_n = if at < 3600 { 1 } else { 2 }; sim.mini_done = 2; sim.elite_done = 2;
+        sim
+    }
+
+    /// The same samples as PIN_EVENTS in test/events.test.js.
+    #[test]
+    fn the_same_events_as_js() {
+        let mut h: i64 = 7;
+        let mut put = |v: f64| h = (h * 31 + (v * 100.0 + 0.5).floor() as i64).rem_euclid(1000000007);
+        for d in &data().dungeons {
+            let (e, t) = (Events::new(d), Terrain::new(d));
+            for k in (0..24000).step_by(37) { put(match e.at(k) { Some(v) => (v.n * 1000 + v.kind as i64 * 100 + v.u) as f64, None => -1.0 }); }
+            for k in 0..60i64 {
+                let (x, y, n) = (((k * 137) % 1511) as f64 - 755.3, ((k * 211) % 1493) as f64 - 746.9, k % 7);
+                let (b, l, s) = (e.bolt(&t, n, k % 16, x, y).unwrap_or((-1.0, -1.0)), e.lane(&t, n, k % 5), e.star(&t, n, x, y));
+                put(b.0); put(b.1); put(l.across(x, y)); put(if l.ridden(k % 44, x, y) { 1.0 } else { 0.0 }); put(s.0); put(s.1);
+            }
+        }
+        assert_eq!(h, PIN_EVENTS);
+    }
+    const PIN_EVENTS: i64 = 238774216;
+
+    /// The same steps as PIN_SCENES in test/events.test.js.
+    #[test]
+    fn the_same_event_scenes_as_js() {
+        let got: Vec<String> = [("s5", 0, 110), ("s11", 0, 110), ("s4", 0, 110), ("s3", 1, 155), ("s11", 2, 225), ("s1", 0, 110)].into_iter().map(|(dun, n, start)| {
+            let mut sim = run(dun, start, -80);
+            sim.players[0].x = 40.0; sim.players[0].y = 30.0;
+            for i in 0..460 {
+                let (px, py) = (sim.players[0].x, sim.players[0].y);
+                let s = sim.evs.star(&sim.terr, n, px, py);
+                if dun == "s1" && i > 90 { sim.set_input(1, (s.0 - px) / 20.0, (s.1 - py) / 20.0); }
+                else { sim.set_input(1, if i % 80 < 40 { 0.8 } else { -0.8 }, if i % 60 < 30 { 0.6 } else { -0.6 }); }
+                while !sim.players[0].pending.is_empty() { sim.choose(1, 0); }
+                { let p = &mut sim.players[0]; p.hp = p.hp.max(p.max_hp * 0.3); } sim.step();
+            }
+            sim.state_hash()
+        }).collect();
+        assert_eq!(got, PIN_SCENES);
+    }
+    const PIN_SCENES: [&str; 6] = ["caf637ac", "e8230af4", "a9bb73a8", "649bac55", "3d0a48c1", "46a8f58e"];
+
+    fn foe(sim: &mut Sim, x: f64, y: f64, tweak: fn(&mut Enemy)) -> usize { sim.spawn(&[0], 0); let i = sim.enemies.len() - 1; let e = &mut sim.enemies[i]; e.x = x; e.y = y; e.hp = 100.0; e.max_hp = 100.0; e.spd = 0.0; e.dmg = 0.0; e.beh = "chase".into(); tweak(e); i }
+    fn bare(dun: &str, start: i64, u: i64) -> Sim { let mut sim = run(dun, start, u); sim.players[0].weapons.clear(); sim.spawn_acc = -1e9; sim }
+
+    #[test]
+    fn a_boss_arena_since_the_announcement_calls_an_event_off() {
+        let live = |arena_at: i64, practice: bool| {
+            let mut sim = bare("s5", 110, -EV_WARN - 5); sim.practice = practice; let mut n = 0;
+            for i in -EV_WARN - 5..EV_LEN + 5 { sim.enemies.clear(); sim.boss_arena = if i == arena_at { Some(BossArena { x: 0.0, y: 0.0, r: 400.0, t0: 0, owner: -1 }) } else { None }; sim.players[0].hp = 100.0; sim.step(); if sim.evt.is_some() { n += 1; } }
+            n
+        };
+        assert_eq!([live(-999, false), live(-EV_WARN - 2, false), live(-EV_WARN, false), live(-3, false), live(100, false), live(-999, true)], [EV_LEN, EV_LEN, 0, 0, 101, 0]);
+        let mut raid = run("r1", 75, 0); raid.step(); assert!(raid.evt.is_none(), "no events in a raid");
+    }
+
+    #[test]
+    fn a_strike_hurts_monsters_a_lot_and_a_hero_a_little() {
+        let mut sim = bare("s5", 110, BOLT_EVERY); sim.evt = sim.live_event();
+        let mut x = 0.0; let b = loop { if let Some(b) = sim.evs.bolt(&sim.terr, 0, 0, x, 400.0) { break b; } x += BOLT_CELL; };
+        sim.players[0].x = b.0 + BOLT_R - 1.0; sim.players[0].y = b.1;
+        let (a, e, u, o) = (foe(&mut sim, b.0, b.1, |_| {}), foe(&mut sim, b.0, b.1, |e| e.elite = true), foe(&mut sim, b.0, b.1, |e| e.under = true), foe(&mut sim, b.0, b.1 - BOLT_R - 1.0, |_| {}));
+        let (hp, ev) = (sim.players[0].hp, sim.evt.unwrap()); assert_eq!((ev.kind, ev.u), (EvKind::Storm, BOLT_EVERY - 1));
+        sim.event_step(ev, &[0]);
+        assert_eq!([a, e, u, o].map(|i| sim.enemies[i].hp), [60.0, 92.0, 100.0, 100.0]);
+        assert!((sim.players[0].hp - (hp - sim.players[0].max_hp * 0.1)).abs() < 1e-9);
+        sim.players[0].hp = 3.0; sim.enemies[a].hp = 10.0; sim.event_step(ev, &[0]);
+        assert_eq!((sim.players[0].hp, sim.enemies[a].dead, sim.players[0].kills), (1.0, true, 1));
+    }
+
+    #[test]
+    fn moon_fog_and_star_work_like_js() {
+        let moon = |u: i64| { let mut sim = bare("s6", 110, u); foe(&mut sim, 150.0, 0.0, |e| { e.spd = 20.0; e.fly = true; }); sim.players[0].level = 30; sim.step(); sim.take(0, &Pick { id: 1, tier: 0, x: 0.0, y: 0.0, v: 10.0, mag: true }, &[0]); (150.0 - sim.enemies[0].x, sim.players[0].xp) };
+        let (a, b) = (moon(-10), moon(10)); assert!((b.0 / a.0 - 1.2).abs() < 1e-9 && (b.1 / a.1 - 1.5).abs() < 1e-9, "{a:?} {b:?}");
+        let fog = |u: i64| { let mut sim = bare("s11", 225, u); foe(&mut sim, 70.0, 0.0, |e| e.beh = "shoot".into()); foe(&mut sim, 0.0, 150.0, |e| e.beh = "archer".into()); sim.step(); sim.ebul.len() };
+        assert_eq!((fog(-10), fog(10)), (2, 1));
+        let mut sim = bare("s1", 110, 0); let (x, y) = sim.evs.star(&sim.terr, 0, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp * 0.4; let mut got = vec![];
+        for i in 0..EV_LEN { sim.enemies.clear(); let s0 = sim.players[0].star_n; { let p = &mut sim.players[0]; p.x = if i % 40 < 30 { x + 10.0 } else { x + 60.0 }; p.y = y; } sim.step(); if sim.players[0].star_n != s0 { got.push(i); } }
+        assert_eq!(got, [STAR_FALL + STAR_NEED + 9]); assert!((sim.players[0].hp - sim.players[0].max_hp * 0.65).abs() < 1e-6);
     }
 }
