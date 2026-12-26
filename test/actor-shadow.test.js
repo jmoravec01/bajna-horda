@@ -30,3 +30,15 @@ test('hd draws two ellipses on whole world units, min radius 2', () => {
     assert.ok(rx >= 2 && ry >= 1);
   }
 });
+
+test('hd in a crowd: the ellipses are painted once per size, then copied', () => {
+  let made = 0;
+  globalThis.document = { createElement: () => ({ getContext: () => ({ scale() {}, beginPath() {}, fill() {}, ellipse() { made++; } }) }) };
+  const at = [], ctx = { drawImage: (cv, ...a) => at.push(a) };
+  assert.equal(drawActorShadow(ctx, 'hd', 10, 20, 5, 2), true);
+  drawActorShadow(ctx, 'hd', 30, 40, 5, 2);
+  delete globalThis.document;
+  assert.equal(made, 2);   // two layers, one painting
+  assert.deepEqual(at[1], [at[0][0] + 20, at[0][1] + 20, at[0][2], at[0][3]]);
+  assert.equal(drawActorShadow(ctx, 'std', 10, 20, 5, 2), false);
+});

@@ -212,6 +212,8 @@ export const HAZARD_COL = '#ff4f1f';                      // the aoe hazard disc
 export const HAZARD_CB = CB_PAL.okabe.hazard;             // the same hazard in the colour-blind palette (Okabe-Ito vermillion)
 export const BULLET_CB = CB_PAL.okabe.bullets;   // Okabe-Ito based, for colour-blind players (cb.js has the other types)
 
+const CROWD = 120;
+
 export function render(ctx, W, H, sc, now, lastDir) {
   const c = sc.cur;
   const cbp = cbPalette(prefs);   // colour-blind palette or null (the normal colours)
@@ -235,6 +237,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
   const evt = sc.ev.at(sc.prev ? lerp(sc.prev.k, c.k, a) : c.k), evv = evt && { camX, camY, W, H, sx, sy, now, still: calm, low: view.low, bright: groundAvg(d, gp).reduce((s, q) => s + q, 0) > 1.35 };
   if (evt) sc.ev.ground(ctx, evt, evv);                 // map events: the air and the marks on the ground, under everything that stands on it
   const vis = (x, y, m = 20) => x > camX - m && x < camX + W + m && y > camY - m && y < camY + H + m;
+  const crowd = c.e.reduce((n, e) => n + vis(e[2], e[3], 0), 0) > CROWD;   // enemies on screen: cheaper HD shadows, same look
   // off-screen chips (chests, shrines, partners): the distance is from my hero (lerped), the clamp box is sc.offIns (set by game.js)
   const hwx = lerp(pme[1], me[1], a), hwy = lerp(pme[2], me[2], a), offIns = sc.offIns;
   // torches and braziers on the floor of the dark biomes (fire.js): under the sprites, off on graphics low
@@ -350,7 +353,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
       const k = (boss ? r * 2.1 / spr.width : r / ARCH[arch].r) * (e[5] & 64 ? 0.6 : 1) * (e[5] & 256 ? 1.5 : 1), w = Math.round(spr.width * k), h = Math.round(spr.height * k);   // a swarmling is 60 % of its brood's size
       if (boss && e[1] === 5 + d.stages.length) { const cy = sy(y), rr = Math.round(r * 1.15); disc(ctx, sx(x), cy, rr, '#ff3030', 0.14 + 0.06 * Math.sin(now / 250)); ring(ctx, sx(x), cy, rr, '#ff6a4a', 0.8); }       // the last boss of a dungeon wears an aura
       const px = sx(x), py = sy(y);
-      if (!drawActorShadow(ctx, prefs.gfx, px, py + (h >> 1) - 1, (w >> 1) - 1)) { ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(px - (w >> 1) + 1, py + (h >> 1) - 1, w - 2, 2); }   // HD: soft ellipse under the feet
+      if (!drawActorShadow(ctx, prefs.gfx, px, py + (h >> 1) - 1, (w >> 1) - 1, crowd ? R : 0)) { ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(px - (w >> 1) + 1, py + (h >> 1) - 1, w - 2, 2); }   // HD: soft ellipse under the feet
       if (arch === 'mara') { disc(ctx, px, py, 60, '#9aa0c8', 0.08); ring(ctx, px, py, 60, '#9aa0c8', 0.35 + 0.15 * Math.sin(now / 300)); }   // mara: her 60 px drain circle is visible on the ground (the sim drains heroes within 60 px)
       if (e[1] === 5) { const rr = (Math.max(w, h) >> 1) + 3, cy = py - (h >> 1); disc(ctx, px, cy, rr, '#ffd23f', 0.12); ring(ctx, px, cy, rr, '#ffd23f', 0.5 + 0.4 * Math.sin(now / 220)); }   // an elite wears a pulsing golden ring, under the sprite
       if (e[5] & 256) { const rr = (Math.max(w, h) >> 1) + 3, cy = py - (h >> 1); disc(ctx, px, cy, rr, '#ff9f40', 0.14); ring(ctx, px, cy, rr, '#ff9f40', 0.5 + 0.3 * Math.sin(now / 220)); }   // a mini-boss: an orange ring
@@ -396,7 +399,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
         atk = [kind, at.w, ang, t];
       }
       if (e[7] && (now / 90 | 0) % 3 === 0) continue;                  // invulnerability flicker
-      if (!drawActorShadow(ctx, prefs.gfx, px, py + 8, 5)) { ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(px - 5, py + 7, 10, 2); }   // HD: soft ellipse under the feet
+      if (!drawActorShadow(ctx, prefs.gfx, px, py + 8, 5, crowd ? R : 0)) { ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(px - 5, py + 7, 10, 2); }   // HD: soft ellipse under the feet
       ctx.save(); ctx.translate(px, py - 1);
       if (face < 0) ctx.scale(-1, 1);
       if (e[5]) { ctx.globalAlpha = 0.45; ctx.rotate(Math.PI / 2); ctx.drawImage(spr, -(spr.width >> 1), -(spr.height >> 1) + 2); }
