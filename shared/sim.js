@@ -8,14 +8,14 @@ import { dsin, dcos, datan2, dpow } from './det.js';   // deterministic trig and
 export const CULL = 290;            // entities farther than this from a player are not sent to him (the Rust server uses the same 290)
 const BASE_SPEED = 52, BASE_HP = 100, PICKUP_R = 26, TOUCH_R = 10, CELL = 24;
 const TILE = 24;   // the step of the wave-C2 monsters (a hejkal blinks 3 tiles, a kikimora pulls 2); the Rust sim has the same TILE
-const PERSONAL = new Set(['L', 'u', 'x', 'g', '$', '+', 'M', 'C', 'm', 'v']);   // events only the owner needs
+const PERSONAL = new Set(['L', 'u', 'x', 'g', '$', '+', 'M', 'C', 'm', 'v', 'A', 'Y']);   // events only the owner needs
 const CROSSED = 32;   // px between getting on a footbridge and off it that count as a crossing
 const FX_FIRE = new Set(['proj', 'boomerang', 'homing', 'turret', 'sweep']);   // weapon kinds that send an 'f' cast event (pulse, chain, zone and bomb have their own events or none)
 const FX_GAP = 3;                   // ticks (150 ms at 20 Hz) between two 'f' events of one weapon: at most ~6.7 per second
 const HARD_END = 480;               // seconds; the last boss has three minutes, then the run fails
 export const PRACTICE_LEVEL = 20, PRACTICE_WEAPONS = 3;   // boss practice: the hero's level and its non-held weapon count (Rust sim.rs PRACTICE_LEVEL)
-export const ENDLESS_STEP = 0.15;   // endless: enemy hp and damage +15 % for every full minute after the last boss (Rust sim.rs ENDLESS_STEP)
-export const endlessMul = (secs) => 1 + ENDLESS_STEP * Math.floor(secs / 60);
+export const VICTORY = 4;           // s from the fall of the last boss to the end of the won run: nothing hurts, the loot flies in at LOOT_SPEED px/s (Rust sim.rs has the same)
+const LOOT_SPEED = 400;
 const ARENA_R = 900;
 const BELL_DMG = 14, SHARD_DMG = 10;   // s15 bell ring and s16 shard: the damage one hit does to a player
 const TOP_NEAR = 0.8;    // s29: the last boss comes when a hero is within this share of the arena's radius of the top
@@ -94,7 +94,7 @@ export class Sim {
   constructor({ seed = 1, dungeonId, players, mods = null }) {
     this.rnd = mulberry32(seed);
     this.dun = DUNGEON[dungeonId];
-    this.spdMod = 1; this.endless = false; this.endlessT = 0; this.won = false;     // endless starts when the last boss dies (no end); the time after that is the score
+    this.spdMod = 1; this.won = false; this.wonAt = 0;     // won: the last boss fell, at wonAt s; the run ends VICTORY s later
     this.php = 1; this.noHeal = false; this.pdmg = 1; this.kHeal = 0; this.pspd = 1; this.eliteRush = false;
     if (mods) {
       const m = (v) => Math.min(3, Math.max(0.5, +v || 1));
@@ -350,9 +350,9 @@ export class Sim {
     }
   }
   // ---------- map events (events.js) ----------
-  // the event of this tick once it runs. A boss arena at any time since its announcement calls it off, and boss practice has none.
+  // the event of this tick once it runs. A boss arena at any time since its announcement calls it off, a won run and boss practice have none.
   liveEvent() {
-    const e = this.practice ? null : this.evs.at(this.tick);
+    const e = this.practice || this.won ? null : this.evs.at(this.tick);
     return e && e.u >= 0 && this.bossTick < this.tick - e.u - EV_WARN ? e : null;
   }
   // the strikes of a storm and of the hunt, and the falling stars; the moon and the fog work where the monsters walk and shoot and where gems are picked up
@@ -459,8 +459,8 @@ export class Sim {
       for (const [move] of e.mlist || []) if (move === 'flood' || move === 'pour') for (const q of this.players) if (!q.dead) q.seen.add('b_' + move);   // Vodník and Čert: everyone still standing
       if (this.bossArena && this.bossArena.owner === e.id) this.bossArena = null;   // the arena closes with its boss
       for (const h of this.enemies) if (h.type >= 10) h.dead = true;                  // the helpers leave with their boss
-      if (e.stage === BOSS_STAGES.length - 1) {                                       // the last boss clears the dungeon and starts endless (no end)
-        this.won = true; this.endless = true; this.endlessT = this.tick * DT;
+      if (e.stage === BOSS_STAGES.length - 1) {                                       // the last boss clears the dungeon (see victory)
+        this.won = true; this.wonAt = this.tick * DT;
       }
       this.drop(e.x, e.y, 6, 0); for (let i = 0; i < 4; i++) this.drop(e.x + dcos(i * 1.6) * 8, e.y + dsin(i * 1.6) * 8, 3, 5);     // the others pay with a chest and coins
       this.drop(e.x - 6, e.y, 7, 5 + (e.stage % 3));   // a boss also drops the artifact chest (tier 7, v 5..7)
@@ -634,7 +634,7 @@ export class Sim {
     return [x, y];
   }
   hurtPlayer(p, dmg, fromX, fromY) {
-    if (p.dead || p.inv > 0) return;
+    if (p.dead || p.inv > 0 || this.won) return;
     const dodge = (p.cl.dodge || 0) + 0.03 * this.pl(p, 'plast');   // plast (passive): +3 % dodge per level; the roll is only drawn when the chance is non-zero
     if (dodge && this.rnd() < dodge) { p.inv = 0.2; this.emit('m', p.id); return; }
     if (p.relShield > 0) { p.relShield = 0; p.inv = 0.5; return; }   // bulwark: the charge takes this hit (no rnd)
@@ -752,11 +752,11 @@ export class Sim {
     if (this.dun.mech === 'spoke') this.spokeHurt(T, alive);   // s27: the sun-wheel's arms hurt the heroes they touch
     if (this.dun.mech === 'chain') this.tether(T);   // r4: the chain pulls a stretched pair back
     if (this.terr.spill.length) this.spillStep(alive);
-    if (this.bossArena) this.arenaHurt(alive); else if (this.dun.terrain.dmg || this.dun.terrain.holy) this.lavaHurt(alive);
+    if (this.bossArena) this.arenaHurt(alive); else if (!this.won && (this.dun.terrain.dmg || this.dun.terrain.holy)) this.lavaHurt(alive);
     if (this.evt) this.eventStep(alive);
     this.updateMinions(T, alive);
     this.objs = this.objs.filter((o) => !o.dummy);   // orbit blades are rebuilt every step
-    this.director(T, alive);
+    if (!this.won) this.director(T, alive);
     this.updateEchoes(alive);
     this.gridBuild();
     this.updateEnemies(T, alive);
@@ -769,13 +769,20 @@ export class Sim {
     this.updatePicks(alive);
     this.enemies = this.enemies.filter((e) => !e.dead);
     if (this.bossArena) this.bossTick = this.tick;
-    if (!this.over && !this.endless && T >= HARD_END) this.finish(false);
+    if (this.won) this.victory();
+    else if (!this.over && T >= HARD_END) this.finish(false);
+  }
+  // the end of every step after the last boss fell: what is left of the monsters and their shots goes, no choice holds the world, and after VICTORY s the run ends
+  victory() {
+    for (const e of this.enemies) this.emit('d', r1(e.x), r1(e.y), 0);
+    this.enemies = []; this.ebul = []; this.hazards = []; this.piles = []; this.echoQ = []; this.gust = null;
+    for (const p of this.players) p.pending = [];
+    if (this.tick * DT >= this.wonAt + VICTORY) this.finish(true);
   }
 
   finish(cleared) {
-    // time = when the dungeon was cleared (the boss death, for an endless run); endless = seconds survived after it (the score)
-    cleared = cleared || this.won;   // a run quit after the last boss is still a clear
-    this.over = { cleared, time: this.endless ? this.endlessT : this.tick * DT, endless: this.endless ? this.tick * DT - this.endlessT : 0, players: this.players.map((p) => ({ id: p.id, kills: p.kills, kinds: p.kinds, evo: p.weapons.filter((w) => w.lvl > MAX_ITEM_LVL).length, coins: p.coins, reward: p.reward, dead: p.dead, dmg: Math.round(p.dmgDone), taken: Math.round(p.dmgTaken), revs: p.revs, seen: [...p.seen].sort() })) };
+    cleared = cleared || this.won;   // a run quit after the last boss is still a clear, and its time is the fall of the boss
+    this.over = { cleared, time: this.won ? this.wonAt : this.tick * DT, players: this.players.map((p) => ({ id: p.id, kills: p.kills, kinds: p.kinds, evo: p.weapons.filter((w) => w.lvl > MAX_ITEM_LVL).length, coins: p.coins, reward: p.reward, dead: p.dead, dmg: Math.round(p.dmgDone), taken: Math.round(p.dmgTaken), revs: p.revs, seen: [...p.seen].sort() })) };
   }
 
   // ---------- enemy spawning ----------
@@ -856,7 +863,7 @@ export class Sim {
       const cx = tp.x + (this.rnd() * 2 - 1) * QUAKE_SPREAD, cy = tp.y + (this.rnd() * 2 - 1) * QUAKE_SPREAD, a = this.rnd() * 6.283;
       for (let k = -2; k <= 2; k++) this.hazard(cx + dcos(a) * k * QUAKE_STEP, cy + dsin(a) * k * QUAKE_STEP, QUAKE_R, QUAKE_FUSE, QUAKE_DMG, 'aoe', { stun: QUAKE_STUN, quake: true });
     }
-    const ramp = Math.min(Tp, this.endless ? 1200 : 480) / 60;
+    const ramp = Math.min(Tp, 480) / 60;
     let rate = (0.7 + 0.9 * ramp) * this.cMul * d.spawn * (this.enemies.some((e) => e.boss && !e.dead) ? 0 : 1) * (this.eliteRush ? 0.14 : 1)   // no ordinary monsters while a boss lives: it brings its own helpers; elite rush: a slow stream of elites
     const cap = Math.round((60 + 22 * ramp) * (1 + 0.5 * (n - 1)) * (d.cap ?? 1));   // d.cap: the dungeon's own multiplier on the ordinary cap (default 1; r5 sets it)
     this.spawnAcc += rate * DT;
@@ -908,11 +915,10 @@ export class Sim {
     else { arch = ARCH[d.roster[idx][0]]; hpBase = arch.hp; }
     const Tp = T * PACE, tsHp = 1 + Tp / 60 * 0.6, tsDmg = 1 + Tp / 60 * 0.12;
     const nt = d.mech === 'night' && !boss ? NIGHT_HP : 1, nd = d.mech === 'night' && !boss ? NIGHT_DMG : 1;   // s20: tougher monsters at night
-    const em = this.endless ? endlessMul(T - this.endlessT) : 1;   // endless: hp and damage grow each minute after the last boss (1 before, exact)
-    const hp = hpBase * (boss ? 1 : tsHp) * this.eMul * d.diff * em * nt;
+    const hp = hpBase * (boss ? 1 : tsHp) * this.eMul * d.diff * nt;
     const kid = boss ? 'b:' + d.id : idx === HUT_IMP ? 'imp' : idx >= 10 ? d.roster[Math.min(d.roster.length - 1, 2 + idx - 10)][0] : idx === 5 ? d.elite[0] : d.roster[idx][0];   // the bestiary key: the archetype, or the dungeon's boss
     const e = { id: this.nid++, type: idx, kid, arch, beh: arch.beh, x: spx, y: spy,
-      hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : idx >= 10 && idx !== HUT_IMP ? 1.4 : mini ? 1.2 : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit * em * nd, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12) * this.spdMod, r: arch.r * scale, xp: arch.xp * (elite || mini ? 6 : idx >= 10 && idx !== HUT_IMP ? 4 : 1),
+      hp, maxHp: hp, dmg: arch.dmg * (boss ? 1.3 * bst.dmg : idx >= 10 && idx !== HUT_IMP ? 1.4 : mini ? 1.2 : 1) * tsDmg * this.dMul * Math.sqrt(d.diff) * d.hit * nd, spd: arch.spd * (boss ? 0.8 : 1) * (1 + this.rnd() * 0.12) * this.spdMod, r: arch.r * scale, xp: arch.xp * (elite || mini ? 6 : idx >= 10 && idx !== HUT_IMP ? 4 : 1),
       kx: 0, ky: 0, t: this.rnd() * 3, dead: false, flash: 0, slowUntil: 0, slowF: 0, freezeUntil: 0, hm: null, boss, elite, mini, big: arch.r * scale >= 8,
       em: elite ? d.em : '', shield: elite && d.em === 'shield' ? hp * 0.25 : 0, enraged: false, summoned: false, st: 0, dashX: 0, dashY: 0, under: false, child: false, risen: false, fx: 0, fy: 0, faded: false, sum: 0, woke: false,
       hitT: 0, hits: 0, rage: 0, once: false, rushUntil: 0,   // elite modifiers' clocks and counters (see eliteTick, hurtEnemy)
@@ -1739,12 +1745,12 @@ export class Sim {
         // only xp gems and coins (tiers 0-3) are pulled in; hearts, magnets and chests (upgrades) must be walked over
         const d2 = (p.x - g.x) ** 2 + (p.y - g.y) ** 2, rad = g.tier <= 3 ? PICKUP_R * p.st.magnet * (p.cl.magnet || 1) * (1 + 0.25 * this.pl(p, 'magnet')) * (this.rel(p, 'lodestone') ? 1.3 : 1) * (p.ground > 0 ? HILL_PICK : 1) : TOUCH_R;
         if (d2 < bd) { bd = d2; best = p; }
-        if (g.mag || d2 < rad * rad) { g.mag = true; best = p; bd = d2; break; }
+        if (!this.won && (g.mag || d2 < rad * rad)) { g.mag = true; best = p; bd = d2; break; }
       }
-      if (best && g.mag) {
-        const d = Math.sqrt(bd) || 1, sp = 140 * DT;
+      if (best && (g.mag || this.won)) {   // the run is won: everything, chests too, flies to the nearest hero
+        const d = Math.sqrt(bd) || 1, sp = (this.won ? LOOT_SPEED : 140) * DT;
         g.x += (best.x - g.x) / d * Math.min(sp, d); g.y += (best.y - g.y) / d * Math.min(sp, d);
-        if (d < 5) { this.take(best, g, alive); taken = true; }
+        if (d < (this.won ? sp : 5)) { this.take(best, g, alive); taken = true; }
       }
       if (!taken) keep.push(g);
     }
@@ -1858,6 +1864,7 @@ export class Sim {
     s.me = { xp: Math.floor(me.xp), need: lvlNeed(me.level), level: me.level, coins: Math.floor(me.coins), kills: me.kills, spd: r1(me.spd), pend: me.pending.length, rr: me.rr, bn: me.bn, ch: me.pending[0] || null,
       w: me.weapons.map((w) => [WEAPON_IDX[w.id], w.lvl]), ps: me.passives, rl: me.relics, am: me.amulet, ar: me.art, dead: me.dead, boss: ((b) => (b ? Math.max(1, Math.round(b.hp / b.maxHp * 100)) : 0))(this.enemies.find((e) => e.boss && !e.dead)),
       bm: ((b) => (b && b.lastMove && (b.mv || b.mhold > 0.4) ? b.lastMove : ''))(this.enemies.find((e) => e.boss && !e.dead)) };       // bm: the move the boss is doing now (the client labels it)
+    if (this.won) s.won = 1;   // the last boss is down
     if (this.over) s.over = this.over;
     return s;
   }

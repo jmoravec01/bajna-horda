@@ -222,7 +222,7 @@ test('never two stage bosses alive at once, even when the fight runs past the ne
   assert.ok(maxArenas <= 1);
 });
 
-test('endless: killing the last boss closes its arena and the run goes on', () => {
+test('killing the last boss closes its arena, the run ends a moment later', () => {
   const sim = new Sim({ seed: 2, dungeonId: 's3', players: [ch('golem', 30)] });
   for (const st of BOSS_STAGES) {                        // the three bosses in turn; the first two die on the way
     sim.tick = Math.round(st.at * 20); sim.step();
@@ -232,7 +232,7 @@ test('endless: killing the last boss closes its arena and the run goes on', () =
   const b = sim.enemies.find((e) => e.boss && e.stage === 2); assert.ok(b && sim.bossArena);
   sim.hurtEnemy(b, 1e12, sim.players[0]);
   assert.equal(sim.bossArena, null);
-  assert.equal(sim.over, null, 'endless: no end');
+  assert.equal(sim.over, null);
 });
 
 test('a bot that drifts to the wall walks back in: under 15 % of a boss fight spent outside the ring', () => {

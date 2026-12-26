@@ -8429,20 +8429,6 @@
    }
   },
   {
-   "id": "endless_1",
-   "coins": 150,
-   "need": {
-    "endless": 60
-   }
-  },
-  {
-   "id": "endless_3",
-   "coins": 400,
-   "need": {
-    "endless": 180
-   }
-  },
-  {
    "id": "classes_17",
    "coins": 300,
    "need": {

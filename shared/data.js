@@ -299,7 +299,7 @@ export const ROADS = ['s1', 's4', 's5', 's6', 's8', 's15', 's17', 's19', 's20', 
 // a map with a lay of its own instead of the noise hills: a river valley (the y range `low`), a plain, and one mountain (its top x, y and its radius). The last boss waits on the top.
 export const RISE = { s29: { x: 110, y: -1156, r: 420, low: [-460, -230] } };
 const terrainOf = (id) => { const [pool, n, hill] = TERRAIN[id]; return { pool, ...POOLS[pool], n, hill, road: ROADS.includes(id), clear: id === 's19' ? 380 : 200, sites: Object.entries(SITES[id]), holy: !!SITES[id].holy, ...(RISE[id] && { rise: RISE[id] }) }; };   // clear: no site or road this near the start (s19: past its thorn hedges)
-// the map events (shared/events.js) by the theme of the map, in the order they come: an ordinary run has room for four, an endless one goes round the list.
+// the map events (shared/events.js) by the theme of the map, in the order they come: a run has room for four.
 // Under a roof (crypt, ossuary, caves, abyss) rocks fall in the place of the bolts, and there is neither a moon nor a star; no event that doubles the map's own
 // mechanic (fog s17, lightning s23), no star where the water or the thorns bar the way. The team maps have only what lets a hero hold a shrine, the raids none.
 export const EVENTS = {
@@ -950,8 +950,6 @@ export const ACHIEVEMENTS = [
   { id: 'coop_1',      coins: 100,  need: { coop: 1 },      cs: 'Družina', en: 'Fellowship', cs_d: 'Dokonči jednu výpravu ve společné hře.', en_d: 'Finish one co-op run.' },
   { id: 'coop_10',     coins: 300,  need: { coop: 10 },     cs: 'Pobratimové', en: 'Sworn kin', cs_d: 'Dokonči 10 výprav ve společné hře.', en_d: 'Finish 10 co-op runs.' },
   { id: 'evo_5',       coins: 300,  need: { evos: 5 },      cs: 'Kovářova ruka', en: "Smith's hand", cs_d: 'Vyvinej zbraně do druhé formy pětkrát.', en_d: 'Evolve weapons into their second form 5 times.' },
-  { id: 'endless_1',   coins: 150,  need: { endless: 60 },  cs: 'Noční hlídka', en: 'Night watch', cs_d: 'Přežij minutu po posledním bossovi.', en_d: 'Survive one minute after the last boss.' },
-  { id: 'endless_3',   coins: 400,  need: { endless: 180 }, cs: 'Svantovítovo oko', en: 'Eye of Svantovit', cs_d: 'Přežij tři minuty po posledním bossovi.', en_d: 'Survive three minutes after the last boss.' },
   { id: 'classes_17',  coins: 300,  need: { classes: 17 },  cs: 'Sedmnáct tváří', en: 'Seventeen faces', cs_d: 'Odemkni sedmnáct tříd (šest se odemyká hrou nebo mincemi).', en_d: 'Unlock seventeen classes (six need play or coins).' },
   { id: 'classes_all', coins: 1000, need: { classes: 20 },  cs: 'Všechny rody', en: 'All kin', cs_d: 'Odemkni všechny třídy.', en_d: 'Unlock every class.' },
   { id: 'boss_5',      coins: 250,  need: { bosses: 5 },    cs: 'Lovec pěti bestií', en: 'Five beasts', cs_d: 'Poraz pět bossů.', en_d: 'Defeat five bosses.' },

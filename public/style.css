@@ -109,7 +109,7 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
 .eq .armcv { width: 48px; height: 48px; }
 .armdetail { display: flex; gap: 12px; align-items: center; } .armdetail .info { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; } .armdetail b { font-size: 17px; }
 .armdetail.t2 b { color: #8fd4ff; } .armdetail.t3 b { color: #e8b830; } .armdetail.t4 b { color: #ff7ae0; }
-.acts { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; } .acts .btn { margin: 0; flex: 1 1 140px; }
+.acts { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; } .acts .btn { margin: 0; flex: 1 1 140px; } .acts .btn[data-act=next] { flex-basis: 100%; }
 .armgrid { display: flex; flex-direction: column; gap: 4px; } .armrow { display: grid; grid-template-columns: 62px repeat(4, 1fr); gap: 4px; align-items: center; } .armrow .ty { font-size: 11px; color: var(--dim); }
 .atile { position: relative; background: var(--panel); border: 0; padding: 2px; color: var(--text); font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; min-height: 64px; } .atile .armcv { width: 100%; height: auto; aspect-ratio: 1; max-width: 48px; background: transparent; }
 .atile b { font-size: 11px; color: var(--gold); } .atile.locked { opacity: .55; } .atile.sel { background: #3d2f5c; box-shadow: 0 0 0 2px var(--gold); } .atile i { position: absolute; top: 1px; right: 3px; color: var(--green); font-style: normal; font-size: 12px; }

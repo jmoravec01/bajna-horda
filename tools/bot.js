@@ -152,8 +152,7 @@ export function botStep(sim, p) {
 
 export function runBot({ dungeonId, chars, seed = 1, maxSec = 900 }) {
   const sim = new Sim({ seed, dungeonId, players: chars });
-  while (!sim.over && !sim.won && sim.tick * DT < maxSec) { for (const p of sim.players) botStep(sim, p); sim.step(); }
-  if (sim.won && !sim.over) sim.finish(true);   // the last boss starts endless; the bot's run ends at the clear
+  while (!sim.over && sim.tick * DT < maxSec) { for (const p of sim.players) botStep(sim, p); sim.step(); }
   return sim;
 }
 

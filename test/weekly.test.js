@@ -71,7 +71,7 @@ test('a new week replaces the stored week and lapses the unclaimed goals of the 
 
 test('a finished run moves each goal of the week by its own rule, capped at the target', () => {
   const p = newProfile();
-  const maxed = { cleared: true, dun: 's3', timeSec: 100, kills: 1000, coins: 5000, level: 30, kinds: { 'b:s3': 1, 'b:s1': 2, slime: 4, bat: 1, ogre: 1, mole: 1, zmok: 1, imp: 1 }, coop: true, evo: 0, endless: 0 };
+  const maxed = { cleared: true, dun: 's3', timeSec: 100, kills: 1000, coins: 5000, level: 30, kinds: { 'b:s3': 1, 'b:s1': 2, slime: 4, bat: 1, ogre: 1, mole: 1, zmok: 1, imp: 1 }, coop: true, evo: 0 };
   weeklyRun(p, maxed, DAY_A);
   const want = { kills150: 150, clears3: 1, clear_s3: 1, fast8: 1, level10: 10, level20: 20, coins1500: 1500, bosses3: 3, coop2: 1, coopclear: 1, runs5: 1, types6: 6 };
   for (const g of weekGoals(weekA)) assert.equal(p.weekly.prog[g.id], Math.min(g.target, want[g.id]), g.id);
@@ -83,12 +83,12 @@ test('goal rules: a lost run, a slow clear or another dungeon counts for nothing
   const p = newProfile();
   const g = weekGoals(weekA);
   const pick = (kind) => g.find((x) => x.kind === kind);
-  weeklyRun(p, { cleared: false, dun: 's3', timeSec: 60, kills: 0, coins: 0, level: 1, kinds: {}, coop: false, evo: 0, endless: 0 }, DAY_A);
+  weeklyRun(p, { cleared: false, dun: 's3', timeSec: 60, kills: 0, coins: 0, level: 1, kinds: {}, coop: false, evo: 0 }, DAY_A);
   for (const x of g) if (x.kind !== 'runs') assert.ok(!p.weekly.prog[x.id], x.id + ' got nothing from a failed run');   // a finished run counts for 'runs' even when lost
   const fast = pick('fast');
-  if (fast) { weeklyRun(p, { cleared: true, dun: 's1', timeSec: fast.sec + 1, kills: 0, coins: 0, level: 1, kinds: {}, coop: false, evo: 0, endless: 0 }, DAY_A); assert.ok(!p.weekly.prog[fast.id]); }
+  if (fast) { weeklyRun(p, { cleared: true, dun: 's1', timeSec: fast.sec + 1, kills: 0, coins: 0, level: 1, kinds: {}, coop: false, evo: 0 }, DAY_A); assert.ok(!p.weekly.prog[fast.id]); }
   const clr = pick('clear');
-  if (clr) { weeklyRun(p, { cleared: true, dun: 's1', timeSec: 1, kills: 0, coins: 0, level: 1, kinds: {}, coop: false, evo: 0, endless: 0 }, DAY_A); assert.ok(!p.weekly.prog[clr.id], 'the other dungeon does not count'); }
+  if (clr) { weeklyRun(p, { cleared: true, dun: 's1', timeSec: 1, kills: 0, coins: 0, level: 1, kinds: {}, coop: false, evo: 0 }, DAY_A); assert.ok(!p.weekly.prog[clr.id], 'the other dungeon does not count'); }
 });
 
 test('claims: locked until the target is reached, paid once, only this week goals', () => {
@@ -105,31 +105,30 @@ test('claims: locked until the target is reached, paid once, only this week goal
   assert.equal(weeklyClaim(p, 'nope', DAY_A), 'bad');
 });
 
-test('run counters: runs, co-op runs, evolved weapons and the best endless seconds', () => {
+test('run counters: runs, co-op runs, evolved weapons', () => {
   const p = newProfile();
-  recordRun(p, { coop: false, evo: 0, endless: 0 });
-  recordRun(p, { coop: true, evo: 2, endless: 95.7 });
-  recordRun(p, { coop: true, evo: 1, endless: 30 });
-  assert.deepEqual(p.stats, { runs: 3, coop: 2, evos: 3, endless: 95, relics: [], relic3: 0, relic3clear: 0 });
+  recordRun(p, { coop: false, evo: 0 });
+  recordRun(p, { coop: true, evo: 2 });
+  recordRun(p, { coop: true, evo: 1 });
+  assert.deepEqual(p.stats, { runs: 3, coop: 2, evos: 3, relics: [], relic3: 0, relic3clear: 0 });
   assert.equal(achStats(p).runs, 3);
   assert.equal(achStats(p).evos, 3);
-  assert.equal(achStats(p).endless, 95);
 });
 
-test('achievements v3: 10 new entries, unique ids, each need reads a counter achStats gives', () => {
+test('achievements v3: 8 new entries, unique ids, each need reads a counter achStats gives', () => {
   const ids = new Set(ACHIEVEMENTS.map((a) => a.id));
   assert.equal(ids.size, ACHIEVEMENTS.length);
-  assert.equal(ACHIEVEMENTS.length, 57);   // + 5 relic achievements
+  assert.equal(ACHIEVEMENTS.length, 55);   // + 5 relic achievements
   const st = achStats(newProfile());
   for (const a of ACHIEVEMENTS) for (const k of Object.keys(a.need)) assert.ok(k in st, `${a.id} needs ${k}`);
 });
 
 test('achievements v3 grant from the counters and pay their coins', () => {
   const p = newProfile();
-  p.stats = { runs: 50, coop: 10, evos: 5, endless: 180 };
+  p.stats = { runs: 50, coop: 10, evos: 5, endless: 180 }; p.ach = ['endless_1'];   // a profile saved in the days of the endless mode
   p.coins = 0;
   const got = checkAchievements(p, 0);
-  for (const id of ['runs_50', 'coop_1', 'coop_10', 'evo_5', 'endless_1', 'endless_3']) assert.ok(got.includes(id), id);
+  for (const id of ['runs_50', 'coop_1', 'coop_10', 'evo_5']) assert.ok(got.includes(id), id);
   assert.ok(!got.includes('classes_all'), 'classes are not all open at 0 coins');
   // every class is open once the coin price is paid: the classes counter counts the open ones
   p.coins = 1e6;

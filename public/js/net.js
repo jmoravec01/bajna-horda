@@ -41,7 +41,7 @@ export const profile = {
       try { const j = await call('GET', 'me'); this.p = j.profile; this.room = j.room; this.user = j.user; if (this.p.auto_sell_common !== undefined) { store.d.autoSellCommon = this.p.auto_sell_common; store.save(); } return true; }
       catch (e) { if (e.message === 'unauthorized') { store.d.token = null; store.d.user = null; store.save(); } else throw e; }
     }
-    if (store.d.guest) { store.d.guest.chars.forEach(fixArms); this.p = store.d.guest; this.p.kills ??= {}; this.p.ach ??= []; this.p.weekly = cleanWeekly(this.p.weekly); this.p.streak = cleanStreak(this.p.streak); this.p.stats ??= { runs: 0, coop: 0, evos: 0, endless: 0 }; this.user = null; this.room = null; return true; }
+    if (store.d.guest) { store.d.guest.chars.forEach(fixArms); this.p = store.d.guest; this.p.kills ??= {}; this.p.ach ??= []; this.p.weekly = cleanWeekly(this.p.weekly); this.p.streak = cleanStreak(this.p.streak); this.p.stats ??= { runs: 0, coop: 0, evos: 0 }; this.user = null; this.room = null; return true; }
     return false;
   },
   startGuest() { store.d.guest = store.d.guest || newProfile(); store.save(); this.p = store.d.guest; this.user = null; },
@@ -109,7 +109,7 @@ export const profile = {
     const before = this.p.chars.find((c) => c.id === charId)?.level || 1;
     const rew = applyRun(this.p, charId, r); recordKills(this.p, r.kinds);
     const level = this.p.chars.find((c) => c.id === charId).level;
-    const run = { cleared: r.cleared, dun: r.dungeonId, timeSec: r.timeSec, kills: r.kills, coins: rew.coins, level, kinds: r.kinds, coop: false, evo: r.evo, endless: r.endless };
+    const run = { cleared: r.cleared, dun: r.dungeonId, timeSec: r.timeSec, kills: r.kills, coins: rew.coins, level, kinds: r.kinds, coop: false, evo: r.evo };
     recordRun(this.p, run); weeklyRun(this.p, run); recordRelics(this.p, r.relics || [], r.cleared); recordSeen(this.p, r.seen);
     const ach = checkAchievements(this.p, r.evo); store.save();
     return { reward: rew, levelUp: level - before, ach };

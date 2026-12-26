@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-26 (the last boss ends the run)
+- When the last boss falls the run is won and ends 4 s later: the monsters and their shots are gone, nothing hurts any more, all loot (the boss's coins and chests too) flies to the nearest hero, and an open level-up does not hold the end. The time of the run is still the fall of the boss.
+- The Victory screen offers the next map first (this win opens it) and the menu second; a co-op run returns to its room as before.
+- The endless mode is gone: its growing waves, the result rows, the map chip and the two achievements. Old profiles that hold them load unchanged.
+- The offline sim now sends the amulet and artifact chest events to their hero (the server always did), so a guest sees the name of what he got.
+- Replay files are version 9 (`HORDE_V`).
+
 ## 2026-12-26 (terrain and events in the bestiary and achievements)
 - New bestiary tab Krajina / Land: 16 kinds of ground and 6 map events; an entry opens the first time the hero meets it.
 - 27 achievements: one per kind of ground (a tree felled, a skull heap broken and a footbridge crossed among them), one per event lived through, Vodník and Čert beaten, and three sums. Progress counts from now on; old saves load unchanged (new list `stats.seen`).

@@ -49,7 +49,7 @@ test('a boss entrance and a boss death push particles, a banner and a flash thro
     assert.equal(fl().style.background, 'rgba(255,0,0,0.25)', 'a stranger\'s hit leaves my vignette alone');
 
     run.bossKills = 2;                                                                // the last of the three stages dies
-    run.events({ v: [['d', 10, 10, 2]], e: [], p, me: {} });
+    run.events({ v: [['d', 10, 10, 2]], e: [], p, me: {}, won: 1 });
     assert.equal(run.bossKills, 3, 'the boss death is counted');
     assert.equal(rings(), 3, 'three shockwave rings');
     assert.deepEqual(run.scene.fx.filter((f) => f.k === 'r').map((f) => f.col), ['#fff', '#ffd23f', '#ff8a2a'], 'the ring colours');
@@ -61,7 +61,8 @@ test('a boss entrance and a boss death push particles, a banner and a flash thro
     assert.equal(fl().style.background, '#fff', 'the white flash on top of the dimming');
     assert.equal(fl().style.opacity, '1');
     assert.ok(shakeOffset(performance.now() + 1) !== undefined && shakeOffset(performance.now() + 1)[0] !== undefined, 'the shake state is live');
-    assert.equal(ban()[1].style.animationDuration, '1600ms', 'the death banner runs 1.6 s');
+    assert.equal(ban()[1].style.animationDuration, '3500ms', 'the banner of the last boss stays until the result');
+    assert.equal(ban()[1].children[1].textContent, t('win'), 'and says that the run is won');
   } finally {
     globalThis.document = realDoc;
     shakeOffset(performance.now() + 5000);                  // leave no live shake for the next test
@@ -200,4 +201,10 @@ test('prefs: shake scale 0 and forced reduced motion silence the shake', async (
   prefs.shake = 0; assert.deepEqual(shakeOffset(performance.now() + 1), [0, 0]);
   prefs.shake = 1; prefs.reduce = true; assert.deepEqual(shakeOffset(performance.now() + 1), [0, 0]);
   prefs.reduce = false;
+});
+
+test('leaving a guest run in the seconds after the last boss is a win at the time he fell; any other quit is none', () => {
+  const quit = (sim) => { const run = Object.create(Run.prototype); let got; run.sim = sim; run.finishRun = (over) => { got = over; }; run.quit(); return got; };
+  assert.deepEqual(quit({ won: true, wonAt: 312 }), { cleared: true, time: 312 });
+  assert.equal(quit({ won: false }), null); assert.equal(quit(undefined), null);
 });

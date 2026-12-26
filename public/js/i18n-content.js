@@ -41,10 +41,6 @@ ach.coop_10|Pobratimovia|Schwurbrüder|Pobratymcy|Побратимы
 achd.coop_10|Dokonči 10 výprav v spoločnej hre.|Beende 10 Koop-Läufe.|Ukończ 10 wypraw w kooperacji.|Заверши 10 походов в коопе.
 ach.evo_5|Kováčova ruka|Schmiedehand|Ręka kowala|Рука кузнеца
 achd.evo_5|Päťkrát vyviň zbraň do druhej formy.|Entwickle Waffen 5-mal zur zweiten Form.|Rozwiń broń do drugiej formy 5 razy.|Развей оружие во вторую форму 5 раз.
-ach.endless_1|Nočná hliadka|Nachtwache|Nocna straż|Ночной дозор
-achd.endless_1|Prežij minútu po poslednom bossovi.|Überlebe eine Minute nach dem letzten Boss.|Przetrwaj minutę po ostatnim bossie.|Продержись минуту после последнего босса.
-ach.endless_3|Svantovítovo oko|Svantovits Auge|Oko Świętowita|Око Святовита
-achd.endless_3|Prežij tri minúty po poslednom bossovi.|Überlebe drei Minuten nach dem letzten Boss.|Przetrwaj trzy minuty po ostatnim bossie.|Продержись три минуты после последнего босса.
 ach.classes_17|Sedemnásť tvárí|Siebzehn Gesichter|Siedemnaście twarzy|Семнад­цать лиц
 achd.classes_17|Odomkni sedemnásť tried (šesť sa odomyká hrou alebo mincami).|Schalte 17 Klassen frei (sechs durch Spielen oder Münzen).|Odblokuj 17 klas (sześć za grę lub monety).|Открой 17 классов (шесть — игрой или монетами).
 ach.classes_all|Všetky rody|Alle Sippen|Wszystkie rody|Все роды

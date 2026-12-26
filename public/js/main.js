@@ -131,7 +131,7 @@ const mmss = (n) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart
 function dunCard(d, open, pw, lockText) {
   const m = Math.floor(d.secs / 60), s = String(d.secs % 60).padStart(2, '0'), r = pw / REC[d.id];
   const lv = r >= 1.15 ? 'easy' : r >= 0.85 ? 'even' : r >= 0.6 ? 'hard' : 'deadly', lg = ARM[LEGEND_OF[d.id]];
-  return `<button class="dun ${open ? '' : 'lock'} ${d.raid ? 'raid' : ''}" data-d="${d.id}" aria-label="${esc(nm(d))}" ${open ? '' : 'disabled'}><b>${esc(nm(d))}${d.raid ? ` · ${t('raid')}` : ''}</b><span class="mods">${dunModifiers(d).map((m) => `<i class="mod">${modIcon(m)} ${t('mod_' + m)}</i>`).join('')}</span>${open
+  return `<button class="dun ${open ? '' : 'lock'} ${d.raid ? 'raid' : ''}" data-d="${d.id}" aria-label="${esc(nm(d))}" ${open ? '' : 'disabled'}><b>${esc(nm(d))}${d.raid ? ` · ${t('raid')}` : ''}</b>${dunModifiers(d).map((m) => `<span class="mods"><i class="mod">${modIcon(m)} ${t('mod_' + m)}</i></span>`).join('')}${open
     ? `<small>⏱ ${m}:${s}${profile.p.best?.[d.id] ? ` · 🏆 ${mmss(profile.p.best[d.id])}` : ''} · ☠ ${d.stages.length} ${t('bosses')} · ${t('recommended')}: ${REC[d.id]}</small><span class="dl"><i class="badge ${lv}">${t('diff_' + lv)}</i>${lg ? `${armCv(lg.id, 0, 2)}<small>${esc(nm(lg))}</small>` : ''}</span>`
     : `<small>${lockText}</small>`}<span class="bg bg-${d.deco}"></span></button>`;
 }
@@ -745,7 +745,7 @@ const SCREENS = {
 
   result(res) {
     S.args = [res];
-    const rw = res.reward || {}, di = DUNGEONS.single.findIndex((d) => d.id === res.dun), nx = res.cleared && di >= 0 ? DUNGEONS.single[di + 1] : null, nxt = res.custom ? null : nx && unlocked(profile.p, nx) ? nx : null;   // 'next dungeon' only once it is open; a custom run has none
+    const rw = res.reward || {}, di = DUNGEONS.single.findIndex((d) => d.id === res.dun), nx = res.cleared && di >= 0 ? DUNGEONS.single[di + 1] : null, nxt = res.custom || res.practice ? null : nx && unlocked(profile.p, nx) ? nx : null;   // the next map only once it is open (this win opens it); a custom or practice run has none
     const modList = res.custom ? MODS.map(([k, lab]) => `${t(lab)} ×${res.mods[k].toFixed(1)}`).join(' · ') : '';   // which modifiers the run used
     // personal best on every result (win or lose): the fastest clear of this dungeon, or 'no record yet'; a custom or debug run saves nothing, so it has none
     const noRec = !!(res.custom || res.debug || res.practice);
@@ -762,9 +762,6 @@ const SCREENS = {
     const bestRow = noRec ? '' : `<div><span>${t('best')}</span><b>${bestOf == null ? t('best_none') : `${newBest ? '🏆 ' : ''}${mmss(bestOf)}`}</b></div>`;
     // kills and coins count up from 0 (countUp below); the final numbers are in the markup for reduced motion and screen readers
     const hero = `<div class="rhero"><div class="rt${newBest ? ' best' : ''}"><span>${t('time')}</span><b>${mmss(res.time)}</b>${newBest ? `<em class="newbest">${t('new_best')}</em>` : ''}</div><div class="rt"><span>${t('kills')}</span><b><span data-count="${res.kills ?? 0}">${res.kills ?? 0}</span></b></div>${res.custom ? '' : `<div class="rt"><span>${t('coins')}</span><b>+<span data-count="${rw.coins ?? 0}">${rw.coins ?? 0}</span><i class="coinic"></i></b></div>`}</div>`;
-    // endless: the score is the time survived after the last boss; the best one is kept in this browser (localStorage)
-    if (res.endless > 0 && !noRec) { store.d.endlessBest = Math.max(store.d.endlessBest || 0, Math.floor(res.endless)); store.save(); }
-    const endRow = res.endless > 0 ? `<div><span>${t('endless_time')}</span><b>${mmss(res.endless)}</b></div><div><span>${t('endless_best')}</span><b>${mmss(store.d.endlessBest || 0)}</b></div>` : '';
     // the build the run ended with: weapons and passives with their levels
     // icons, not words: weapons and passives with their level, then the relics and the amulet (single runs only; the server does not send a build)
     const bd = res.build, relicList = (res.relics || []).filter((id) => RELICS.some((r) => r.id === id)), amu = res.amulet || '';
@@ -775,12 +772,13 @@ const SCREENS = {
     const rIcons = relicList.map((id) => { const r = RELICS.find((x) => x.id === id); return `<i class="rel" title="${esc(t('relic_' + id))}" style="background:${r.col};color:${relicInk(r.col)}">${r.g}</i>`; });
     if (amu) rIcons.push(`<i class="rel amu" title="${esc(t('amulet_' + amu))}">◉</i>`);
     const buildBox = bIcons.length || rIcons.length ? `<div class="build"><span>${t('build')}</span><div class="bicons">${bIcons.join('')}${rIcons.join('')}</div></div>` : '';
+    const menuBtn = `<button class="btn ghost" data-act="back">${t('menu')}</button>`;   // a win offers the next map first, the menu second
     view(`<div class="screen result fit"><h1 class="${res.cleared ? 'win' : 'lose'}">${res.cleared ? t('win') : t('lose')}</h1>${res.custom ? `<h2 class="crun">${t('custom_run')}</h2>` : res.practice ? `<h2 class="crun">${t('practice_run')}</h2>` : ''}
-      <div class="grow">${hero}<div class="card stats">${bestRow}${endRow}${buildBox}
+      <div class="grow">${hero}<div class="card stats">${bestRow}${buildBox}
       ${res.custom ? `<div><span>${t('mods')}</span><b>${esc(modList)}</b></div><p class="note">${t('custom_note')}</p>` : res.practice ? `<p class="note">${t('practice_note')}</p>` : `<div><span>${t('xp')}</span><b>+${rw.xp ?? 0}</b></div>`}
       ${res.drops?.length ? `<div class="loot"><span>${t('boss_drops')}</span>${res.drops.map((id) => wTile(id)).join('')}</div>` : ''}${res.carry > 1.05 ? `<div><span>${t('carry')}</span><b>×${res.carry.toFixed(1)}</b></div>` : ''}${res.levelUp > 0 ? `<div class="up"><span>${t('lvlup')}</span><b>${res.level}</b></div>` : ''}</div>
       ${!noRec && !res.multi ? `<div class="card brdbox"><h3>${t('board_title')}</h3><div class="brd" data-brd>${OFFLINE ? '' : t('board_loading')}</div></div>` : ''}
-      ${res.debug ? `<p class="note">${t('dbg_result')}</p>` : ''}${teamBox(res.team)}${res.chest ? chestBox() : ''}${res.verified != null ? `<p class="note">${res.verified ? t('replay_ok') : t('replay_bad')}</p>` : ''}</div><div class="acts">${res.multi ? `<button class="btn big" data-act="back">${t('back')}</button>` : `<button class="btn big" data-act="again">${t('again')}</button>${res.replay && !res.custom ? `<button class="btn alt" data-act="replay">▶ ${t('replay')}</button>${res.lost ? `<button class="btn alt" data-act="watch">⏪ ${t('watch_last')}</button>` : ''}<button class="btn ghost" data-act="dl">⬇ ${t('replay_dl')}</button>` : ''}${nxt ? `<button class="btn alt" data-act="next">${t('next_dun')}: ${esc(nm(nxt))}</button>` : ''}<button class="btn ghost" data-act="back">${t('menu')}</button>`}
+      ${res.debug ? `<p class="note">${t('dbg_result')}</p>` : ''}${teamBox(res.team)}${res.chest ? chestBox() : ''}${res.verified != null ? `<p class="note">${res.verified ? t('replay_ok') : t('replay_bad')}</p>` : ''}</div><div class="acts">${res.multi ? `<button class="btn big" data-act="back">${t('back')}</button>` : `${nxt ? `<button class="btn big" data-act="next">${t('next_dun')}: ${esc(nm(nxt))}</button>${menuBtn}<button class="btn alt" data-act="again">${t('again')}</button>` : `<button class="btn big" data-act="again">${t('again')}</button>`}${res.replay && !res.custom ? `<button class="btn alt" data-act="replay">▶ ${t('replay')}</button>${res.lost ? `<button class="btn alt" data-act="watch">⏪ ${t('watch_last')}</button>` : ''}<button class="btn ghost" data-act="dl">⬇ ${t('replay_dl')}</button>` : ''}${nxt ? '' : menuBtn}`}
       <button class="btn alt" data-act="share">↗ ${t('share')}</button></div></div>`, (root) => wire(root, (e) => {
       if (e.target.closest('[data-act=replay]')) return startReplay(res);
       if (e.target.closest('[data-act=watch]')) return startWatchLast(res);
@@ -991,9 +989,9 @@ async function startSingle(dunId) {
   S.run = new Run({ root: $app, mode: 'single', dun: dunId, seed: S.daily ? dailySeed(dunId) : undefined, curses: [...S.curses], mutator: S.daily ? weeklyMutator() : '', tips: !store.d.tipsDone, onTips: () => { store.d.tipsDone = 1; store.save(); }, debug: debugAllowed(location.search, { local: true, single: true }), players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, comp: profile.p.companion, skin: profile.p.skins?.sel || '', char: { ...c, talents: profile.p.talents, companion: profile.p.companion }, onEnd: (over, st) => {
     S.run = null;
     if (st.dbg) return go('result', { dun: dunId, debug: true, cleared: st.cleared, time: st.timeSec, kills: st.kills, reward: null, party: [{ name: c.name, cls: c.cls, level: c.level }] });
-    const j = profile.runFinishLocal(c.id, { dungeonId: dunId, kills: st.kills, coinsPicked: st.coinsPicked, timeSec: st.timeSec, cleared: st.cleared, curses: S.curses, mutator: S.daily ? weeklyMutator() : '', kinds: st.kinds, evo: st.evo, endless: st.endless, relics: st.relics, seen: st.seen });
+    const j = profile.runFinishLocal(c.id, { dungeonId: dunId, kills: st.kills, coinsPicked: st.coinsPicked, timeSec: st.timeSec, cleared: st.cleared, curses: S.curses, mutator: S.daily ? weeklyMutator() : '', kinds: st.kinds, evo: st.evo, relics: st.relics, seen: st.seen });
     toastAch(j.ach);
-    go('result', { dun: dunId, cleared: st.cleared, lost: st.lost, time: st.timeSec, endless: st.endless, kills: st.kills, reward: j.reward, levelUp: j.levelUp, level: activeChar().level, party: [{ name: c.name, cls: c.cls, level: c.level }], replay: st.log, build: st.build, relics: st.relics || [], amulet: st.amulet || '' });
+    go('result', { dun: dunId, cleared: st.cleared, lost: st.lost, time: st.timeSec, kills: st.kills, reward: j.reward, levelUp: j.levelUp, level: activeChar().level, party: [{ name: c.name, cls: c.cls, level: c.level }], replay: st.log, build: st.build, relics: st.relics || [], amulet: st.amulet || '' });
   } });
   setDungeonGrade(dunId);      // per-dungeon colour tint over the game
   S.run.start();
@@ -1129,11 +1127,11 @@ function onNet(m) {
       profile.load().catch(() => {}).finally(() => { if (S.screen === 'result') SCREENS.result(...S.args); });
       break;
     case 'end': {
-      const run = S.run; S.run = null; run?.destroy(); toastAch(m.ach);
+      const run = S.run; S.run = null; run?.destroy(); toastAch(m.ach); S.screen = 'result';   // the room message comes right after this one: it must not show the lobby before the result
       const team = (m.team || []).map((q) => { const p = run?.players?.find((x) => x.id === q.id); return { ...q, name: p?.name || '#' + q.id, cls: p?.cls || '' }; });
       const solo = S.solo; S.chest = m.chest ? { items: m.chest.items, taken: null } : null;
       if (solo) { S.solo = false; if (!S.chest) { const n = S.net; S.net = null; n?.close(); } }      // a chest keeps the connection until it is opened
-      profile.load().catch(() => {}).finally(() => go('result', { multi: !solo, dun: solo ? S.curDun : S.room?.dun, cleared: m.over.cleared, lost: !m.over.cleared, time: m.over.time, endless: m.over.endless, kills: m.kills, team, reward: m.reward, levelUp: m.levelUp || 0, level: m.level, carry: m.carry, drops: m.drops, chest: !!m.chest, replay: solo && m.replay ? m.replay : null, party: (S.room?.members || []).map((q) => ({ name: q.name, cls: q.cls, level: q.level, me: q.id === S.room?.you })) }));
+      profile.load().catch(() => {}).finally(() => go('result', { multi: !solo, dun: solo ? S.curDun : S.room?.dun, cleared: m.over.cleared, lost: !m.over.cleared, time: m.over.time, kills: m.kills, team, reward: m.reward, levelUp: m.levelUp || 0, level: m.level, carry: m.carry, drops: m.drops, chest: !!m.chest, replay: solo && m.replay ? m.replay : null, party: (S.room?.members || []).map((q) => ({ name: q.name, cls: q.cls, level: q.level, me: q.id === S.room?.you })) }));
       break;
     }
   }

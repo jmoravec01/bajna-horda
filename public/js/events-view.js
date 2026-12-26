@@ -43,13 +43,13 @@ const pool = () => round('pool', STAR_R, (d) => (d > STAR_R + 0.3 ? null : d > S
 export class EventView {
   constructor(dun, off = false) { this.off = off || !dun?.events?.length; this.ev = this.off ? null : new Events(dun, new Terrain(dun)); this.bossK = -1e9; this.k = -1; this.star = 0; this.starN = -1; this.said = -1; this.hit = -1; this.boom = -1e9; }
 
-  // the event of tick k, the 3 s of its announcement included (u < 0), or null. A boss arena since the announcement calls it off (liveEvent in shared/sim.js).
+  // the event of tick k, the 3 s of its announcement included (u < 0), or null. A boss arena since the announcement or a won run calls it off (liveEvent in shared/sim.js).
   at(k) { const e = this.off ? null : this.ev.at(k); return e && this.bossK < Math.floor(k) - Math.floor(e.u) - EV_WARN ? e : null; }
 
   // a snapshot came. Returns what is new: { say: an event to announce, hit: a kind that has just struck near the hero }, or null
   push(snap, meId) {
     const k0 = this.k; this.k = snap.k;
-    if (snap.ar) this.bossK = snap.k;
+    if (snap.ar || snap.won) this.bossK = snap.k;
     const e = this.at(snap.k); if (!e) return null;
     const me = snap.p.find((p) => p[0] === meId) || snap.p[0], out = {};
     if (this.said !== e.n) { this.said = e.n; this.star = 0; if (e.u < 0) out.say = e.kind; }

@@ -7,7 +7,7 @@ import { hash } from './terrain.js';
 const SEC = 20;                                  // ticks a second (1 / DT)
 export const EV_LEN = 20 * SEC, EV_WARN = 3 * SEC;   // an event lasts 20 s and is announced 3 s ahead
 // the seconds an event starts at: between the stage bosses (single 1:00, 3:00, 5:00; team 2:00, 5:30, 9:00). A boss who still stands calls the
-// event off, so an ordinary run gets about three of its four; after the last of these every EV_EVERY s from EV_LATE on (the endless part)
+// event off, so a run gets about three of its four; after the last of these every EV_EVERY s from EV_LATE on (a late last boss)
 export const EV_AT = { single: [110, 155, 225, 265], multi: [75, 215, 290, 420, 500] };
 export const EV_LATE = { single: 390, multi: 660 }, EV_EVERY = 90;
 

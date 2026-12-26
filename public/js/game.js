@@ -345,7 +345,7 @@ export class Run {
       .concat(Object.entries(m.ps).map(([id, lvl]) => { const p = PASSIVE[id], d = dd(p); return row('p', id, nm(p), lvl, passiveTotal(d, lvl), ''); }));
     return rows.join('') || `<p>${t('no_upgrades')}</p>`;
   }
-  quit() { this.finishRun(null); }
+  quit() { const s = this.sim; this.finishRun(s?.won ? { cleared: true, time: s.wonAt } : null); }   // left in the seconds after the last boss: still a win
 
   // ---- loop ----
   frame(now) {
@@ -457,9 +457,10 @@ export class Run {
           if (v[3] === 2) {
             sfx('boom'); sfx('bossdie'); if (!this.replay) vibrateFor('boss', prefs);
             this.bossKills++; this.hitStopAt = performance.now(); this.hitStopMs = HITSTOP_MS;   // boss death: the picture holds for a moment (hitstop.js)
-            bossDeathFx(this.scene.fx, v[1], v[2], this.bossKills === this.dunData.stages.length);
+            const won = !!snap.won;
+            bossDeathFx(this.scene.fx, v[1], v[2], won);
             addBossDecal(v[1], v[2], this.dunData.deco);
-            banner([[(this.bossName || t('boss')) + ' · ' + t('boss_down'), 1]], 1600, 'dead');
+            banner([[(this.bossName || t('boss')) + ' · ' + t('boss_down'), 1], ...(won ? [[t('win'), 1]] : [])], won ? 3500 : 1600, 'dead');   // the last one: the run is won, the result comes 4 s later
           } else { if (v[3] === 1) { this.hitStopAt = performance.now(); this.hitStopMs = ELITE_HITSTOP_MS; } sfx(v[3] ? 'boom' : 'kill'); killFx(this.scene.fx, v[1], v[2], v[3] === 1); addKillDecal(v[1], v[2], this.dunData.deco); }
           break;
         }
@@ -686,7 +687,7 @@ export class Run {
     for (const off of this.offs || []) off();
     const c = this.scene.cur, m = c?.me;
     const mp = this.sim?.players.find((p) => p.id === this.meId);     // the bestiary counts also a run that was quit
-    this.onEnd(over, { lost: !!over && !over.cleared, dbg: !!this.dbgUsed, log: this.rec && !this.dbgUsed ? this.rec.finish(this.sim) : null, verified: this.rp ? this.rp.ok : null, kills: m?.kills || 0, coinsPicked: Math.floor(m?.coins || 0), timeSec: Math.floor(over ? over.time : (c?.T || 0)), endless: over?.endless || 0, cleared: !!over?.cleared, build: buildOf(m), kinds: mp?.kinds || {}, evo: mp ? mp.weapons.filter((w) => w.lvl > MAX_ITEM_LVL).length : 0, relics: mp?.relics || [], amulet: mp?.amulet || '', seen: mp ? [...mp.seen] : [] });
+    this.onEnd(over, { lost: !!over && !over.cleared, dbg: !!this.dbgUsed, log: this.rec && !this.dbgUsed ? this.rec.finish(this.sim) : null, verified: this.rp ? this.rp.ok : null, kills: m?.kills || 0, coinsPicked: Math.floor(m?.coins || 0), timeSec: Math.floor(over ? over.time : (c?.T || 0)), cleared: !!over?.cleared, build: buildOf(m), kinds: mp?.kinds || {}, evo: mp ? mp.weapons.filter((w) => w.lvl > MAX_ITEM_LVL).length : 0, relics: mp?.relics || [], amulet: mp?.amulet || '', seen: mp ? [...mp.seen] : [] });
   }
   destroy() { this.ended = true; cancelAnimationFrame(this.raf); this.wake?.sync(false); for (const off of this.offs || []) off(); this.offs = []; }
 }

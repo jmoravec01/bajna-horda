@@ -51,7 +51,7 @@ test('the result screen labels a custom run, lists the modifiers and "again" ret
   assert.match(res, /custom_run/, 'the "Custom Run" label');
   assert.match(res, /modList/, 'the modifiers used');
   assert.match(res, /go\('custom'\)/, 'again goes back to the modifier screen');
-  assert.match(res, /res\.custom \? null :/, 'no next-dungeon button for a custom run');
+  assert.match(res, /res\.custom \|\| res\.practice \? null :/, 'no next-dungeon button for a custom or practice run');
 });
 
 test('a run without mods keeps the dungeon numbers', () => {

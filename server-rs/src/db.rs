@@ -32,7 +32,7 @@ pub fn skins_from(v: &serde_json::Value) -> crate::meta::Skins {
         sel: v.get("sel").and_then(|x| x.as_str()).unwrap_or("").to_string(),
     }
 }
-pub fn stats_json(s: &crate::meta::RunStats) -> serde_json::Value { serde_json::json!({"runs": s.runs, "coop": s.coop, "evos": s.evos, "endless": s.endless, "relics": s.relics, "relic3": s.relic3, "relic3clear": s.relic3clear, "seen": s.seen}) }
+pub fn stats_json(s: &crate::meta::RunStats) -> serde_json::Value { serde_json::json!({"runs": s.runs, "coop": s.coop, "evos": s.evos, "relics": s.relics, "relic3": s.relic3, "relic3clear": s.relic3clear, "seen": s.seen}) }
 
 pub fn sha256_hex(s: &str) -> String { hex(&Sha256::digest(s.as_bytes())) }
 fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{:02x}", x)).collect() }
@@ -412,12 +412,12 @@ mod weekly_db_tests {
         let mut p = db.load_profile(uid).unwrap();
         assert_eq!(p.stats, RunStats::default(), "a new account starts with zero counters");
         let kinds = std::collections::BTreeMap::from([("slime".to_string(), 3u32)]);
-        let info = RunInfo { cleared: true, dun: "s3", time_sec: 100.0, kills: 3, coins: 500, level: 4, kinds: &kinds, coop: true, evo: 1, endless: 70.0 };
+        let info = RunInfo { cleared: true, dun: "s3", time_sec: 100.0, kills: 3, coins: 500, level: 4, kinds: &kinds, coop: true, evo: 1 };
         record_run(&mut p, &info);
         weekly_run(&mut p, &info, 20432);
         db.save_profile(uid, &p).unwrap();
         let q = db.load_profile(uid).unwrap();
-        assert_eq!(q.stats, RunStats { runs: 1, coop: 1, evos: 1, endless: 70, ..Default::default() });
+        assert_eq!(q.stats, RunStats { runs: 1, coop: 1, evos: 1, ..Default::default() });
         assert_eq!(q.weekly, p.weekly);
         assert!(!q.weekly.prog.is_empty());
         let _ = std::fs::remove_file(&path);

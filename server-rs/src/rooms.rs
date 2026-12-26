@@ -495,7 +495,7 @@ impl Hub {
                             if cleared { drops = boss_drops(d); for w in &drops { if !auto_sell_drop(&mut prof, w) { add_to_bag(&mut prof, w); } } }
                             record_kills(&mut prof, &r.kinds);
                             let char_level = prof.chars.iter().find(|q| q.id == c.id).map(|q| q.level).unwrap_or(1);
-                            let info = RunInfo { cleared, dun: &dun, time_sec: over.time.floor(), kills: r.kills as i64, coins: rw.coins, level: char_level, kinds: &r.kinds, coop, evo: r.evo, endless: over.endless };
+                            let info = RunInfo { cleared, dun: &dun, time_sec: over.time.floor(), kills: r.kills as i64, coins: rw.coins, level: char_level, kinds: &r.kinds, coop, evo: r.evo };
                             record_run(&mut prof, &info);
                             record_relics(&mut prof, &r.relics, cleared);
                             record_seen(&mut prof, &r.seen);
@@ -512,7 +512,7 @@ impl Hub {
             }
             let m = s.members.get_mut(&mid).unwrap();
             m.chest = chest.as_ref().map(|c| c.0);
-            let mut endm = json!({"t": "end", "over": {"cleared": over.cleared, "time": over.time, "endless": over.endless}, "team": team, "kills": r.map(|x| x.kills).unwrap_or(0), "reward": reward, "levelUp": level_up, "level": level, "carry": r.map(|x| x.reward).unwrap_or(1.0),
+            let mut endm = json!({"t": "end", "over": {"cleared": over.cleared, "time": over.time}, "team": team, "kills": r.map(|x| x.kills).unwrap_or(0), "reward": reward, "levelUp": level_up, "level": level, "carry": r.map(|x| x.reward).unwrap_or(1.0),
                 "drops": drops, "chest": chest.as_ref().map(|c| json!({"items": c.1})), "ach": ach});
             if let Some(l) = &replay { endm["replay"] = l.clone(); }   // a solo run: the input log, plays back on the result screen
             send(m, endm);
@@ -799,6 +799,27 @@ mod tests {
         hub.handle(a, r#"{"t":"start"}"#);
         code
     }
+    /// The real way through: the last boss falls, the scheduler runs the last 4 s, everybody gets the result and the room is a lobby again, ready for a fresh run.
+    #[tokio::test]
+    async fn a_won_coop_run_ends_by_itself_and_returns_everybody_to_the_lobby() {
+        let db = Arc::new(Db::open(":memory:").unwrap()); let hub = Hub::new(db.clone());
+        let mk = |name: &str| { let uid = db.create_user(name, "x").unwrap(); db.insert_char(uid, name, "perun"); let (tx, rx) = tokio::sync::mpsc::channel(512); (hub.connect(tx, Who { user_id: Some(uid), name: name.into(), cls: "perun".into(), char_id: 0, ip: "t".into() }), uid, rx) };
+        let (a, ua, mut ra) = mk("Anna"); let (b, _, mut rb) = mk("Bara");
+        let code = start_pair(&hub, a, b);
+        let gen = { let mut s = hub.lock(); let r = s.rooms.get_mut(&code).unwrap(); let sim = r.sim.as_mut().unwrap(); for p in sim.players.iter_mut() { p.kills = 5; } sim.win(); r.gen };
+        let mut n = 0;
+        while hub.lock().rooms[&code].running && n < 200 { hub.lock().rooms.get_mut(&code).unwrap().last = Instant::now() - std::time::Duration::from_millis(60); hub.tick(&code, gen); n += 1; }
+        assert!(n > 20, "the run went on for a moment: {n}");
+        for rx in [&mut ra, &mut rb] {
+            let got = texts(rx); let end = got.iter().position(|m| m["t"] == "end").expect("a result");
+            assert_eq!(got[end]["over"]["cleared"], true); assert!(got[end]["over"].get("endless").is_none());
+            assert_eq!(got[end + 1..].iter().find(|m| m["t"] == "room").expect("the lobby")["state"], "lobby");
+        }
+        assert_eq!(db.load_profile(ua).unwrap().multi, 2, "the clear opens the next team map");
+        { let s = hub.lock(); assert_eq!(s.rooms[&code].members, vec![a, b]); }
+        hub.handle(a, r#"{"t":"dun","dun":"m2"}"#); hub.handle(b, r#"{"t":"ready","v":true}"#); hub.handle(a, r#"{"t":"start"}"#);
+        let s = hub.lock(); let r = &s.rooms[&code]; assert!(r.running && r.dun == "m2" && r.sim.as_ref().is_some_and(|q| q.over.is_none() && q.tick < 5 && q.players.iter().all(|p| p.kills == 0)), "a fresh run");
+    }
     /// A guest who only watches (no account needed).
     fn spectator(hub: &Hub, ip: &str) -> (u64, tokio::sync::mpsc::Receiver<Out>) {
         let (tx, rx) = tokio::sync::mpsc::channel(256);
@@ -934,7 +955,7 @@ mod tests {
         let (w, mut rw) = spectator(&hub, "w");
         hub.handle(w, &format!(r#"{{"t":"spectate","code":"{code}"}}"#)); let _ = texts(&mut rw);
         { let mut s = hub.lock();
-          s.rooms.get_mut(&code).unwrap().sim.as_mut().unwrap().over = Some(crate::sim::Over { cleared: true, time: 61.0, endless: 0.0,
+          s.rooms.get_mut(&code).unwrap().sim.as_mut().unwrap().over = Some(crate::sim::Over { cleared: true, time: 61.0,
               players: vec![crate::sim::OverPlayer { kills: 7, kinds: Default::default(), evo: 0, coins: 12.0, reward: 1.0, dmg: 0.0, taken: 0.0, revs: 0, relics: vec![], seen: vec![] }] });
           hub.end_run(&mut s, &code); }
         let ended = texts(&mut rw);
@@ -1036,7 +1057,7 @@ mod tests {
             let code = format!("~{id}");
             { let mut s = hub.lock();
               let room = s.rooms.get_mut(&code).unwrap();
-              room.sim.as_mut().unwrap().over = Some(crate::sim::Over { cleared: true, time: 61.0, endless: 0.0,     // the last boss is down: the run counts as cleared
+              room.sim.as_mut().unwrap().over = Some(crate::sim::Over { cleared: true, time: 61.0,     // the last boss is down: the run counts as cleared
                   players: vec![crate::sim::OverPlayer { kills: 7, kinds: Default::default(), evo: 0, coins: 12.0, reward: 1.0, dmg: 0.0, taken: 0.0, revs: 0, relics: vec![], seen: vec![] }] });
               hub.end_run(&mut s, &code);
             }

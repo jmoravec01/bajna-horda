@@ -332,7 +332,7 @@ pub fn ach_stats(p: &Profile, evo: u32) -> BTreeMap<&'static str, u64> {
         ("clears", p.best.len() as u64), ("level", p.chars.iter().map(|c| c.level as u64).max().unwrap_or(0)),
         ("evo", (evo > 0) as u64), ("talent", p.talents.values().any(|l| *l > 0) as u64), ("companion", (!p.companion.is_empty()) as u64),
         ("types", mon_types(p)), ("biome", biome as u64),
-        ("runs", p.stats.runs as u64), ("coop", p.stats.coop as u64), ("evos", p.stats.evos as u64), ("endless", p.stats.endless as u64),
+        ("runs", p.stats.runs as u64), ("coop", p.stats.coop as u64), ("evos", p.stats.evos as u64),
         ("relics", p.stats.relics.len() as u64), ("relic3", p.stats.relic3 as u64), ("relic3clear", p.stats.relic3clear as u64),
         ("classes", data().classes.iter().filter(|c| class_unlocked(p, &c.id)).count() as u64),
     ]);
@@ -365,13 +365,13 @@ pub struct Weekly { pub w: i64, pub prog: BTreeMap<String, i64>, pub got: Vec<St
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Skins { pub own: Vec<String>, pub sel: String }
 
-/// Run counters the achievements read: finished runs, co-op runs, evolved weapons, best endless seconds,
+/// Run counters the achievements read: finished runs, co-op runs, evolved weapons,
 /// relics found (distinct ids, account-wide), runs ending with 3 relics worn (`relic3`), cleared runs wearing 3 (`relic3clear`).
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct RunStats { pub runs: i64, pub coop: i64, pub evos: i64, pub endless: i64, pub relics: Vec<String>, pub relic3: i64, pub relic3clear: i64, pub seen: Vec<String> }
+pub struct RunStats { pub runs: i64, pub coop: i64, pub evos: i64, pub relics: Vec<String>, pub relic3: i64, pub relic3clear: i64, pub seen: Vec<String> }
 
 /// What a finished run tells the weekly goals and the counters (JS: the object passed to weeklyRun / recordRun).
-pub struct RunInfo<'a> { pub cleared: bool, pub dun: &'a str, pub time_sec: f64, pub kills: i64, pub coins: i64, pub level: u32, pub kinds: &'a BTreeMap<String, u32>, pub coop: bool, pub evo: u32, pub endless: f64 }
+pub struct RunInfo<'a> { pub cleared: bool, pub dun: &'a str, pub time_sec: f64, pub kills: i64, pub coins: i64, pub level: u32, pub kinds: &'a BTreeMap<String, u32>, pub coop: bool, pub evo: u32 }
 
 pub fn fresh_weekly(week: i64) -> Weekly { Weekly { w: week, prog: BTreeMap::new(), got: vec![] } }
 
@@ -419,7 +419,7 @@ pub fn clean_stats(v: &Value) -> RunStats {
     for k in v.get("seen").and_then(|x| x.as_array()).into_iter().flatten().filter_map(|x| x.as_str()) {
         if data().seen_keys.iter().any(|s| s == k) && !seen.iter().any(|s| s == k) { seen.push(k.to_string()); }
     }
-    RunStats { seen, runs: n("runs"), coop: n("coop"), evos: n("evos"), endless: n("endless"), relics, relic3: n("relic3"), relic3clear: n("relic3clear") }
+    RunStats { seen, runs: n("runs"), coop: n("coop"), evos: n("evos"), relics, relic3: n("relic3"), relic3clear: n("relic3clear") }
 }
 
 /// The marks a finished run gave the hero (JS shared/achievements.js recordSeen): the account keeps each once.
@@ -445,7 +445,6 @@ pub fn record_run(p: &mut Profile, r: &RunInfo) {
     p.stats.runs += 1;
     if r.coop { p.stats.coop += 1; }
     p.stats.evos += r.evo as i64;
-    p.stats.endless = p.stats.endless.max(r.endless.floor() as i64);
 }
 
 /// Progress of this week's goals from one finished run (JS weeklyRun).
@@ -981,7 +980,7 @@ mod weekly_tests {
     use super::*;
 
     fn info<'a>(kinds: &'a BTreeMap<String, u32>) -> RunInfo<'a> {
-        RunInfo { cleared: true, dun: "s3", time_sec: 100.0, kills: 1000, coins: 5000, level: 30, kinds, coop: true, evo: 0, endless: 0.0 }
+        RunInfo { cleared: true, dun: "s3", time_sec: 100.0, kills: 1000, coins: 5000, level: 30, kinds, coop: true, evo: 0 }
     }
 
     #[test]
@@ -1012,7 +1011,7 @@ mod weekly_tests {
     fn a_lost_run_counts_for_nothing_but_runs_and_slow_clears_do_not_count() {
         let mut p = new_profile();
         let none = BTreeMap::new();
-        let lost = RunInfo { cleared: false, dun: "s3", time_sec: 60.0, kills: 0, coins: 0, level: 1, kinds: &none, coop: false, evo: 0, endless: 0.0 };
+        let lost = RunInfo { cleared: false, dun: "s3", time_sec: 60.0, kills: 0, coins: 0, level: 1, kinds: &none, coop: false, evo: 0 };
         weekly_run(&mut p, &lost, 20432);
         for g in week_goals(p.weekly.w) { if g.kind != "runs" { assert!(!p.weekly.prog.contains_key(&g.id), "{}", g.id); } }
         let slow = RunInfo { cleared: true, dun: "s1", time_sec: 9999.0, ..lost };
@@ -1061,12 +1060,12 @@ mod weekly_tests {
     fn run_counters_and_the_v3_achievements() {
         let mut p = new_profile();
         let none = BTreeMap::new();
-        record_run(&mut p, &RunInfo { cleared: false, dun: "s1", time_sec: 0.0, kills: 0, coins: 0, level: 1, kinds: &none, coop: true, evo: 2, endless: 95.7 });
-        assert_eq!(p.stats, RunStats { runs: 1, coop: 1, evos: 2, endless: 95, ..Default::default() });
+        record_run(&mut p, &RunInfo { cleared: false, dun: "s1", time_sec: 0.0, kills: 0, coins: 0, level: 1, kinds: &none, coop: true, evo: 2 });
+        assert_eq!(p.stats, RunStats { runs: 1, coop: 1, evos: 2, ..Default::default() });
         assert_eq!(ach_stats(&p, 0)["classes"], 14, "fourteen classes are open on a fresh account");
-        p.stats = RunStats { runs: 50, coop: 10, evos: 5, endless: 180, ..Default::default() };
+        p.stats = RunStats { runs: 50, coop: 10, evos: 5, ..Default::default() };
         let got = check_achievements(&mut p, 0);
-        for id in ["runs_50", "coop_1", "coop_10", "evo_5", "endless_1", "endless_3"] { assert!(got.contains(&id.to_string()), "{id}"); }
+        for id in ["runs_50", "coop_1", "coop_10", "evo_5"] { assert!(got.contains(&id.to_string()), "{id}"); }
         assert!(!got.contains(&"classes_17".to_string()));
         p.coins = 1_000_000;
         assert!(check_achievements(&mut p, 0).contains(&"classes_all".to_string()));
@@ -1074,8 +1073,8 @@ mod weekly_tests {
 
     #[test]
     fn the_stats_and_weekly_columns_round_trip_through_the_json_shape() {
-        let s = RunStats { runs: 4, coop: 1, evos: 0, endless: 61, ..Default::default() };
-        assert_eq!(clean_stats(&serde_json::json!({"runs": 4, "coop": 1, "evos": 0, "endless": 61})), s);
+        let s = RunStats { runs: 4, coop: 1, evos: 0, ..Default::default() };
+        assert_eq!(clean_stats(&serde_json::json!({"runs": 4, "coop": 1, "evos": 0, "endless": 61})), s, "a row saved in the days of the endless mode still loads");
         assert_eq!(clean_stats(&serde_json::json!({"runs": -3})), RunStats::default());
     }
 }

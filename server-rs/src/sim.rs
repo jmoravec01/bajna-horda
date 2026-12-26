@@ -16,8 +16,8 @@ const TOUCH_R: f64 = 10.0;      // hearts, magnets and chests are not pulled in:
 const CELL: f64 = 24.0;
 const TILE: f64 = 24.0;          // the step of the wave-C2 monsters (a hejkal blinks 3 tiles, a kikimora pulls 2); shared/sim.js has the same TILE
 const HARD_GRACE: f64 = 180.0;    // seconds the last boss has, then the run fails
-const ENDLESS_STEP: f64 = 0.15;    // endless: hp and damage +15 % for every full minute after the last boss (shared/sim.js)
-pub fn endless_mul(secs: f64) -> f64 { 1.0 + ENDLESS_STEP * (secs / 60.0).floor() }
+const VICTORY: f64 = 4.0;          // s from the fall of the last boss to the end of the won run (shared/sim.js)
+const LOOT_SPEED: f64 = 400.0;
 const AOE: u8 = 0;                // hazard kinds: telegraph then one hit / hurts every tick for its life
 const ZONE: u8 = 1;
 // s8 leshy roots (shared/sim.js ROOT_*): a root zone lasts ROOT_LIFE s, one hero is rooted at most once per ROOT_CD s, at most ROOT_MAX root zones alive at once
@@ -296,7 +296,7 @@ pub enum Ev {
 }
 
 pub struct OverPlayer { pub kills: u32, pub kinds: BTreeMap<String, u32>, pub evo: u32, pub coins: f64, pub reward: f64, pub dmg: f64, pub taken: f64, pub revs: u32, pub relics: Vec<String>, pub seen: Vec<String> }
-pub struct Over { pub cleared: bool, pub time: f64, pub endless: f64, pub players: Vec<OverPlayer> }
+pub struct Over { pub cleared: bool, pub time: f64, pub players: Vec<OverPlayer> }
 
 pub struct SimPlayerIn { pub name: String, pub cls: String, pub level: u32, pub equip: crate::meta::Equip, pub arms: std::collections::BTreeMap<String, u32>, pub held: String, pub talents: std::collections::BTreeMap<String, u32>, pub companion: String }
 
@@ -329,9 +329,8 @@ pub struct Sim {
     pub e_mul: f64,
     d_mul: f64,
     c_mul: f64,
-    won: bool,
-    endless: bool,   // set when the last boss dies; endless_t = that moment (the score counts from it)
-    endless_t: f64,
+    won: bool,       // the last boss fell, at won_at s; the run ends VICTORY s later
+    won_at: f64,
     louze: usize,
     shrines: Vec<Shrine>,
     siege_t: f64,
@@ -364,7 +363,7 @@ impl Sim {
         let dun = dungeon(dungeon_id).expect("dungeon");
         let mut sim = Sim {
             rnd: Rng::new(seed), dun, terr: Terrain::new(dun), evs: Events::new(dun), evt: None, boss_tick: -1_000_000_000, tick: 0, nid: 1, players: vec![], enemies: vec![], objs: vec![], ebul: vec![], hazards: vec![], picks: vec![], ev: vec![], over: None,
-            spawn_acc: 0.0, elite_done: 0, mini_done: 0, mini_killed: false, boss_n: 0, practice: false, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, endless: false, endless_t: 0.0, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, fx_at: HashMap::new(), mods: mods.fixed(), piles: vec![], gust: None, mark: None, chain: None, boss_arena: None, aura: None, echo_q: vec![], echoing: false, cw: None,
+            spawn_acc: 0.0, elite_done: 0, mini_done: 0, mini_killed: false, boss_n: 0, practice: false, grid: HashMap::new(), threat: 0.0, e_mul: 1.0, d_mul: 1.0, c_mul: 1.0, won: false, won_at: 0.0, louze: weapon_idx("louze"), shrines: vec![], siege_t: 0.0, fx_at: HashMap::new(), mods: mods.fixed(), piles: vec![], gust: None, mark: None, chain: None, boss_arena: None, aura: None, echo_q: vec![], echoing: false, cw: None,
         };
         for (i, c) in players.into_iter().enumerate() { let p = sim.make_player(i as u32 + 1, c); sim.players.push(p); }
         let k = dun.shrines;                                   // team dungeons: shrines on a ring; no RNG is used when there are none
@@ -649,7 +648,7 @@ impl Sim {
 
     // ---------- map events (events.rs; see the notes at eventStep in shared/sim.js) ----------
     fn live_event(&self) -> Option<MapEvent> {
-        if self.practice { return None; }
+        if self.practice || self.won { return None; }
         self.evs.at(self.tick as i64).filter(|e| e.u >= 0 && self.boss_tick < self.tick as i64 - e.u - events::EV_WARN)
     }
     // the marks for the bestiary and the achievements (mark_ in shared/sim.js): the ground, the event, a footbridge crossed
@@ -854,7 +853,7 @@ impl Sim {
             if self.boss_arena.is_some_and(|b| b.owner == eid) { self.boss_arena = None; }   // the arena closes with its boss
             for h in self.enemies.iter_mut() { if h.typ >= 10 { h.dead = true; } }     // the helpers leave with their boss
             if stage + 1 == self.dun.stages().len() {                                       // the last boss clears the dungeon
-                self.won = true; self.endless = true; self.endless_t = self.now();   // the run goes on: endless (no end)
+                self.won = true; self.won_at = self.now();   // see victory
             }
             self.drop(x, y, 6, 0.0);                                                       // the others pay with a chest and coins
             for i in 0..4 { let a = i as f64 * 1.6; self.drop(x + a.dcos() * 8.0, y + a.dsin() * 8.0, 3, 5.0); }
@@ -1029,7 +1028,7 @@ impl Sim {
     }
 
     fn hurt_player(&mut self, pi: usize, dmg: f64, fx: f64, fy: f64) {
-        if self.players[pi].dead || self.players[pi].inv > 0.0 { return; }
+        if self.players[pi].dead || self.players[pi].inv > 0.0 || self.won { return; }
         let (dodge, blink, blink_cd) = { let p = &self.players[pi]; (p.cl.dodge + 0.03 * Self::pl(p, "plast") as f64, p.cl.blink, p.blink_cd) };   // plast (passive): +3 % dodge per level
         if dodge != 0.0 && self.rnd.next() < dodge { self.players[pi].inv = 0.2; let id = self.players[pi].id; self.emit(Ev::Personal('m', id)); return; }
         if self.players[pi].relic_shield > 0 { self.players[pi].relic_shield = 0; self.players[pi].inv = 0.5; return; }   // bulwark: the charge takes this hit (no rnd)
@@ -1187,11 +1186,11 @@ impl Sim {
         if self.dun.mech == "chain" { self.tether(t); }   // r4: the chain pulls a stretched pair back
         if self.dun.mech == "tide" && self.tick % 10 == 0 { let rr = self.arena_r(t); for &pi in &alive { let (x, y) = (self.players[pi].x, self.players[pi].y); if (x * x + y * y).sqrt() > rr { self.players[pi].inv = 0.0; self.hurt_player(pi, data().consts.water_dmg, x, y); } } }   // m5: the water hurts every 0.5 s (its own hits ignore the 0.5 s invulnerability)
         if !self.terr.spill.is_empty() { self.spill_step(&alive); }
-        if self.boss_arena.is_some() { self.arena_hurt(&alive); } else if self.dun.terrain.dmg != 0.0 || self.dun.terrain.holy { self.lava_hurt(&alive); }
+        if self.boss_arena.is_some() { self.arena_hurt(&alive); } else if !self.won && (self.dun.terrain.dmg != 0.0 || self.dun.terrain.holy) { self.lava_hurt(&alive); }
         if let Some(e) = self.evt { self.event_step(e, &alive); }
         self.update_minions(&alive);
         self.objs.retain(|o| !o.dummy);
-        self.director(t, &alive);
+        if !self.won { self.director(t, &alive); }
         self.update_echoes(&alive);
         self.update_shrines(&alive);
         self.grid_build();
@@ -1205,14 +1204,22 @@ impl Sim {
         self.update_picks(&alive);
         self.enemies.retain(|e| !e.dead);
         if self.boss_arena.is_some() { self.boss_tick = self.tick as i64; }
-        if self.over.is_none() && !self.endless && t >= self.hard_end() { self.finish(false); }
+        if self.won { self.victory(); } else if self.over.is_none() && t >= self.hard_end() { self.finish(false); }
+    }
+    #[cfg(test)]
+    pub fn win(&mut self) { self.won = true; self.won_at = self.now(); }   // as if the last boss just fell (rooms.rs)
+    /// The end of every step after the last boss fell (victory in shared/sim.js): the monsters and their shots go, no choice holds the world, after VICTORY s the run ends.
+    fn victory(&mut self) {
+        for e in std::mem::take(&mut self.enemies) { self.emit(Ev::Die(r1(e.x), r1(e.y), 0)); }
+        self.ebul.clear(); self.hazards.clear(); self.piles.clear(); self.echo_q.clear(); self.gust = None;
+        for p in self.players.iter_mut() { p.pending.clear(); }
+        if self.now() >= self.won_at + VICTORY { self.finish(true); }
     }
 
     pub fn finish_now(&mut self) { self.finish(false); }
     fn finish(&mut self, cleared: bool) {
-        let cleared = cleared || self.won;   // a run quit after the last boss is still a clear
-        // time = when the dungeon was cleared (the boss death, for an endless run); endless = seconds survived after it (the score)
-        self.over = Some(Over { cleared, time: if self.endless { self.endless_t } else { self.now() }, endless: if self.endless { self.now() - self.endless_t } else { 0.0 }, players: self.players.iter().map(|p| OverPlayer { kills: p.kills, kinds: p.kinds.clone(), evo: p.weapons.iter().filter(|w| w.lvl > data().consts.max_item_lvl).count() as u32, coins: p.coins, reward: p.reward, dmg: p.dmg_done.round(), taken: p.dmg_taken.round(), revs: p.revs, relics: p.relics.clone(), seen: p.seen.iter().map(|k| k.to_string()).collect() }).collect() });
+        let cleared = cleared || self.won;   // a run quit after the last boss is still a clear, and its time is the fall of the boss
+        self.over = Some(Over { cleared, time: if self.won { self.won_at } else { self.now() }, players: self.players.iter().map(|p| OverPlayer { kills: p.kills, kinds: p.kinds.clone(), evo: p.weapons.iter().filter(|w| w.lvl > data().consts.max_item_lvl).count() as u32, coins: p.coins, reward: p.reward, dmg: p.dmg_done.round(), taken: p.dmg_taken.round(), revs: p.revs, relics: p.relics.clone(), seen: p.seen.iter().map(|k| k.to_string()).collect() }).collect() });
     }
 
     // ---------- shrines ----------
@@ -1369,7 +1376,7 @@ impl Sim {
             let y = self.players[tpi].y + (self.rnd.next() * 2.0 - 1.0) * THICKET_SPREAD;
             self.hazard(x, y, THICKET_R, 0.0, THICKET_DMG, ZONE, HazardExtra { life: THICKET_LIFE, every: 0.5, slow: THICKET_SLOW, thicket: true, ..Default::default() });
         }
-        let ramp = tp.min(if self.endless { 1200.0 } else { 480.0 }) / 60.0;
+        let ramp = tp.min(480.0) / 60.0;
         let rate = (0.7 + 0.9 * ramp) * self.c_mul * self.dun.spawn * self.mods.spawn * if self.enemies.iter().any(|e| e.boss && !e.dead) { 0.0 } else { 1.0 } * if self.mods.elite_rush { 0.14 } else { 1.0 };   // no ordinary monsters while a boss lives: it brings its own helpers
         let cap = js_round((60.0 + 22.0 * ramp) * (1.0 + 0.5 * (n as f64 - 1.0)) * self.dun.cap) as usize;   // dun.cap: the dungeon's own multiplier (default 1; r5 sets it)
         self.spawn_acc += rate * dt;
@@ -1437,9 +1444,8 @@ impl Sim {
         let tpace = t * d.pace;
         let ts_hp = 1.0 + tpace / 60.0 * 0.6;
         let ts_dmg = 1.0 + tpace / 60.0 * 0.12;
-        let em = if self.endless { endless_mul(t - self.endless_t) } else { 1.0 };   // endless: hp and damage grow each minute after the last boss (1 before, exact)
         let (nt, nd) = if self.dun.mech == "night" && !boss { (NIGHT_HP, NIGHT_DMG) } else { (1.0, 1.0) };   // s20: tougher monsters at night
-        let hp = hp_base * if boss { 1.0 } else { ts_hp } * self.e_mul * d.diff * self.mods.hp * em * nt;
+        let hp = hp_base * if boss { 1.0 } else { ts_hp } * self.e_mul * d.diff * self.mods.hp * nt;
         let (tx, ty) = (self.players[target].x, self.players[target].y);
         let (mut spx, mut spy) = (tx + a.dcos() * dist, ty + a.dsin() * dist);
         if self.dun.mech == "flood" { let rr = flood_r(t) - 20.0; let dd = (spx * spx + spy * spy).sqrt(); if dd > rr { spx *= rr / dd; spy *= rr / dd; } }   // s22: no spawns in the water
@@ -1450,7 +1456,7 @@ impl Sim {
         let id = self.nid; self.nid += 1;
         let spd = arch.spd * if boss { 0.8 } else { 1.0 } * (1.0 + self.rnd.next() * 0.12) * self.mods.spd;
         let mut e = Enemy { id, typ: idx, kid, beh: arch.beh.clone(), x: spx, y: spy, hp, max_hp: hp,
-            dmg: arch.dmg * if boss { 1.3 * bst.map_or(1.0, |b| b.dmg) } else if idx >= 10 && idx != HUT_IMP { 1.4 } else if mini { 1.2 } else { 1.0 } * ts_dmg * self.d_mul * (d.diff * self.mods.hp).sqrt() * d.hit * self.mods.dmg * em * nd, spd, r: arch.r * scale, xp: arch.xp * if elite || mini { 6.0 } else if idx >= 10 && idx != HUT_IMP { 4.0 } else { 1.0 },
+            dmg: arch.dmg * if boss { 1.3 * bst.map_or(1.0, |b| b.dmg) } else if idx >= 10 && idx != HUT_IMP { 1.4 } else if mini { 1.2 } else { 1.0 } * ts_dmg * self.d_mul * (d.diff * self.mods.hp).sqrt() * d.hit * self.mods.dmg * nd, spd, r: arch.r * scale, xp: arch.xp * if elite || mini { 6.0 } else if idx >= 10 && idx != HUT_IMP { 4.0 } else { 1.0 },
             t: self.rnd.next() * 3.0, boss, elite, mini, big: arch.r * scale >= 8.0, arch_spd: arch.spd, fly: arch.fly, undead: arch.undead,
             hunt: self.mark.is_some_and(|(_, until)| t < until) && idx < d.roster.len() && d.roster[idx].arch == "wolf", em: if elite { d.em.clone() } else { String::new() }, shield: if elite && d.em == "shield" { hp * 0.25 } else { 0.0 }, ..Default::default() };   // a hound that comes during the mark hunts the marked player
         if arch.beh == "pack" { e.st = 0.7; e.dash_x = -a.dcos(); e.dash_y = -a.dsin(); }   // a vlčí mládě dashes at the hero from its spawn spot for 0.7 s
@@ -2786,14 +2792,14 @@ impl Sim {
                 let d2 = dist2(p.x, p.y, g.x, g.y);
                 let rad = if g.tier <= 3 { PICKUP_R * p.st.magnet * or1(p.cl.magnet) * (1.0 + 0.25 * Self::pl(p, "magnet") as f64) * Self::relic_mul(p, "lodestone", 1.3) * if p.ground > 0 { HILL_PICK } else { 1.0 } } else { TOUCH_R };
                 if d2 < bd { bd = d2; best = Some(pi); }
-                if g.mag || d2 < rad * rad { g.mag = true; best = Some(pi); bd = d2; break; }
+                if !self.won && (g.mag || d2 < rad * rad) { g.mag = true; best = Some(pi); bd = d2; break; }
             }
-            if let (Some(b), true) = (best, g.mag) {
+            if let (Some(b), true) = (best, g.mag || self.won) {   // the run is won: everything, chests too, flies to the nearest hero
                 let d = { let d = bd.sqrt(); if d == 0.0 { 1.0 } else { d } };
-                let sp = 140.0 * data().consts.dt;
+                let sp = if self.won { LOOT_SPEED } else { 140.0 } * data().consts.dt;
                 let (bx, by) = (self.players[b].x, self.players[b].y);
                 g.x += (bx - g.x) / d * sp.min(d); g.y += (by - g.y) / d * sp.min(d);
-                if d < 5.0 { if self.take(b, &g, alive) { all_mag = true; } taken = true; }
+                if d < if self.won { sp } else { 5.0 } { if self.take(b, &g, alive) { all_mag = true; } taken = true; }
             }
             if !taken { keep.push(g); }
         }
@@ -3035,6 +3041,7 @@ impl Sim {
         if !self.shrines.is_empty() {
             s["sh"] = json!(self.shrines.iter().map(|h| json!([js_round(h.x) as i64, js_round(h.y) as i64, js_round(h.prog * 100.0) as i64, if h.held { 1 } else { 0 }])).collect::<Vec<_>>());
         }
+        if self.won { s["won"] = json!(1); }   // the last boss is down
         if let Some(o) = &self.over {
             s["over"] = json!({ "cleared": o.cleared, "time": o.time, "players": o.players.iter().enumerate().map(|(i, p)| json!({ "id": i + 1, "kills": p.kills, "coins": p.coins, "reward": p.reward, "dead": self.players[i].dead, "dmg": p.dmg, "taken": p.taken, "revs": p.revs })).collect::<Vec<_>>() });
         }
@@ -3578,7 +3585,7 @@ mod tests {
         bosses_in_turn(&mut b, 2);
         let bi = b.enemies.iter().position(|e| e.boss && !e.dead && e.stage == 2).expect("last boss spawned");
         b.hurt_enemy(bi, 1e9, Some(0), false);
-        assert!(b.over.is_none(), "the last boss starts endless");
+        assert!(b.over.is_none(), "the run ends a moment later");
         b.players[0].dead = true; b.step();
         assert!(b.over.as_ref().unwrap().cleared);
         let mut f = Sim::new(2, "s1", vec![input("bohatyr", 1)], Mods::default());
@@ -3586,36 +3593,31 @@ mod tests {
         assert!(!f.over.as_ref().unwrap().cleared);
     }
 
+    // the same run as `the last boss falls: for 4 s no monster, ...` in test/sim.test.js: the same checksum of every snapshot to the end
     #[test]
-    fn endless_goes_on_after_last_boss() {
-        let mut s = Sim::new(2, "s1", vec![input("golem", 30)], Mods::default());
-        bosses_in_turn(&mut s, 2);
-        let bi = s.enemies.iter().position(|e| e.boss && !e.dead && e.stage == 2).expect("last boss spawned");
-        s.hurt_enemy(bi, 1e9, Some(0), false);
-        assert!(s.over.is_none());
-        let cleared = s.endless_t;
-        s.tick = 20 * 700; s.step(); assert!(s.over.is_none());
-        s.players[0].dead = true; s.step();
-        let o = s.over.as_ref().unwrap();
-        assert!(o.cleared && o.time == cleared, "time is the clear");
-        assert!((o.endless - (s.tick as f64 * 0.05 - cleared)).abs() < 1e-9, "endless is the time survived after it");
+    fn the_run_is_won_four_seconds_after_the_last_boss_falls() {
+        let mut s = Sim::new(7, "s1", vec![input("bohatyr", 1)], Mods::default());
+        assert!(s.start_practice(2));
+        for _ in 0..40 { s.set_input(1, 0.6, 0.2); s.players[0].hp = s.players[0].max_hp; s.step(); }
+        for _ in 0..3 { s.spawn(&[0], 0); }
+        let (x, y) = (s.players[0].x, s.players[0].y);
+        s.hazard(x, y, 60.0, 0.0, 50.0, ZONE, HazardExtra { life: 9.0, every: 0.5, ..Default::default() }); s.eb(x + 40.0, y, 3.14159, 60.0, 50.0, 0);
+        let c = s.choices(0, false); s.players[0].pending = vec![c]; s.players[0].hp = 20.0; s.players[0].inv = 0.0;
+        let (coins, won) = (s.players[0].coins, s.now());
+        let bi = s.enemies.iter().position(|e| e.boss).unwrap(); s.hurt_enemy(bi, 1e9, Some(0), false);
+        assert!(s.over.is_none() && s.boss_arena.is_none());
+        let (mut n, mut h) = (0, 0i64);
+        while s.over.is_none() && n < 200 {
+            s.set_input(1, 1.0, 0.0); s.step(); n += 1;
+            let snap = s.snapshot(1, None); fp_snapshot(&mut h, &snap);
+            assert!(snap["won"] == 1 && s.players[0].pending.is_empty() && s.enemies.is_empty() && s.ebul.is_empty() && s.hazards.is_empty() && s.players[0].hp >= 20.0, "tick {n}");
+        }
+        assert!((n as f64 * 0.05 - VICTORY).abs() <= 0.05 + 1e-9, "{n} ticks");
+        let o = s.over.as_ref().unwrap(); assert!(o.cleared && o.time == won);
+        assert!(s.picks.is_empty() && s.players[0].coins >= coins + 35.0 && !s.players[0].art.is_empty(), "the coins and both chests of the boss");
+        assert_eq!(h, VICTORY_CHECKSUM);
     }
-
-    const PIN_ENDLESS_HP: i64 = 4111;
-    #[test]
-    fn endless_spawn_matches_js() {   // the same numbers as test/sim.test.js: 120.5 s, x1.3 hp and dmg; hp x100 = 4111 (PIN_ENDLESS_HP)
-        let mut plain = Sim::new(3, "s1", vec![input("golem", 30)], Mods::default());
-        let mut endl = Sim::new(3, "s1", vec![input("golem", 30)], Mods::default());
-        plain.tick = 2410; endl.tick = 2410;
-        plain.e_mul = 1.0; endl.e_mul = 1.0;                         // the JS test has no gear (threat 1.0 factor); same base numbers
-        endl.endless = true; endl.endless_t = 0.0;
-        let (ap, ae) = (vec![0usize], vec![0usize]);
-        let ip = plain.spawn(&ap, 0); let ie = endl.spawn(&ae, 0);
-        let a = plain.enemies.iter().find(|e| e.id == ip).unwrap(); let b = endl.enemies.iter().find(|e| e.id == ie).unwrap();
-        assert!((b.hp / a.hp - 1.3).abs() < 1e-9 && (b.dmg / a.dmg - 1.3).abs() < 1e-9);
-        assert_eq!((b.hp * 100.0).round() as i64, PIN_ENDLESS_HP);
-        assert_eq!(endless_mul(59.9), 1.0); assert_eq!(endless_mul(60.0), 1.15); assert!((endless_mul(125.0) - 1.3).abs() < 1e-12);
-    }
+    const VICTORY_CHECKSUM: i64 = 771_075_328;   // = VICTORY_CHECKSUM in test/sim.test.js
 
     #[test]
     fn three_bosses_each_tougher_only_the_last_clears() {
@@ -3630,7 +3632,7 @@ mod tests {
         }
         assert!(hp[0] < hp[1] && hp[1] < hp[2]);
         let t = s.enemies.iter().position(|e| e.boss && e.stage == 2).unwrap();
-        s.hurt_enemy(t, 1e9, Some(0), false); assert!(s.over.is_none() && s.endless, "the last boss starts endless");
+        s.hurt_enemy(t, 1e9, Some(0), false); assert!(s.over.is_none() && s.won, "the last boss wins the run");
     }
 
     /// Comprehensive test: every dungeon × every class × 3 seeds × 60s, no panic, finite state.
@@ -3743,8 +3745,7 @@ mod tests {
     #[test]
     fn bot_clears_the_first_dungeon() {
         // twelve seeds: since the x5 boss hp a level-1 bot wins about one run in eight, so the bar is one win
-        // a win is the last boss down: an endless run has no `over` yet (it ends when the hero dies), so it counts through `won`
-        let wins = (1..=12u32).filter(|&seed| { let s = run_bot("s1", vec![input("bohatyr", 1)], seed); s.won || s.over.as_ref().is_some_and(|o| o.cleared) }).count();
+        let wins = (1..=12u32).filter(|&seed| run_bot("s1", vec![input("bohatyr", 1)], seed).over.is_some_and(|o| o.cleared)).count();
         assert!(wins >= 1, "wins {wins} of 12");
     }
 
@@ -4367,7 +4368,7 @@ mod tests {
                 let players = party.iter().zip(&lvls).map(|(c, &l)| input(c, l)).collect();
                 let mut sim = Sim::new(seed, &dun, players, Mods::default());
                 while sim.over.is_none() && (sim.tick as f64) * data().consts.dt < 900.0 { for pi in 0..sim.players.len() { if idle { let id = sim.players[pi].id; sim.set_input(id, 0.0, 0.0); } else { bot_step(&mut sim, pi); } } sim.step(); }
-                let capped = sim.over.is_none(); if capped { sim.finish_now(); }   // alive at the 15 min cap: an endless run after the last boss is a clear (finish counts won)
+                let capped = sim.over.is_none(); if capped { sim.finish_now(); }   // alive at the 15 min cap
                 let o = sim.over.take().unwrap(); if capped { unfinished += 1; }
                 n += 1; tt += o.time; times.push(o.time);
                 if o.cleared { win += 1; cw += 1; } else { *end_min.entry((o.time / 60.0) as u32).or_insert(0) += 1; }

@@ -22,7 +22,7 @@ export function eliteFights(dunId, clsId, seed, lvl) {
   let deaths = 0;
   const dmg = () => sim.players.reduce((a, p) => a + p.dmgTaken, 0);
   const finish = (r, e) => { r.dmg = dmg() - r.d0; r.deaths = deaths - r.x0; if (e) { r.killed = true; r.ttk = sim.tick * DT - r.t0; } };
-  while (!sim.over && !sim.won && sim.tick * DT < MAX_SEC) {
+  while (!sim.over && sim.tick * DT < MAX_SEC) {
     for (const p of sim.players) botStep(sim, p);
     sim.step();
     for (const e of sim.enemies) {
@@ -31,7 +31,6 @@ export function eliteFights(dunId, clsId, seed, lvl) {
     for (const p of sim.players) { if (p.dead && !prevDead.get(p)) deaths++; prevDead.set(p, p.dead); }
     for (const [e, r] of tracked) if (!r.done && e.dead) { r.done = true; finish(r, true); }
   }
-  if (sim.won && !sim.over) sim.finish(true);
   const out = [];
   for (const [e, r] of tracked) {
     if (!r.done) finish(r, false);

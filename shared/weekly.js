@@ -42,18 +42,17 @@ export function weeklyFix(profile, day = dayNumber()) {
   return profile.weekly;
 }
 
-// the run counters: runs, co-op runs, evolved weapons, best endless seconds (the Rust server keeps the same four)
+// the run counters: runs, co-op runs, evolved weapons (the Rust server keeps the same three)
 export function recordRun(profile, info) {
-  const s = (profile.stats ??= { runs: 0, coop: 0, evos: 0, endless: 0 });
+  const s = (profile.stats ??= { runs: 0, coop: 0, evos: 0 });
   s.runs = (s.runs || 0) + 1;
   if (info.coop) s.coop = (s.coop || 0) + 1;
   s.evos = (s.evos || 0) + (info.evo || 0);
-  s.endless = Math.max(s.endless || 0, Math.floor(info.endless || 0));
 }
 
 const kindCount = (kinds = {}, boss) => Object.keys(kinds).filter((k) => k.startsWith('b:') === boss && kinds[k] > 0).length;
 
-// progress from one finished run (info: { cleared, dun, timeSec, kills, coins, level, kinds, coop, evo, endless }); the coins are the paid reward
+// progress from one finished run (info: { cleared, dun, timeSec, kills, coins, level, kinds, coop, evo }); the coins are the paid reward
 export function weeklyRun(profile, info, day = dayNumber()) {
   const w = weeklyFix(profile, day), goals = weekGoals(w.w);
   const bosses = kindCount(info.kinds, true), types = kindCount(info.kinds, false);
