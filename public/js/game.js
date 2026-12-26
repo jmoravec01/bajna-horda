@@ -413,7 +413,13 @@ export class Run {
     const tx = me[1] + (dead ? 0 : dir[0] * spd * lat), ty = me[2] + (dead ? 0 : dir[1] * spd * lat);
     if (!dead) { this.pp[0] += dir[0] * spd * dt; this.pp[1] += dir[1] * spd * dt; }
     const k = Math.min(1, 7 * dt);
-    if (Math.hypot(tx - this.pp[0], ty - this.pp[1]) > 50) { this.pp[0] = tx; this.pp[1] = ty; } else { this.pp[0] += (tx - this.pp[0]) * k; this.pp[1] += (ty - this.pp[1]) * k; }
+    const ex = tx - this.pp[0], ey = ty - this.pp[1], err = Math.hypot(ex, ey);
+    if (err > 50) { this.pp[0] = tx; this.pp[1] = ty; }
+    else if (err) {
+      // late packets move the target by a few px: pull gently (15 % of walking speed) so the camera does not surge, harder only past 16 px
+      const step = Math.min(err * k, Math.max(c.me.spd * 0.15, 7 * (err - 16)) * dt) / err;
+      this.pp[0] += ex * step; this.pp[1] += ey * step;
+    }
     this.scene.predicted = this.pp; this.scene.camOverride = this.pp;
     // down in co-op: the camera follows a living teammate (this.spec picks which one)
     const mates = dead ? c.p.filter((p) => p[0] !== this.meId && !p[5]) : [];
