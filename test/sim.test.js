@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Sim, weaponStats, VICTORY } from '../shared/sim.js';
-import { LEGEND_OF, EVOLUTIONS, MAX_ITEM_LVL, CLASSES, DUNGEON, DUNGEONS, WEAPONS, ARCH, DT, BOSS_STAGES, ARMS, ARM, ARM_TIERS, ARM_TYPES, MAX_PLUS, starterOf, BOSS_MOVES } from '../shared/data.js';
+import { LEGEND_OF, EVOLUTIONS, MAX_ITEM_LVL, CLASSES, DUNGEON, DUNGEONS, WEAPONS, PASSIVES, ARCH, DT, BOSS_STAGES, ARMS, ARM, ARM_TIERS, ARM_TYPES, MAX_PLUS, starterOf, BOSS_MOVES } from '../shared/data.js';
 import { newChar, power, charStats, applyRun, upgradeEquip, armError, armSell, armOf, armDmg, armUpCost, fixArms, createChar, newProfile, xpNeed, runReward, validName, unlocked, classUnlocked } from '../shared/meta.js';
 import { runBot } from '../tools/bot.js';
 
@@ -20,12 +20,12 @@ test('every class and every weapon runs without throwing (all dungeons)', () => 
 
 test('all weapons can be held and fire (kinds covered)', () => {
   const sim = new Sim({ seed: 5, dungeonId: 's1', players: [ch('bohatyr')] });
-  const p = sim.players[0]; p.weapons = WEAPONS.slice(0, 5).map((w) => ({ id: w.id, lvl: 8, cd: 0, ang: 0 }));
+  const p = sim.players[0]; p.weapons = WEAPONS.slice(0, 5).map((w) => ({ id: w.id, lvl: MAX_ITEM_LVL, cd: 0, ang: 0 }));
   for (let i = 0; i < 20 * 60; i++) sim.step();
   assert.ok(p.dmgDone > 0);
-  p.weapons = WEAPONS.slice(5, 10).map((w) => ({ id: w.id, lvl: 8, cd: 0, ang: 0 }));
+  p.weapons = WEAPONS.slice(5, 10).map((w) => ({ id: w.id, lvl: MAX_ITEM_LVL, cd: 0, ang: 0 }));
   for (let i = 0; i < 20 * 60; i++) sim.step();
-  p.weapons = WEAPONS.slice(10).map((w) => ({ id: w.id, lvl: 8, cd: 0, ang: 0 }));
+  p.weapons = WEAPONS.slice(10).map((w) => ({ id: w.id, lvl: MAX_ITEM_LVL, cd: 0, ang: 0 }));
   for (let i = 0; i < 20 * 30; i++) sim.step();
   assert.ok(sim.snapshot(1).me.w.length === WEAPONS.slice(10).length);
 });
@@ -981,6 +981,19 @@ test('weapons send a cast event per shot, at most ~8 a second per weapon, and th
   }
   assert.deepEqual([fires.length, foldFire(fires)], [FIRE_COUNT, FIRE_CHECKSUM]);
   assert.equal(foldFire(fires), FIRE_CHECKSUM);
+});
+// the Rust twin is with_everything_maxed_a_level_up_still_offers_the_heal
+test('with everything at level 6 a level-up and a chest still offer one card, the heal; a maxed weapon with its partner evolves to level 7 first', () => {
+  assert.equal(MAX_ITEM_LVL, 6);
+  const sim = new Sim({ seed: 7, dungeonId: 's1', players: [ch('bohatyr')] }), p = sim.players[0], held = p.weapons.find((w) => WEAPONS.find((d) => d.id === w.id).held), e = EVOLUTIONS[0];
+  p.weapons = [{ ...held, lvl: 6 }, ...WEAPONS.filter((w) => !w.held && !EVOLUTIONS.some((q) => q.w === w.id)).slice(0, 2).map((w) => ({ id: w.id, lvl: 6, cd: 1, ang: 0 })), { id: e.w, lvl: 6, cd: 1, ang: 0 }];
+  p.passives = { [e.p]: 6, [PASSIVES.find((q) => q.id !== e.p).id]: 6 }; p.passives[PASSIVES.filter((q) => !p.passives[q.id])[0].id] = 6;
+  assert.deepEqual(sim.choices(p), [['h', 'heal', 0]]);
+  sim.take(p, { id: 1, tier: 6, x: 0, y: 0, v: 0 }, [p]); assert.deepEqual(p.pending[0], [['w', e.w, 7]], 'the chest: the evolution alone');
+  assert.ok(sim.choose(1, 0)); assert.equal(p.weapons.find((w) => w.id === e.w).lvl, 7);
+  assert.deepEqual(sim.choices(p, true), [['h', 'heal', 0]], 'level 7 is the end');
+  p.hp = 1; sim.addXp(p, 7); assert.deepEqual(sim.snapshot(1).me.ch, [['h', 'heal', 0]]);
+  const hp = p.hp; assert.ok(sim.choose(1, 0)); assert.ok(p.hp > hp && !p.pending.length);
 });
 test('the evolution chest carries a flag on its C event; an ordinary chest does not', () => {
   const sim = new Sim({ seed: 7, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1 }] });

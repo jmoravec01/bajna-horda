@@ -14,8 +14,8 @@ test('r5 is the last raid, after r4, a team dungeon with four shrines and no fie
   assert.ok(BOSS_LORE.r5.cs && BOSS_LORE.r5.en, 'lore');
 });
 
-test('r5 tune (balance, Dec 2026): diff 2.5, hit 1.7, spawn cap x0.5 (Rust test r5_tuned_numbers_match_js)', () => {
-  assert.equal(DUNGEON.r5.diff, 2.5);
+test('r5 tune (balance, Dec 2026): diff 1.8, hit 1.7, spawn cap x0.5 (Rust test r5_tuned_numbers_match_js)', () => {
+  assert.equal(DUNGEON.r5.diff, 1.8);
   assert.equal(DUNGEON.r5.hit, 1.7);
   assert.equal(DUNGEON.r5.cap, 0.5);
 });

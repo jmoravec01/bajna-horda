@@ -66,7 +66,7 @@ export const SWEEP_ARC = 1.745329;               // the kosa sweep: 100 degrees 
 const HOMING_TURN = 4;                            // rad/s a homing orb may turn
 const HOMING_RANGE = 250;                         // how far an orb still sees a target; with none it flies straight
 
-// per-level weapon numbers (level 1..8)
+// per-level weapon numbers (level 1..MAX_ITEM_LVL, one more = evolved)
 export function weaponStats(id, L, extra = 0) {
   const d = WEAPON[id], k = L - 1, g = (n) => d.grow.includes(n), evo = L > MAX_ITEM_LVL;   // an evolved weapon (one level past the max) hits harder and fires faster
   return {

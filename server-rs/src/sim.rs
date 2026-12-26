@@ -3129,7 +3129,7 @@ mod tests {
     fn weapon_stats_grows_for_every_weapon() {
         for i in 0..data().weapons.len() {
             let id = &data().weapons[i].id;
-            let a = weapon_stats(i, 1, 0); let b = weapon_stats(i, 5, 0); let c = weapon_stats(i, 8, 0);
+            let a = weapon_stats(i, 1, 0); let b = weapon_stats(i, 5, 0); let c = weapon_stats(i, data().consts.max_item_lvl, 0);
             assert!(b.dmg > a.dmg && c.dmg > b.dmg, "{} does not hit harder", id);
             assert!(c.cd <= b.cd && b.cd <= a.cd, "{} does not cool down faster", id);
         }
@@ -4669,6 +4669,27 @@ mod tests {
         sim.players[0].passives = vec![]; sim.players[0].pending = vec![];
         sim.ev.clear(); sim.take(0, &g, &[0]);
         assert!(sim.events().iter().any(|e| matches!(e, Ev::Chest(id, false) if *id == pid)), "an ordinary chest is not");
+    }
+
+    // the same steps as `with everything at level 6 ...` in test/sim.test.js
+    #[test]
+    fn with_everything_maxed_a_level_up_still_offers_the_heal() {
+        assert_eq!(data().consts.max_item_lvl, 6);
+        let mut sim = Sim::new(7, "s1", vec![input("bohatyr", 1)], Mods::default()); let e = &data().evolutions[0];
+        let shown = |c: &[Choice]| c.iter().map(|c| (c.0, c.1.clone(), c.2)).collect::<Vec<_>>();
+        let heal = vec![('h', "heal".to_string(), 0)];
+        let pw = |wix: usize| PWeapon { wix, lvl: 6, cd: 1.0, ang: 0.0 };
+        let mut ws: Vec<PWeapon> = sim.players[0].weapons.iter().filter(|w| data().weapons[w.wix].held).map(|w| pw(w.wix)).collect();
+        ws.extend(data().weapons.iter().enumerate().filter(|(_, w)| !w.held && !data().evolutions.iter().any(|q| q.w == w.id)).take(2).map(|(i, _)| pw(i))); ws.push(pw(weapon_idx(&e.w)));
+        let pk = data().passives.iter().position(|x| *x == e.p).unwrap();
+        sim.players[0].weapons = ws; sim.players[0].passives = (0..data().passives.len()).filter(|k| *k != pk).take(2).chain([pk]).map(|k| (k, 6)).collect();
+        let c = sim.choices(0, false); assert_eq!(shown(&c), heal);
+        sim.take(0, &Pick { id: 1, tier: 6, x: 0.0, y: 0.0, v: 0.0, mag: false }, &[0]);
+        assert_eq!(shown(&sim.players[0].pending[0]), vec![('w', e.w.clone(), 7)], "the chest: the evolution alone");
+        assert!(sim.choose(1, 0)); assert_eq!(sim.players[0].weapons.last().unwrap().lvl, 7);
+        let c = sim.choices(0, true); assert_eq!(shown(&c), heal, "level 7 is the end");
+        sim.players[0].hp = 1.0; sim.add_xp(0, 7.0); assert_eq!(shown(&sim.players[0].pending[0]), heal);
+        let hp = sim.players[0].hp; assert!(sim.choose(1, 0)); assert!(sim.players[0].hp > hp && sim.players[0].pending.is_empty());
     }
 
     /// The scripted scene of test/elite-variants.test.js (`eliteChecksum`): a shield elite in s1 hit for 30 at 3 s, a summoner
@@ -6763,11 +6784,11 @@ mod r5_parity {
         assert_eq!(h, 634524439, "relic scene (JS R5_RELICS)");
     }
 
-    // r5 tune (balance, Dec 2026): diff 2.5 (was 3.0), hit 1.7 (was 2.3), spawn cap x0.5 (r5 only); same numbers as shared/data.js
+    // r5 tune (balance, Dec 2026): diff 1.8 (2.5 before items stopped at level 6), hit 1.7 (was 2.3), spawn cap x0.5 (r5 only); same numbers as shared/data.js
     #[test]
     fn r5_tuned_numbers_match_js() {
         let d = crate::data::dungeon("r5").unwrap();
-        assert_eq!(d.diff, 2.5);
+        assert_eq!(d.diff, 1.8);
         assert_eq!(d.hit, 1.7);
         assert_eq!(d.cap, 0.5);
     }

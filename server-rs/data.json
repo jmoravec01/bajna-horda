@@ -7,7 +7,7 @@
   "MAX_LEVEL": 100,
   "WATER_DMG": 2,
   "MAX_KINDS": 6,
-  "MAX_ITEM_LVL": 8,
+  "MAX_ITEM_LVL": 6,
   "MAX_EQUIP": 20,
   "MAX_PLUS": 9,
   "TEAM_SECONDS": 600
@@ -6010,7 +6010,7 @@
     435
    ],
    "mode": "multi",
-   "diff": 1.25,
+   "diff": 1.03,
    "xp": 1.2,
    "secs": 600,
    "shrines": 3,
@@ -6090,7 +6090,7 @@
      "rys",
      "medved"
     ],
-    "hp": 3400,
+    "hp": 2900,
     "scale": 3.4,
     "moves": [
      [
@@ -6138,7 +6138,7 @@
     435
    ],
    "mode": "multi",
-   "diff": 1.6,
+   "diff": 1.36,
    "xp": 1.5,
    "secs": 600,
    "shrines": 3,
@@ -6222,7 +6222,7 @@
      "vydra",
      "stika"
     ],
-    "hp": 4600,
+    "hp": 4150,
     "scale": 3.6,
     "moves": [
      [
@@ -6269,7 +6269,7 @@
     435
    ],
    "mode": "multi",
-   "diff": 2.19,
+   "diff": 1.53,
    "xp": 2,
    "secs": 600,
    "shrines": 3,
@@ -6345,7 +6345,7 @@
      "vlk",
      "mamut"
     ],
-    "hp": 13500,
+    "hp": 11500,
     "scale": 2.8,
     "moves": [
      [
@@ -6409,7 +6409,7 @@
     435
    ],
    "mode": "multi",
-   "diff": 2.68,
+   "diff": 1.88,
    "xp": 2.4,
    "secs": 600,
    "shrines": 3,
@@ -6485,7 +6485,7 @@
      "krysa",
      "krtek"
     ],
-    "hp": 30000,
+    "hp": 24000,
     "scale": 3.2,
     "moves": [
      [
@@ -6550,7 +6550,7 @@
     435
    ],
    "mode": "multi",
-   "diff": 2.3,
+   "diff": 1.6,
    "xp": 4,
    "secs": 600,
    "shrines": 4,
@@ -6632,7 +6632,7 @@
      "sova",
      "drak"
     ],
-    "hp": 32000,
+    "hp": 25600,
     "scale": 3.4,
     "moves": [
      [
@@ -6711,7 +6711,7 @@
     435
    ],
    "mode": "multi",
-   "diff": 3.6,
+   "diff": 2.7,
    "xp": 2.7,
    "secs": 600,
    "shrines": 3,
@@ -6795,7 +6795,7 @@
      "labut",
      "uhor"
     ],
-    "hp": 14000,
+    "hp": 11900,
     "scale": 3.4,
     "moves": [
      [
@@ -6868,7 +6868,7 @@
     435
    ],
    "mode": "multi",
-   "diff": 3.36,
+   "diff": 2.38,
    "xp": 4.6,
    "secs": 600,
    "shrines": 4,
@@ -6949,7 +6949,7 @@
      "kanec",
      "vlkodlak"
     ],
-    "hp": 32000,
+    "hp": 28000,
     "scale": 3.4,
     "moves": [
      [
@@ -7023,7 +7023,7 @@
     435
    ],
    "mode": "multi",
-   "diff": 3.6,
+   "diff": 2.45,
    "xp": 4.8,
    "secs": 600,
    "shrines": 4,
@@ -7109,7 +7109,7 @@
      "sysel",
      "srna"
     ],
-    "hp": 34000,
+    "hp": 25500,
     "scale": 3.4,
     "moves": [
      [
@@ -7186,7 +7186,7 @@
     435
    ],
    "mode": "multi",
-   "diff": 3.8,
+   "diff": 2.58,
    "xp": 5,
    "secs": 600,
    "shrines": 4,
@@ -7268,7 +7268,7 @@
      "vlk",
      "zmej"
     ],
-    "hp": 35000,
+    "hp": 26000,
     "scale": 3.5,
     "moves": [
      [
@@ -7352,7 +7352,7 @@
     435
    ],
    "mode": "multi",
-   "diff": 2.5,
+   "diff": 1.8,
    "xp": 5.3,
    "secs": 600,
    "shrines": 4,
@@ -7430,7 +7430,7 @@
      "orel",
      "zmije"
     ],
-    "hp": 36000,
+    "hp": 26000,
     "scale": 3.6,
     "moves": [
      [
@@ -8054,73 +8054,73 @@
  ],
  "evolution_configs": {
   "kosa": {
-   "level": 9,
+   "level": 7,
    "tint": "#8b0000",
    "name_suffix": ": Žatva",
    "name_suffix_en": ": Harvest"
   },
   "valaska": {
-   "level": 9,
+   "level": 7,
    "tint": "#ff4500",
    "name_suffix": ": Křoví",
    "name_suffix_en": ": Thicket"
   },
   "hul": {
-   "level": 9,
+   "level": 7,
    "tint": "#4b0082",
    "name_suffix": ": Duch",
    "name_suffix_en": ": Spirit"
   },
   "blesk": {
-   "level": 9,
+   "level": 7,
    "tint": "#ffff00",
    "name_suffix": ": Bouře",
    "name_suffix_en": ": Storm"
   },
   "peklo": {
-   "level": 9,
+   "level": 7,
    "tint": "#ff5a1f",
    "name_suffix": ": Žhavý popel",
    "name_suffix_en": ": Hot ash"
   },
   "kyj": {
-   "level": 9,
+   "level": 7,
    "tint": "#7a8ea6",
    "name_suffix": ": Hromobití",
    "name_suffix_en": ": Thunderclap"
   },
   "jed": {
-   "level": 9,
+   "level": 7,
    "tint": "#3f9b2a",
    "name_suffix": ": Mor",
    "name_suffix_en": ": Plague"
   },
   "cepice": {
-   "level": 9,
+   "level": 7,
    "tint": "#c2a0ff",
    "name_suffix": ": Vichr",
    "name_suffix_en": ": Whirlwind"
   },
   "chaloupka": {
-   "level": 9,
+   "level": 7,
    "tint": "#4a3b2a",
    "name_suffix": ": Baba Jaga",
    "name_suffix_en": ": Baba Yaga"
   },
   "duch": {
-   "level": 9,
+   "level": 7,
    "tint": "#7fd4ff",
    "name_suffix": ": Běsnící duše",
    "name_suffix_en": ": Wild souls"
   },
   "zvon": {
-   "level": 9,
+   "level": 7,
    "tint": "#d4af37",
    "name_suffix": ": Umíráček",
    "name_suffix_en": ": Death knell"
   },
   "led": {
-   "level": 9,
+   "level": 7,
    "tint": "#bfe9ff",
    "name_suffix": ": Morozko",
    "name_suffix_en": ": Morozko"

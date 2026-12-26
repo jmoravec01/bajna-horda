@@ -5,7 +5,7 @@ Pixel-art survivor hra pro mobil v prohlížeči (inspirace: Survivor.io). Ovlá
 ## 1. Jádro hry (jeden run)
 - Pohled shora, na výšku (180×320 logických pixelů, nearest-neighbour upscale). Virtuální joystick vlevo dole / klávesy WASD na PC.
 - Hráč se hýbe, zbraně střílejí samy. Příšery se valí v vlnách ze všech stran, padají XP krystaly, mince, srdíčka (heal), magnet.
-- Level-up v runu → vyber 1 ze 3 vylepšení (zbraň nebo pasivka). Max 5 zbraní + 5 pasivek, každá lvl 1–8.
+- Level-up v runu → vyber 1 ze 3 vylepšení (zbraň nebo pasivka). Max 5 zbraní + 5 pasivek, každá lvl 1–6 (evoluce zbraně = lvl 7).
 - Run = 8 minut, na konci boss. Smrt = run končí, odměna se vyplatí zkrácená (50 %).
 - Zbraně (MVP 6): vrhací nože, rotující čepele, šoková vlna, blesk (řetěz), bumerang, ohnivá bomba.
 - Pasivky (MVP 6): max HP, rychlost, poškození, rychlost útoku, dosah sběru, bonus XP.
