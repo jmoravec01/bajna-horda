@@ -83,17 +83,19 @@ export class EventView {
     } else if (e.kind === 'hunt' && u >= 0) {
       const w = u % WAVE, l = this.ev.lane(e.n, Math.floor(u / WAVE)), a = w < LANE_SEEN ? Math.min(1, w / 5) : w < LANE_SEEN + RIDE_N ? 0.65 : Math.max(0, 0.65 - (w - LANE_SEEN - RIDE_N) / 8);
       const half = LANE_HALF / Math.abs(l.c), gap = LANE_GAP / Math.abs(l.c), x0 = Math.floor(camX / 4) * 4, edge = v.bright ? '#1c2f5c' : '#cfeaff';
-      const run = v.still ? 0 : u * 2.4 * Math.sign(l.c);
+      const run = v.still ? 0 : u * 2.4 * Math.sign(l.c), bands = [], edges = [], heads = [], tails = [];   // collected first: one fill per colour, not three hundred fillRects
       for (let x = x0; x < camX + W + 4; x += 4) {
         const mid = ((x + 2) * l.s + l.off) / l.c + FOOT;
         for (let y = mid + Math.ceil((camY - half - mid) / gap) * gap; y < camY + H + half; y += gap) {
           const top = Math.round((y - half) / 2) * 2, h = Math.round(half) * 2, X = sx(x);
-          ctx.globalAlpha = (v.bright ? 0.3 : 0.2) * a; ctx.fillStyle = v.bright ? '#22407c' : '#9fd0ff'; ctx.fillRect(X, sy(top), 4, h);
-          ctx.globalAlpha = 0.75 * a; ctx.fillStyle = edge; if ((x >> 2) & 1) { ctx.fillRect(X, sy(top), 4, 1); ctx.fillRect(X, sy(top + h - 1), 4, 1); }
+          bands.push(X, sy(top), 4, h);
+          if ((x >> 2) & 1) edges.push(X, sy(top), 4, 1, X, sy(top + h - 1), 4, 1);
           const p = (((x - run) % 48) + 48) % 48, d = l.c > 0 ? 16 - p : p - 28;           // arrow heads that show which way they ride
-          if (d >= 0 && d < 16) { ctx.globalAlpha = 0.6 * a; ctx.fillRect(X, sy(y - d), 4, 3); ctx.fillRect(X, sy(y + d - 3), 4, 3); }
+          if (d >= 0 && d < 16) { heads.push(X, sy(y - d), 4, 3); tails.push(X, sy(y + d - 3), 4, 3); }   // apart: near the tip the two overlap and must add up
         }
       }
+      const fill = (alpha, col, r) => { ctx.globalAlpha = alpha; ctx.fillStyle = col; ctx.beginPath(); for (let i = 0; i < r.length; i += 4) ctx.rect(r[i], r[i + 1], r[i + 2], r[i + 3]); ctx.fill(); };
+      fill((v.bright ? 0.3 : 0.2) * a, v.bright ? '#22407c' : '#9fd0ff', bands); fill(0.75 * a, edge, edges); fill(0.6 * a, edge, heads); fill(0.6 * a, edge, tails);
     } else if (e.kind === 'star' && this.starN !== e.n) this.stars(e, camX, camY, W, H, (x, y) => {
       if (u < 0 || u > EV_LEN) return;
       const g = pool(), X = sx(x), Y = sy(y + FOOT); ctx.globalAlpha = u < STAR_FALL ? 0.35 + 0.25 * Math.min(1, u / 10) : Math.min(1, (EV_LEN - u) / 10) * (v.still ? 0.9 : 0.8 + 0.2 * Math.sin(v.now / 300));

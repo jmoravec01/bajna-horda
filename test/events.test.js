@@ -168,7 +168,7 @@ test('the client sees the same event as the sim from the snapshots alone, says i
 test('drawing is cheap, and stands still with reduced motion: no blinking bolt, no moving lane', () => {
   for (const [dun, kind, us] of [['s5', 'storm', [10, 23.5, 25, 27]], ['s11', 'rocks', [18, 26]], ['s4', 'hunt', [12, 40, 60]], ['s6', 'moon', [100]], ['s2', 'fog', [100]], ['s1', 'star', [20, 80]]]) {
     const ev = new EventView(DUNGEON[dun]), n = nth(dun, kind);
-    const frame = (u, now, still, low = false) => { const c = [], ctx = { fillStyle: '', globalAlpha: 1, drawImage: (i, ...a) => c.push(a), fillRect(...a) { c.push([this.fillStyle, this.globalAlpha, ...a]); }, save() {}, restore() {} };
+    const frame = (u, now, still, low = false) => { const c = [], ctx = { fillStyle: '', globalAlpha: 1, drawImage: (i, ...a) => c.push(a), fillRect(...a) { c.push([this.fillStyle, this.globalAlpha, ...a]); }, beginPath() {}, rect(...a) { this.fillRect(...a); }, fill() {}, save() {}, restore() {} };
       const v = { camX: -90, camY: -160, W: 180, H: 320, sx: (q) => Math.round(q + 90), sy: (q) => Math.round(q + 160), now, still, low, bright: false }, e = { n, kind, u };
       ev.ground(ctx, e, v); ev.sky(ctx, e, v); ev.fog(ctx, e, v, 90, 160, [0.2, 0.2, 0.2]); ev.guide(ctx, e, v, 0, 0, { l: 8, r: 8, t: 30, b: 30 }); assert.equal(ctx.globalAlpha, 1); return c; };
     for (const u of us) { assert.ok(frame(u, 100, false).length < 500, `${kind} ${u} ${frame(u, 100, false).length}`); assert.deepEqual(frame(u, 100, true), frame(u, 777, true), `${kind} still`); assert.ok(frame(u, 100, false, true).length <= frame(u, 100, false).length); }

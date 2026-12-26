@@ -358,6 +358,8 @@ function drawLine(ctx, x0, y0, x1, y1, col, alpha) {
 }
 
 function drawDecals(ctx, camX, camY, W, H, deco, now) {
+  // nothing on screen: no rebuild and no screen-sized copy of an empty canvas
+  if (!decals.some((d) => d.x > camX - 30 && d.x < camX + W + 30 && d.y > camY - 30 && d.y < camY + H + 30)) { dirty = true; return; }
   if (dirty || camX !== lastCam[0] || camY !== lastCam[1] || now - lastBake > 250) {
     rebuildOffscreen(ctx, deco, camX, camY, W, H, now);
   }

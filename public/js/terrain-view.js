@@ -1,6 +1,6 @@
 // Draws the terrain of shared/terrain.js (its sites and roads: terrain-sites.js): heights as three shades of the dungeon's own floor, lit from the
 // north-west (a lit lip where the ground rises, a cliff with its shadow where it falls to the south), and the pools. No outlines. Client only. Everything still is painted once onto small canvases (a chunk of
-// ground, one picture per pool) and only copied each frame; the moving part is a handful of glints per pool.
+// ground with its floor, pools and sites on it, all opaque) and only the chunks in view are copied each frame; the moving part is a handful of glints per pool.
 import { Terrain, BLOCK, CELL, HILL_RANGE, ROAD_FAST, COVER_SLOW, SPRING_TO, CIRCLE_DMG, RING_XP } from '../shared/terrain.js';
 import { POOLS } from '../shared/data.js';
 import { siteArt, bonePit, live, roadCols, roadBlock, hand, tuft, dice } from './terrain-sites.js';
@@ -31,6 +31,11 @@ export const POOL_COL = {
 };
 
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+// repeat patterns of the floor tile(s) over a canvas g whose corner is the world point (x, y): the same places render.js tiles them
+function tile(g, p, x, y, w, h) {
+  const s = p.size || 128, ox = ((x % s) + s) % s, oy = ((y % s) + s) % s;
+  g.save(); g.fillStyle = p; g.translate(-ox, -oy); g.fillRect(ox, oy, w, h); g.restore();
+}
 const keep = (map, max, key, make) => {      // a small cache: the oldest entry goes when it is full
   let v = map.get(key);
   if (v === undefined) { if (map.size >= max) map.delete(map.keys().next().value); map.set(key, v = make()); }
@@ -63,7 +68,7 @@ const MARKS = new Set(['spring', 'circle', 'ring']), MARK_R = 1000;       // the
 export class TerrainView {
   constructor(dun) {
     this.tone = heightTones(dun.bg[2]);
-    this.roads = roadCols(dun); this.id = dun.id; this.t = new Terrain(dun); this.kind = dun.terrain.pool; this.chunks = new Map(); this.pools = new Map();
+    this.roads = roadCols(dun); this.id = dun.id; this.t = new Terrain(dun); this.kind = dun.terrain.pool; this.chunks = new Map(); this.pools = new Map(); this.floorKey = '';
   }
 
   makeChunk(cx, cy) {
@@ -107,21 +112,36 @@ export class TerrainView {
     return { c, x: x0, y: y0, spots, glint: col.glint };
   }
 
-  // camX, camY: the world point of the canvas corner; sx, sy: world -> canvas px (render.js). low: no glints; still: glints that do not move; cold: a boss arena stands
-  draw(ctx, camX, camY, W, H, sx, sy, now, { low = false, still = false, cold = false } = {}) {
+  // one opaque piece of the ground: the floor tiles, the heights and roads, then the pools and sites of the cells that reach into it
+  bake(cx, cy, cold, floor) {
+    const c = canvas(CHUNK, CHUNK), g = c.getContext('2d', { alpha: false }), x0 = cx * CHUNK, y0 = cy * CHUNK;
+    g.imageSmoothingEnabled = false;
+    for (const p of floor) tile(g, p, x0, y0 + FOOT, CHUNK, CHUNK);
+    g.drawImage(this.makeChunk(cx, cy), 0, 0);
+    for (let j = Math.floor(y0 / CELL); j <= Math.floor((y0 + CHUNK - 1) / CELL); j++) for (let i = Math.floor(x0 / CELL); i <= Math.floor((x0 + CHUNK - 1) / CELL); i++) {
+      const p = this.pool(i, j, cold);
+      if (p) g.drawImage(p.c, p.x - x0, p.y - y0);
+    }
+    return c;
+  }
+
+  pool(cx, cy, cold) { return keep(this.pools, MAX_POOLS, cx + ',' + cy + (cold ? 'c' : ''), () => this.makePool(cx, cy, cold)); }
+
+  // camX, camY: the world point of the canvas corner; sx, sy: world -> canvas px (render.js). low: no glints; still: glints that do not move; cold: a boss arena stands; floor: the floor patterns under it all (render.js)
+  draw(ctx, camX, camY, W, H, sx, sy, now, { low = false, still = false, cold = false, floor = [] } = {}) {
+    const arena = cold; cold = cold && this.kind === 'lava';
+    if (this.floorKey !== floor.length + '') { this.floorKey = floor.length + ''; this.chunks.clear(); }   // the HD patches come and go with the graphics setting
     const y0 = camY - FOOT, cx0 = Math.floor(camX / CHUNK), cx1 = Math.floor((camX + W) / CHUNK), cy0 = Math.floor(y0 / CHUNK), cy1 = Math.floor((y0 + H) / CHUNK);
     let spare = 1;                           // chunks just out of view are made ahead, one a frame, so a step never needs a whole row at once
     for (let cy = cy0 - 1; cy <= cy1 + 1; cy++) for (let cx = cx0 - 1; cx <= cx1 + 1; cx++) {
-      const seen = cx >= cx0 && cx <= cx1 && cy >= cy0 && cy <= cy1, key = cx + ',' + cy;
+      const seen = cx >= cx0 && cx <= cx1 && cy >= cy0 && cy <= cy1, key = cx + ',' + cy + (cold ? 'c' : '');
       if (!seen && (this.chunks.has(key) || spare-- <= 0)) continue;
-      const c = keep(this.chunks, MAX_CHUNKS, key, () => this.makeChunk(cx, cy));
+      const c = keep(this.chunks, MAX_CHUNKS, key, () => this.bake(cx, cy, cold, floor));
       if (seen) ctx.drawImage(c, sx(cx * CHUNK), sy(cy * CHUNK + FOOT));
     }
-    const arena = cold; cold = cold && this.kind === 'lava';
     for (let cy = Math.floor(y0 / CELL); cy <= Math.floor((y0 + H) / CELL); cy++) for (let cx = Math.floor(camX / CELL); cx <= Math.floor((camX + W) / CELL); cx++) {
-      const p = keep(this.pools, MAX_POOLS, cx + ',' + cy + (cold ? 'c' : ''), () => this.makePool(cx, cy, cold));
+      const p = this.pool(cx, cy, cold);
       if (!p) continue;
-      ctx.drawImage(p.c, sx(p.x), sy(p.y + FOOT));
       if (p.k) { if (!low || p.k === 'bones' || p.k === 'holy') live(ctx, p, sx, sy, FOOT, now, still || low, arena); continue; }
       if (low || cold) continue;
       ctx.fillStyle = p.glint;

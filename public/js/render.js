@@ -214,15 +214,12 @@ export function render(ctx, W, H, sc, now, lastDir) {
   sc.dbgCam = [cx, cy];
   const R = view.res, camX = Math.round((cx - W / 2) * R) / R + shx, camY = Math.round((cy - H / 2) * R) / R + shy;
   const gp = ground(ctx, d);
-  ctx.save();
-  ctx.fillStyle = gp; ctx.translate(-((camX % gp.size) + gp.size) % gp.size, -((camY % gp.size) + gp.size) % gp.size);
-  ctx.fillRect(0, 0, W + gp.size, H + gp.size);
-  ctx.restore();
   const vp = groundVarPattern(ctx, d?.id, prefs.gfx);   // HD only: sparse light and dark patches over the floor
-  if (vp) { ctx.save(); ctx.fillStyle = vp; ctx.translate(-((camX % gp.size) + gp.size) % gp.size, -((camY % gp.size) + gp.size) % gp.size); ctx.fillRect(0, 0, W + gp.size, H + gp.size); ctx.restore(); }
+  const floor = vp ? [gp, vp] : [gp];
   const sx = (x) => Math.round((x - camX) * R) / R, sy = (y) => Math.round((y - camY) * R) / R;
   const tv = d.terrain && (sc.terrain ||= new TerrainView(d));   // hills, hollows and pools (terrain-view.js)
-  if (tv) tv.draw(ctx, camX, camY, W, H, sx, sy, now, { low: view.low, still: still(), cold: !!c.ar });
+  if (tv) tv.draw(ctx, camX, camY, W, H, sx, sy, now, { low: view.low, still: still(), cold: !!c.ar, floor });   // the floor is baked into its chunks
+  else for (const p of floor) { ctx.save(); ctx.fillStyle = p; ctx.translate(-((camX % gp.size) + gp.size) % gp.size, -((camY % gp.size) + gp.size) % gp.size); ctx.fillRect(0, 0, W + gp.size, H + gp.size); ctx.restore(); }
   drawDecals(ctx, camX, camY, W, H, d?.deco, now);
   const evt = sc.ev.at(sc.prev ? lerp(sc.prev.k, c.k, a) : c.k), evv = evt && { camX, camY, W, H, sx, sy, now, still: still(), low: view.low, bright: groundAvg(d, gp).reduce((s, q) => s + q, 0) > 1.35 };
   if (evt) sc.ev.ground(ctx, evt, evv);                 // map events: the air and the marks on the ground, under everything that stands on it
