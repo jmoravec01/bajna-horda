@@ -37,7 +37,7 @@ test('JS and Rust see the same events: when, which and where', () => {
 });
 
 // PIN_SCENES: the Rust test the_same_event_scenes_as_js runs the same steps and must end in the same states
-const SCENES = [['s5', 'storm'], ['s11', 'rocks'], ['s4', 'hunt'], ['s3', 'moon'], ['s11', 'fog'], ['s1', 'star']], PIN_SCENES = ['caf637ac', 'e8230af4', 'a9bb73a8', '649bac55', '3d0a48c1', '46a8f58e'];
+const SCENES = [['s5', 'storm'], ['s11', 'rocks'], ['s4', 'hunt'], ['s3', 'moon'], ['s11', 'fog'], ['s1', 'star']], PIN_SCENES = ['caf637ac', 'e8230af4', 'a9bb73a8', '649bac55', '3d0a48c1', '43bcfe73'];
 test('a run through every kind of event ends in the same state in both sims', () => {
   assert.deepEqual(SCENES.map(([dun, kind]) => {
     const n = nth(dun, kind), sim = run(dun, n, -80), p = sim.players[0]; p.x = 40; p.y = 30; let live = 0;

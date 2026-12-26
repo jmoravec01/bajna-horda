@@ -2,6 +2,7 @@
 // sites (woods, skull heaps, springs, stone circles, witch rings, holy ground; SITES) and roads (ROADS).
 // A pure function of (dungeon id, x, y): nothing is drawn from the run's rnd and nothing goes over the network, so the client,
 // this sim and the Rust server (server-rs/src/terrain.rs, the same operations in the same order) all see the same ground.
+// The one thing a run changes: hits fell trees and break skull heaps (strike). What is gone goes to the clients in the snapshot field tb.
 export const BLOCK = 4;               // px: the ground is made of 4 px blocks, so what is drawn is exactly what counts
 export const SAFE_R = 200;            // px round the start: flat and dry
 export const LOOK = 16;               // a slope reaches 16 px to each side of a height edge
@@ -20,6 +21,9 @@ export const HOLY_FOE = 0.04;                     // the share of its max hp an 
 // kind -> [smallest radius, what the hash adds to it, 1 = three overlapping discs like a pool, 0 = one disc]
 export const SHAPE = { pool: [22, 16, 1], wood: [34, 14, 1], skulls: [20, 10, 1], spring: [16, 0, 0], circle: [34, 0, 0], ring: [24, 0, 0], holy: [30, 8, 0] };
 export const COVER = new Set(['wood', 'skulls']);  // sites that stop the monsters' shots
+export const PATCH = 12;                           // px: a wood falls tree by tree, a tree holds one 12 px patch (3 blocks); a skull heap falls as a whole
+export const TOUGH = { wood: 4, skulls: 8 };      // hits (a hero's or a monster's) that fell a tree and break a skull heap
+export const BRIDGE_R = 30, BRIDGE_HALF = 8;       // a footbridge 16 px wide lies over every water pool whose biggest disc is this wide, half a radius off its middle
 export const ROAD_EACH = 3, ROAD_HALF = 12, ROAD_BEND = 60;   // a road follows every third cell line, 24 px wide, and bends up to 60 px off it to pass between the pools and sites
 const RAMP = 120;                     // px outside SAFE_R over which the heights grow to full
 
@@ -44,6 +48,8 @@ export class Terrain {
     this.salt = 0x811c9dc5 | 0;
     for (const c of dun.id) this.salt = Math.imul(this.salt ^ c.charCodeAt(0), 0x01000193);
     this.cells = new Map(); this.bends = new Map();
+    this.covers = this.cfg.sites.some((s) => COVER.has(s[0]));
+    this.hits = new Map(); this.gone = new Map();   // patch key -> hits so far; -> [gx, gy] of the patches that are gone, in the order they fell
     const h = (k) => Math.floor(hash(7, k, this.salt) * ROAD_EACH);
     this.first = [h(1), h(2)];         // which cell lines carry a road: x lines, y lines
   }
@@ -66,7 +72,9 @@ export class Terrain {
     if (Math.sqrt(x * x + y * y) < (k === 'pool' ? SAFE_R : this.cfg.clear) + 1.7 * r) return null;
     if (!wide) return { k, d: [[x, y, r], [x, y, 0], [x, y, 0]] };
     const off = (k) => (h(k) * 2 - 1) * 0.75 * r;
-    return { k, d: [[x, y, r], [x + off(5), y + off(6), 0.6 * r], [x + off(7), y + off(8), 0.6 * r]] };
+    const s = { k, d: [[x, y, r], [x + off(5), y + off(6), 0.6 * r], [x + off(7), y + off(8), 0.6 * r]] };
+    if (k === 'pool' && this.cfg.pool === 'water' && r >= BRIDGE_R) { const axis = h(9) < 0.5 ? 0 : 1; s.b = [axis, (axis ? x : y) + 0.5 * r]; }   // the footbridge: [0 = it runs along x, 1 = along y; its middle line]
+    return s;
   }
   // px from the edge of the cell's pool or site (negative inside it); 1e9 = the cell has none
   shore(x, y) {
@@ -75,15 +83,39 @@ export class Terrain {
     if (c) for (const [px, py, r] of c.d) d = Math.min(d, Math.sqrt((x - px) * (x - px) + (y - py) * (y - py)) - r);
     return d;
   }
-  // the kind of what lies under (x, y): 'pool', a site's kind or ''
-  under(x, y) {
+  // the spot that lies under (x, y) on the untouched map, or null
+  lies(x, y) {
     x = block(x); y = block(y);
     const c = this.spot(Math.floor(x / CELL), Math.floor(y / CELL));
-    return c && this.shore(x, y) < 0 ? c.k : '';
+    return c && this.shore(x, y) < 0 ? c : null;
+  }
+  // the kind of what is under (x, y) now: 'pool', 'bridge', a site's kind or '' (also where a tree or a skull heap is gone)
+  under(x, y) {
+    const c = this.lies(x, y);
+    if (!c) return '';
+    if (c.b && Math.abs(block(c.b[0] ? x : y) - c.b[1]) < BRIDGE_HALF) return 'bridge';
+    return this.gone.size && COVER.has(c.k) && this.gone.has(this.patch(c, x, y)[2]) ? '' : c.k;
+  }
+  // the patch of a wood or a skull heap c that a hit at (x, y) counts for: [gx, gy, key]
+  patch(c, x, y) {
+    const [px, py] = c.k === 'skulls' ? c.d[0] : [x, y], gx = Math.floor(block(px) / PATCH), gy = Math.floor(block(py) / PATCH);
+    return [gx, gy, gx * 65536 + gy];
+  }
+  fell(gx, gy) { const key = gx * 65536 + gy; if (this.gone.has(key)) return false; this.gone.set(key, [gx, gy]); return true; }
+  // one hit on the tree or the skull heap at (x, y); on open ground nothing
+  strike(x, y) {
+    if (!this.cover(x, y)) return;
+    const c = this.lies(x, y), [gx, gy, key] = this.patch(c, x, y), n = (this.hits.get(key) || 0) + 1;
+    this.hits.set(key, n);
+    if (n >= TOUGH[c.k]) this.fell(gx, gy);
+  }
+  // a blow from (x, y) in the direction (dx, dy): it hits the first tree or skull heap within reach
+  chop(x, y, dx, dy, reach) {
+    if (this.covers) for (let q = 0; q <= reach; q += BLOCK) if (this.cover(x + dx * q, y + dy * q)) return this.strike(x + dx * q, y + dy * q);
   }
   pool(x, y) { return this.under(x, y) === 'pool'; }
   site(x, y) { const k = this.under(x, y); return k === 'pool' ? '' : k; }
-  cover(x, y) { return COVER.has(this.under(x, y)); }
+  cover(x, y) { return this.covers && COVER.has(this.under(x, y)); }
   // how far a road along cell line k (axis 0: x = k * CELL, running in y) is off its line in the middle of cell row j: a hashed place
   // between the pools and sites on both sides in the rows j - 1 .. j + 1, so the smooth curve between two rows never touches one
   bend(axis, k, j) {

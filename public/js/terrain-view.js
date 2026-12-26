@@ -1,13 +1,14 @@
 // Draws the terrain of shared/terrain.js (its sites and roads: terrain-sites.js): heights as three shades of the dungeon's own floor, lit from the
 // north-west (a lit lip where the ground rises, a cliff with its shadow where it falls to the south), and the pools. No outlines. Client only. Everything still is painted once onto small canvases (a chunk of
 // ground with its floor, pools and sites on it, all opaque) and only the chunks in view are copied each frame; the moving part is a handful of glints per pool.
-import { Terrain, BLOCK, CELL, HILL_RANGE, ROAD_FAST, COVER_SLOW, SPRING_TO, CIRCLE_DMG, RING_XP } from '../shared/terrain.js';
+import { Terrain, BLOCK, CELL, PATCH, COVER, BRIDGE_HALF, HILL_RANGE, ROAD_FAST, COVER_SLOW, SPRING_TO, CIRCLE_DMG, RING_XP } from '../shared/terrain.js';
 import { POOLS } from '../shared/data.js';
-import { siteArt, bonePit, live, roadCols, roadBlock, hand, tuft, dice } from './terrain-sites.js';
+import { siteArt, bonePit, live, roadCols, roadBlock, hand, tuft, dice, falling, planks } from './terrain-sites.js';
 import { tuneHex } from './biome.js';
 
 export const FOOT = 6;          // the sim counts a hero's middle, his feet are drawn lower: the ground is drawn 6 px lower too, so the feet decide
 export const CHUNK = 128;       // world px per ground chunk
+const FALL_MS = 450;            // a tree tips over, a skull heap bursts
 const MAX_CHUNKS = 48, MAX_POOLS = 48, N = CHUNK / BLOCK;
 // the tones of the heights for a floor colour. How far they stand from the floor depends on how light it is: a dark floor cannot get much darker, so its
 // hills and lips are lifted more; a bright one (meadow, glacier) hardly gets lighter, so bullets and gems still stand out, and its hollows carry the contrast
@@ -59,16 +60,16 @@ export function groundUnder(t, x, y, cold) {
 }
 // the numbers of a badge, in per cent: {n} and {m} of its text
 const pc = (v) => Math.round(v * 100);
-const NUM = { hill: [pc(HILL_RANGE - 1)], road: [pc(ROAD_FAST - 1)], hillroad: [pc(HILL_RANGE - 1), pc(ROAD_FAST - 1)], wood: [pc(COVER_SLOW)], skulls: [pc(COVER_SLOW)], spring: [pc(SPRING_TO)], circle: [pc(CIRCLE_DMG - 1)], ring: [pc(RING_XP - 1)], holy: [], cold: [pc(POOLS.lava.slow)] };
+const NUM = { hill: [pc(HILL_RANGE - 1)], road: [pc(ROAD_FAST - 1)], hillroad: [pc(HILL_RANGE - 1), pc(ROAD_FAST - 1)], wood: [pc(COVER_SLOW)], skulls: [pc(COVER_SLOW)], spring: [pc(SPRING_TO)], circle: [pc(CIRCLE_DMG - 1)], ring: [pc(RING_XP - 1)], holy: [], bridge: [], cold: [pc(POOLS.lava.slow)] };
 for (const [k, p] of Object.entries(POOLS)) NUM[k] = [pc(p.slow), pc(p.foe)];
 export const terText = (t, k) => t('ter_' + k).replace('{n}', NUM[k][0]).replace('{m}', NUM[k][1]);
-export const HELP_KINDS = ['road', 'wood', 'spring', 'circle', 'ring', 'bones', 'skulls', 'holy'];   // the lines of the help card
+export const HELP_KINDS = ['road', 'wood', 'spring', 'circle', 'ring', 'bones', 'skulls', 'holy', 'bridge'];   // the lines of the help card
 const MARKS = new Set(['spring', 'circle', 'ring']), MARK_R = 1000;       // the rare sites the minimap shows (MM_RANGE of minimap.js)
 
 export class TerrainView {
   constructor(dun) {
     this.tone = heightTones(dun.bg[2]);
-    this.roads = roadCols(dun); this.id = dun.id; this.t = new Terrain(dun); this.kind = dun.terrain.pool; this.chunks = new Map(); this.pools = new Map(); this.floorKey = '';
+    this.roads = roadCols(dun); this.id = dun.id; this.t = new Terrain(dun); this.kind = dun.terrain.pool; this.chunks = new Map(); this.pools = new Map(); this.reliefs = new Map(); this.falls = []; this.floorKey = '';
   }
 
   makeChunk(cx, cy) {
@@ -98,17 +99,24 @@ export class TerrainView {
   makePool(cx, cy, cold) {
     const s = this.t.spot(cx, cy), discs = s?.d;
     if (!s) return null;
-    if (s.k !== 'pool') return siteArt(s, (x, y) => this.t.shore(x, y), this.id);
+    if (s.k !== 'pool') return siteArt(s, (x, y) => this.t.shore(x, y), this.id, COVER.has(s.k) && this.t.gone.size ? (x, y) => this.t.gone.has(this.t.patch(s, x, y)[2]) : undefined);
     const lo = (k) => Math.floor(Math.min(...discs.map((d) => d[k] - d[2])) / BLOCK) * BLOCK, hi = (k) => Math.ceil(Math.max(...discs.map((d) => d[k] + d[2])) / BLOCK) * BLOCK;
-    const x0 = lo(0), y0 = lo(1), w = (hi(0) - x0) / BLOCK, h = (hi(1) - y0) / BLOCK, col = POOL_COL[cold ? 'cold' : this.kind];
+    const rim = s.b ? BLOCK : 0, x0 = lo(0) - rim, y0 = lo(1) - rim, w = (hi(0) + rim - x0) / BLOCK, h = (hi(1) + rim - y0) / BLOCK, col = POOL_COL[cold ? 'cold' : this.kind];
     const c = canvas(w * BLOCK, h * BLOCK), g = c.getContext('2d'), d = (i, j) => this.t.shore((i + 0.5) * BLOCK + x0, (j + 0.5) * BLOCK + y0);
     paint(g, w, h, (i, j) => {
       const s = d(i, j);
       return s >= 0 ? null : d(i, j - 1) >= 0 ? col.bank : s > -5 ? col.rim : j % 3 === 1 && (i + j * 5) % 9 < 2 ? col.fleck : s > -14 ? col.deep : col.core;
     });
     if (this.kind === 'bones') return { k: 'bones', c, x: x0, y: y0, spots: bonePit(g, (x, y) => this.t.shore(x, y), x0, y0, w * BLOCK, h * BLOCK) };
+    const over = s.b ? (i, j) => Math.abs((s.b[0] ? x0 + i * BLOCK : y0 + j * BLOCK) + BLOCK / 2 - s.b[1]) < BRIDGE_HALF : () => false;
+    if (s.b) {                               // the footbridge: the blocks the sim counts, one block on the bank at each end
+      let i0 = w, i1 = -1, j0 = h, j1 = -1;
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (over(i, j) && d(i, j) < 0) { i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); }
+      if (s.b[0]) { j0--; j1++; } else { i0--; i1++; }
+      planks(g, i0 * BLOCK, j0 * BLOCK, (i1 - i0 + 1) * BLOCK, (j1 - j0 + 1) * BLOCK, !!s.b[0]);
+    }
     const spots = [];                        // where the glints sit: blocks of deep water on a loose grid
-    for (let j = 2; j < h - 1; j += 3) for (let i = 1 + (j % 2) * 2; i < w - 1; i += 5) if (d(i, j) < -7) spots.push([x0 + i * BLOCK, y0 + j * BLOCK, (i * 7 + j * 13) % 11]);
+    for (let j = 2; j < h - 1; j += 3) for (let i = 1 + (j % 2) * 2; i < w - 1; i += 5) if (d(i, j) < -7 && !over(i, j)) spots.push([x0 + i * BLOCK, y0 + j * BLOCK, (i * 7 + j * 13) % 11]);
     return { c, x: x0, y: y0, spots, glint: col.glint };
   }
 
@@ -117,7 +125,7 @@ export class TerrainView {
     const c = canvas(CHUNK, CHUNK), g = c.getContext('2d', { alpha: false }), x0 = cx * CHUNK, y0 = cy * CHUNK;
     g.imageSmoothingEnabled = false;
     for (const p of floor) tile(g, p, x0, y0 + FOOT, CHUNK, CHUNK);
-    g.drawImage(this.makeChunk(cx, cy), 0, 0);
+    g.drawImage(this.t.covers ? keep(this.reliefs, MAX_CHUNKS, cx + ',' + cy, () => this.makeChunk(cx, cy)) : this.makeChunk(cx, cy), 0, 0);   // kept where trees or skulls can fall: a piece is baked again then
     for (let j = Math.floor(y0 / CELL); j <= Math.floor((y0 + CHUNK - 1) / CELL); j++) for (let i = Math.floor(x0 / CELL); i <= Math.floor((x0 + CHUNK - 1) / CELL); i++) {
       const p = this.pool(i, j, cold);
       if (p) g.drawImage(p.c, p.x - x0, p.y - y0);
@@ -126,6 +134,20 @@ export class TerrainView {
   }
 
   pool(cx, cy, cold) { return keep(this.pools, MAX_POOLS, cx + ',' + cy + (cold ? 'c' : ''), () => this.makePool(cx, cy, cold)); }
+
+  // tb of a snapshot: the patches near the hero whose tree or skull heap is gone. What is new here falls (quiet: it had fallen before I came) and its ground is baked again
+  fallen(tb, now, quiet = false) {
+    for (let i = 0; i < tb.length; i += 2) {
+      const x = (tb[i] + 0.5) * PATCH, y = (tb[i + 1] + 0.5) * PATCH, cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), s = this.t.spot(cx, cy);
+      if (!s || !this.t.fell(tb[i], tb[i + 1])) continue;
+      const p = this.pool(cx, cy, false), own = tb[i] * 65536 + tb[i + 1];
+      if (!quiet) { if (s.k === 'skulls') this.falls.push({ k: 'skulls', x: s.d[0][0], y: s.d[0][1], r: s.d[0][2], t0: now }); else for (const [a, b, left] of p.trees) if (this.t.patch(s, a, b)[2] === own) this.falls.push({ k: 'wood', x: a, y: b, left, t0: now }); }
+      for (const c of ['', 'c']) {
+        this.pools.delete(cx + ',' + cy + c);
+        for (let j = Math.floor(p.y / CHUNK); j <= Math.floor((p.y + p.c.height) / CHUNK); j++) for (let q = Math.floor(p.x / CHUNK); q <= Math.floor((p.x + p.c.width) / CHUNK); q++) this.chunks.delete(q + ',' + j + c);
+      }
+    }
+  }
 
   // camX, camY: the world point of the canvas corner; sx, sy: world -> canvas px (render.js). low: no glints; still: glints that do not move; cold: a boss arena stands; floor: the floor patterns under it all (render.js)
   draw(ctx, camX, camY, W, H, sx, sy, now, { low = false, still = false, cold = false, floor = [] } = {}) {
@@ -151,6 +173,10 @@ export class TerrainView {
         ctx.fillRect(sx(x + Math.round(u * 4)), sy(y + FOOT), 1 + Math.round(a * 4), 1);
       }
       ctx.globalAlpha = 1;
+    }
+    if (this.falls.length) {
+      this.falls = still ? [] : this.falls.filter((f) => now - f.t0 < FALL_MS);
+      for (const f of this.falls) falling(ctx, f, sx(f.x), sy(f.y + FOOT), Math.max(0, (now - f.t0) / FALL_MS), this.id);
     }
   }
 

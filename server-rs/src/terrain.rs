@@ -1,5 +1,6 @@
 //! The lay of the land: the twin of shared/terrain.js (the same operations in the same order, so the same bits). See the notes there.
 use crate::data::{Dungeon, TerrainCfg};
+use std::collections::{HashMap, HashSet};
 
 pub const BLOCK: f64 = 4.0;
 const SAFE_R: f64 = 200.0;
@@ -28,6 +29,11 @@ const ROAD_HALF: f64 = 12.0;
 const ROAD_BEND: f64 = 60.0;
 const SHORE: f64 = 22.0;
 const RAMP: f64 = 120.0;
+pub const PATCH: f64 = 12.0;
+pub const TOUGH_WOOD: u32 = 4;
+pub const TOUGH_SKULLS: u32 = 8;
+const BRIDGE_R: f64 = 30.0;
+const BRIDGE_HALF: f64 = 8.0;
 
 pub fn hash(x: i32, y: i32, s: i32) -> f64 {
     let mut h = (x.wrapping_mul(0x27d4eb2d) ^ y.wrapping_mul(0x165667b1) ^ s) as u32;
@@ -49,22 +55,24 @@ fn noise(x: f64, y: f64, size: f64, s: i32) -> f64 {
 
 /// What lies on a spot of ground: nothing, the dungeon's pool, or a site.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Kind { None, Pool, Wood, Skulls, Spring, Circle, Ring, Holy }
+pub enum Kind { None, Pool, Wood, Skulls, Spring, Circle, Ring, Holy, Bridge }
 impl Kind {
     fn of(id: &str) -> Kind { match id { "wood" => Kind::Wood, "skulls" => Kind::Skulls, "spring" => Kind::Spring, "circle" => Kind::Circle, "ring" => Kind::Ring, "holy" => Kind::Holy, _ => panic!("no such site: {id}") } }
     /// SHAPE: the smallest radius, what the hash adds to it, three discs (true) or one
-    fn shape(self) -> (f64, f64, bool) { match self { Kind::Pool => (22.0, 16.0, true), Kind::Wood => (34.0, 14.0, true), Kind::Skulls => (20.0, 10.0, true), Kind::Spring => (16.0, 0.0, false), Kind::Circle => (34.0, 0.0, false), Kind::Ring => (24.0, 0.0, false), Kind::Holy => (30.0, 8.0, false), Kind::None => (0.0, 0.0, false) } }
+    fn shape(self) -> (f64, f64, bool) { match self { Kind::Pool => (22.0, 16.0, true), Kind::Wood => (34.0, 14.0, true), Kind::Skulls => (20.0, 10.0, true), Kind::Spring => (16.0, 0.0, false), Kind::Circle => (34.0, 0.0, false), Kind::Ring => (24.0, 0.0, false), Kind::Holy => (30.0, 8.0, false), Kind::None | Kind::Bridge => (0.0, 0.0, false) } }
     fn cover(self) -> bool { self == Kind::Wood || self == Kind::Skulls }
 }
 type Discs = [(f64, f64, f64); 3];
 
-pub struct Terrain { pub cfg: TerrainCfg, pub salt: i32, sites: Vec<(Kind, f64)>, first: [f64; 2] }
+/// hits = the hits so far per patch; gone = the patches of the felled trees and broken skull heaps, felled = the same in the order they fell.
+pub struct Terrain { pub cfg: TerrainCfg, pub salt: i32, sites: Vec<(Kind, f64)>, first: [f64; 2], covers: bool, hits: HashMap<(i32, i32), u32>, gone: HashSet<(i32, i32)>, pub felled: Vec<(i32, i32)> }
 
 impl Terrain {
     pub fn new(dun: &Dungeon) -> Terrain {
         let salt = dun.id.bytes().fold(0x811c9dc5u32 as i32, |s, c| (s ^ c as i32).wrapping_mul(0x01000193));
         let h = |k: i32| (hash(7, k, salt) * ROAD_EACH).floor();
-        Terrain { cfg: dun.terrain.clone(), salt, sites: dun.terrain.sites.iter().map(|(id, share)| (Kind::of(id), *share)).collect(), first: [h(1), h(2)] }
+        let sites: Vec<(Kind, f64)> = dun.terrain.sites.iter().map(|(id, share)| (Kind::of(id), *share)).collect();
+        Terrain { cfg: dun.terrain.clone(), salt, covers: sites.iter().any(|s| s.0.cover()), sites, first: [h(1), h(2)], hits: HashMap::new(), gone: HashSet::new(), felled: vec![] }
     }
     /// The pool of a cell: three overlapping discs (x, y, r), the first is the biggest; None = no pool.
     #[cfg(test)]
@@ -99,10 +107,46 @@ impl Terrain {
         }
         (d, kind)
     }
-    /// What lies under (x, y).
-    pub fn under(&self, x: f64, y: f64) -> Kind { let (d, k) = self.shore(block(x), block(y)); if d < 0.0 { k } else { Kind::None } }
+    /// The footbridge of a pool whose biggest disc is d: (true = it runs along y, its middle line), see makeCell in shared/terrain.js.
+    pub fn bridge(&self, cx: i32, cy: i32, (x, y, r): (f64, f64, f64)) -> Option<(bool, f64)> {
+        if self.cfg.pool != "water" || r < BRIDGE_R { return None; }
+        let axis = hash(cx, cy, self.salt.wrapping_add(9)) >= 0.5;
+        Some((axis, if axis { x } else { y } + 0.5 * r))
+    }
+    /// What is under (x, y) now: a bridge over a pool, nothing where a tree or a skull heap is gone.
+    pub fn under(&self, x: f64, y: f64) -> Kind {
+        let (d, k) = self.shore(block(x), block(y));
+        if d >= 0.0 { return Kind::None; }
+        if k == Kind::Pool && self.cfg.pool == "water" {
+            let (cx, cy) = ((block(x) / CELL).floor() as i32, (block(y) / CELL).floor() as i32);
+            if let Some((axis, line)) = self.spot(cx, cy).and_then(|(_, c)| self.bridge(cx, cy, c[0])) { if (block(if axis { x } else { y }) - line).abs() < BRIDGE_HALF { return Kind::Bridge; } }
+        }
+        if !self.gone.is_empty() && k.cover() && self.gone.contains(&self.patch(k, x, y)) { return Kind::None; }
+        k
+    }
+    /// The patch of a wood or a skull heap that a hit at (x, y) counts for (a heap falls as a whole).
+    fn patch(&self, k: Kind, x: f64, y: f64) -> (i32, i32) {
+        let (px, py) = if k == Kind::Skulls { let c = self.spot((block(x) / CELL).floor() as i32, (block(y) / CELL).floor() as i32).unwrap().1[0]; (c.0, c.1) } else { (x, y) };
+        ((block(px) / PATCH).floor() as i32, (block(py) / PATCH).floor() as i32)
+    }
+    /// One hit on the tree or the skull heap at (x, y); on open ground nothing.
+    pub fn strike(&mut self, x: f64, y: f64) {
+        if !self.covers { return; }
+        let k = self.under(x, y);
+        if !k.cover() { return; }
+        let g = self.patch(k, x, y);
+        let n = self.hits.entry(g).or_insert(0);
+        *n += 1;
+        if *n >= if k == Kind::Wood { TOUGH_WOOD } else { TOUGH_SKULLS } && self.gone.insert(g) { self.felled.push(g); }
+    }
+    /// A blow from (x, y) in the direction (dx, dy): it hits the first tree or skull heap within reach.
+    pub fn chop(&mut self, x: f64, y: f64, dx: f64, dy: f64, reach: f64) {
+        if !self.covers { return; }
+        let mut q = 0.0;
+        while q <= reach { if self.cover(x + dx * q, y + dy * q) { return self.strike(x + dx * q, y + dy * q); } q += BLOCK; }
+    }
     pub fn pool(&self, x: f64, y: f64) -> bool { self.under(x, y) == Kind::Pool }
-    pub fn cover(&self, x: f64, y: f64) -> bool { self.under(x, y).cover() }
+    pub fn cover(&self, x: f64, y: f64) -> bool { self.covers && self.under(x, y).cover() }
     /// How far a road along cell line k is off its line in the middle of cell row j (see bend in shared/terrain.js).
     fn bend(&self, axis: i32, k: i32, j: i32) -> f64 {
         let (mut lo, mut hi) = (-ROAD_BEND, ROAD_BEND);
@@ -173,7 +217,7 @@ mod tests {
         }
         assert_eq!(h, PIN_TERRAIN);
     }
-    const PIN_TERRAIN: i64 = 575128709;
+    const PIN_TERRAIN: i64 = 819605749;
 
     /// The same steps as the walk in test/terrain.test.js (PIN_WALK).
     #[test]

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-26 (trees and skull heaps fall, footbridges)
+- A wood falls tree by tree: 4 hits fell the tree in one 12 px patch, the shots then fly through the gap. A skull heap breaks as a whole after 8 hits. A hit is a monster's shot that stops there, a hero's shot that flies in (it still flies on), a sweep in its direction, a pulse or a turn of an orbit on four sides, a bomb that lands there. What is gone gives no cover and does not slow; it stays gone for the run.
+- A footbridge lies over every water pool with a radius of 30 px or more: 16 px wide, dry for heroes and monsters (no slow, no extra lightning damage).
+- `strike`, `chop`, `gone`, `TOUGH`, `BRIDGE_R` in `shared/terrain.js` and `server-rs/src/terrain.rs`. New optional snapshot field `tb` (the 12 px patches near the hero that are gone). The client tips the tree over or bursts the heap, then bakes that piece of ground again; no outlines, nothing moves with reduced motion.
+- .horde replay files are version 6 (older runs no longer replay).
+
 ## 2026-12-26 (three unfair hits)
 - Evil Dwarf (Glass Mountain): he now sinks under the spot where the hero stands and comes up there 0.8 s later; the heap of earth marks it, so stepping aside works, as his bestiary entry says. He used to come up under the hero wherever he had run, and bit at once.
 - Dark Mage (Bell Tower, Dizzy Abyss, Split Crag): his three orbs are drawn. They hurt before too, but nobody could see them. New optional snapshot field `ob`.

@@ -33,7 +33,9 @@ export class Scene {
     this.ev = new EventView(dun);                               // the map events (events-view.js)
     this.hzFuse = new Map();                                    // hazard id -> the largest fuse seen (the telegraph f0)
   }
+  get land() { return (this.terrain ||= new TerrainView(this.dun)); }   // the ground of this run (terrain-view.js); land.t is its Terrain
   push(snap, now) {
+    if (snap.tb) this.land.fallen(snap.tb, now, !this.cur);
     if (this.cur) {
       this.interval = Math.min(250, Math.max(40, this.interval * 0.8 + (now - this.tCur) * 0.2));
       this.pm.e = new Map(this.cur.e.map((a) => [a[0], a])); this.pm.o = new Map(this.cur.o.map((a) => [a[0], a])); this.pm.p = new Map(this.cur.p.map((a) => [a[0], a])); this.pm.g = new Map(this.cur.g.map((a) => [a[0], a]));
@@ -230,7 +232,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
   const vp = groundVarPattern(ctx, d?.id, prefs.gfx);   // HD only: sparse light and dark patches over the floor
   const floor = vp ? [gp, vp] : [gp];
   const sx = (x) => Math.round((x - camX) * R) / R, sy = (y) => Math.round((y - camY) * R) / R;
-  const tv = d.terrain && (sc.terrain ||= new TerrainView(d));   // hills, hollows and pools (terrain-view.js)
+  const tv = d.terrain && sc.land;   // hills, hollows and pools (terrain-view.js)
   if (tv) tv.draw(ctx, camX, camY, W, H, sx, sy, now, { low: view.low, still: calm, cold: !!c.ar, floor });   // the floor is baked into its chunks
   else for (const p of floor) { ctx.save(); ctx.fillStyle = p; ctx.translate(-((camX % gp.size) + gp.size) % gp.size, -((camY % gp.size) + gp.size) % gp.size); ctx.fillRect(0, 0, W + gp.size, H + gp.size); ctx.restore(); }
   drawDecals(ctx, camX, camY, W, H, d?.deco, now);
@@ -241,7 +243,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
   // off-screen chips (chests, shrines, partners): the distance is from my hero (lerped), the clamp box is sc.offIns (set by game.js)
   const hwx = lerp(pme[1], me[1], a), hwy = lerp(pme[2], me[2], a), offIns = sc.offIns;
   // torches and braziers on the floor of the dark biomes (fire.js): under the sprites, off on graphics low
-  drawTorches(ctx, d?.id, camX, camY, W, H, sx, sy, now, prefs.gfx === 'hd', (x, y) => !!tv && (!!tv.t.under(x, y - FOOT) || tv.t.road(x, y - FOOT)));   // none stands in a pool, on a site or a road
+  drawTorches(ctx, d?.id, camX, camY, W, H, sx, sy, now, prefs.gfx === 'hd', (x, y) => !!tv && (!!tv.t.lies(x, y - FOOT) || tv.t.road(x, y - FOOT)));   // none stands in a pool, on a site or a road
 
   // m5 tide: the water outside the shore is a flat blue wash, the shore a pale ring (tr = shore radius)
   if (c.tr) {

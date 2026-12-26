@@ -2,7 +2,6 @@
 import { weaponStats, applyEvolution } from '../shared/sim.js';
 import { runMeta, makeSim, Recorder, Replayer } from '../shared/replay.js';
 import { frozenAcc } from '../shared/debug.js';
-import { Terrain } from '../shared/terrain.js';
 import { EV_LEN } from '../shared/events.js';
 import { groundUnder, terText } from './terrain-view.js';
 import { mountDebugPanel } from './debug-panel.js';
@@ -413,7 +412,7 @@ export class Run {
     const me = c.p.find((p) => p[0] === this.meId); if (!me) return;
     const dead = me[5];
     if (!this.pp) this.pp = [me[1], me[2]];
-    const spd = c.me.spd * (this.terr ||= new Terrain(this.dunData)).walk(this.pp[0], this.pp[1], dir[0], dir[1]);   // slopes and pools, as the server counts them
+    const spd = c.me.spd * this.scene.land.t.walk(this.pp[0], this.pp[1], dir[0], dir[1]);   // slopes and pools, as the server counts them
     const lat = (this.net.rtt / 2 + this.jit.delay + now - this.scene.tCur) / 1000;
     const tx = me[1] + (dead ? 0 : dir[0] * spd * lat), ty = me[2] + (dead ? 0 : dir[1] * spd * lat);
     if (!dead) { this.pp[0] += dir[0] * spd * dt; this.pp[1] += dir[1] * spd * dt; }
@@ -540,7 +539,7 @@ export class Run {
     set('rl', '.relics', (m.rl || []).join(',') + '|' + (m.am || '') + '|' + (m.ar || ''), (e) => { e.innerHTML = (m.rl || []).map((id) => { const r = RELICS.find((x) => x.id === id); return r ? `<i class="rel" title="${t('relic_' + id)}: ${t('relic_' + id + '_d')}" style="background:${r.col};color:${relicInk(r.col)}">${r.g}</i>` : ''; }).join('') + (m.am ? `<i class="rel amu" title="${t('amulet_' + m.am)}: ${t('amulet_' + m.am + '_d')}">◉</i>` : '') + (m.ar ? `<i class="rel art" title="${t('art_' + m.ar)}: ${t('art_' + m.ar + '_d')}">✦</i>` : ''); });   // relic icons and the amulet (one), name and effect as tooltip
     set('hpt', '.hpt b', me[3] + '/' + me[4], (e, v) => { e.textContent = v; });
     // what the ground under the hero does to him; off ('') the badge keeps its last text while it fades
-    set('ter', '.ter', me[5] ? '' : groundUnder(this.terr ||= new Terrain(this.dunData), me[1], me[2], !!snap.ar), (e, v) => {
+    set('ter', '.ter', me[5] ? '' : groundUnder(this.scene.land.t, me[1], me[2], !!snap.ar), (e, v) => {
       e.classList.toggle('on', !!v); if (!v) return;
       e.dataset.k = v; e.lastChild.textContent = terText(t, v);
     });

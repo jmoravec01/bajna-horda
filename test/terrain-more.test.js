@@ -134,7 +134,7 @@ test('nothing of it goes over the network', () => {
 });
 
 // PIN_MORE: the Rust test the_same_sites_scene_as_js runs the same steps and must end in the same states
-const PIN_MORE = ['1bb4164f', '17bc4f41'];
+const PIN_MORE = ['37d61309', 'f582db42'];
 const SCENES = [['s4', ['wood', 'spring', 'circle', 'ring', 'road']], ['s11', ['skulls', 'holy', 'pool']]];
 test('a run through every site ends in the same state in both sims', () => {
   assert.deepEqual(SCENES.map(([dun, kinds]) => {

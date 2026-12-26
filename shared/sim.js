@@ -2,7 +2,7 @@
 // and on the server (co-op). Everything random goes through this.rnd(), never Math.random().
 import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_KINDS, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES, BOSS_PHASE, EVOLUTIONS, EVOLUTION_CONFIG, WATER_DMG, heldAttack, RELICS, MAX_RELICS, AMULETS, ARTIFACTS } from './data.js';
 import { charStats, power, armOf, talentFx } from './meta.js';
-import { Terrain, HILL_PICK, HILL_REACH, HILL_RANGE, DOWNHILL, WET_SHOCK, ICE_BLOW, MELEE, LAVA_EVERY, LAVA_FOE, HOLY_FOE, SPRING_HEAL, SPRING_TO, CIRCLE_DMG, RING_XP } from './terrain.js';
+import { Terrain, HILL_PICK, HILL_REACH, HILL_RANGE, DOWNHILL, WET_SHOCK, ICE_BLOW, MELEE, LAVA_EVERY, LAVA_FOE, HOLY_FOE, SPRING_HEAL, SPRING_TO, CIRCLE_DMG, RING_XP, PATCH } from './terrain.js';
 import { Events, HIT, EV_WARN, BOLT_EVERY, BOLT_N, BOLT_R, WAVE, LANE_SEEN, RIDE_N, MOON_SPEED, MOON_XP, FOG_FAR, STAR_FALL, STAR_R, STAR_NEED, STAR_HEAL, STAR_XP } from './events.js';
 import { dsin, dcos, datan2, dpow } from './det.js';   // deterministic trig and pow (the Rust sim uses the same, server-rs/src/det.rs)
 export const CULL = 290;            // entities farther than this from a player are not sent to him (the Rust server uses the same 290)
@@ -1201,7 +1201,7 @@ export class Sim {
         const A = this.bossArena, dx = b.x - A.x, dy = b.y - A.y, d = Math.sqrt(dx * dx + dy * dy), dot = b.vx * dx / d + b.vy * dy / d;
         if (d > A.R) { b.bounce = false; if (dot > 0) { const nx = dx / d, ny = dy / d; b.vx -= 2 * dot * nx; b.vy -= 2 * dot * ny; b.x = A.x + nx * A.R; b.y = A.y + ny * A.R; } }
       }
-      if (this.terr.cover(b.x, b.y) && !this.terr.cover(x0, y0)) { b.life = 0; continue; }   // trees and skulls stop a shot that flies in; one fired from inside flies out
+      if (this.terr.cover(b.x, b.y) && !this.terr.cover(x0, y0)) { this.terr.strike(b.x, b.y); b.life = 0; continue; }   // trees and skulls stop a shot that flies in; one fired from inside flies out
       for (const p of alive) if ((p.x - b.x) ** 2 + (p.y - b.y) ** 2 < 36) { this.hurtPlayer(p, b.dmg, b.x, b.y); b.life = 0; break; }
     }
     this.ebul = this.ebul.filter((b) => b.life > 0);
@@ -1506,6 +1506,7 @@ export class Sim {
             this.hurtEnemy(e, dmg, p); this.knock(e, p.x, p.y, st.knock * (p.cl.knock || 1));
             if (stun) e.freezeUntil = T + (e.boss ? 0.3 : stun);      // the bell: frozen where it hits
           });
+          this.blows(p, st.area);
           this.emit('r', r1(p.x), r1(p.y), r1(st.area), wix);
           w.cd = cd; break;
         }
@@ -1519,6 +1520,7 @@ export class Sim {
             if (Math.abs(datan2(dsin(d), dcos(d))) > SWEEP_ARC / 2) return;
             this.hurtEnemy(e, dmg, p); this.knock(e, p.x, p.y, st.knock * (p.cl.knock || 1));
           });
+          this.terr.chop(p.x, p.y, dcos(a), dsin(a), st.area);
           // a Ring event the client draws as an arc: the 6th value is the direction of the arc centre (centiradians rounded)
           this.emit('r', r1(p.x), r1(p.y), r1(st.area), wix, r2(a));
           w.cd = cd; break;
@@ -1563,10 +1565,13 @@ export class Sim {
     }
   }
 
+  // a blow all round the hero hits the nearest tree or skull heap on each of his four sides
+  blows(p, reach) { for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) this.terr.chop(p.x, p.y, dx, dy, reach); }
+
   orbit(p, w, st, wi, wix, dmg, T) {
     const rev0 = Math.floor(w.ang / 6.2832);
     w.ang += st.speed * DT;
-    if (Math.floor(w.ang / 6.2832) !== rev0) { this.emit('a', r1(p.x), r1(p.y), p.id, wix); this.fireFx(p, wi, wix, null); }   // once per revolution
+    if (Math.floor(w.ang / 6.2832) !== rev0) { this.emit('a', r1(p.x), r1(p.y), p.id, wix); this.fireFx(p, wi, wix, null); this.blows(p, 26 + st.area * 0.3); }   // once per revolution
     const R = 26 + st.area * 0.3;
     for (let i = 0; i < st.count; i++) {
       const a = w.ang + i / st.count * 6.283, bx = p.x + dcos(a) * R, by = p.y + dsin(a) * R;
@@ -1586,7 +1591,7 @@ export class Sim {
     for (const o of this.objs) {
       if (o.dummy) { keep.push(o); continue; }
       this.cw = o.wix === undefined ? -1 : o.wix;
-      let live = true;
+      let live = true; const x0 = o.x, y0 = o.y;
       switch (o.kind) {
         case 'p':
           o.x += o.vx * DT; o.y += o.vy * DT; o.life -= DT;
@@ -1626,7 +1631,7 @@ export class Sim {
           o.t -= DT; const k = 1 - Math.max(0, o.t) / o.dur;
           o.x = o.sx + (o.tx - o.sx) * k; o.y = o.sy + (o.ty - o.sy) * k;
           if (o.t <= 0) {
-            live = false; this.emit('b', r1(o.x), r1(o.y), o.r);
+            live = false; this.terr.strike(o.x, o.y); this.emit('b', r1(o.x), r1(o.y), o.r);
             this.near(o.x, o.y, o.r, (e) => { this.hurtEnemy(e, o.dmg, o.owner); if (o.burn) this.burn(e, o.dmg * o.burn, 3, o.owner); });
           } break;
         }
@@ -1648,6 +1653,7 @@ export class Sim {
           if (o.life <= 0) live = false; break;
         }
       }
+      if ((o.kind === 'p' || o.kind === 'h' || o.kind === 'b') && this.terr.cover(o.x, o.y) && !this.terr.cover(x0, y0)) this.terr.strike(o.x, o.y);   // a hero's shot flies on through trees and skulls, but it hits the one it flies into
       if (live) keep.push(o);
     }
     this.objs = keep;
@@ -1752,6 +1758,8 @@ export class Sim {
     for (const g of this.picks) if (near(g.x, g.y)) s.g.push([g.id, g.tier, r1(g.x), r1(g.y)]);
     for (const pl of this.piles) if (near(pl.x, pl.y)) s.pl.push([r1(pl.x), r1(pl.y), Math.round(pl.t * 2) / 2]);
     if (this.dun.mech === 'gates') s.gt = GATES;
+    const tb = []; for (const [gx, gy] of this.terr.gone.values()) if (near(gx * PATCH, gy * PATCH)) tb.push(gx, gy);
+    if (tb.length) s.tb = tb;   // the felled trees and broken skull heaps near me: gx, gy, gx, gy, ... (12 px patches, terrain.js)
     if (fog) { const [fx, fy] = fogAt(T); s.fg = [r1(fx), r1(fy), FOG_R]; }   // s17: the murk disc (x, y, radius), for the client to draw
     if (this.dun.mech === 'mark') s.mk = this.mark && this.tick * DT < this.mark.until ? this.mark.pid : 0;
     if (this.bossArena) {       // the boss arena: centre, the radius so far (it grows over `grow` s), and my ramp in % of max HP per second (0 inside or in the grace)

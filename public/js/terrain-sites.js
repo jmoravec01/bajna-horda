@@ -20,6 +20,8 @@ const SKULL = ['.hhcc.', 'hccccs', 'ckckcs', 'ccccss', '.csc..'];
 const STONE = ['..hhb..', '.hhbbd.', '.hbbbd.', '.hbgbd.', '.hgbgd.', 'hhbgbdd', 'hbbbbdd', 'hbbbbdd', 'hbbbbdd', '.bbbdd.'];
 const SHROOM = ['..rrr..', '.rwrrq.', 'rrrrwrq', 'rwrrrqq', '..sss..', '..ss...'];
 const CANDLE = ['.w.', 'www', 'wwv', 'wwv', 'wwv', 'vvv'];
+const STUMP = ['.ccc.', 'crrrc', 'bcccb', 'bbbbb', '.b.b.'];
+const LOG = ['....h...h....', '...hbh.hbh...', 'ctttbbhbbbbh.', 'cttttbbbbbbbb', '...dbd.dbd...', '....d...d....'];   // a fir on its side, its cut end to the left
 const FEMUR = ['cc....cc', '.cccccc.', 'cc....cs'], RIBS = ['c.c.c.', 'cccccc', 's.s.s.'];
 export const HANDS = [['c.c.c.', 'c.c.cc', '.cccc.', '..cs..', '..cs..'], ['......', '.cccc.', 'cc.c.c', '.cccc.', '..cs..']];   // open, grabbing
 const BONE = { h: '#b8ab8c', c: '#a0947a', s: '#766b55', k: '#16110e' };
@@ -32,17 +34,19 @@ const SOIL = '#3c301e', CROSS = '#8a7444', WATER = ['#23756c', '#2c877a', '#7c87
 // a hand for the feet of whoever stands in a bone pit, a tuft of twigs for the wood
 const sprites = {};
 const sprite = (k, rows, pal) => (sprites[k] ||= (() => { const c = canvas(rows[0].length, rows.length); stamp(c.getContext('2d'), rows, pal, 0, 0); return c; })());
+export const fir = (id) => sprite('fir' + id, FIR, FIR_PAL(id));
 export const hand = (n) => sprite('hand' + n, HANDS[n], HAND);
 export const tuft = (id) => sprite('tuft' + id, ['..h...h...', 'h.b.h.b.d.', 'hbbbbbbbd.', '.bdbbdbdd.'], FIR_PAL(id));
 
 // the picture of a site: s = the spot { k, d } of a cell, shore(x, y) = px from its edge (negative inside), id = the dungeon
-// -> { k, c, x, y (world px of its corner), spots: [[x, y, phase]] for live() }
-export function siteArt(s, shore, id) {
-  const [mx, my, r] = s.d[0], k = s.k, up = k === 'wood' ? 12 : k === 'circle' ? 8 : 4;
+// gone(x, y) = the tree or the skull heap there has fallen: stumps, logs and scattered bones, no cover
+// -> { k, c, x, y (world px of its corner), spots: [[x, y, phase]] for live(), trees: a wood's firs [[x, y of the foot, falls to the left]] }
+export function siteArt(s, shore, id, gone = () => false) {
+  const [mx, my, r] = s.d[0], k = s.k, up = k === 'wood' ? 12 : k === 'circle' ? 8 : 4, side = k === 'wood' ? 16 : 4;   // side: a felled fir at the rim lies outside the wood
   const lo = (i) => Math.floor(Math.min(...s.d.map((d) => d[i] - d[2])) / BLOCK) * BLOCK, hi = (i) => Math.ceil(Math.max(...s.d.map((d) => d[i] + d[2])) / BLOCK) * BLOCK;
-  const x0 = lo(0) - 4, y0 = lo(1) - up, w = hi(0) + 4 - x0, h = hi(1) + 4 - y0, c = canvas(w, h), g = c.getContext('2d'), spots = [];
+  const x0 = lo(0) - side, y0 = lo(1) - up, w = hi(0) + side - x0, h = hi(1) + 4 - y0, c = canvas(w, h), g = c.getContext('2d'), spots = [], trees = [];
   const inside = (x, y) => shore((Math.floor(x / BLOCK) + 0.5) * BLOCK, (Math.floor(y / BLOCK) + 0.5) * BLOCK);
-  const blocks = (col) => { for (let y = Math.floor(y0 / BLOCK) * BLOCK; y < y0 + h; y += BLOCK) for (let x = Math.floor(x0 / BLOCK) * BLOCK; x < x0 + w; x += BLOCK) { const d = inside(x, y), q = d < 0 && col(d, x, y); if (q) { g.fillStyle = q; g.fillRect(x - x0, y - y0, BLOCK, BLOCK); } } };
+  const blocks = (col) => { for (let y = Math.floor(y0 / BLOCK) * BLOCK; y < y0 + h; y += BLOCK) for (let x = Math.floor(x0 / BLOCK) * BLOCK; x < x0 + w; x += BLOCK) { const d = inside(x, y), q = d < 0 && !gone(x, y) && col(d, x, y); if (q) { g.fillStyle = q; g.fillRect(x - x0, y - y0, BLOCK, BLOCK); } } };
   const round = (n, rr, put) => { const p = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 - Math.PI / 2 + 0.2; p.push([Math.round(mx + Math.cos(a) * rr), Math.round(my + Math.sin(a) * rr), i]); } p.sort((a, b) => a[1] - b[1]).forEach(put); };   // the far ones first
   if (k === 'wood') {
     blocks(() => FLOOR.wood);
@@ -50,9 +54,25 @@ export function siteArt(s, shore, id) {
     for (let y = Math.ceil(y0 / 9) * 9; y < y0 + h; y += 9) for (let x = Math.ceil(x0 / 13) * 13; x < x0 + w; x += 13) {
       const px = x + (Math.round(y / 9) & 1) * 6 + Math.floor(dice(x, y, 1) * 5) - 2, py = y + Math.floor(dice(x, y, 2) * 4), u = dice(x, y, 3);
       if (inside(px, py) > -3 || inside(px, py - 4) > 0 || u > 0.86) continue;
+      const tree = u < 0.62, left = px < mx;                                        // it falls away from the wood's middle
+      if (tree) trees.push([px, py, left]);
+      if (gone(px, py)) {
+        if (!tree) continue;                                                        // a bush just goes
+        const wd = { ...pal, c: '#c09a62', r: '#8a6638', b: '#4a3420' };
+        stamp(g, left ? LOG.map((l) => [...l].reverse().join('')) : LOG, { ...pal, c: '#c09a62', t: '#6a4a2c' }, (left ? px - 15 : px + 2) - x0, py - 4 - y0);
+        stamp(g, STUMP, wd, px - 2 - x0, py - 4 - y0);
+        continue;
+      }
       g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(px - 4 - x0, py - y0, 9, 2);
-      if (u < 0.62) stamp(g, FIR, pal, px - 5 - x0, py - 14 - y0); else stamp(g, BUSH, pal, px - 4 - x0, py - 4 - y0);
+      if (tree) stamp(g, FIR, pal, px - 5 - x0, py - 14 - y0); else stamp(g, BUSH, pal, px - 4 - x0, py - 4 - y0);
     }
+  } else if (k === 'skulls' && gone(mx, my)) {                                      // the broken heap: a thin scatter of bones and splinters on the open floor
+    for (let y = Math.ceil(y0 / 6) * 6; y < y0 + h; y += 6) for (let x = Math.ceil(x0 / 9) * 9; x < x0 + w; x += 9) {
+      const px = x + Math.floor(dice(x, y, 5) * 5), u = dice(x, y, 4);
+      if (inside(px, y) > -2 || u > 0.55) continue;
+      g.globalAlpha = 0.75; if (u < 0.1) stamp(g, SKULL, { h: BONE.c, c: BONE.s, s: '#564d3d', k: BONE.k }, px - 3 - x0, y - 3 - y0); else if (u < 0.2) stamp(g, FEMUR, { c: BONE.s, s: '#564d3d' }, px - 4 - x0, y - y0); else { g.fillStyle = u < 0.4 ? BONE.s : '#564d3d'; g.fillRect(px - x0, y - y0, 2, 1); g.fillRect(px + 2 - x0, y + 2 - y0, 1, 1); }
+    }
+    g.globalAlpha = 1;
   } else if (k === 'skulls') {
     blocks((d) => (d > -4 ? '#1c1813' : FLOOR.skulls));
     for (let y = Math.ceil(y0 / 5) * 5; y < y0 + h; y += 5) for (let x = Math.ceil(x0 / 7) * 7; x < x0 + w; x += 7) {
@@ -81,7 +101,32 @@ export function siteArt(s, shore, id) {
     g.fillRect(cx - 2, cy - 15, 4, 30); g.fillRect(cx - 9, cy - 7, 18, 4);
     round(9, r - 4, ([x, y, i]) => { g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x - 2 - x0, y + 2 - y0, 5, 1); stamp(g, CANDLE, { w: '#d9ccac', v: '#9d9072' }, x - 1 - x0, y - 4 - y0); spots.push([x, y - 5, i]); });
   }
-  return { k, c, x: x0, y: y0, spots };
+  return { k, c, x: x0, y: y0, spots, trees };
+}
+
+// the moment of the fall, u = 0..1 at the canvas px (x, y): a fir tips over on its foot; a skull heap bursts into bones and dust
+export function falling(ctx, f, x, y, u, id) {
+  if (f.k === 'wood') {
+    ctx.save(); ctx.translate(x, y); ctx.rotate((f.left ? -1 : 1) * u * u * Math.PI / 2); ctx.drawImage(fir(id), -5, -14); ctx.restore();
+  } else {
+    for (let i = 0; i < 22; i++) {
+      const a = dice(i, 1) * Math.PI * 2, d = (6 + dice(i, 2) * f.r) * (0.4 + 0.6 * u), up = Math.sin(u * Math.PI) * (5 + dice(i, 3) * 11), px = Math.round(x + Math.cos(a) * d), py = Math.round(y + Math.sin(a) * d - up);
+      if (i < 8) ctx.drawImage(sprite('skull', SKULL, BONE), px - 3, py - 3); else { ctx.fillStyle = i & 1 ? BONE.c : BONE.h; ctx.fillRect(px, py, 2, 2); }
+    }
+    ctx.globalAlpha = 0.45 * (1 - u); ctx.fillStyle = '#8f8570';
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, d = f.r * (0.3 + 0.8 * u), q = 4 + Math.round(4 * u); ctx.fillRect(Math.round(x + Math.cos(a) * d) - q / 2, Math.round(y + Math.sin(a) * d) - q / 2, q, q); }
+    ctx.globalAlpha = 1;
+  }
+}
+
+// a footbridge on the pool canvas g: planks over the px (x, y, w, h), along = it runs up and down the picture
+const PLANK = ['#7a5836', '#6e4e2f', '#84603c'], BEAM = '#543a22', GAP = '#33240f';
+export function planks(g, x, y, w, h, along) {
+  const n = along ? h : w, m = along ? w : h, put = (a, b, c, d) => (along ? g.fillRect(x + b, y + a, d, c) : g.fillRect(x + a, y + b, c, d));   // a = px along the bridge, b = px across
+  if (!along) { g.fillStyle = 'rgba(0,0,0,0.35)'; put(4, m, n - 8, 2); }
+  g.fillStyle = GAP; put(0, 1, n, m - 2);
+  for (let a = 0; a < n; a += 4) { const u = dice(x + a, y, 12); g.fillStyle = PLANK[Math.floor(u * 3)]; put(a, u < 0.2 ? 1 : 0, 3, u > 0.85 ? m - 1 : m); }
+  g.fillStyle = BEAM; put(0, 2, n, 1); put(0, m - 3, n, 1);
 }
 
 // the bones and skulls that lie in a pit (painted over its floor), and where its hands come up

@@ -154,5 +154,5 @@ mod tests {
         assert_eq!(log["hash"], SCENE_HASH);
     }
 
-    const SCENE_HASH: &str = "8903c889";
+    const SCENE_HASH: &str = "cf3f10d4";
 }
