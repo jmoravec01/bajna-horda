@@ -13,7 +13,10 @@ export const FIRE_WEAPON_IDS = new Set(['duch']);  // hero weapons drawn as fire
 export const ICE_WEAPON_IDS = new Set(['led']);    // hero weapons drawn as ice balls: the ice shards (a slowing proj)
 export const POISON_WEAPON_IDS = new Set();        // no hero projectile is poison yet (jed is a poison cloud, a zone, not a shot)
 
-export const still = () => prefs.reduce || globalThis.matchMedia?.(RM).matches === true;
+// the query object is kept (its .matches stays live): asking anew for every shot and flame cost more than drawing them
+let mmFn, mmQ;
+const reducedQuery = () => { if (mmFn !== globalThis.matchMedia) { mmFn = globalThis.matchMedia; mmQ = mmFn?.call(globalThis, RM); } return mmQ; };
+export const still = () => prefs.reduce || reducedQuery()?.matches === true;
 // a sheet is on when the graphics setting is not low and the manifest loaded it
 export const fxOn = (key) => prefs.gfx !== 'low' && !!fxPool.sheets[key];
 // the fire sheets (the fireball streak and the burning flame) are on together

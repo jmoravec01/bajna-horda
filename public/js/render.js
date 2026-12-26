@@ -91,6 +91,16 @@ function tinted(c, col) {
   }
   return t;
 }
+// a sprite mirrored once, so a left-facing enemy is a plain copy (no save/scale/restore per enemy)
+const mirrorCache = new WeakMap();
+function mirrored(img) {
+  let c = mirrorCache.get(img);
+  if (!c) {
+    c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const x = c.getContext('2d'); x.translate(img.width, 0); x.scale(-1, 1); x.drawImage(img, 0, 0); mirrorCache.set(img, c);
+  }
+  return c;
+}
 function disc(x, cx, cy, r, col, alpha = 1) {
   x.fillStyle = col; x.globalAlpha = alpha;
   for (let j = -r; j <= r; j++) { const hw = Math.floor(Math.sqrt(r * r - j * j)); x.fillRect(cx - hw, cy + j, hw * 2 + 1, 1); }
@@ -213,15 +223,16 @@ export function render(ctx, W, H, sc, now, lastDir) {
   const [shx, shy] = shakeOffset(now);                    // the world shakes, the HUD is DOM and does not
   sc.dbgCam = [cx, cy];
   const R = view.res, camX = Math.round((cx - W / 2) * R) / R + shx, camY = Math.round((cy - H / 2) * R) / R + shy;
+  const calm = still();                                  // once a frame, not once per enemy
   const gp = ground(ctx, d);
   const vp = groundVarPattern(ctx, d?.id, prefs.gfx);   // HD only: sparse light and dark patches over the floor
   const floor = vp ? [gp, vp] : [gp];
   const sx = (x) => Math.round((x - camX) * R) / R, sy = (y) => Math.round((y - camY) * R) / R;
   const tv = d.terrain && (sc.terrain ||= new TerrainView(d));   // hills, hollows and pools (terrain-view.js)
-  if (tv) tv.draw(ctx, camX, camY, W, H, sx, sy, now, { low: view.low, still: still(), cold: !!c.ar, floor });   // the floor is baked into its chunks
+  if (tv) tv.draw(ctx, camX, camY, W, H, sx, sy, now, { low: view.low, still: calm, cold: !!c.ar, floor });   // the floor is baked into its chunks
   else for (const p of floor) { ctx.save(); ctx.fillStyle = p; ctx.translate(-((camX % gp.size) + gp.size) % gp.size, -((camY % gp.size) + gp.size) % gp.size); ctx.fillRect(0, 0, W + gp.size, H + gp.size); ctx.restore(); }
   drawDecals(ctx, camX, camY, W, H, d?.deco, now);
-  const evt = sc.ev.at(sc.prev ? lerp(sc.prev.k, c.k, a) : c.k), evv = evt && { camX, camY, W, H, sx, sy, now, still: still(), low: view.low, bright: groundAvg(d, gp).reduce((s, q) => s + q, 0) > 1.35 };
+  const evt = sc.ev.at(sc.prev ? lerp(sc.prev.k, c.k, a) : c.k), evv = evt && { camX, camY, W, H, sx, sy, now, still: calm, low: view.low, bright: groundAvg(d, gp).reduce((s, q) => s + q, 0) > 1.35 };
   if (evt) sc.ev.ground(ctx, evt, evv);                 // map events: the air and the marks on the ground, under everything that stands on it
   const vis = (x, y, m = 20) => x > camX - m && x < camX + W + m && y > camY - m && y < camY + H + m;
   // off-screen chips (chests, shrines, partners): the distance is from my hero (lerped), the clamp box is sc.offIns (set by game.js)
@@ -349,14 +360,19 @@ export function render(ctx, W, H, sc, now, lastDir) {
       const fire = fireOn();                       // graphics low keeps the old orange blink; std/hd show the flame sheet instead
       if (hf) img = getWhiteSilhouette(spr); else if (fl & 2) img = tinted(spr, '#9fe8ff'); else if (!fire && (fl & 4) && (now / 120 | 0) % 2) img = tinted(spr, '#ff8a30');
       if (fl & 32) disc(ctx, px, py + (h >> 1) - 1, Math.max(3, (w >> 1) + 2), '#5a3a1e', 0.85);   // a mole under the ground: a heap of earth, the sprite dimmed below it
-      ctx.save();
-      ctx.translate(px, py - (boss ? 0 : h >> 1));          // a boss is drawn around its hit circle, the small ones stand on it
-      if (dxm < -0.05) ctx.scale(-1, 1);
-      if (hf) ctx.globalAlpha = hf.a; else if (arch === 'ghost') ctx.globalAlpha = 0.75; else if (fl & 32) ctx.globalAlpha = 0.35; else if (fl & 1024) ctx.globalAlpha = 0.3;   // bubak faded: a ghost of itself
-      else if (fl & 2048) ctx.globalAlpha = 0.5;   // s21: an echo, a half-seen double of its monster
-      ctx.drawImage(img, -(w >> 1), -(h >> 1), w, h);
-      ctx.restore();
-      if (tv && !boss && !ARCH[arch].fly && !(fl & 32)) tv.feet(ctx, x, y, px, py + (h >> 1), now, still());
+      const ga = hf ? hf.a : arch === 'ghost' ? 0.75 : fl & 32 ? 0.35 : fl & 1024 ? 0.3 : fl & 2048 ? 0.5 : 1;   // 1024: bubak faded; 2048: s21 echo, a half-seen double of its monster
+      const flip = dxm < -0.05, oy = py - (boss ? 0 : h >> 1);     // a boss is drawn around its hit circle, the small ones stand on it
+      // opaque and unscaled (almost the whole crowd): copy straight; a scaled one keeps the transform, its nearest-pixel ties depend on where it stands
+      if (ga === 1 && w === img.width && h === img.height) ctx.drawImage(flip ? mirrored(img) : img, px - (flip ? w - (w >> 1) : w >> 1), oy - (h >> 1));
+      else {
+        ctx.save();
+        ctx.translate(px, oy);
+        if (flip) ctx.scale(-1, 1);
+        ctx.globalAlpha = ga;
+        ctx.drawImage(img, -(w >> 1), -(h >> 1), w, h);
+        ctx.restore();
+      }
+      if (tv && !boss && !ARCH[arch].fly && !(fl & 32)) tv.feet(ctx, x, y, px, py + (h >> 1), now, calm);
       if (hf && hf.kind > 1) drawHitSparks(ctx, px, py - (boss ? 0 : h >> 1), w, h, hf.kind, hf.age, hf.a);
       if ((fl & 4) && fire) drawBurnFlame(ctx, px, py - (boss ? 0 : h >> 1) - (h >> 1) + 2, now);   // burning: a small flame stands on the sprite's top edge (drawn from the sheet, reduced motion: frame 0)
       if (fl & 16) { const rr = (Math.max(w, h) >> 1) + 3, cy = py - (boss ? 0 : h >> 1); disc(ctx, px, cy, rr, '#7ad8ff', 0.18); ring(ctx, px, cy, rr, '#bfeaff', 0.5 + 0.3 * Math.sin(now / 200)); }       // a shielded boss
@@ -389,7 +405,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
         if (arm && !(atk && ARM_IN_HAND.has(atk[0]))) drawHeld(ctx, arm, pl.cls === 'golem' ? 7 : 5, 2 + fr, 0.45, now);     // idle: in the right hand
       }
       ctx.restore();
-      if (tv && !e[5]) tv.feet(ctx, x, y, px, py + 9, now, still());
+      if (tv && !e[5]) tv.feet(ctx, x, y, px, py + 9, now, calm);
       if (atk) {
         const meWeapon = c.me?.w?.find(([wi]) => wi === atk[1]);
         const weaponLevel = meWeapon ? meWeapon[1] : 1;

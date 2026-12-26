@@ -292,8 +292,8 @@ function ensureOffscreen(ctx, W, H) {
 function rebuildOffscreen(ctx, deco, camX, camY, W, H, now) {
   const cv = ensureOffscreen(ctx, W, H);
   const x = cv.getContext('2d');
-  x.clearRect(0, 0, cv.width, cv.height);
   const half = cv.width >> 1;
+  x.clearRect(half, half, W, H);   // only the part that is copied: the layer is far bigger than the view
   const t = now ?? (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
   for (const d of decals) {
     const a = fadeAlpha(t - d.t0);
@@ -366,7 +366,7 @@ function drawDecals(ctx, camX, camY, W, H, deco, now) {
   const cv = offscreen;
   if (!cv) return;
   const half = cv.width >> 1;
-  ctx.drawImage(cv, -half, -half);
+  ctx.drawImage(cv, half, half, W, H, 0, 0, W, H);
 }
 
 // --- pickup juice drawing ---
