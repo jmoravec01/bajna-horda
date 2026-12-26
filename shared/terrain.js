@@ -12,7 +12,7 @@ export const HILL_PICK = 1.2, HILL_REACH = 1.15, HILL_RANGE = 1.25;   // a hero 
 // what the ground under a monster adds to a hit: a ranged hit from higher ground; a chain (lightning) hit in water; a melee hit on ice
 export const DOWNHILL = 1.15, WET_SHOCK = 1.3, ICE_BLOW = 1.2;
 export const MELEE = new Set(['sweep', 'pulse', 'orbit']);   // the weapon kinds that strike round the hero; every other kind is ranged
-export const LAVA_EVERY = 0.5;        // s between two burns of a hero who stands in lava
+export const LAVA_EVERY = 0.5;        // s between two hits of a hero who stands in a pool (lava burns, water drowns, ...: POOLS in data.js)
 export const LAVA_FOE = 0.04;         // the share of its max hp a monster in hot lava loses every 10 ticks (0.5 s)
 export const CELL = 220, SHORE = 22;  // at most one pool or site per 220 px cell and at least 22 px from the cell's edge: two of them are never closer than 44 px
 export const ROAD_FAST = 1.2, COVER_SLOW = 0.1;   // a hero on a road is 20 % faster, among trees or skulls 10 % slower (monsters mind neither)
@@ -50,7 +50,7 @@ function noise(x, y, size, s) {        // value noise, 0..1
 
 export class Terrain {
   constructor(dun) {
-    this.cfg = dun.terrain;            // { pool, slow, dmg, n: the share of cells with a pool, hill: how far from the middle the ground must be to count as a hill or a hollow }
+    this.cfg = dun.terrain;            // { pool, slow, dmg, harm, after, n: the share of cells with a pool, hill: how far from the middle the ground must be to count as a hill or a hollow }
     this.salt = 0x811c9dc5 | 0;
     for (const c of dun.id) this.salt = Math.imul(this.salt ^ c.charCodeAt(0), 0x01000193);
     this.cells = new Map(); this.bends = new Map();

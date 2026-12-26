@@ -63,7 +63,8 @@ export function groundUnder(t, x, y, cold) {
 const pc = (v) => Math.round(v * 100);
 const NUM = { hill: [pc(HILL_RANGE - 1)], road: [pc(ROAD_FAST - 1)], hillroad: [pc(HILL_RANGE - 1), pc(ROAD_FAST - 1)], wood: [pc(COVER_SLOW)], skulls: [pc(COVER_SLOW)], spring: [pc(SPRING_TO)], circle: [pc(CIRCLE_DMG - 1)], ring: [pc(RING_XP - 1)], holy: [], bridge: [], flood: [], cold: [pc(POOLS.lava.slow)] };
 for (const [k, p] of Object.entries(POOLS)) NUM[k] = [pc(p.slow), pc(p.foe)];
-export const terText = (t, k) => t('ter_' + k).replace('{n}', NUM[k][0]).replace('{m}', NUM[k][1]);
+// hurts: the pool he stands in will harm him (not while a boss arena stands, not a swimmer in water); lava and the boss's flood always say so
+export const terText = (t, k, hurts) => t((hurts && POOLS[k] && k !== 'lava' ? 'harm_' : 'ter_') + k).replace('{n}', NUM[k][0]).replace('{m}', NUM[k][1]);
 export const HELP_KINDS = ['road', 'wood', 'spring', 'circle', 'ring', 'bones', 'skulls', 'holy', 'bridge'];   // the lines of the help card
 
 export class TerrainView {

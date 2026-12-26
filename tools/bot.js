@@ -9,7 +9,7 @@ export const ARENA_EDGE = 25;   // the bot walks back in once it is this far fro
 // bot-crowd (s21+ only, so the s1-s20 controls do not move): crowd escape and the s27/s28 hazard margins
 export const CROWD_R = 120, CROWD_N = 12, CROWD_W = 1.5;   // monsters within 120 px; from 12 up, push away from their centroid
 export const SPOKE_MARGIN = 20;                              // s27: step out of an arm's line within half width + 20 px
-export const LAVA_MARGIN = 18;                               // terrain lava: the bot starts to turn away this many px before a pool's edge
+export const LAVA_MARGIN = 18;                               // terrain pools: the bot starts to turn away this many px before a pool's edge
 export const TOP_STAY = 100;                                  // s29: near enough to the top for the boss to come
 export const QUAKE_MARGIN = 14;                              // s28: keep 14 px more than the fissure circle's radius
 
@@ -42,7 +42,7 @@ export function botStep(sim, p) {
     const dx = p.x - g[0], dy = p.y - g[1], d2 = dx * dx + dy * dy, R = 34;
     if (d2 < R * R && d2 > 0.01) { const d = Math.sqrt(d2), w = (R - d) / R; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; }
   }
-  if (sim.dun.terrain.dmg && !sim.bossArena) {            // lava: keep out of the pools, each disc like a hazard with a margin
+  if (!sim.bossArena && !(sim.dun.terrain.pool === 'water' && p.cl.swim)) {   // every pool hurts: keep out, each disc like a hazard with a margin
     const cx = Math.floor(p.x / CELL), cy = Math.floor(p.y / CELL);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [lx, ly, lr] of sim.terr.cell(cx + i, cy + j) || []) {
       const dx = p.x - lx, dy = p.y - ly, d = Math.sqrt(dx * dx + dy * dy), R = lr + LAVA_MARGIN;

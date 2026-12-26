@@ -8,7 +8,7 @@ const { DUNGEONS, DUNGEON, DT, POOLS, WEAPONS, WEAPON_IDX } = await import('../s
 const { Sim } = await import('../shared/sim.js');
 const { newChar } = await import('../shared/meta.js');
 const { stateHash } = await import('../shared/replay.js');
-const { TerrainView, POOL_COL, groundUnder } = await import('../public/js/terrain-view.js');
+const { TerrainView, POOL_COL, groundUnder, terText } = await import('../public/js/terrain-view.js');
 globalThis.document.documentElement ??= {};
 const { t, setLang } = await import('../public/js/i18n.js');
 const { ground, PICK_COLS } = await import('../public/js/sprites.js');
@@ -79,12 +79,43 @@ const stand = (sim, x, y, secs, arena = false) => {
   for (let i = 0; i < secs / DT; i++) { p.x = x; p.y = y; sim.enemies = []; sim.ebul = []; sim.spawnAcc = 0; sim.bossArena = arena ? { x, y, R: 180, t0: 0, owner: 1 } : null; sim.step(); hits += sim.ev.filter((v) => v[0] === 'u').length; }
   return hits;
 };
-test('lava burns a hero 4 hp every half second, not in a boss arena; water never hurts', () => {
+test('lava burns a hero 4 hp every half second, not in a boss arena', () => {
   const sim = run('s3'), p = sim.players[0], [x, y] = poolOf(sim.terr), hp = p.hp;
   assert.equal(stand(sim, x, y, 2.05), 4); assert.equal(p.hp, hp - 16); assert.equal(p.inv, 0, 'the burn gives no invulnerability');
   assert.equal(stand(sim, x, y, 2, true), 0); assert.equal(p.hp, hp - 16);
-  const wet = run('s1'), [wx, wy] = poolOf(wet.terr), h0 = wet.players[0].hp;
-  stand(wet, wx, wy, 2); assert.equal(wet.players[0].hp, h0);
+});
+
+const POOL_MAPS = [['s1', 'water', 2, 2], ['s9', 'ice', 2, 1.5], ['s5', 'bog', 2, 1], ['s18', 'tar', 2, 1], ['s2', 'bones', 2, 1], ['s3', 'lava', 4, 0.5]];   // map, kind, hp, s until it starts
+test('every pool hurts the same whatever the hero wears: a while without harm, then a hit each half second; leaving it or a boss arena starts the while anew', () => {
+  for (const [dun, kind, hp, after] of POOL_MAPS) for (const tough of [false, true]) {
+    const lab = () => { const sim = run(dun), p = sim.players[0]; sim.dun = { ...sim.dun, mech: '' }; assert.equal(sim.dun.terrain.pool, kind);
+      if (tough) { p.cl = { ...p.cl, armor: 0.3, dodge: 1, blink: true }; p.passives = { rytina: 5, plast: 5 }; p.relics = ['kikimora', 'bulwark']; p.relShield = 1; p.inv = 1e9; }
+      return [sim, p, ...poolOf(sim.terr)]; };
+    const [a, p, x, y] = lab(), h0 = p.hp, shot = a.rnd;
+    assert.equal(stand(a, x, y, after - 0.05), 0, `${kind} too soon`);
+    assert.equal(stand(a, x, y, 1.6), 4, kind); assert.equal(p.hp, h0 - 4 * hp, `${kind} ${tough}`); assert.equal(p.relShield, tough ? 1 : 0, 'the shield stays'); assert.equal(a.rnd, shot);
+    const [b, q] = lab(), t0 = after - 0.05;
+    stand(b, x, y, t0); stand(b, 0, 0, 0.05); assert.equal(stand(b, x, y, t0), 0, `${kind} after a step out`);
+    b.spawn([q], 6, true); assert.equal(q.lavAcc, 0); assert.equal(stand(b, x, y, 3, true), 0, `${kind} in an arena`); assert.equal(q.hp, h0);
+  }
+});
+test('no harm on a footbridge, none for a swimmer in water', () => {
+  const swim = (dun) => { const sim = new Sim({ seed: 3, dungeonId: dun, players: [newChar(1, 'T', 'hastrman')] }), [x, y] = poolOf(sim.terr); return stand(sim, x, y, 4); };
+  assert.equal(swim('s1'), 0); assert.ok(swim('s5') > 0, 'a bog poisons him too');
+  const sim = run('s1'); let at = null;
+  for (let i = 1; !at; i++) for (let j = -i; j <= i; j++) { const s = sim.terr.spot(i, j); if (s?.b) { at = s.b[0] ? [s.b[1], s.d[0][1]] : [s.d[0][0], s.b[1]]; break; } }
+  assert.equal(sim.terr.under(...at), 'bridge'); assert.equal(stand(sim, ...at, 4), 0);
+});
+
+// PIN_HARM: the Rust test the_same_harm_in_every_pool_as_js runs the same steps and must end in the same states
+const PIN_HARM = ['eaf80209', '2175ed76', 'a9403c51', '819a32e4', 'b491dfe5', 'c58f5b63'];
+test('ten seconds in a pool of every kind, with the monsters round, end in the same state in both sims', () => {
+  assert.deepEqual(POOL_MAPS.map(([dun]) => {
+    const sim = run(dun), p = sim.players[0], [x, y] = poolOf(sim.terr); let hits = 0;
+    for (let i = 0; i < 200; i++) { p.hp = p.maxHp; p.x = x; p.y = y; while (p.pending.length) sim.choose(1, 0); sim.step(); hits += sim.ev.filter((v) => v[0] === 'u').length; }
+    assert.ok(!p.dead && hits > 15, `${dun} ${hits}`);
+    return stateHash(sim);
+  }), PIN_HARM);
 });
 
 // PIN_WALK: the Rust test the_same_walk_over_lava_and_hills_as_js runs the same steps and must end in the same state
@@ -255,6 +286,7 @@ test('the badge and the help line exist in all six languages, short, with the nu
   for (const l of ['cs', 'en', 'sk', 'de', 'pl', 'ru']) {
     setLang(l);
     for (const k of ['hill', ...Object.keys(POOLS), 'cold']) { const s = t('ter_' + k); assert.ok(s !== 'ter_' + k && s.length <= 26, `${l} ${k} ${s}`); assert.equal(s.includes('{n}'), k !== 'lava', `${l} ${k}`); }
+    for (const k of Object.keys(POOLS)) { const calm = terText(t, k, false), harm = terText(t, k, true); assert.ok(harm.length <= 26 && !/[{}]|harm_/.test(harm), `${l} ${harm}`); assert.equal(harm === calm, k === 'lava', `${l} ${k} says that it hurts`); }
     (seen[t('help_ter_d')] ||= []).push(l);
   }
   setLang('cs'); assert.equal(Object.keys(seen).length, 6, 'no language falls back to Czech');

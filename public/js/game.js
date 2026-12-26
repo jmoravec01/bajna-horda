@@ -7,7 +7,7 @@ import { groundUnder, terText } from './terrain-view.js';
 import { mountDebugPanel } from './debug-panel.js';
 import { perfHeader } from './perf-line.js';
 import { shotName, saveCanvas, hudLine, composeShot } from './shot.js';
-import { DT, DUNGEON, WEAPONS, PASSIVE, WEAPON_IDX, MAX_ITEM_LVL, RELICS, EVOLUTION_CONFIG } from '../shared/data.js';
+import { DT, DUNGEON, CLASS, WEAPONS, PASSIVE, WEAPON_IDX, MAX_ITEM_LVL, RELICS, EVOLUTION_CONFIG } from '../shared/data.js';
 import { runMods, curseBonus, mutatorOf } from '../shared/meta.js';
 import { CdTracker, cdFormula, cdLabel, dep as cdDep } from './cooldown.js';
 import { Scene, render } from './render.js';
@@ -540,9 +540,10 @@ export class Run {
     set('rl', '.relics', (m.rl || []).join(',') + '|' + (m.am || '') + '|' + (m.ar || ''), (e) => { e.innerHTML = (m.rl || []).map((id) => { const r = RELICS.find((x) => x.id === id); return r ? `<i class="rel" title="${t('relic_' + id)}: ${t('relic_' + id + '_d')}" style="background:${r.col};color:${relicInk(r.col)}">${r.g}</i>` : ''; }).join('') + (m.am ? `<i class="rel amu" title="${t('amulet_' + m.am)}: ${t('amulet_' + m.am + '_d')}">◉</i>` : '') + (m.ar ? `<i class="rel art" title="${t('art_' + m.ar)}: ${t('art_' + m.ar + '_d')}">✦</i>` : ''); });   // relic icons and the amulet (one), name and effect as tooltip
     set('hpt', '.hpt b', me[3] + '/' + me[4], (e, v) => { e.textContent = v; });
     // what the ground under the hero does to him; off ('') the badge keeps its last text while it fades
-    set('ter', '.ter', me[5] ? '' : groundUnder(this.scene.land.t, me[1], me[2], !!snap.ar), (e, v) => {
+    const land = me[5] ? '' : groundUnder(this.scene.land.t, me[1], me[2], !!snap.ar), safe = !!snap.ar || (land === 'water' && !!CLASS[this.players?.find((q) => q.id === this.meId)?.cls]?.swim);
+    set('ter', '.ter', land && land + (safe ? '' : '!'), (e, v) => {
       e.classList.toggle('on', !!v); if (!v) return;
-      e.dataset.k = v; e.lastChild.textContent = terText(t, v);
+      e.dataset.k = land; e.lastChild.textContent = terText(t, land, !safe);
     });
     // s29: an arrow leads to the top of the mountain (render.js) until its boss falls; half a minute before his time and when it comes a message says so
     const n = this.dunData.stages.length, at = this.dunData.stages[n - 1].at, top = !snap.ar && (this.bossKills || 0) < n && this.dunData.terrain.rise;

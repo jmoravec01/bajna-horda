@@ -572,19 +572,24 @@ impl Sim {
             if self.players[pi].hp <= 0.0 && !self.art_saves(pi) { let p = &mut self.players[pi]; p.hp = 0.0; p.dead = true; p.rev = 0.0; p.mk = false; self.emit(Ev::Personal('x', id)); }
         }
     }
-    /// The lava of the terrain: a hero who stands in it loses terrain.dmg every LAVA_EVERY s (plain hp loss, see lavaHurt in shared/sim.js).
-    /// Not called while a boss arena stands: the lava is cold then.
+    /// What the ground itself takes from a hero: always d hp, nothing lowers it (groundHurt in shared/sim.js).
+    fn ground_hurt(&mut self, pi: usize, d: f64) {
+        let p = &mut self.players[pi];
+        if p.dead || self.won { return; }
+        p.hp -= d;
+        let id = p.id; self.emit(Ev::Personal('u', id));
+        if self.players[pi].hp <= 0.0 && !self.art_saves(pi) { let p = &mut self.players[pi]; p.hp = 0.0; p.dead = true; p.rev = 0.0; p.mk = false; self.emit(Ev::Personal('x', id)); }
+    }
+    /// The pools of the terrain: a hero who has stood in one for terrain.after s loses terrain.harm hp every LAVA_EVERY s; who swims does not drown (lavaHurt in shared/sim.js).
+    /// Not called while a boss arena stands: the pools are harmless then.
     fn lava_hurt(&mut self, alive: &[usize]) {
-        let hot = self.terr.cfg.dmg > 0.0;
+        let (hot, harm, after, water) = { let c = &self.terr.cfg; (c.dmg > 0.0, c.harm, c.after, c.pool == "water") };
         for &pi in alive {
-            if !hot { break; }
             let p = &mut self.players[pi];
-            if p.dead || !self.terr.pool(p.x, p.y) { p.lav_acc = 0.0; continue; }
+            if p.dead || (water && p.cl.swim != 0.0) || !self.terr.pool(p.x, p.y) { p.lav_acc = 0.0; continue; }
             p.lav_acc += data().consts.dt;
-            if p.lav_acc < LAVA_EVERY { continue; }
-            p.lav_acc -= LAVA_EVERY; p.hp -= self.terr.cfg.dmg;
-            let id = p.id; self.emit(Ev::Personal('u', id));
-            if self.players[pi].hp <= 0.0 && !self.art_saves(pi) { let p = &mut self.players[pi]; p.hp = 0.0; p.dead = true; p.rev = 0.0; p.mk = false; self.emit(Ev::Personal('x', id)); }
+            if p.lav_acc < after { continue; }
+            p.lav_acc -= LAVA_EVERY; self.ground_hurt(pi, harm);
         }
         // the monsters in it, or the undead on holy ground: every 10 ticks (spread by id) a share of their max hp, past any shield like a burn; the kill goes to the nearest hero, who lured it there
         for i in 0..self.enemies.len() {
@@ -629,9 +634,7 @@ impl Sim {
             if p.dead || (!hot && p.cl.swim != 0.0) || !self.terr.deep(p.x, p.y) { p.lav_acc = 0.0; continue; }
             p.lav_acc += dt;
             if p.lav_acc < if hot { LAVA_EVERY } else { BREATH } { continue; }
-            p.lav_acc -= LAVA_EVERY; p.hp -= p.max_hp * if hot { SCORCH } else { DROWN };
-            let id = p.id; self.emit(Ev::Personal('u', id));
-            if self.players[pi].hp <= 0.0 && !self.art_saves(pi) { let p = &mut self.players[pi]; p.hp = 0.0; p.dead = true; p.rev = 0.0; p.mk = false; self.emit(Ev::Personal('x', id)); }
+            p.lav_acc -= LAVA_EVERY; let d = p.max_hp * if hot { SCORCH } else { DROWN }; self.ground_hurt(pi, d);
         }
     }
     /// A monster loses a share of its max hp to the map itself (foeLoses in shared/sim.js).
@@ -1186,7 +1189,7 @@ impl Sim {
         if self.dun.mech == "chain" { self.tether(t); }   // r4: the chain pulls a stretched pair back
         if self.dun.mech == "tide" && self.tick % 10 == 0 { let rr = self.arena_r(t); for &pi in &alive { let (x, y) = (self.players[pi].x, self.players[pi].y); if (x * x + y * y).sqrt() > rr { self.players[pi].inv = 0.0; self.hurt_player(pi, data().consts.water_dmg, x, y); } } }   // m5: the water hurts every 0.5 s (its own hits ignore the 0.5 s invulnerability)
         if !self.terr.spill.is_empty() { self.spill_step(&alive); }
-        if self.boss_arena.is_some() { self.arena_hurt(&alive); } else if !self.won && (self.dun.terrain.dmg != 0.0 || self.dun.terrain.holy) { self.lava_hurt(&alive); }
+        if self.boss_arena.is_some() { self.arena_hurt(&alive); } else if !self.won { self.lava_hurt(&alive); }
         if let Some(e) = self.evt { self.event_step(e, &alive); }
         self.update_minions(&alive);
         self.objs.retain(|o| !o.dummy);
@@ -1474,6 +1477,7 @@ impl Sim {
             if let Some(c) = d.terrain.rise.as_ref().filter(|_| e.stage + 1 == d.stages().len()) { cx = c.x; cy = c.y; }   // s29: on the top
             self.boss_arena = Some(BossArena { x: cx, y: cy, r: d.arena.r, t0: self.tick, owner: id });
             self.gather_shrines();                  // team dungeons: free shrines out of the team's reach come into the arena (no rnd)
+            for p in self.players.iter_mut() { p.lav_acc = 0.0; }   // the pools are harmless now: the time spent in one starts anew
             let sd = dist.min(d.arena.r * 0.8); e.x = cx + a.dcos() * sd; e.y = cy + a.dsin() * sd;
         } else if let Some(ba) = self.boss_arena { (e.x, e.y) = in_arena(ba, e.x, e.y, e.r); }   // nothing spawns outside the arena
         if self.dun.mech == "echo" && !boss && !self.echoing && idx < 5 && !mini { self.echo_q.push((self.tick + ECHO_TICKS, idx, e.x, e.y)); }   // s21: the echo comes back later
@@ -2441,7 +2445,7 @@ impl Sim {
             let (hx, hy, hr, hdmg) = (h.x, h.y, h.r, h.dmg);
             let hurt = |sim: &mut Sim, x: f64, y: f64, r: f64, dmg: f64, lava: bool| for &pi in alive {
                 let (px, py) = { let p = &sim.players[pi]; (p.x, p.y) };
-                if dist2(px, py, x, y) < r * r { if lava { sim.players[pi].inv = 0.0; } sim.hurt_player(pi, dmg, x, y); }   // s18: the lava's ticks ignore the invulnerability
+                if dist2(px, py, x, y) < r * r { if lava { sim.ground_hurt(pi, dmg); } else { sim.hurt_player(pi, dmg, x, y); } }   // s18: lava is lava, a flat loss like the pools'
             };
             if h.kind == AOE {
                 if h.fuse - dt > 0.0 { keep.push(Hazard { fuse: h.fuse - dt, ..h }); continue; }
@@ -3363,7 +3367,7 @@ mod tests {
     // Port of tools/bot.js: flees from enemies, collects gems, always takes the first upgrade.
     const ARENA_EDGE: f64 = 25.0;   // tools/bot.js ARENA_EDGE: the bot walks back in once it is this far from the arena wall
     const TOP_STAY: f64 = 100.0;   // = tools/bot.js
-    const LAVA_MARGIN: f64 = 18.0;   // the bot starts to turn away from a lava pool this many px before its edge (= tools/bot.js)
+    const LAVA_MARGIN: f64 = 18.0;   // the bot starts to turn away from a pool this many px before its edge (= tools/bot.js)
     fn bot_step(sim: &mut Sim, pi: usize) {
         let id = sim.players[pi].id;
         if sim.players[pi].dead { sim.set_input(id, 0.0, 0.0); return; }
@@ -3383,7 +3387,7 @@ mod tests {
             if h.kind == AOE && h.fuse >= 1.6 { continue; } // only flee aoe when fuse < 1.6s
             if d2 < r * r && d2 > 0.01 { let d = d2.sqrt(); let w = (r - d) / r; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; }
         }
-        if sim.terr.cfg.dmg > 0.0 && sim.boss_arena.is_none() {   // lava: keep out of the pools, each disc like a hazard with a margin (= tools/bot.js)
+        if sim.boss_arena.is_none() && !(sim.terr.cfg.pool == "water" && sim.players[pi].cl.swim != 0.0) {   // every pool hurts: keep out, each disc like a hazard with a margin (= tools/bot.js)
             for (cx, cy) in (-1..=1).flat_map(|a| (-1..=1).map(move |b| (a, b))) {
                 let Some(c) = sim.terr.cell((px / crate::terrain::CELL).floor() as i32 + cx, (py / crate::terrain::CELL).floor() as i32 + cy) else { continue };
                 for (lx, ly, lr) in c { let (dx, dy) = (px - lx, py - ly); let d = (dx * dx + dy * dy).sqrt(); let r = lr + LAVA_MARGIN; if d < r && d > 0.1 { let w = ((r - d) / LAVA_MARGIN).min(1.0) * 1.5; fx += dx / d * w; fy += dy / d * w; } }
@@ -6884,6 +6888,44 @@ mod terrain_bonus_tests {
         }
     }
 
+    const POOL_MAPS: [(&str, &str, f64, f64); 6] = [("s1", "water", 2.0, 2.0), ("s9", "ice", 2.0, 1.5), ("s5", "bog", 2.0, 1.0), ("s18", "tar", 2.0, 1.0), ("s2", "bones", 2.0, 1.0), ("s3", "lava", 4.0, 0.5)];
+    fn of_class(dun: &str, cls: &str) -> Sim {
+        let c = crate::meta::new_char(1, "T", cls);
+        Sim::new(3, dun, vec![SimPlayerIn { name: c.name, cls: c.cls, level: c.level, equip: c.equip, arms: c.arms, held: c.held, talents: Default::default(), companion: String::new() }], Mods::default())
+    }
+    /// The flat harm of every pool, as `every pool hurts the same whatever the hero wears` in test/terrain.test.js.
+    #[test]
+    fn a_pool_hurts_the_same_whatever_the_hero_wears() {
+        for (dun, kind, hp, after) in POOL_MAPS { for tough in [false, true] {
+            let mut sim = of_class(dun, if tough { "golem" } else { "bohatyr" }); assert_eq!(sim.terr.cfg.pool, kind);
+            let (x, y) = pool_of(&sim.terr);
+            if tough { let p = &mut sim.players[0]; assert!(p.cl.armor < 1.0 && p.cl.armor > 0.0); p.relics = vec!["kikimora".into(), "bulwark".into()]; p.relic_shield = 1; p.inv = 1e9; }
+            let h0 = sim.players[0].hp;
+            let stand = |sim: &mut Sim, x: f64, y: f64, secs: f64| for _ in 0..(secs * 20.0).round() as i32 { let p = &mut sim.players[0]; p.x = x; p.y = y; sim.tick += 1; sim.lava_hurt(&[0]); };
+            stand(&mut sim, x, y, after - 0.05); assert_eq!(sim.players[0].hp, h0, "{kind} too soon");
+            stand(&mut sim, 0.0, 0.0, 0.05); stand(&mut sim, x, y, after - 0.05); assert_eq!(sim.players[0].hp, h0, "{kind} after a step out");
+            stand(&mut sim, x, y, 1.6); assert_eq!(sim.players[0].hp, h0 - 4.0 * hp, "{kind} {tough}"); assert_eq!(sim.players[0].relic_shield, tough as u32);
+            sim.spawn(&[0], 6); assert_eq!(sim.players[0].lav_acc, 0.0, "a boss arena starts the count anew");
+        } }
+        let mut sim = of_class("s1", "hastrman"); let (x, y) = pool_of(&sim.terr); let h0 = sim.players[0].hp;
+        for _ in 0..100 { sim.players[0].x = x; sim.players[0].y = y; sim.lava_hurt(&[0]); }
+        assert_eq!(sim.players[0].hp, h0, "who swims does not drown");
+    }
+    /// The same steps as PIN_HARM in test/terrain.test.js.
+    #[test]
+    fn the_same_harm_in_every_pool_as_js() {
+        for ((dun, ..), want) in POOL_MAPS.into_iter().zip(PIN_HARM) {
+            let mut sim = run(dun, 1); let (x, y) = pool_of(&sim.terr);
+            for _ in 0..200 {
+                { let p = &mut sim.players[0]; p.hp = p.max_hp; p.x = x; p.y = y; }
+                while !sim.players[0].pending.is_empty() { sim.choose(1, 0); }
+                sim.step();
+            }
+            assert_eq!(sim.state_hash(), want, "{dun}");
+        }
+    }
+    const PIN_HARM: [&str; 6] = ["eaf80209", "2175ed76", "a9403c51", "819a32e4", "b491dfe5", "c58f5b63"];
+
     // ---- the sites and roads: the twins of test/terrain-more.test.js ----
     fn site_of(t: &Terrain, k: Kind) -> (f64, f64) { let c = (1..).flat_map(|i| (-i..=i).map(move |j| (i, j))).find_map(|(i, j)| t.spot(i, j).filter(|s| s.0 == k)).unwrap().1[0]; (c.0, c.1) }
     fn road_of(t: &Terrain) -> (f64, f64) {
@@ -6942,7 +6984,7 @@ mod terrain_bonus_tests {
     /// The same steps as PIN_MORE in test/terrain-more.test.js.
     #[test]
     fn the_same_sites_scene_as_js() {
-        let scenes: [(&str, &[Kind], &str); 2] = [("s4", &[Kind::Wood, Kind::Spring, Kind::Circle, Kind::Ring, Kind::None], "37d61309"), ("s11", &[Kind::Skulls, Kind::Holy, Kind::Pool], "f582db42")];
+        let scenes: [(&str, &[Kind], &str); 2] = [("s4", &[Kind::Wood, Kind::Spring, Kind::Circle, Kind::Ring, Kind::None], "37d61309"), ("s11", &[Kind::Skulls, Kind::Holy, Kind::Pool], "a4293f39")];
         for (dun, kinds, want) in scenes {
             let mut sim = run(dun, 1);
             sim.players[0].weapons = ["luk", "kyj", "blesk"].iter().map(|id| PWeapon { wix: wix(id), lvl: 3, cd: 0.4, ang: 0.0 }).collect();

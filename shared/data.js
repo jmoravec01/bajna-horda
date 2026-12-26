@@ -267,10 +267,11 @@ function stronger(m, isStar) { if (!isStar) return m; return { ...m, n: (m.n || 
 // of his max HP per second, capped at `cap`. r ~ one phone screen (180 x 400 world px) plus a margin. A dungeon may override any key in `arena`.
 export const ARENA = { r: 180, grow: 1.5, grace: 1.5, base: 0.02, slope: 0.03, cap: 0.12 };
 // ---- terrain (shared/terrain.js) ----
-// what a pool does: slow = the share of speed it takes from a hero who wades in it, foe = from a monster, dmg = what it burns a hero for every 0.5 s
+// what a pool does: slow = the share of speed it takes from a hero who wades in it, foe = from a monster; harm = the hp a hero loses every 0.5 s once he has
+// stood in it for `after` s, always the same (no armor or other reduction): he drowns, freezes, is poisoned, chokes, is clawed; dmg > 0 = hot lava, it burns monsters too
 // bones: a pit full of bones whose hands hold the monsters much harder than the hero, so it is a trap for them
-const pool = (slow, dmg = 0, foe = slow) => ({ slow, foe, dmg });
-export const POOLS = { water: pool(0.35), lava: pool(0.2, 4), ice: pool(0.25), bog: pool(0.4), tar: pool(0.4), bones: pool(0.3, 0, 0.6) };
+const pool = (slow, harm, after, foe = slow, dmg = 0) => ({ slow, foe, dmg, harm, after });
+export const POOLS = { water: pool(0.35, 2, 2), lava: pool(0.2, 4, 0.5, 0.2, 4), ice: pool(0.25, 2, 1.5), bog: pool(0.4, 2, 1), tar: pool(0.4, 2, 1), bones: pool(0.3, 2, 1, 0.6) };
 // dungeon -> [pool kind, share of the 220 px cells that hold a pool, hill threshold (lower = more hills and hollows)]
 // a dungeon whose own mechanic is already a pool (peat s10, mud s14, lava cracks s18, flood s22, tide m5) gets another kind
 export const TERRAIN = {
@@ -298,7 +299,7 @@ export const SITES = {
 export const ROADS = ['s1', 's4', 's5', 's6', 's8', 's15', 's17', 's19', 's20', 's23', 's29', 'r2', 'r3'];   // the maps people walk through: two bands of roads, one every 660 px each way
 // a map with a lay of its own instead of the noise hills: a river valley (the y range `low`), a plain, and one mountain (its top x, y and its radius). The last boss waits on the top.
 export const RISE = { s29: { x: 110, y: -1156, r: 420, low: [-460, -230] } };
-const terrainOf = (id) => { const [pool, n, hill] = TERRAIN[id]; return { pool, ...POOLS[pool], n, hill, road: ROADS.includes(id), clear: id === 's19' ? 380 : 200, sites: Object.entries(SITES[id]), holy: !!SITES[id].holy, ...(RISE[id] && { rise: RISE[id] }) }; };   // clear: no site or road this near the start (s19: past its thorn hedges)
+const terrainOf = (id) => { const [pool, n, hill] = TERRAIN[id]; return { pool, ...POOLS[pool], n, hill, road: ROADS.includes(id), clear: id === 's19' ? 380 : 200, sites: Object.entries(SITES[id]), ...(RISE[id] && { rise: RISE[id] }) }; };   // clear: no site or road this near the start (s19: past its thorn hedges)
 // the map events (shared/events.js) by the theme of the map, in the order they come: a run has room for four.
 // Under a roof (crypt, ossuary, caves, abyss) rocks fall in the place of the bolts, and there is neither a moon nor a star; no event that doubles the map's own
 // mechanic (fog s17, lightning s23), no star where the water or the thorns bar the way. The team maps have only what lets a hero hold a shrine, the raids none.
@@ -902,12 +903,12 @@ export const BOSS_LORE = {
 export const LAND_LORE = {
   hill: { cs: 'Kopec', en: 'Hill', lore: { cs: 'Z kopce dostřelíš o 25 % dál a na nepřítele pod sebou udeříš silněji. Do kopce se jde pomalu.', en: 'From a hill you shoot 25 % farther and hit foes below harder. Walking uphill is slow.' } },
   hollow: { cs: 'Úvoz', en: 'Hollow', lore: { cs: 'Nízko položená zem. Kdo stojí výš, udeří do úvozu silněji, a cesta ven vede do kopce.', en: 'Low ground. Whoever stands higher hits harder into it, and the way out is uphill.' } },
-  water: { cs: 'Voda', en: 'Water', lore: { cs: 'Kaluž zpomaluje hrdinu i příšery. Blesk ve vodě bolí příšery víc.', en: 'A pool slows heroes and monsters alike. Lightning hurts monsters more in water.' } },
-  lava: { cs: 'Láva', en: 'Lava', lore: { cs: 'Pálí hrdinu i příšery. Po příšerách v horké lávě nezbude dlouho nic.', en: 'It burns heroes and monsters. A monster left in hot lava does not last.' } },
-  ice: { cs: 'Led', en: 'Ice', lore: { cs: 'Na ledě se jde pomalu a rány zblízka na něm víc bolí.', en: 'Walking on ice is slow, and close blows hurt more on it.' } },
-  bog: { cs: 'Bažina', en: 'Bog', lore: { cs: 'Husté bláto, které drží za nohy. Zpomaluje ze všech vod nejvíc.', en: 'Thick mud that holds your feet. No water slows you as much.' } },
-  tar: { cs: 'Dehet', en: 'Tar', lore: { cs: 'Černá lepkavá louže. Kdo do ní šlápne, sotva se vleče.', en: 'A black sticky puddle. Whoever steps in can barely drag himself along.' } },
-  bones: { cs: 'Kosti', en: 'Bone field', lore: { cs: 'Rozsypané kosti zpomalují tebe, ale příšery ještě víc.', en: 'Scattered bones slow you, and monsters even more.' } },
+  water: { cs: 'Voda', en: 'Water', lore: { cs: 'Kaluž zpomaluje hrdinu i příšery. Kdo v ní stojí déle než 2 s, topí se. Blesk ve vodě bolí příšery víc.', en: 'A pool slows heroes and monsters alike. Stand in it over 2 s and you drown. Lightning hurts monsters more in water.' } },
+  lava: { cs: 'Láva', en: 'Lava', lore: { cs: 'Pálí hrdinu i příšery a zbroj proti ní nepomůže. Po příšerách v horké lávě nezbude dlouho nic.', en: 'It burns heroes and monsters, and no armour helps. A monster left in hot lava does not last.' } },
+  ice: { cs: 'Led', en: 'Ice', lore: { cs: 'Na ledě se jde pomalu a po 1,5 s přijdou omrzliny. Rány zblízka na něm víc bolí.', en: 'Walking on ice is slow, and after 1.5 s frostbite sets in. Close blows hurt more on it.' } },
+  bog: { cs: 'Bažina', en: 'Bog', lore: { cs: 'Husté bláto, které drží za nohy. Zpomaluje ze všech vod nejvíc a po vteřině tě otráví.', en: 'Thick mud that holds your feet. No water slows you as much, and after a second it poisons you.' } },
+  tar: { cs: 'Dehet', en: 'Tar', lore: { cs: 'Černá lepkavá louže. Kdo do ní šlápne, sotva se vleče a po vteřině se dusí.', en: 'A black sticky puddle. Whoever steps in can barely drag himself along and chokes after a second.' } },
+  bones: { cs: 'Kosti', en: 'Bone field', lore: { cs: 'Rozsypané kosti zpomalují tebe, ale příšery ještě víc. Po vteřině tě začnou drápat kostlivé ruce.', en: 'Scattered bones slow you, and monsters even more. After a second bony hands start to claw at you.' } },
   bridge: { cs: 'Lávka', en: 'Footbridge', lore: { cs: 'Prkna přes širokou vodu. Po lávce přejdeš suchou nohou a blesk tu nemá výhodu.', en: 'Planks over wide water. You cross dry, and lightning gets no bonus here.' } },
   wood: { cs: 'Les', en: 'Wood', lore: { cs: 'Stromy zastaví střely příšer, ale brzdí tě. Po několika ranách strom padne.', en: 'Trees stop monster shots but slow you down. A few hits fell a tree.' } },
   skulls: { cs: 'Hromada lebek', en: 'Skull heap', lore: { cs: 'Kryje před střelami a brzdí v chůzi. Po dost ranách se celá rozsype.', en: 'It shields from shots and slows your walk. Enough hits bring the whole heap down.' } },

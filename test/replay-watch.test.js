@@ -76,6 +76,9 @@ test('hitSource: a hazard about to hit the hero is named by its kind; nothing ne
   assert.deepEqual(hitSource(sim, p), { hz: 'lava' });
   sim.hazards = [{ x: p.x + 500, y: p.y, r: 20, dmg: 3, fuse: 0, lava: true }];
   assert.equal(hitSource(sim, p), null);
+  // the pool he has stood in long enough: s1 has water
+  let c = null; for (let i = 1; !c; i++) c = sim.terr.cell(i, 0) || sim.terr.cell(i, i);
+  [p.x, p.y] = c[0]; assert.equal(hitSource(sim, p), null); p.lavAcc = 1.99; assert.deepEqual(hitSource(sim, p), { hz: 'water' });
 });
 
 // the new labels exist in both languages (the hint and the result button)

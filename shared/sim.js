@@ -287,16 +287,21 @@ export class Sim {
       if (p.hp <= 0 && !this.artSaves(p)) { p.hp = 0; p.dead = true; p.rev = 0; p.mk = false; this.emit('x', p.id); }
     }
   }
-  // the lava of the terrain: a hero who stands in it loses terrain.dmg every LAVA_EVERY s (plain hp loss like the arena's: no rnd, no dodge,
-  // and no invulnerability that would shield him from the monsters). Not called while a boss arena stands: the lava is cold then, and so is holy ground.
+  // what the ground itself takes from a hero: always d hp (no armor, no relic, no dodge, no shield, no rnd, and it gives no invulnerability that would shield him from the monsters)
+  groundHurt(p, d) {
+    if (p.dead || this.won) return;
+    p.hp -= d; this.emit('u', p.id);
+    if (p.hp <= 0 && !this.artSaves(p)) { p.hp = 0; p.dead = true; p.rev = 0; p.mk = false; this.emit('x', p.id); }
+  }
+  // the pools of the terrain: a hero who has stood in one for terrain.after s loses terrain.harm hp every LAVA_EVERY s; who swims does not drown.
+  // Not called while a boss arena stands: the pools are harmless then, and so is holy ground.
   lavaHurt(alive) {
-    const hot = this.dun.terrain.dmg > 0;
-    if (hot) for (const p of alive) {
-      if (p.dead || !this.terr.pool(p.x, p.y)) { p.lavAcc = 0; continue; }
+    const { dmg, harm, after, pool } = this.dun.terrain, hot = dmg > 0;
+    for (const p of alive) {
+      if (p.dead || (pool === 'water' && p.cl.swim) || !this.terr.pool(p.x, p.y)) { p.lavAcc = 0; continue; }
       p.lavAcc += DT;
-      if (p.lavAcc < LAVA_EVERY) continue;
-      p.lavAcc -= LAVA_EVERY; p.hp -= this.dun.terrain.dmg; this.emit('u', p.id);
-      if (p.hp <= 0 && !this.artSaves(p)) { p.hp = 0; p.dead = true; p.rev = 0; p.mk = false; this.emit('x', p.id); }
+      if (p.lavAcc < after) continue;
+      p.lavAcc -= LAVA_EVERY; this.groundHurt(p, harm);
     }
     // the monsters in it, or the undead on holy ground: every 10 ticks (spread by id) a share of their max hp, past any shield like a burn; the kill goes to the nearest hero, who lured it there
     for (let i = 0, n = this.enemies.length; i < n; i++) {
@@ -345,8 +350,7 @@ export class Sim {
       if (p.dead || (!hot && p.cl.swim) || !T.deep(p.x, p.y)) { p.lavAcc = 0; continue; }
       p.lavAcc += DT;
       if (p.lavAcc < (hot ? LAVA_EVERY : BREATH)) continue;
-      p.lavAcc -= LAVA_EVERY; p.hp -= p.maxHp * (hot ? SCORCH : DROWN); this.emit('u', p.id);
-      if (p.hp <= 0 && !this.artSaves(p)) { p.hp = 0; p.dead = true; p.rev = 0; p.mk = false; this.emit('x', p.id); }
+      p.lavAcc -= LAVA_EVERY; this.groundHurt(p, p.maxHp * (hot ? SCORCH : DROWN));
     }
   }
   // ---------- map events (events.js) ----------
@@ -752,7 +756,7 @@ export class Sim {
     if (this.dun.mech === 'spoke') this.spokeHurt(T, alive);   // s27: the sun-wheel's arms hurt the heroes they touch
     if (this.dun.mech === 'chain') this.tether(T);   // r4: the chain pulls a stretched pair back
     if (this.terr.spill.length) this.spillStep(alive);
-    if (this.bossArena) this.arenaHurt(alive); else if (!this.won && (this.dun.terrain.dmg || this.dun.terrain.holy)) this.lavaHurt(alive);
+    if (this.bossArena) this.arenaHurt(alive); else if (!this.won) this.lavaHurt(alive);
     if (this.evt) this.eventStep(alive);
     this.updateMinions(T, alive);
     this.objs = this.objs.filter((o) => !o.dummy);   // orbit blades are rebuilt every step
@@ -935,6 +939,7 @@ export class Sim {
       let cx = 0, cy = 0; for (const p of alive) { cx += p.x; cy += p.y; } cx /= alive.length; cy /= alive.length;
       if (d.terrain.rise && e.stage === BOSS_STAGES.length - 1) ({ x: cx, y: cy } = d.terrain.rise);   // s29: on the top
       this.bossArena = { x: cx, y: cy, R: d.arena.r, t0: this.tick, owner: e.id };
+      for (const p of this.players) p.lavAcc = 0;   // the pools are harmless now: the time spent in one starts anew
       const sd = Math.min(dist, d.arena.r * 0.8); e.x = cx + dcos(a) * sd; e.y = cy + dsin(a) * sd;
     } else if (this.bossArena) [e.x, e.y] = this.inArena(e.x, e.y, e.r);   // nothing spawns outside the arena
     if (d.mech === 'echo' && !boss && !this.echoing && idx < 5 && !mini) this.echoQ.push({ at: this.tick + ECHO_TICKS, idx, x: e.x, y: e.y });   // s21: the echo comes back later
@@ -1516,7 +1521,7 @@ export class Sim {
       if (h.lava && h.fuse > 0) { h.fuse -= DT; keep.push(h); continue; }   // s18: a crack shows its telegraph before the lava
       if (h.mud) for (const e of this.enemies) if (!e.dead && !e.boss && (e.x - h.x) ** 2 + (e.y - h.y) ** 2 < h.r * h.r) this.slow(e, 0.3, 0.2);   // mud also slows the monsters inside (not the boss)
       h.life -= DT; h.tc -= DT;
-      if (h.tc <= 0) { h.tc += h.tick; if (h.dmg) for (const p of alive) if ((p.x - h.x) ** 2 + (p.y - h.y) ** 2 < h.r * h.r) { if (h.lava) p.inv = 0; this.hurtPlayer(p, h.dmg, h.x, h.y); } }   // s18: the lava's ticks ignore the 0.5 s invulnerability, so each one lands on time (as the tide does)
+      if (h.tc <= 0) { h.tc += h.tick; if (h.dmg) for (const p of alive) if ((p.x - h.x) ** 2 + (p.y - h.y) ** 2 < h.r * h.r) { if (h.lava) this.groundHurt(p, h.dmg); else this.hurtPlayer(p, h.dmg, h.x, h.y); } }   // s18: lava is lava, a flat loss like the pools'
       if (h.life > 0) keep.push(h);
     }
     this.hazards = keep;

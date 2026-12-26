@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-26 (every pool hurts, and nothing lowers it)
+- Every map's pools now take life from a hero who stays in them, always the same: water 2 hp every half second after 2 s (who swims does not drown), ice 2 after 1.5 s, bog, tar and bones 2 after 1 s; lava keeps its 4 hp at once. Armour, Rytina, relics, dodge, shield and invulnerability do not count. Footbridges are safe, and while a boss arena stands the pools are harmless, as lava was. Monsters are not affected (only lava burns them).
+- The lava cracks of s18 are a flat 5 hp too; until now armour, dodge and the shield worked against them.
+- `POOLS` in `shared/data.js` has two new numbers, `harm` and `after`; `dmg` still marks hot lava. Boss pools (Vodník, Čert) are unchanged: a share of max HP.
+- The ground badge says what the pool does (not in a boss arena, not to a swimmer in water), the help card and the bestiary explain it, in all six languages; the death replay names the pool as the killer. Both test bots keep out of every pool.
+
 ## 2026-12-26 (the last boss ends the run)
 - When the last boss falls the run is won and ends 4 s later: the monsters and their shots are gone, nothing hurts any more, all loot (the boss's coins and chests too) flies to the nearest hero, and an open level-up does not hold the end. The time of the run is still the fall of the boss.
 - The Victory screen offers the next map first (this win opens it) and the menu second; a co-op run returns to its room as before.

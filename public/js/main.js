@@ -835,7 +835,7 @@ function killerName(k, dun) {
   if (!k) return t('src_unknown');
   if (k.kid?.startsWith('b:')) return DUNGEON[dun].boss.names[Math.max(0, Math.min(DUNGEON[dun].boss.names.length - 1, (k.stage || 1) - 1))];
   if (k.kid) return nm(BESTIARY[k.kid] || { cs: k.kid, en: k.kid });
-  return t('src_' + (k.hz || 'any'));
+  return LAND_LORE[k.hz] ? nm(LAND_LORE[k.hz]) : t('src_' + (k.hz || 'any'));
 }
 
 // the run log as a .horde file (a download made in this browser, no server)

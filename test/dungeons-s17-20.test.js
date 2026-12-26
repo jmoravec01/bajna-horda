@@ -73,12 +73,20 @@ test('s18 lava: a crack every 4 s near a player, a 1 s telegraph, then 3 s of la
   const p = at(lab, 0, 0);
   lab.hazard(0, 0, 30, 1.0, LAVA_DMG, 'zone', { life: 3, every: 0.5, lava: true });
   for (let i = 0; i < 19; i++) { lab.setInput(1, 0, 0); lab.step(); }
-  assert.equal(p.dmgTaken, 0, 'the telegraph does not hurt');
+  const hp = p.hp; assert.equal(p.maxHp, hp, 'the telegraph does not hurt');
   for (let i = 0; i < 21; i++) { lab.setInput(1, 0, 0); lab.step(); }   // 2 s in: two hits so far
-  assert.equal(Math.round(p.dmgTaken / (LAVA_DMG * (p.cl.armor || 1))), 1, 'the first hit lands 0.5 s after the telegraph');
+  assert.equal(p.hp, hp - LAVA_DMG, 'the first hit lands 0.5 s after the telegraph');
   for (let i = 0; i < 39; i++) { lab.setInput(1, 0, 0); lab.step(); }   // up to 3.95 s (the director opens its next crack at 4 s)
   assert.ok(lab.hazards.some((q) => q.lava), 'still lit');
-  assert.equal(Math.round(p.dmgTaken / (LAVA_DMG * (p.cl.armor || 1))), 5, 'five hits by 3.95 s: one every 0.5 s of lava');
+  assert.equal(p.hp, hp - 5 * LAVA_DMG, 'five hits by 3.95 s: one every 0.5 s of lava');
+});
+
+test('s18 lava: a crack takes the same from a hero in armour, one who dodges, one with a shield', () => {
+  const lab = new Sim({ seed: 3, dungeonId: 's18', players: [ch('bohatyr')] }), p = at(lab, 0, 0), hp = p.hp;
+  p.cl = { ...p.cl, armor: 0.3, dodge: 1, blink: true }; p.passives = { rytina: 5 }; p.relics = ['kikimora', 'bulwark']; p.relShield = 1; p.inv = 1e9;
+  lab.hazard(0, 0, 30, 0, LAVA_DMG, 'zone', { life: 3, every: 0.5, lava: true });
+  for (let i = 0; i < 32; i++) { lab.setInput(1, 0, 0); lab.step(); }
+  assert.equal(p.hp, hp - 3 * LAVA_DMG); assert.equal(p.relShield, 1);
 });
 
 test('s18 lava: one crack at a time (1 s telegraph + 3 s of lava = the 4 s period), and they keep coming', () => {

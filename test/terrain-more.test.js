@@ -119,8 +119,8 @@ test('holy ground burns the undead in it like lava and pays the nearest hero; ne
   };
   const r = burn('skel'); assert.ok(r.n > 240 && r.n <= 250, `${r.n} ticks at ${HOLY_FOE} a half second`); assert.deepEqual(r.kills, [0, 1]); assert.ok(r.xp > 0);
   for (const [w, x] of [['the living', burn('ogre')], ['a boss', burn('skel', { boss: true })], ['a flier', burn('ghost', { arch: { fly: true, undead: true } })], ['burrowed', burn('skel', { under: true })], ['arena', burn('skel', {}, true)]]) assert.equal(x.hp, 100, w);
-  const sim = run('s11'), p = sim.players[0], [x, y] = siteOf(sim.terr, 'holy'), [bx, by] = siteOf(sim.terr, 'pool'), hp = p.hp;
-  assert.equal(stand(sim, x, y, 2) + stand(sim, bx, by, 2), 0); assert.equal(p.hp, hp);
+  const sim = run('s11'), p = sim.players[0], [x, y] = siteOf(sim.terr, 'holy'), hp = p.hp;
+  assert.equal(stand(sim, x, y, 4), 0); assert.equal(p.hp, hp);
   for (const [dun, k, want] of [['s11', 'holy', 96], ['s1', 'wood', 100]]) {      // a whole step runs it
     const s = run(dun), h = s.players[0], [ex, ey] = siteOf(s.terr, k); h.weapons = []; h.x = ex + 200; h.y = ey; s.enemies = [];
     const e = s.spawn([h], 0, false); Object.assign(e, { hp: 100, maxHp: 100, spd: 0, arch: ARCH.skel, beh: 'chase' }); for (let i = 0; i < 10; i++) { e.x = ex; e.y = ey; s.step(); } assert.equal(e.hp, want, dun);
@@ -133,7 +133,7 @@ test('nothing of it goes over the network', () => {
 });
 
 // PIN_MORE: the Rust test the_same_sites_scene_as_js runs the same steps and must end in the same states
-const PIN_MORE = ['37d61309', 'f582db42'];
+const PIN_MORE = ['37d61309', 'a4293f39'];
 const SCENES = [['s4', ['wood', 'spring', 'circle', 'ring', 'road']], ['s11', ['skulls', 'holy', 'pool']]];
 test('a run through every site ends in the same state in both sims', () => {
   assert.deepEqual(SCENES.map(([dun, kinds]) => {

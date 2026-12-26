@@ -77,7 +77,7 @@ const SHOT = 300;   // [guess] a monster this near counts as the source when not
 // The source of a hit, looked at just before a step: a hazard about to hit the hero, else the nearest monster in range, else
 // the tide (a dungeon whose water hurts the heroes outside the shore). The sim keeps no killer, so this is a derivation.
 export function hitSource(sim, p) {
-  if (sim.dun.terrain.dmg && !sim.bossArena && p.lavAcc + DT >= LAVA_EVERY && sim.terr.pool(p.x, p.y)) return { hz: 'lava' };   // the terrain's lava is about to burn him
+  if (!sim.bossArena && p.lavAcc + DT >= sim.dun.terrain.after && sim.terr.pool(p.x, p.y)) return { hz: sim.dun.terrain.pool };   // the pool he stands in is about to hurt him
   const hot = sim.dun.terrain.dmg > 0;
   if (sim.bossArena && p.lavAcc + DT >= (hot ? LAVA_EVERY : BREATH) && sim.terr.deep(p.x, p.y)) return { hz: hot ? 'lava' : 'water' };   // Čert's lava, Vodník's water
   for (const h of sim.hazards) {
