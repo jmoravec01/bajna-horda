@@ -11,7 +11,7 @@ const EV_EVERY: i64 = 90;
 pub const BOLT_EVERY: i64 = 24;
 #[cfg(test)]
 pub const BOLT_SEEN: i64 = 20;
-pub const BOLT_N: i64 = 16;
+pub const BOLT_N: i64 = 15;
 pub const BOLT_CELL: f64 = 110.0;
 const BOLT_SHARE: f64 = 0.6;
 pub const BOLT_R: f64 = 24.0;
@@ -23,6 +23,7 @@ const RIDE: f64 = 14.0;
 pub const RIDE_N: i64 = 44;
 const RIDERS: i32 = 4;
 const RIDER_GAP: f64 = 32.0;
+const LANE_SHIFT: f64 = 231.0;
 /// what a strike takes, as a share of max hp: from a monster, a big one, a hero
 pub const HIT_STORM: (f64, f64, f64) = (0.4, 0.08, 0.1);
 pub const HIT_HUNT: (f64, f64, f64) = (0.15, 0.03, 0.05);
@@ -31,6 +32,7 @@ pub const MOON_XP: f64 = 1.5;
 pub const FOG_FAR: f64 = 90.0;
 const STAR_CELL: f64 = 300.0;
 pub const STAR_FALL: i64 = 40;
+const STAR_SPREAD: f64 = 100.0;
 pub const STAR_R: f64 = 26.0;
 pub const STAR_NEED: i64 = 60;
 pub const STAR_HEAL: f64 = 0.25;
@@ -75,6 +77,12 @@ impl Events {
         if self.roll(t, ix, iy, n, s, 0) >= BOLT_SHARE { return None; }
         Some((cx * BOLT_CELL + BOLT_R + self.roll(t, ix, iy, n, s, 1) * w, cy * BOLT_CELL + BOLT_R + self.roll(t, ix, iy, n, s, 2) * w))
     }
+    pub fn lag(&self, t: &Terrain, n: i64, x: f64, y: f64) -> i64 { (self.roll(t, (x / BOLT_CELL).floor() as i32, (y / BOLT_CELL).floor() as i32, n, 0, 6) * BOLT_EVERY as f64).floor() as i64 }
+    pub fn falls(&self, t: &Terrain, n: i64, u: i64, x: f64, y: f64) -> Option<(f64, f64)> {
+        let v = u - self.lag(t, n, x, y);
+        if v >= 0 && v / BOLT_EVERY < BOLT_N && v % BOLT_EVERY == BOLT_EVERY - 1 { self.bolt(t, n, v / BOLT_EVERY, x, y) } else { None }
+    }
+    pub fn lands(&self, t: &Terrain, n: i64, x: f64, y: f64) -> i64 { STAR_FALL + (self.roll(t, (x / STAR_CELL).floor() as i32, (y / STAR_CELL).floor() as i32, n, 0, 7) * STAR_SPREAD).floor() as i64 }
     pub fn lane(&self, t: &Terrain, n: i64, s: i64) -> Lane {
         let m = self.roll(t, 1, 0, n, s, 3) * 0.7 - 0.35;
         let d = (1.0 + m * m).sqrt() * if self.roll(t, 2, 0, n, s, 3) < 0.5 { -1.0 } else { 1.0 };
@@ -107,7 +115,8 @@ impl Lane {
     pub fn side(&self) -> (f64, f64) { (-self.s, self.c) }
     pub fn ridden(&self, r: i64, x: f64, y: f64) -> bool {
         if self.across(x, y).abs() >= LANE_HALF { return false; }
-        let a = modulo(x * self.c + y * self.s - self.from - RIDE * r as f64, RIDE * RIDE_N as f64);
+        let k = ((y * self.c - x * self.s - self.off + LANE_GAP / 2.0) / LANE_GAP).floor();
+        let a = modulo(x * self.c + y * self.s - self.from - RIDE * r as f64 - LANE_SHIFT * k, RIDE * RIDE_N as f64);
         (0..RIDERS).any(|i| modulo(a + i as f64 * RIDER_GAP, RIDE * RIDE_N as f64) < RIDE)
     }
 }

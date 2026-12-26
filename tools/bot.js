@@ -104,9 +104,11 @@ export function botStep(sim, p) {
   }
   let star = null;
   if (sim.evt) {                                        // map events: out of the marked circles and lanes, over to a star
-    const { n, kind, u } = sim.evt, s = Math.floor(u / BOLT_EVERY);
-    if ((kind === 'storm' || kind === 'rocks') && s < BOLT_N && u % BOLT_EVERY >= BOLT_EVERY - BOLT_SEEN) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-      const b = sim.evs.bolt(n, s, p.x + i * BOLT_CELL, p.y + j * BOLT_CELL); if (!b) continue;
+    const { n, kind, u } = sim.evt;
+    if (kind === 'storm' || kind === 'rocks') for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const x = p.x + i * BOLT_CELL, y = p.y + j * BOLT_CELL, t = u - sim.evs.lag(n, x, y), s = Math.floor(t / BOLT_EVERY);
+      if (t < 0 || s >= BOLT_N || t - s * BOLT_EVERY < BOLT_EVERY - BOLT_SEEN) continue;
+      const b = sim.evs.bolt(n, s, x, y); if (!b) continue;
       const dx = p.x - b[0], dy = p.y - b[1], d = Math.sqrt(dx * dx + dy * dy), R = BOLT_R + 8;
       if (d < R && d > 0.1) { const w = (R - d) / R; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; }
     }

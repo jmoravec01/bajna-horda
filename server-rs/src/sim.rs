@@ -674,10 +674,7 @@ impl Sim {
         let MapEvent { n, kind, u } = ev;
         match kind {
             EvKind::Storm | EvKind::Rocks => {
-                let s = u / events::BOLT_EVERY;
-                if u % events::BOLT_EVERY == events::BOLT_EVERY - 1 && s < events::BOLT_N {
-                    self.strike(alive, events::HIT_STORM, |sim, x, y| sim.evs.bolt(&sim.terr, n, s, x, y).is_some_and(|b| dist2(b.0, b.1, x, y) < events::BOLT_R * events::BOLT_R));
-                }
+                self.strike(alive, events::HIT_STORM, |sim, x, y| sim.evs.falls(&sim.terr, n, u, x, y).is_some_and(|b| dist2(b.0, b.1, x, y) < events::BOLT_R * events::BOLT_R));
             }
             EvKind::Hunt => {
                 let (r, l) = (u % events::WAVE - events::LANE_SEEN, self.evs.lane(&self.terr, n, u / events::WAVE));
@@ -687,7 +684,7 @@ impl Sim {
                 let (px, py, done) = { let p = &self.players[pi]; (p.x, p.y, p.star_n == n) };
                 if done { continue; }
                 let (x, y) = self.evs.star(&self.terr, n, px, py);
-                if dist2(x, y, px, py) >= events::STAR_R * events::STAR_R { continue; }
+                if u < self.evs.lands(&self.terr, n, x, y) || dist2(x, y, px, py) >= events::STAR_R * events::STAR_R { continue; }
                 let p = &mut self.players[pi];
                 p.star += 1;
                 if p.star < events::STAR_NEED { continue; }
@@ -3380,10 +3377,12 @@ mod tests {
         }
         let mut star = None;
         if let Some(ev) = sim.evt {          // map events: out of the marked circles and lanes, over to a star (= tools/bot.js)
-            let s = ev.u / events::BOLT_EVERY;
             match ev.kind {
-                EvKind::Storm | EvKind::Rocks if s < events::BOLT_N && ev.u % events::BOLT_EVERY >= events::BOLT_EVERY - events::BOLT_SEEN => for (i, j) in (-1..=1).flat_map(|a| (-1..=1).map(move |b| (a as f64, b as f64))) {
-                    let Some((x, y)) = sim.evs.bolt(&sim.terr, ev.n, s, px + i * events::BOLT_CELL, py + j * events::BOLT_CELL) else { continue };
+                EvKind::Storm | EvKind::Rocks => for (i, j) in (-1..=1).flat_map(|a| (-1..=1).map(move |b| (a as f64, b as f64))) {
+                    let (cx, cy) = (px + i * events::BOLT_CELL, py + j * events::BOLT_CELL);
+                    let t = ev.u - sim.evs.lag(&sim.terr, ev.n, cx, cy);
+                    if t < 0 || t / events::BOLT_EVERY >= events::BOLT_N || t % events::BOLT_EVERY < events::BOLT_EVERY - events::BOLT_SEEN { continue; }
+                    let Some((x, y)) = sim.evs.bolt(&sim.terr, ev.n, t / events::BOLT_EVERY, cx, cy) else { continue };
                     let (dx, dy) = (px - x, py - y); let d = (dx * dx + dy * dy).sqrt(); let r = events::BOLT_R + 8.0;
                     if d < r && d > 0.1 { let w = (r - d) / r; fx += dx / d * w * 2.5; fy += dy / d * w * 2.5; }
                 },
@@ -6400,7 +6399,7 @@ mod s29 {
             if sim.boss_n == 3 && end < 0 { end = i + 100; }
         }
         assert_eq!(sim.boss_n, 3);
-        assert_eq!(sim.state_hash(), "51aec4d8");   // PIN_CLIMB
+        assert_eq!(sim.state_hash(), "4c9c6e6f");   // PIN_CLIMB
     }
 }
 
@@ -7019,7 +7018,7 @@ mod event_tests {
         }
         assert_eq!(h, PIN_EVENTS);
     }
-    const PIN_EVENTS: i64 = 193495619;
+    const PIN_EVENTS: i64 = 292597560;
 
     /// The same steps as PIN_SCENES in test/events.test.js.
     #[test]
@@ -7039,7 +7038,7 @@ mod event_tests {
         }).collect();
         assert_eq!(got, PIN_SCENES);
     }
-    const PIN_SCENES: [&str; 6] = ["caf637ac", "e8230af4", "a9bb73a8", "649bac55", "3d0a48c1", "43bcfe73"];
+    const PIN_SCENES: [&str; 6] = ["b404cf12", "0925de99", "466cb99d", "649bac55", "3d0a48c1", "d5d58df3"];
 
     fn foe(sim: &mut Sim, x: f64, y: f64, tweak: fn(&mut Enemy)) -> usize { sim.spawn(&[0], 0); let i = sim.enemies.len() - 1; let e = &mut sim.enemies[i]; e.x = x; e.y = y; e.hp = 100.0; e.max_hp = 100.0; e.spd = 0.0; e.dmg = 0.0; e.beh = "chase".into(); tweak(e); i }
     fn bare(dun: &str, start: i64, u: i64) -> Sim { let mut sim = run(dun, start, u); sim.players[0].weapons.clear(); sim.spawn_acc = -1e9; sim }
@@ -7057,11 +7056,11 @@ mod event_tests {
 
     #[test]
     fn a_strike_hurts_monsters_a_lot_and_a_hero_a_little() {
-        let mut sim = bare("s5", 110, BOLT_EVERY); sim.evt = sim.live_event();
-        let mut x = 0.0; let b = loop { if let Some(b) = sim.evs.bolt(&sim.terr, 0, 0, x, 400.0) { break b; } x += BOLT_CELL; };
+        let e0 = bare("s5", 110, 0); let mut x = 0.0; let b = loop { if let Some(b) = e0.evs.bolt(&e0.terr, 0, 0, x, 400.0) { break b; } x += BOLT_CELL; };
+        let due = BOLT_EVERY - 1 + e0.evs.lag(&e0.terr, 0, x, 400.0); let mut sim = bare("s5", 110, due + 1); sim.evt = sim.live_event();
         sim.players[0].x = b.0 + BOLT_R - 1.0; sim.players[0].y = b.1;
         let (a, e, u, o) = (foe(&mut sim, b.0, b.1, |_| {}), foe(&mut sim, b.0, b.1, |e| e.elite = true), foe(&mut sim, b.0, b.1, |e| e.under = true), foe(&mut sim, b.0, b.1 - BOLT_R - 1.0, |_| {}));
-        let (hp, ev) = (sim.players[0].hp, sim.evt.unwrap()); assert_eq!((ev.kind, ev.u), (EvKind::Storm, BOLT_EVERY - 1));
+        let (hp, ev) = (sim.players[0].hp, sim.evt.unwrap()); assert_eq!((ev.kind, ev.u), (EvKind::Storm, due));
         sim.event_step(ev, &[0]);
         assert_eq!([a, e, u, o].map(|i| sim.enemies[i].hp), [60.0, 92.0, 100.0, 100.0]);
         assert!((sim.players[0].hp - (hp - sim.players[0].max_hp * 0.1)).abs() < 1e-9);
@@ -7077,7 +7076,8 @@ mod event_tests {
         assert_eq!((fog(-10), fog(10)), (2, 1));
         let mut sim = bare("s1", 110, 0); let (x, y) = sim.evs.star(&sim.terr, 0, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp * 0.4; let mut got = vec![];
         for i in 0..EV_LEN { sim.enemies.clear(); let s0 = sim.players[0].star_n; { let p = &mut sim.players[0]; p.x = if i % 40 < 30 { x + 10.0 } else { x + 60.0 }; p.y = y; } sim.step(); if sim.players[0].star_n != s0 { got.push(i); } }
-        assert_eq!(got, [STAR_FALL + STAR_NEED + 9]); assert!((sim.players[0].hp - sim.players[0].max_hp * 0.65).abs() < 1e-6);
+        let mut due = sim.evs.lands(&sim.terr, 0, x, y); let mut c = i64::from(due % 40 < 30); while c < STAR_NEED { due += 1; c += i64::from(due % 40 < 30); }
+        assert_eq!(got, [due]); assert!((sim.players[0].hp - sim.players[0].max_hp * 0.65).abs() < 1e-6);
     }
 }
 

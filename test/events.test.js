@@ -22,7 +22,7 @@ const foe = (sim, x, y, more = {}) => { const e = sim.spawn(sim.players, 0, fals
 const nth = (dun, kind) => EVENTS[dun].indexOf(kind);
 
 // PIN_EVENTS: the Rust test the_same_events_as_js folds the same samples
-const PIN_EVENTS = 193495619;
+const PIN_EVENTS = 292597560;
 test('JS and Rust see the same events: when, which and where', () => {
   let h = 7; const put = (v) => { h = (h * 31 + Math.floor(v * 100 + 0.5)) % 1000000007; if (h < 0) h += 1000000007; };
   for (const d of ALL) {
@@ -37,7 +37,7 @@ test('JS and Rust see the same events: when, which and where', () => {
 });
 
 // PIN_SCENES: the Rust test the_same_event_scenes_as_js runs the same steps and must end in the same states
-const SCENES = [['s5', 'storm'], ['s11', 'rocks'], ['s4', 'hunt'], ['s3', 'moon'], ['s11', 'fog'], ['s1', 'star']], PIN_SCENES = ['caf637ac', 'e8230af4', 'a9bb73a8', '649bac55', '3d0a48c1', '43bcfe73'];
+const SCENES = [['s5', 'storm'], ['s11', 'rocks'], ['s4', 'hunt'], ['s3', 'moon'], ['s11', 'fog'], ['s1', 'star']], PIN_SCENES = ['b404cf12', '0925de99', '466cb99d', '649bac55', '3d0a48c1', 'd5d58df3'];
 test('a run through every kind of event ends in the same state in both sims', () => {
   assert.deepEqual(SCENES.map(([dun, kind]) => {
     const n = nth(dun, kind), sim = run(dun, n, -80), p = sim.players[0]; p.x = 40; p.y = 30; let live = 0;
@@ -90,7 +90,8 @@ test('a bolt stays in its cell and leaves most of the ground free; rocks fall th
   }
   assert.ok(Math.abs(hit / n - 0.6) < 0.02);
   for (const [dun, kind] of [['s5', 'storm'], ['s11', 'rocks']]) {
-    const m = nth(dun, kind), sim = run(dun, m, BOLT_EVERY - 1), p = sim.players[0]; let x = 0, b; while (!(b = sim.evs.bolt(m, 0, x, 400))) x += BOLT_CELL;
+    const m = nth(dun, kind); let x = 0, b; const e0 = evs(DUNGEON[dun]); while (!(b = e0.bolt(m, 0, x, 400))) x += BOLT_CELL;
+    const sim = run(dun, m, BOLT_EVERY - 1 + e0.lag(m, x, 400)), p = sim.players[0];
     p.weapons = []; p.x = b[0] + BOLT_R - 1; p.y = b[1]; sim.spawnAcc = -1e9; sim.enemies = [];
     const inside = foe(sim, b[0], b[1]), elite = foe(sim, b[0], b[1] + 5, { elite: true }), under = foe(sim, b[0] - 5, b[1], { under: true, st: 9, beh: 'revive' }), out = foe(sim, b[0], b[1] - BOLT_R - 1), hp = p.hp;
     sim.evt = sim.liveEvent(); sim.tick++; sim.evt = sim.liveEvent(); sim.eventStep([p]);
@@ -98,6 +99,18 @@ test('a bolt stays in its cell and leaves most of the ground free; rocks fall th
     assert.ok(Math.abs(p.hp - (hp - p.maxHp * HIT.storm.hero)) < 1e-9, 'a little'); p.hp = 3; sim.eventStep([p]); assert.equal(p.hp, 1, 'it never takes the last hp');
     inside.hp = 10; sim.eventStep([p]); assert.ok(inside.dead); assert.equal(p.kills, 1, 'the kill goes to the nearest hero');
   }
+});
+
+test('no two places strike as one: cells keep their own clocks, every strike of each cell falls once and in time', () => {
+  const e = evs(DUNGEON.s5), at = new Set(), lands = new Set();
+  for (let i = -5; i < 5; i++) for (let j = -5; j < 5; j++) {
+    const x = (i + 0.5) * BOLT_CELL, y = (j + 0.5) * BOLT_CELL, ticks = []; let want = 0;
+    for (let s = 0; s < BOLT_N; s++) if (e.bolt(0, s, x, y)) want++;
+    for (let u = 0; u < EV_LEN; u++) if (e.falls(0, u, x, y)) ticks.push(u);
+    assert.equal(ticks.length, want); if (want) at.add(ticks[0] % BOLT_EVERY);
+    const t = e.lands(0, i * 300, j * 300); assert.ok(t >= STAR_FALL && t + STAR_NEED < EV_LEN); lands.add(t);
+  }
+  assert.ok(at.size > 15 && lands.size > 40, `${at.size} ${lands.size}`);
 });
 
 test('the hunt: four riders pass every spot of a lane once a wave, nobody beside it, and half a second is enough to step out', () => {
@@ -133,7 +146,8 @@ test('a star: one within reach of every place, clear of pools; 3 s beside it, no
   }
   const n = nth('s1', 'star'), sim = run('s1', n, 0), p = sim.players[0], [x, y] = sim.evs.star(n, 0, 0); p.weapons = []; sim.spawnAcc = -1e9; p.hp = p.maxHp * 0.4; let got = -1;
   for (let i = 0; i < EV_LEN; i++) { sim.enemies = []; p.x = i % 40 < 30 ? x + 10 : x + 60; p.y = y; const s0 = p.starN; sim.step(); if (p.starN !== s0) { assert.equal(got, -1); got = i; assert.ok(Math.abs(p.hp - p.maxHp * 0.65) < 1e-6); assert.ok(Math.abs(p.xp - playerLevelNeed(1) * 0.5 * p.cl.xp) < 1e-6); } }
-  assert.equal(got, STAR_FALL + STAR_NEED + 10 - 1, 'the 10 ticks away are only missing, nothing is lost');
+  let due = sim.evs.lands(n, x, y); for (let c = due % 40 < 30 ? 1 : 0; c < STAR_NEED; ) if (++due % 40 < 30) c++;
+  assert.equal(got, due, 'the 10 ticks away are only missing, nothing is lost');
 });
 
 test('nothing of it goes over the network, and no rnd is drawn for it', () => {
@@ -172,7 +186,7 @@ test('drawing is cheap, and stands still with reduced motion: no blinking bolt, 
       const v = { camX: -90, camY: -160, W: 180, H: 320, sx: (q) => Math.round(q + 90), sy: (q) => Math.round(q + 160), now, still, low, bright: false }, e = { n, kind, u };
       ev.ground(ctx, e, v); ev.sky(ctx, e, v); ev.fog(ctx, e, v, 90, 160, [0.2, 0.2, 0.2]); ev.guide(ctx, e, v, 0, 0, { l: 8, r: 8, t: 30, b: 30 }); assert.equal(ctx.globalAlpha, 1); return c; };
     for (const u of us) { assert.ok(frame(u, 100, false).length < 500, `${kind} ${u} ${frame(u, 100, false).length}`); assert.deepEqual(frame(u, 100, true), frame(u, 777, true), `${kind} still`); assert.ok(frame(u, 100, false, true).length <= frame(u, 100, false).length); }
-    if (kind === 'storm') { const top = (u) => Math.max(0, ...frame(u, 0, true).filter((c) => c[0] === '#fff3a0').map((c) => c[1])); assert.ok(top(24) > top(26) && top(26) > top(29) && top(29) > 0, 'a bolt only fades'); }
+    if (kind === 'storm') { ev.ev.lag = () => 0; const top = (u) => Math.max(0, ...frame(u, 0, true).filter((c) => c[0] === '#fff3a0').map((c) => c[1])); assert.ok(top(24) > top(26) && top(26) > top(29) && top(29) > 0, 'a bolt only fades'); }
     assert.ok(!frame(us[0], 0, false).some((c) => /^(#fff|rgba?\(2[0-5]\d,2[0-5]\d)/.test(String(c[0])) && c[4] >= 180 && c[5] >= 320), 'no white screen');
   }
   assert.deepEqual([-60, -20, -10, 0, 200, 390, 400].map(air), [0, 0, 0.5, 1, 1, 0.5, 0]);

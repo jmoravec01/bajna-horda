@@ -3,7 +3,7 @@
 import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_KINDS, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES, BOSS_PHASE, EVOLUTIONS, EVOLUTION_CONFIG, WATER_DMG, heldAttack, RELICS, MAX_RELICS, AMULETS, ARTIFACTS } from './data.js';
 import { charStats, power, armOf, talentFx } from './meta.js';
 import { Terrain, HILL_PICK, HILL_REACH, HILL_RANGE, DOWNHILL, WET_SHOCK, ICE_BLOW, MELEE, LAVA_EVERY, LAVA_FOE, HOLY_FOE, SPRING_HEAL, SPRING_TO, CIRCLE_DMG, RING_XP, PATCH, CELL as LAND, SPILL_FROM, SPILL_DRY, SWELL, BREATH, DROWN, SCORCH } from './terrain.js';
-import { EV_LEN, Events, HIT, EV_WARN, BOLT_EVERY, BOLT_N, BOLT_R, WAVE, LANE_SEEN, RIDE_N, MOON_SPEED, MOON_XP, FOG_FAR, STAR_FALL, STAR_R, STAR_NEED, STAR_HEAL, STAR_XP } from './events.js';
+import { EV_LEN, Events, HIT, EV_WARN, BOLT_R, WAVE, LANE_SEEN, RIDE_N, MOON_SPEED, MOON_XP, FOG_FAR, STAR_FALL, STAR_R, STAR_NEED, STAR_HEAL, STAR_XP } from './events.js';
 import { dsin, dcos, datan2, dpow } from './det.js';   // deterministic trig and pow (the Rust sim uses the same, server-rs/src/det.rs)
 export const CULL = 290;            // entities farther than this from a player are not sent to him (the Rust server uses the same 290)
 const BASE_SPEED = 52, BASE_HP = 100, PICKUP_R = 26, TOUCH_R = 10, CELL = 24;
@@ -359,15 +359,14 @@ export class Sim {
   eventStep(alive) {
     const { n, kind, u } = this.evt, E = this.evs;
     if (kind === 'storm' || kind === 'rocks') {
-      const s = Math.floor(u / BOLT_EVERY);
-      if (u % BOLT_EVERY === BOLT_EVERY - 1 && s < BOLT_N) this.strike(alive, HIT.storm, (x, y) => { const b = E.bolt(n, s, x, y); return !!b && (b[0] - x) * (b[0] - x) + (b[1] - y) * (b[1] - y) < BOLT_R * BOLT_R; });
+      this.strike(alive, HIT.storm, (x, y) => { const b = E.falls(n, u, x, y); return !!b && (b[0] - x) * (b[0] - x) + (b[1] - y) * (b[1] - y) < BOLT_R * BOLT_R; });
     } else if (kind === 'hunt') {
       const r = u % WAVE - LANE_SEEN, l = E.lane(n, Math.floor(u / WAVE));
       if (r >= 0 && r < RIDE_N) this.strike(alive, HIT.hunt, (x, y) => E.ridden(l, r, x, y));
     } else if (kind === 'star' && u >= STAR_FALL) for (const p of alive) {
       if (p.starN === n) continue;
       const [x, y] = E.star(n, p.x, p.y);
-      if ((x - p.x) * (x - p.x) + (y - p.y) * (y - p.y) >= STAR_R * STAR_R || ++p.star < STAR_NEED) continue;
+      if (u < E.lands(n, x, y) || (x - p.x) * (x - p.x) + (y - p.y) * (y - p.y) >= STAR_R * STAR_R || ++p.star < STAR_NEED) continue;
       p.star = 0; p.starN = n; p.hp = Math.min(p.maxHp, p.hp + p.maxHp * STAR_HEAL); this.emit('+', p.id); this.addXp(p, lvlNeed(p.level) * STAR_XP);
     } else if (kind === 'star' && u === 0) for (const p of this.players) p.star = 0;
   }

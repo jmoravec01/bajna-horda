@@ -11,17 +11,19 @@ export const EV_LEN = 20 * SEC, EV_WARN = 3 * SEC;   // an event lasts 20 s and 
 export const EV_AT = { single: [110, 155, 225, 265], multi: [75, 215, 290, 420, 500] };
 export const EV_LATE = { single: 390, multi: 660 }, EV_EVERY = 90;
 
-// storm and rocks: every BOLT_EVERY ticks one strike in BOLT_SHARE of the BOLT_CELL px cells, its circle on the ground the last BOLT_SEEN ticks before
-export const BOLT_EVERY = 24, BOLT_SEEN = 20, BOLT_N = 16, BOLT_CELL = 110, BOLT_SHARE = 0.6, BOLT_R = 24;
+// storm and rocks: every BOLT_EVERY ticks one strike in BOLT_SHARE of the BOLT_CELL px cells, its circle on the ground the last BOLT_SEEN ticks before.
+// Every cell has its own clock, up to BOLT_EVERY - 1 ticks late, so no two places strike as one (BOLT_N: the latest cell still ends in time)
+export const BOLT_EVERY = 24, BOLT_SEEN = 20, BOLT_N = 15, BOLT_CELL = 110, BOLT_SHARE = 0.6, BOLT_R = 24;
 // hunt: every WAVE ticks a new set of parallel lanes LANE_GAP px apart; shown for LANE_SEEN ticks, then RIDERS riders, RIDER_GAP px apart, run down
 // each at RIDE px a tick for RIDE_N ticks. Their troops follow each other at exactly the way they ride, so every spot of a lane is passed once.
-export const WAVE = 80, WAVES = 5, LANE_SEEN = 28, LANE_GAP = 200, LANE_HALF = 20, RIDE = 14, RIDE_N = 44, RIDERS = 4, RIDER_GAP = 32;
+// Each lane's troop is LANE_SHIFT px ahead of its neighbour's, so the lanes are not ridden as one.
+export const WAVE = 80, WAVES = 5, LANE_SEEN = 28, LANE_GAP = 200, LANE_HALF = 20, RIDE = 14, RIDE_N = 44, RIDERS = 4, RIDER_GAP = 32, LANE_SHIFT = 231;
 // what a strike takes, as a share of max hp: from a monster, from a big one (elite, mini-boss), from a hero (never his last hp)
 export const HIT = { storm: { foe: 0.4, big: 0.08, hero: 0.1 }, hunt: { foe: 0.15, big: 0.03, hero: 0.05 } };
 export const MOON_SPEED = 1.2, MOON_XP = 1.5;    // blood moon: monsters 20 % faster, gems worth half as much again
 export const FOG_FAR = 90;                       // fog: a monster farther than this from the nearest hero does not shoot
-// star: one per STAR_CELL px cell; it lands STAR_FALL ticks in, a hero within STAR_R px for STAR_NEED ticks (not in one go) gets STAR_HEAL of his max hp and STAR_XP of a level, once
-export const STAR_CELL = 300, STAR_FALL = 40, STAR_R = 26, STAR_NEED = 60, STAR_HEAL = 0.25, STAR_XP = 0.5;
+// star: one per STAR_CELL px cell; it falls for STAR_FALL ticks, starting up to STAR_SPREAD ticks into the event, a hero within STAR_R px for STAR_NEED ticks (not in one go) gets STAR_HEAL of his max hp and STAR_XP of a level, once
+export const STAR_CELL = 300, STAR_FALL = 40, STAR_SPREAD = 100, STAR_R = 26, STAR_NEED = 60, STAR_HEAL = 0.25, STAR_XP = 0.5;
 
 const mod = (a, m) => a - Math.floor(a / m) * m;
 
@@ -44,6 +46,15 @@ export class Events {
     if (this.roll(cx, cy, n, s, 0) >= BOLT_SHARE) return null;
     return [cx * BOLT_CELL + BOLT_R + this.roll(cx, cy, n, s, 1) * w, cy * BOLT_CELL + BOLT_R + this.roll(cx, cy, n, s, 2) * w];
   }
+  // how many ticks late the clock of the cell of (x, y) runs
+  lag(n, x, y) { return Math.floor(this.roll(Math.floor(x / BOLT_CELL), Math.floor(y / BOLT_CELL), n, 0, 6) * BOLT_EVERY); }
+  // the circle that strikes the cell of (x, y) at tick u of event n: [x, y] or null
+  falls(n, u, x, y) {
+    const t = u - this.lag(n, x, y), s = Math.floor(t / BOLT_EVERY);
+    return t >= 0 && s < BOLT_N && t - s * BOLT_EVERY === BOLT_EVERY - 1 ? this.bolt(n, s, x, y) : null;
+  }
+  // the tick the star of the cell of (x, y) is on the ground
+  lands(n, x, y) { return STAR_FALL + Math.floor(this.roll(Math.floor(x / STAR_CELL), Math.floor(y / STAR_CELL), n, 0, 7) * STAR_SPREAD); }
   // the lanes of wave s of event n: the way they run (c, s, left or right and a little up or down), how far they are off the middle, where the riders start
   lane(n, s) {
     const key = n * 8 + s; let l = this.lanes.get(key);
@@ -58,7 +69,8 @@ export class Events {
   // does a rider pass (x, y) in tick r of the ride
   ridden(l, r, x, y) {
     if (Math.abs(this.across(l, x, y)) >= LANE_HALF) return false;
-    const a = mod(x * l.c + y * l.s - l.from - RIDE * r, RIDE * RIDE_N);
+    const k = Math.floor((y * l.c - x * l.s - l.off + LANE_GAP / 2) / LANE_GAP);
+    const a = mod(x * l.c + y * l.s - l.from - RIDE * r - LANE_SHIFT * k, RIDE * RIDE_N);
     for (let i = 0; i < RIDERS; i++) if (mod(a + i * RIDER_GAP, RIDE * RIDE_N) < RIDE) return true;
     return false;
   }
