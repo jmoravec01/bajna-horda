@@ -1088,7 +1088,7 @@ export class Sim {
           break;
         case 'whirl':          // a whirlwind keeps 110 px; every 2.5 s its gust pushes each hero within 150 px 36 px straight away from it
           if (dist < 110) sp = 0;
-          if (e.t % 2.5 < DT) for (const p of alive) { const dx = p.x - e.x, dy = p.y - e.y, d = Math.sqrt(dx * dx + dy * dy); if (d < 150 && d > 0) { p.x += dx / d * 36; p.y += dy / d * 36; } }
+          if (e.t % 2.5 < DT) for (const p of alive) { const dx = p.x - e.x, dy = p.y - e.y, d = Math.sqrt(dx * dx + dy * dy); if (d < 150 && d > 0) { p.x += dx / d * 36; p.y += dy / d * 36; if (this.bossArena) [p.x, p.y] = this.inArena(p.x, p.y, WALL_HOLD); } }   // a gust cannot blow a hero out of a boss arena (the wall holds him, as with the wind and the wells)
           break;
         case 'breath':         // a baby dragon within 220 px breathes a straight line of flame for 1 s every 4 s: a fire bolt every step on its aim (90 units/s, 0.15x its damage, col 1)
           if (dist < 220 && e.t % 4 < 1) { sp = 0; this.eb(e.x, e.y, datan2(uy, ux), 90, e.dmg * 0.15, 1); }

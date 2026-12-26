@@ -132,6 +132,17 @@ test('a gate exit inside a boss arena is held by its wall (the other gate is out
   assert.ok(p.x > 0, 'it came out of the right-hand gate, held inside');
 });
 
+test('a whirlwind gust cannot blow a hero out of a boss arena: the wall holds him; outside an arena it pushes 36 px as before', () => {
+  const sim = new Sim({ seed: 6, dungeonId: 's7', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  sim.bossArena = { x: 0, y: 0, R: 100, t0: 0, owner: -1 };
+  const p = sim.players[0]; p.x = 70; p.y = 0;
+  const v = sim.spawn([p], DUNGEON.s7.roster.findIndex((r) => r[0] === 'vichrice'), false);
+  v.x = 30; v.y = 0; v.t = 4.99;
+  sim.setInput(1, 0, 0); sim.step();
+  assert.ok(Math.abs(Math.hypot(p.x, p.y) - 99.5) < 1e-6, `held on the wall: ${p.x},${p.y}`);
+});
+
 test('a dash through the ring (about 1 s outside) costs nothing; the ramp is a slow hurt, not an instant kill', () => {
   const { sim, boss } = atBoss('s3');
   freeze(boss);

@@ -5,7 +5,7 @@ import { Replayer } from './replay.js';
 import { CLASS, ARM, MAX_PLUS, TALENT, COMPANION, DUNGEON, SKIN, MAX_LEVEL, CURSES, MUTATORS } from './data.js';
 import { validName } from './meta.js';
 
-export const HORDE_V = 3;     // 2: the maps got terrain, 3: terrain bonuses; older runs no longer replay (rx_version, not rx_mismatch)
+export const HORDE_V = 4;     // 2: the maps got terrain, 3: terrain bonuses, 4: a whirlwind gust no longer blows a hero out of a boss arena; older runs no longer replay (rx_version, not rx_mismatch)
 export const MAX_BYTES = 2 * 1024 * 1024;     // 2 MB: a run is a few thousand small arrays, far below this
 export const MAX_TICKS = 72000;               // one hour of sim time (DT = 1/20 s)
 export const MAX_INPUTS = 50000;

@@ -1858,7 +1858,10 @@ impl Sim {
                         for &p in alive {
                             let (dx, dy) = (self.players[p].x - ex, self.players[p].y - ey);
                             let d = (dx * dx + dy * dy).sqrt();
-                            if d < 150.0 && d > 0.0 { self.players[p].x += dx / d * 36.0; self.players[p].y += dy / d * 36.0; }
+                            if d < 150.0 && d > 0.0 {
+                                self.players[p].x += dx / d * 36.0; self.players[p].y += dy / d * 36.0;
+                                if let Some(ba) = self.boss_arena { let q = &mut self.players[p]; (q.x, q.y) = in_arena(ba, q.x, q.y, WALL_HOLD); }   // a gust cannot blow a hero out of a boss arena
+                            }
                         }
                     }
                 }
@@ -4125,6 +4128,21 @@ mod tests {
         let d = (sim.players[0].x.powi(2) + sim.players[0].y.powi(2)).sqrt();
         assert!((d - 99.5).abs() < 1e-6, "exit on the wall: {d}");
         assert!(sim.players[0].x > 0.0, "it came out of the right-hand gate");
+    }
+
+    #[test]
+    fn a_whirlwind_gust_cannot_blow_a_hero_out_of_the_arena() {
+        let mut sim = Sim::new(6, "s7", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        sim.boss_arena = Some(BossArena { x: 0.0, y: 0.0, r: 100.0, t0: 0, owner: -1 });
+        sim.players[0].x = 70.0; sim.players[0].y = 0.0;
+        let idx = dungeon("s7").unwrap().roster.iter().position(|r| r.arch == "vichrice").unwrap();
+        sim.spawn(&[0], idx);
+        let last = sim.enemies.len() - 1;
+        sim.enemies[last].x = 30.0; sim.enemies[last].y = 0.0; sim.enemies[last].t = 4.99;
+        sim.set_input(1, 0.0, 0.0); sim.step();
+        let d = (sim.players[0].x.powi(2) + sim.players[0].y.powi(2)).sqrt();
+        assert!((d - 99.5).abs() < 1e-6, "held on the wall: {d}");
     }
 
     /// Port of test/arena.test.js: a boss fight with a walker, 40 s: every enemy stays inside the ring.

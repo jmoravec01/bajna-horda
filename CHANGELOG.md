@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-26 (whirlwind gusts in boss arenas)
+- A whirlwind's gust no longer blows a hero out of a boss arena: the wall holds him, as it already does for the wind and the gravity wells. On Lightning Steppe the gusts threw heroes over the wall within seconds and the wall then burned them.
+- .horde replay files are version 4 (older runs no longer replay).
+
 ## 2026-12-26 (co-op fallen hint)
 - The hint shown to a fallen hero is shown once per fall. It was restarted with every snapshot, so it stayed invisible and wiped every other message (boss, artifact, pings) while down.
 - The boss arrival no longer shows a toast with the same words as the banner; in landscape they were drawn over each other and the boss name could not be read.
