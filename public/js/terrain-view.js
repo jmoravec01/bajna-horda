@@ -76,11 +76,6 @@ export class TerrainView {
     const c = canvas(CHUNK, CHUNK), g = c.getContext('2d'), W = N + 2, T = this.tone, lv = new Int8Array(W * (N + 4));     // with 3 rows more to the north, 1 to each other side
     for (let j = 0; j < N + 4; j++) for (let i = 0; i < W; i++) lv[j * W + i] = this.t.level(cx * CHUNK + (i - 1) * BLOCK, cy * CHUNK + (j - 3) * BLOCK);
     const at = (i, j) => lv[(j + 3) * W + i + 1];
-    if (this.t.cfg.road) {
-      const rd = new Uint8Array((N + 2) * (N + 2)), on = (i, j) => rd[(j + 1) * (N + 2) + i + 1];
-      for (let j = -1; j <= N; j++) for (let i = -1; i <= N; i++) rd[(j + 1) * (N + 2) + i + 1] = this.t.road(cx * CHUNK + i * BLOCK, cy * CHUNK + j * BLOCK);
-      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (on(i, j)) roadBlock(g, this.roads, i * BLOCK, j * BLOCK, cx * N + i, cy * N + j, !on(i - 1, j) || !on(i + 1, j) || !on(i, j - 1) || !on(i, j + 1));
-    }
     paint(g, N, N, (i, j) => (at(i, j) > 0 ? T.hill : at(i, j) < 0 ? T.hollow : null));
     paint(g, N, N, (i, j) => { const v = at(i, j); return at(i, j - 1) > v ? T.cliff : at(i, j - 2) > v ? T.shade : at(i, j - 3) > v ? T.soft : null; });   // the step down seen from the south, and its shadow
     const px = (col, i, j, x, y, w, h) => { g.fillStyle = col; g.fillRect(i * BLOCK + x, j * BLOCK + y, w, h); };
@@ -92,6 +87,12 @@ export class TerrainView {
       if (w < v) px(T.glow, i, j, 0, 0, 1, 4); else if (w > v) px(T.shade, i, j, 0, 0, 2, 4);
       if (at(i + 1, j) < v) px(T.shade, i, j, 3, 0, 1, 4);
       if (v && n === v && w === v && u > 0.965) { px(v > 0 ? T.glow : T.shade, i, j, 0, 1, 3, 1); px(v > 0 ? T.glow : T.shade, i, j, 1, v > 0 ? 0 : 2, 1, 1); }   // sparse marks: tips of light on a hill, dents in a hollow
+    }
+    // last, over the height shades and cliffs: a road stays just as clear on a hill or in a hollow
+    if (this.t.cfg.road) {
+      const rd = new Uint8Array((N + 2) * (N + 2)), on = (i, j) => rd[(j + 1) * (N + 2) + i + 1];
+      for (let j = -1; j <= N; j++) for (let i = -1; i <= N; i++) rd[(j + 1) * (N + 2) + i + 1] = this.t.road(cx * CHUNK + i * BLOCK, cy * CHUNK + j * BLOCK);
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (on(i, j)) roadBlock(g, this.roads, i * BLOCK, j * BLOCK, cx * N + i, cy * N + j, !on(i - 1, j) || !on(i + 1, j) || !on(i, j - 1) || !on(i, j + 1));
     }
     return c;
   }
@@ -120,7 +121,7 @@ export class TerrainView {
     return { c, x: x0, y: y0, spots, glint: col.glint };
   }
 
-  // one opaque piece of the ground: the floor tiles, the heights and roads, then the pools and sites of the cells that reach into it
+  // one opaque piece of the ground: the floor tiles, the heights and the roads on them, then the pools and sites of the cells that reach into it
   bake(cx, cy, cold, floor) {
     const c = canvas(CHUNK, CHUNK), g = c.getContext('2d', { alpha: false }), x0 = cx * CHUNK, y0 = cy * CHUNK;
     g.imageSmoothingEnabled = false;
