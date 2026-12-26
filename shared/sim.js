@@ -3,12 +3,13 @@
 import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_KINDS, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES, BOSS_PHASE, EVOLUTIONS, EVOLUTION_CONFIG, WATER_DMG, heldAttack, RELICS, MAX_RELICS, AMULETS, ARTIFACTS } from './data.js';
 import { charStats, power, armOf, talentFx } from './meta.js';
 import { Terrain, HILL_PICK, HILL_REACH, HILL_RANGE, DOWNHILL, WET_SHOCK, ICE_BLOW, MELEE, LAVA_EVERY, LAVA_FOE, HOLY_FOE, SPRING_HEAL, SPRING_TO, CIRCLE_DMG, RING_XP, PATCH, CELL as LAND, SPILL_FROM, SPILL_DRY, SWELL, BREATH, DROWN, SCORCH } from './terrain.js';
-import { Events, HIT, EV_WARN, BOLT_EVERY, BOLT_N, BOLT_R, WAVE, LANE_SEEN, RIDE_N, MOON_SPEED, MOON_XP, FOG_FAR, STAR_FALL, STAR_R, STAR_NEED, STAR_HEAL, STAR_XP } from './events.js';
+import { EV_LEN, Events, HIT, EV_WARN, BOLT_EVERY, BOLT_N, BOLT_R, WAVE, LANE_SEEN, RIDE_N, MOON_SPEED, MOON_XP, FOG_FAR, STAR_FALL, STAR_R, STAR_NEED, STAR_HEAL, STAR_XP } from './events.js';
 import { dsin, dcos, datan2, dpow } from './det.js';   // deterministic trig and pow (the Rust sim uses the same, server-rs/src/det.rs)
 export const CULL = 290;            // entities farther than this from a player are not sent to him (the Rust server uses the same 290)
 const BASE_SPEED = 52, BASE_HP = 100, PICKUP_R = 26, TOUCH_R = 10, CELL = 24;
 const TILE = 24;   // the step of the wave-C2 monsters (a hejkal blinks 3 tiles, a kikimora pulls 2); the Rust sim has the same TILE
 const PERSONAL = new Set(['L', 'u', 'x', 'g', '$', '+', 'M', 'C', 'm', 'v']);   // events only the owner needs
+const CROSSED = 32;   // px between getting on a footbridge and off it that count as a crossing
 const FX_FIRE = new Set(['proj', 'boomerang', 'homing', 'turret', 'sweep']);   // weapon kinds that send an 'f' cast event (pulse, chain, zone and bomb have their own events or none)
 const FX_GAP = 3;                   // ticks (150 ms at 20 Hz) between two 'f' events of one weapon: at most ~6.7 per second
 const HARD_END = 480;               // seconds; the last boss has three minutes, then the run fails
@@ -151,7 +152,7 @@ export class Sim {
   makePlayer(id, c) {
     const cl = CLASS[c.cls], st = charStats(c, c.talents, c.companion);
     const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0, gateCd: 0,
-      rootAt: -1e9, inv: 0, thAcc: 0, lavAcc: 0, ground: 0, site: '', star: 0, starN: -1, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, anvilCd: cl.anvil ? cl.anvil.every : 0, markCd: cl.mark ? cl.mark.every : 0, mendCd: cl.mend ? cl.mend.every : 0, brewCd: cl.brew ? cl.brew.every : 0, mn: null, relics: [], relShield: 0, relCd: 0, mk: false, amulet: null, art: null, artSpent: false, artCd: 0 };   // art: the artifact id or null; artSpent: zivy_kmen already used; artCd: ticks toward the next perunuv_hrom bolt   // amulet: the one amulet id of the run (AMULETS) or null   // relics: the held ids (MAX_RELICS); relShield: a bulwark charge (1 = up), relCd: ticks toward the next one   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
+      rootAt: -1e9, inv: 0, thAcc: 0, lavAcc: 0, ground: 0, site: '', seen: new Set(), plank: null, star: 0, starN: -1, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, anvilCd: cl.anvil ? cl.anvil.every : 0, markCd: cl.mark ? cl.mark.every : 0, mendCd: cl.mend ? cl.mend.every : 0, brewCd: cl.brew ? cl.brew.every : 0, mn: null, relics: [], relShield: 0, relCd: 0, mk: false, amulet: null, art: null, artSpent: false, artCd: 0 };   // art: the artifact id or null; artSpent: zivy_kmen already used; artCd: ticks toward the next perunuv_hrom bolt   // amulet: the one amulet id of the run (AMULETS) or null   // relics: the held ids (MAX_RELICS); relShield: a bulwark charge (1 = up), relCd: ticks toward the next one   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
     p.weapons.push({ id: cl.weapon, lvl: 1, cd: 0.4, ang: 0 });
     p.weapons.push({ id: heldAttack(armOf(c)[0].id), lvl: 1, cd: 0.7, ang: 0 });   // the main-hand attack of the weapon in the hero's hand
     this.recalc(p); p.hp = p.maxHp;
@@ -456,6 +457,7 @@ export class Sim {
     if (p && this.kHeal && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * this.kHeal);   // Upír: a kill heals its hero (no rnd)
     if (e.boss) {
       this.aura = null;
+      for (const [move] of e.mlist || []) if (move === 'flood' || move === 'pour') for (const q of this.players) if (!q.dead) q.seen.add('b_' + move);   // Vodník and Čert: everyone still standing
       if (this.bossArena && this.bossArena.owner === e.id) this.bossArena = null;   // the arena closes with its boss
       for (const h of this.enemies) if (h.type >= 10) h.dead = true;                  // the helpers leave with their boss
       if (e.stage === BOSS_STAGES.length - 1) {                                       // the last boss clears the dungeon and starts endless (no end)
@@ -654,6 +656,23 @@ export class Sim {
     if (p.hp <= 0 && !this.artSaves(p)) { p.hp = 0; p.dead = true; p.rev = 0; p.mk = false; this.emit('x', p.id); }
   }
 
+  // the marks for the bestiary and the achievements (SEEN_KEYS): what the hero stands on, the event round him, a footbridge crossed.
+  // They change nothing in the run and go to nobody before its end.
+  mark_(p, under) {
+    const seen = p.seen;
+    if (p.ground) seen.add(p.ground > 0 ? 'hill' : 'hollow');
+    if (under) seen.add(under === 'pool' ? this.terr.cfg.pool : under);
+    if (!under && !seen.has('road') && this.terr.road(p.x, p.y)) seen.add('road');
+    if (under === 'bridge') p.plank ??= [p.x, p.y];
+    else if (p.plank) {   // off the planks: a crossing is one that ends far enough from where he got on
+      if ((p.x - p.plank[0]) ** 2 + (p.y - p.plank[1]) ** 2 >= CROSSED * CROSSED) seen.add('x_bridge');
+      p.plank = null;
+    }
+    if (this.evt) { seen.add('ev_' + this.evt.kind); if (this.evt.u === EV_LEN - 1) seen.add('sv_' + this.evt.kind); }
+  }
+  // a hero's hit brought down a tree or a skull heap (terrain.js strike gives its kind)
+  felled(p, kind) { if (kind) p.seen.add(kind).add('x_' + kind); }
+
   // ---------- main step ----------
   step() {
     if (this.over) return;
@@ -688,7 +707,9 @@ export class Sim {
       sp *= this.terr.walk(p.x, p.y, p.dx, p.dy);   // slopes, pools, roads and cover
       p.x += p.dx * sp * DT; p.y += p.dy * sp * DT;
       p.ground = this.terr.level(p.x, p.y);   // -1 hollow, 0 flat, 1 hill
-      p.site = this.terr.site(p.x, p.y);      // the wood, circle, ... he stands in, or ''
+      const under = this.terr.under(p.x, p.y);
+      p.site = under === 'pool' ? '' : under; // the wood, circle, ... he stands in, or ''
+      this.mark_(p, under);
       if (p.site === 'spring' && p.hp < p.maxHp * SPRING_TO) p.hp = Math.min(p.maxHp * SPRING_TO, p.hp + p.maxHp * SPRING_HEAL * DT);
       if (this.dun.mech === 'gates') {          // s13: a gate sends the player to the other one, then 2.5 s of rest
         p.gateCd = Math.max(0, p.gateCd - DT);
@@ -755,7 +776,7 @@ export class Sim {
   finish(cleared) {
     // time = when the dungeon was cleared (the boss death, for an endless run); endless = seconds survived after it (the score)
     cleared = cleared || this.won;   // a run quit after the last boss is still a clear
-    this.over = { cleared, time: this.endless ? this.endlessT : this.tick * DT, endless: this.endless ? this.tick * DT - this.endlessT : 0, players: this.players.map((p) => ({ id: p.id, kills: p.kills, kinds: p.kinds, evo: p.weapons.filter((w) => w.lvl > MAX_ITEM_LVL).length, coins: p.coins, reward: p.reward, dead: p.dead, dmg: Math.round(p.dmgDone), taken: Math.round(p.dmgTaken), revs: p.revs })) };
+    this.over = { cleared, time: this.endless ? this.endlessT : this.tick * DT, endless: this.endless ? this.tick * DT - this.endlessT : 0, players: this.players.map((p) => ({ id: p.id, kills: p.kills, kinds: p.kinds, evo: p.weapons.filter((w) => w.lvl > MAX_ITEM_LVL).length, coins: p.coins, reward: p.reward, dead: p.dead, dmg: Math.round(p.dmgDone), taken: Math.round(p.dmgTaken), revs: p.revs, seen: [...p.seen].sort() })) };
   }
 
   // ---------- enemy spawning ----------
@@ -1571,7 +1592,7 @@ export class Sim {
             if (Math.abs(datan2(dsin(d), dcos(d))) > SWEEP_ARC / 2) return;
             this.hurtEnemy(e, dmg, p); this.knock(e, p.x, p.y, st.knock * (p.cl.knock || 1));
           });
-          this.terr.chop(p.x, p.y, dcos(a), dsin(a), st.area);
+          this.felled(p, this.terr.chop(p.x, p.y, dcos(a), dsin(a), st.area));
           // a Ring event the client draws as an arc: the 6th value is the direction of the arc centre (centiradians rounded)
           this.emit('r', r1(p.x), r1(p.y), r1(st.area), wix, r2(a));
           w.cd = cd; break;
@@ -1617,7 +1638,7 @@ export class Sim {
   }
 
   // a blow all round the hero hits the nearest tree or skull heap on each of his four sides
-  blows(p, reach) { for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) this.terr.chop(p.x, p.y, dx, dy, reach); }
+  blows(p, reach) { for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) this.felled(p, this.terr.chop(p.x, p.y, dx, dy, reach)); }
 
   orbit(p, w, st, wi, wix, dmg, T) {
     const rev0 = Math.floor(w.ang / 6.2832);
@@ -1682,7 +1703,7 @@ export class Sim {
           o.t -= DT; const k = 1 - Math.max(0, o.t) / o.dur;
           o.x = o.sx + (o.tx - o.sx) * k; o.y = o.sy + (o.ty - o.sy) * k;
           if (o.t <= 0) {
-            live = false; this.terr.strike(o.x, o.y); this.emit('b', r1(o.x), r1(o.y), o.r);
+            live = false; this.felled(o.owner, this.terr.strike(o.x, o.y)); this.emit('b', r1(o.x), r1(o.y), o.r);
             this.near(o.x, o.y, o.r, (e) => { this.hurtEnemy(e, o.dmg, o.owner); if (o.burn) this.burn(e, o.dmg * o.burn, 3, o.owner); });
           } break;
         }
@@ -1704,7 +1725,7 @@ export class Sim {
           if (o.life <= 0) live = false; break;
         }
       }
-      if ((o.kind === 'p' || o.kind === 'h' || o.kind === 'b') && this.terr.cover(o.x, o.y) && !this.terr.cover(x0, y0)) this.terr.strike(o.x, o.y);   // a hero's shot flies on through trees and skulls, but it hits the one it flies into
+      if ((o.kind === 'p' || o.kind === 'h' || o.kind === 'b') && this.terr.cover(o.x, o.y) && !this.terr.cover(x0, y0)) this.felled(o.owner, this.terr.strike(o.x, o.y));   // a hero's shot flies on through trees and skulls, but it hits the one it flies into
       if (live) keep.push(o);
     }
     this.objs = keep;

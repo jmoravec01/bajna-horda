@@ -133,12 +133,12 @@ export class Terrain {
     return [gx, gy, gx * 65536 + gy];
   }
   fell(gx, gy) { const key = gx * 65536 + gy; if (this.gone.has(key)) return false; this.gone.set(key, [gx, gy]); return true; }
-  // one hit on the tree or the skull heap at (x, y); on open ground nothing
+  // one hit on the tree or the skull heap at (x, y); on open ground nothing. Gives the kind when this hit brought it down
   strike(x, y) {
     if (!this.cover(x, y)) return;
     const c = this.lies(x, y), [gx, gy, key] = this.patch(c, x, y), n = (this.hits.get(key) || 0) + 1;
     this.hits.set(key, n);
-    if (n >= TOUGH[c.k]) this.fell(gx, gy);
+    if (n >= TOUGH[c.k] && this.fell(gx, gy)) return c.k;
   }
   // a blow from (x, y) in the direction (dx, dy): it hits the first tree or skull heap within reach
   chop(x, y, dx, dy, reach) {

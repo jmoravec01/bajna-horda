@@ -528,6 +528,7 @@ img, canvas { -webkit-user-drag: none; }
 .bossintro.evb { top: 20%; animation: dunfade 2.9s linear forwards; } .bossintro.evb.still { animation: none; opacity: 1; } .bossintro.evb small:last-child { font-size: 16px; color: #fff; }
 @media (prefers-reduced-motion: reduce) { .bossintro.evb { animation: none; } }
 /* the same badges as the lines of the help card */
+.landic.ter, .landic.evt { position: static; transform: none; opacity: 1; background: none; box-shadow: none; padding: 0; margin: 0 auto; transition: none; }
 .terl { list-style: none; margin: 8px 0 0; padding: 0; } .terl .ter { position: static; transform: none; opacity: 1; background: none; box-shadow: none; padding: 0; height: 22px; font-size: 15px; color: var(--text); }
 
 /* hub (B2): five-tab bar with pixel icons (one colour, gold; the shop uses the pixel coin), tabs fit the screen */

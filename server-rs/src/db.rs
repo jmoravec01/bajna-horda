@@ -32,7 +32,7 @@ pub fn skins_from(v: &serde_json::Value) -> crate::meta::Skins {
         sel: v.get("sel").and_then(|x| x.as_str()).unwrap_or("").to_string(),
     }
 }
-pub fn stats_json(s: &crate::meta::RunStats) -> serde_json::Value { serde_json::json!({"runs": s.runs, "coop": s.coop, "evos": s.evos, "endless": s.endless, "relics": s.relics, "relic3": s.relic3, "relic3clear": s.relic3clear}) }
+pub fn stats_json(s: &crate::meta::RunStats) -> serde_json::Value { serde_json::json!({"runs": s.runs, "coop": s.coop, "evos": s.evos, "endless": s.endless, "relics": s.relics, "relic3": s.relic3, "relic3clear": s.relic3clear, "seen": s.seen}) }
 
 pub fn sha256_hex(s: &str) -> String { hex(&Sha256::digest(s.as_bytes())) }
 fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{:02x}", x)).collect() }

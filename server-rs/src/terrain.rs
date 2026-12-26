@@ -68,6 +68,8 @@ impl Kind {
     /// SHAPE: the smallest radius, what the hash adds to it, three discs (true) or one
     fn shape(self) -> (f64, f64, bool) { match self { Kind::Pool => (22.0, 16.0, true), Kind::Wood => (34.0, 14.0, true), Kind::Skulls => (20.0, 10.0, true), Kind::Spring => (16.0, 0.0, false), Kind::Circle => (34.0, 0.0, false), Kind::Ring => (24.0, 0.0, false), Kind::Holy => (30.0, 8.0, false), Kind::None | Kind::Bridge => (0.0, 0.0, false) } }
     fn cover(self) -> bool { self == Kind::Wood || self == Kind::Skulls }
+    /// the mark of a site (SEEN_KEYS)
+    pub fn mark(self) -> &'static str { match self { Kind::Wood => "wood", Kind::Skulls => "skulls", Kind::Spring => "spring", Kind::Circle => "circle", Kind::Ring => "ring", Kind::Holy => "holy", Kind::Bridge => "bridge", Kind::None | Kind::Pool => "" } }
 }
 type Discs = [(f64, f64, f64); 3];
 
@@ -79,6 +81,8 @@ pub struct Spill { pub x: f64, pub y: f64, pub r: f64, pub full: f64, pub t: f64
 pub struct Terrain { pub cfg: TerrainCfg, pub salt: i32, sites: Vec<(Kind, f64)>, first: [f64; 2], covers: bool, hits: HashMap<(i32, i32), u32>, gone: HashSet<(i32, i32)>, pub felled: Vec<(i32, i32)>, pub spill: Vec<Spill> }
 
 impl Terrain {
+    /// the dungeon's pool kind as a mark (SEEN_KEYS)
+    pub fn pool_kind(&self) -> &'static str { match self.cfg.pool.as_str() { "water" => "water", "lava" => "lava", "ice" => "ice", "bog" => "bog", "tar" => "tar", "bones" => "bones", k => panic!("no such pool: {k}") } }
     pub fn new(dun: &Dungeon) -> Terrain {
         let salt = dun.id.bytes().fold(0x811c9dc5u32 as i32, |s, c| (s ^ c as i32).wrapping_mul(0x01000193));
         let h = |k: i32| (hash(7, k, salt) * ROAD_EACH).floor();
@@ -171,21 +175,23 @@ impl Terrain {
         let (px, py) = if k == Kind::Skulls { let c = self.spot((block(x) / CELL).floor() as i32, (block(y) / CELL).floor() as i32).unwrap().1[0]; (c.0, c.1) } else { (x, y) };
         ((block(px) / PATCH).floor() as i32, (block(py) / PATCH).floor() as i32)
     }
-    /// One hit on the tree or the skull heap at (x, y); on open ground nothing.
-    pub fn strike(&mut self, x: f64, y: f64) {
-        if !self.covers { return; }
+    /// One hit on the tree or the skull heap at (x, y); on open ground nothing. Gives the kind when this hit brought it down.
+    pub fn strike(&mut self, x: f64, y: f64) -> Option<Kind> {
+        if !self.covers { return None; }
         let k = self.under(x, y);
-        if !k.cover() { return; }
+        if !k.cover() { return None; }
         let g = self.patch(k, x, y);
         let n = self.hits.entry(g).or_insert(0);
         *n += 1;
-        if *n >= if k == Kind::Wood { TOUGH_WOOD } else { TOUGH_SKULLS } && self.gone.insert(g) { self.felled.push(g); }
+        if *n >= if k == Kind::Wood { TOUGH_WOOD } else { TOUGH_SKULLS } && self.gone.insert(g) { self.felled.push(g); return Some(k); }
+        None
     }
     /// A blow from (x, y) in the direction (dx, dy): it hits the first tree or skull heap within reach.
-    pub fn chop(&mut self, x: f64, y: f64, dx: f64, dy: f64, reach: f64) {
-        if !self.covers { return; }
+    pub fn chop(&mut self, x: f64, y: f64, dx: f64, dy: f64, reach: f64) -> Option<Kind> {
+        if !self.covers { return None; }
         let mut q = 0.0;
         while q <= reach { if self.cover(x + dx * q, y + dy * q) { return self.strike(x + dx * q, y + dy * q); } q += BLOCK; }
+        None
     }
     pub fn pool(&self, x: f64, y: f64) -> bool { self.under(x, y) == Kind::Pool }
     pub fn cover(&self, x: f64, y: f64) -> bool { self.covers && self.under(x, y).cover() }

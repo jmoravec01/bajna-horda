@@ -41,6 +41,8 @@ fn modulo(a: f64, m: f64) -> f64 { a - (a / m).floor() * m }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum EvKind { Storm, Rocks, Hunt, Moon, Fog, Star }
 impl EvKind {
+    /// its two marks (SEEN_KEYS): met, lived through
+    pub fn marks(self) -> (&'static str, &'static str) { match self { EvKind::Storm => ("ev_storm", "sv_storm"), EvKind::Rocks => ("ev_rocks", "sv_rocks"), EvKind::Hunt => ("ev_hunt", "sv_hunt"), EvKind::Moon => ("ev_moon", "sv_moon"), EvKind::Fog => ("ev_fog", "sv_fog"), EvKind::Star => ("ev_star", "sv_star") } }
     fn of(id: &str) -> EvKind { match id { "storm" => EvKind::Storm, "rocks" => EvKind::Rocks, "hunt" => EvKind::Hunt, "moon" => EvKind::Moon, "fog" => EvKind::Fog, "star" => EvKind::Star, _ => panic!("no such event: {id}") } }
 }
 /// The event of a tick: which one of the run, its kind, the ticks since its start (negative while it is announced).

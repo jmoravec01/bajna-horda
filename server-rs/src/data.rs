@@ -326,6 +326,8 @@ pub struct Data {
     pub companions: Vec<Companion>,
     pub skins: Vec<Skin>,
     pub achievements: Vec<Achievement>,
+    pub seen_keys: Vec<String>,    // every mark a run can give (SEEN_KEYS)
+    pub terra_keys: Vec<String>,   // the marks of the terrain achievements (TERRA_KEYS)
     pub weekly: Vec<WeeklyGoal>,
 }
 

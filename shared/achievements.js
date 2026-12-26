@@ -1,5 +1,5 @@
 // Bestiary kill counters and achievements. Pure functions shared by the browser (guests) and the Rust server (accounts, meta.rs).
-import { ACHIEVEMENTS, ARCH, CLASS, DUNGEONS, MAX_RELICS } from './data.js';
+import { ACHIEVEMENTS, ARCH, CLASS, DUNGEONS, MAX_RELICS, SEEN_KEYS, TERRA_KEYS } from './data.js';
 import { classUnlocked } from './meta.js';
 
 const BOSS_KEYS = [...DUNGEONS.single, ...DUNGEONS.multi].map((d) => 'b:' + d.id);
@@ -20,7 +20,10 @@ export function recordKills(profile, kinds = {}) {
 export function achStats(profile, evo = 0) {
   const kills = profile.kills || {}, bosses = BOSS_KEYS.filter((k) => kills[k] > 0).length;
   const talents = Object.values(profile.talents || {}).some((l) => l > 0);
+  const seen = new Set(profile.stats?.seen || []);
   return {
+    ...Object.fromEntries(SEEN_KEYS.map((k) => [k, seen.has(k) ? 1 : 0])),
+    terra: TERRA_KEYS.filter((k) => seen.has(k)).length, survived: SEEN_KEYS.filter((k) => k.startsWith('sv_') && seen.has(k)).length,
     kills: Object.values(kills).reduce((a, b) => a + b, 0), bosses, boss_all: bosses === BOSS_KEYS.length ? 1 : 0,
     clears: Object.keys(profile.best || {}).length, level: Math.max(0, ...(profile.chars || []).map((c) => c.level)),
     evo: evo > 0 ? 1 : 0, talent: talents ? 1 : 0, companion: profile.companion ? 1 : 0,
@@ -38,6 +41,14 @@ export function recordRelics(profile, worn = [], cleared = false) {
   s.relics ??= [];
   for (const id of worn) if (!s.relics.includes(id)) s.relics.push(id);
   if (worn.length >= MAX_RELICS) { s.relic3 = (s.relic3 || 0) + 1; if (cleared) s.relic3clear = (s.relic3clear || 0) + 1; }
+}
+
+// the marks a finished run gave the hero (SEEN_KEYS; Rust meta.rs record_seen mirrors this): the account keeps each once
+export function recordSeen(profile, marks = []) {
+  if (!marks.length) return;
+  const s = (profile.stats ??= { runs: 0, coop: 0, evos: 0, endless: 0 });
+  s.seen ??= [];
+  for (const k of marks) if (SEEN_KEYS.includes(k) && !s.seen.includes(k)) s.seen.push(k);
 }
 
 // grants every achievement the account now meets and was not granted yet; returns the ids granted now (coins are credited)

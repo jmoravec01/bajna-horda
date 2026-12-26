@@ -8504,7 +8504,249 @@
    "need": {
     "relic3clear": 1
    }
+  },
+  {
+   "id": "ter_hill",
+   "coins": 30,
+   "need": {
+    "hill": 1
+   }
+  },
+  {
+   "id": "ter_hollow",
+   "coins": 30,
+   "need": {
+    "hollow": 1
+   }
+  },
+  {
+   "id": "ter_water",
+   "coins": 30,
+   "need": {
+    "water": 1
+   }
+  },
+  {
+   "id": "ter_lava",
+   "coins": 30,
+   "need": {
+    "lava": 1
+   }
+  },
+  {
+   "id": "ter_ice",
+   "coins": 30,
+   "need": {
+    "ice": 1
+   }
+  },
+  {
+   "id": "ter_bog",
+   "coins": 30,
+   "need": {
+    "bog": 1
+   }
+  },
+  {
+   "id": "ter_tar",
+   "coins": 30,
+   "need": {
+    "tar": 1
+   }
+  },
+  {
+   "id": "ter_bones",
+   "coins": 30,
+   "need": {
+    "bones": 1
+   }
+  },
+  {
+   "id": "ter_bridge",
+   "coins": 40,
+   "need": {
+    "x_bridge": 1
+   }
+  },
+  {
+   "id": "ter_wood",
+   "coins": 40,
+   "need": {
+    "x_wood": 1
+   }
+  },
+  {
+   "id": "ter_skulls",
+   "coins": 40,
+   "need": {
+    "x_skulls": 1
+   }
+  },
+  {
+   "id": "ter_spring",
+   "coins": 30,
+   "need": {
+    "spring": 1
+   }
+  },
+  {
+   "id": "ter_circle",
+   "coins": 30,
+   "need": {
+    "circle": 1
+   }
+  },
+  {
+   "id": "ter_ring",
+   "coins": 30,
+   "need": {
+    "ring": 1
+   }
+  },
+  {
+   "id": "ter_holy",
+   "coins": 30,
+   "need": {
+    "holy": 1
+   }
+  },
+  {
+   "id": "ter_road",
+   "coins": 30,
+   "need": {
+    "road": 1
+   }
+  },
+  {
+   "id": "ev_storm",
+   "coins": 50,
+   "need": {
+    "sv_storm": 1
+   }
+  },
+  {
+   "id": "ev_rocks",
+   "coins": 50,
+   "need": {
+    "sv_rocks": 1
+   }
+  },
+  {
+   "id": "ev_hunt",
+   "coins": 50,
+   "need": {
+    "sv_hunt": 1
+   }
+  },
+  {
+   "id": "ev_moon",
+   "coins": 50,
+   "need": {
+    "sv_moon": 1
+   }
+  },
+  {
+   "id": "ev_fog",
+   "coins": 50,
+   "need": {
+    "sv_fog": 1
+   }
+  },
+  {
+   "id": "ev_star",
+   "coins": 50,
+   "need": {
+    "sv_star": 1
+   }
+  },
+  {
+   "id": "boss_vodnik",
+   "coins": 200,
+   "need": {
+    "b_flood": 1
+   }
+  },
+  {
+   "id": "boss_cert",
+   "coins": 200,
+   "need": {
+    "b_pour": 1
+   }
+  },
+  {
+   "id": "terra_8",
+   "coins": 100,
+   "need": {
+    "terra": 8
+   }
+  },
+  {
+   "id": "terra_all",
+   "coins": 400,
+   "need": {
+    "terra": 16
+   }
+  },
+  {
+   "id": "events_all",
+   "coins": 300,
+   "need": {
+    "survived": 6
+   }
   }
+ ],
+ "seen_keys": [
+  "hill",
+  "hollow",
+  "water",
+  "lava",
+  "ice",
+  "bog",
+  "tar",
+  "bones",
+  "bridge",
+  "wood",
+  "skulls",
+  "spring",
+  "circle",
+  "ring",
+  "holy",
+  "road",
+  "ev_storm",
+  "sv_storm",
+  "ev_rocks",
+  "sv_rocks",
+  "ev_hunt",
+  "sv_hunt",
+  "ev_moon",
+  "sv_moon",
+  "ev_fog",
+  "sv_fog",
+  "ev_star",
+  "sv_star",
+  "x_bridge",
+  "x_wood",
+  "x_skulls",
+  "b_flood",
+  "b_pour"
+ ],
+ "terra_keys": [
+  "hill",
+  "hollow",
+  "water",
+  "lava",
+  "ice",
+  "bog",
+  "tar",
+  "bones",
+  "x_bridge",
+  "x_wood",
+  "x_skulls",
+  "spring",
+  "circle",
+  "ring",
+  "holy",
+  "road"
  ],
  "weekly": [
   {

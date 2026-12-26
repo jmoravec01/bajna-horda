@@ -898,6 +898,37 @@ export const BOSS_LORE = {
   r5:  { cs: 'Dažbog, bůh slunce, jehož kruh se otáčí nad bojištěm. Jeho paprsek pálí každého, kdo stojí v jeho dráze.', en: 'Dazhbog, the sun god whose wheel turns over the battlefield. His ray burns whoever stands in its path.' },
   r3:  { cs: 'Pán čtyř křížů. Štít padá jen tehdy, když všechny čtyři svatyně drží čtyři hráči najednou.', en: 'The lord of the four crosses. His shield falls only when four players hold all four shrines at the same moment.' },
 };
+// terrain and events in the bestiary: an entry opens the first time the hero is on that ground or lives through a moment of that event.
+export const LAND_LORE = {
+  hill: { cs: 'Kopec', en: 'Hill', lore: { cs: 'Z kopce dostřelíš o 25 % dál a na nepřítele pod sebou udeříš silněji. Do kopce se jde pomalu.', en: 'From a hill you shoot 25 % farther and hit foes below harder. Walking uphill is slow.' } },
+  hollow: { cs: 'Úvoz', en: 'Hollow', lore: { cs: 'Nízko položená zem. Kdo stojí výš, udeří do úvozu silněji, a cesta ven vede do kopce.', en: 'Low ground. Whoever stands higher hits harder into it, and the way out is uphill.' } },
+  water: { cs: 'Voda', en: 'Water', lore: { cs: 'Kaluž zpomaluje hrdinu i příšery. Blesk ve vodě bolí příšery víc.', en: 'A pool slows heroes and monsters alike. Lightning hurts monsters more in water.' } },
+  lava: { cs: 'Láva', en: 'Lava', lore: { cs: 'Pálí hrdinu i příšery. Po příšerách v horké lávě nezbude dlouho nic.', en: 'It burns heroes and monsters. A monster left in hot lava does not last.' } },
+  ice: { cs: 'Led', en: 'Ice', lore: { cs: 'Na ledě se jde pomalu a rány zblízka na něm víc bolí.', en: 'Walking on ice is slow, and close blows hurt more on it.' } },
+  bog: { cs: 'Bažina', en: 'Bog', lore: { cs: 'Husté bláto, které drží za nohy. Zpomaluje ze všech vod nejvíc.', en: 'Thick mud that holds your feet. No water slows you as much.' } },
+  tar: { cs: 'Dehet', en: 'Tar', lore: { cs: 'Černá lepkavá louže. Kdo do ní šlápne, sotva se vleče.', en: 'A black sticky puddle. Whoever steps in can barely drag himself along.' } },
+  bones: { cs: 'Kosti', en: 'Bone field', lore: { cs: 'Rozsypané kosti zpomalují tebe, ale příšery ještě víc.', en: 'Scattered bones slow you, and monsters even more.' } },
+  bridge: { cs: 'Lávka', en: 'Footbridge', lore: { cs: 'Prkna přes širokou vodu. Po lávce přejdeš suchou nohou a blesk tu nemá výhodu.', en: 'Planks over wide water. You cross dry, and lightning gets no bonus here.' } },
+  wood: { cs: 'Les', en: 'Wood', lore: { cs: 'Stromy zastaví střely příšer, ale brzdí tě. Po několika ranách strom padne.', en: 'Trees stop monster shots but slow you down. A few hits fell a tree.' } },
+  skulls: { cs: 'Hromada lebek', en: 'Skull heap', lore: { cs: 'Kryje před střelami a brzdí v chůzi. Po dost ranách se celá rozsype.', en: 'It shields from shots and slows your walk. Enough hits bring the whole heap down.' } },
+  spring: { cs: 'Pramen', en: 'Spring', lore: { cs: 'Živá voda léčí toho, kdo v ní stojí, ale jen do poloviny zdraví.', en: 'Living water heals whoever stands in it, but only up to half health.' } },
+  circle: { cs: 'Kamenný kruh', en: 'Stone circle', lore: { cs: 'Staré kameny dávají sílu: uvnitř kruhu působíš o 20 % větší poškození.', en: 'Old stones lend strength: inside the circle you deal 20 % more damage.' } },
+  ring: { cs: 'Houbový kruh', en: 'Witch ring', lore: { cs: 'Kruh hub, kde tančí víly. Drahokamy sebrané uvnitř dají o 30 % víc zkušeností.', en: 'A ring of mushrooms where fairies dance. Gems picked up inside give 30 % more experience.' } },
+  holy: { cs: 'Svatá půda', en: 'Holy ground', lore: { cs: 'Posvěcené místo pálí nemrtvé, kteří na něj vkročí.', en: 'Consecrated soil burns the undead that step on it.' } },
+  road: { cs: 'Cesta', en: 'Road', lore: { cs: 'Vyšlapaná cesta: hrdina po ní jde o 20 % rychleji.', en: 'A trodden road: a hero walks 20 % faster on it.' } },
+};
+export const EVENT_LORE = {
+  storm: { cs: 'Perunova bouře', en: 'Perun\'s Storm', lore: { cs: 'Perun metá blesky. Nejdřív se na zemi ukáže kruh, pak udeří. Příšery zasáhne tvrději než tebe.', en: 'Perun hurls lightning. A circle shows on the ground first, then it strikes. It hits monsters harder than you.' } },
+  rocks: { cs: 'Padající kamení', en: 'Falling Rocks', lore: { cs: 'Pod zemí se sype strop. Kruh ukáže, kam kámen dopadne.', en: 'Under a roof the ceiling gives way. A circle shows where the rock will land.' } },
+  hunt: { cs: 'Divoký hon', en: 'Wild Hunt', lore: { cs: 'Přízrační jezdci se ženou v pruzích napříč krajem. Pruh se ukáže předem.', en: 'Ghostly riders race across the land in lanes. Each lane shows before they come.' } },
+  moon: { cs: 'Krvavý měsíc', en: 'Blood Moon', lore: { cs: 'Příšery jsou o pětinu rychlejší, ale jejich drahokamy mají o polovinu víc.', en: 'Monsters move a fifth faster, but their gems are worth half as much again.' } },
+  fog: { cs: 'Mlha', en: 'Fog', lore: { cs: 'Není vidět daleko. Vzdálené příšery v mlze nestřílejí.', en: 'You cannot see far. Distant monsters do not shoot in the fog.' } },
+  star: { cs: 'Padající hvězdy', en: 'Falling Stars', lore: { cs: 'Z nebe spadne hvězda. Kdo u ní chvíli postojí, získá zdraví a zkušenosti.', en: 'A star falls from the sky. Stand by it for a while to gain health and experience.' } },
+};
+// every mark the sim can give a hero in a run (profile.stats.seen keeps them): the ground he was on, ev_ = an event met, x_ = a footbridge crossed,
+// a tree felled, a skull heap broken, sv_ = an event lived through to its end, b_ = a terrain boss beaten
+export const SEEN_KEYS = [...Object.keys(LAND_LORE), ...Object.keys(EVENT_LORE).flatMap((k) => ['ev_' + k, 'sv_' + k]), 'x_bridge', 'x_wood', 'x_skulls', 'b_flood', 'b_pour'];
+export const TERRA_KEYS = Object.keys(LAND_LORE).map((k) => (['bridge', 'wood', 'skulls'].includes(k) ? 'x_' + k : k));   // the 16 marks of the terrain achievements
 // achievements: `need` is checked against the account's stats (shared/achievements.js achStats); each one grants `coins` once
 export const ACHIEVEMENTS = [
   { id: 'first_kill',  coins: 50,   need: { kills: 1 },     cs: 'První krev', en: 'First blood', cs_d: 'Zabij první příšeru.', en_d: 'Kill your first monster.' },
@@ -931,6 +962,34 @@ export const ACHIEVEMENTS = [
   { id: 'relic_all',   coins: 400,  need: { relics: 24 },     cs: 'Muzeum pověr', en: 'Museum of lore', cs_d: 'Najdi všech 24 relikvií.', en_d: 'Find all 24 relics.' },
   { id: 'relic_wear3', coins: 150,  need: { relic3: 1 },      cs: 'Plná výbava', en: 'Full kit', cs_d: 'Dokonči run se třemi relikviemi nasazenými zároveň.', en_d: 'Finish a run wearing three relics at once.' },
   { id: 'relic_clear3', coins: 200, need: { relic3clear: 1 }, cs: 'Tři amulety', en: 'Three amulets', cs_d: 'Vyčisti dungeon se třemi relikviemi.', en_d: 'Clear a dungeon wearing three relics.' },
+  // terrain, events and the two bosses that use the terrain: read from the marks of SEEN_KEYS; terra = terrain marks of TERRA_KEYS, survived = events lived through
+  { id: 'ter_hill', coins: 30, need: { hill: 1 }, cs: 'Na temeni', en: 'On the crest', cs_d: 'Vystup na kopec.', en_d: 'Climb a hill.' },
+  { id: 'ter_hollow', coins: 30, need: { hollow: 1 }, cs: 'Na dně', en: 'Rock bottom', cs_d: 'Sejdi do úvozu.', en_d: 'Walk down into a hollow.' },
+  { id: 'ter_water', coins: 30, need: { water: 1 }, cs: 'Mokré nohy', en: 'Wet feet', cs_d: 'Vstup do vody.', en_d: 'Step into water.' },
+  { id: 'ter_lava', coins: 30, need: { lava: 1 }, cs: 'Horká půda', en: 'Hot ground', cs_d: 'Vstup do lávy.', en_d: 'Step into lava.' },
+  { id: 'ter_ice', coins: 30, need: { ice: 1 }, cs: 'Tenký led', en: 'Thin ice', cs_d: 'Vstup na led.', en_d: 'Step onto ice.' },
+  { id: 'ter_bog', coins: 30, need: { bog: 1 }, cs: 'V bahně', en: 'In the mire', cs_d: 'Vstup do bažiny.', en_d: 'Step into a bog.' },
+  { id: 'ter_tar', coins: 30, need: { tar: 1 }, cs: 'Smolař', en: 'Tarred', cs_d: 'Vstup do dehtu.', en_d: 'Step into tar.' },
+  { id: 'ter_bones', coins: 30, need: { bones: 1 }, cs: 'Po kostech', en: 'Over the bones', cs_d: 'Vstup na kostiště.', en_d: 'Step into a bone field.' },
+  { id: 'ter_bridge', coins: 40, need: { x_bridge: 1 }, cs: 'Suchou nohou', en: 'Dry feet', cs_d: 'Přejdi po lávce přes vodu.', en_d: 'Cross a footbridge over water.' },
+  { id: 'ter_wood', coins: 40, need: { x_wood: 1 }, cs: 'Dřevorubec', en: 'Woodcutter', cs_d: 'Poraz strom.', en_d: 'Fell a tree.' },
+  { id: 'ter_skulls', coins: 40, need: { x_skulls: 1 }, cs: 'Lamač lebek', en: 'Skull breaker', cs_d: 'Rozbij hromadu lebek.', en_d: 'Break a skull heap.' },
+  { id: 'ter_spring', coins: 30, need: { spring: 1 }, cs: 'Živá voda', en: 'Living water', cs_d: 'Postav se k prameni.', en_d: 'Stand in a spring.' },
+  { id: 'ter_circle', coins: 30, need: { circle: 1 }, cs: 'Mezi kameny', en: 'Among the stones', cs_d: 'Vstup do kamenného kruhu.', en_d: 'Enter a stone circle.' },
+  { id: 'ter_ring', coins: 30, need: { ring: 1 }, cs: 'Vílí tanec', en: 'Fairy dance', cs_d: 'Vstup do houbového kruhu.', en_d: 'Enter a witch ring.' },
+  { id: 'ter_holy', coins: 30, need: { holy: 1 }, cs: 'Pod ochranou', en: 'Sheltered', cs_d: 'Vstup na svatou půdu.', en_d: 'Step onto holy ground.' },
+  { id: 'ter_road', coins: 30, need: { road: 1 }, cs: 'Pocestný', en: 'Wayfarer', cs_d: 'Vydej se po cestě.', en_d: 'Walk a road.' },
+  { id: 'ev_storm', coins: 50, need: { sv_storm: 1 }, cs: 'Perunův hněv přečkán', en: 'Weathered Perun', cs_d: 'Přečkej Perunovu bouři.', en_d: 'Survive Perun\'s Storm.' },
+  { id: 'ev_rocks', coins: 50, need: { sv_rocks: 1 }, cs: 'Tvrdá hlava', en: 'Hard head', cs_d: 'Přečkej padající kamení.', en_d: 'Survive the falling rocks.' },
+  { id: 'ev_hunt', coins: 50, need: { sv_hunt: 1 }, cs: 'Hon minul', en: 'The Hunt passed by', cs_d: 'Přečkej Divoký hon.', en_d: 'Survive the Wild Hunt.' },
+  { id: 'ev_moon', coins: 50, need: { sv_moon: 1 }, cs: 'Krvavá noc', en: 'Bloody night', cs_d: 'Přečkej krvavý měsíc.', en_d: 'Survive a blood moon.' },
+  { id: 'ev_fog', coins: 50, need: { sv_fog: 1 }, cs: 'Z mlhy ven', en: 'Out of the fog', cs_d: 'Přečkej mlhu.', en_d: 'Survive the fog.' },
+  { id: 'ev_star', coins: 50, need: { sv_star: 1 }, cs: 'Přání', en: 'A wish', cs_d: 'Přečkej noc padajících hvězd.', en_d: 'Survive a night of falling stars.' },
+  { id: 'boss_vodnik', coins: 200, need: { b_flood: 1 }, cs: 'Vodník na suchu', en: 'Vodník run dry', cs_d: 'Poraz Vodníka, pána povodně v Lysé bažině.', en_d: 'Defeat Vodník, lord of the flood in the mire.' },
+  { id: 'boss_cert', coins: 200, need: { b_pour: 1 }, cs: 'Ošálil Čerta', en: 'Cheated the Devil', cs_d: 'Doveď do konce boj s Čertem na Houské.', en_d: 'Finish the fight with Čert at Houska.' },
+  { id: 'terra_8', coins: 100, need: { terra: 8 }, cs: 'Zvěd', en: 'Scout', cs_d: 'Splň osm různých terénních úspěchů.', en_d: 'Earn eight different terrain achievements.' },
+  { id: 'terra_all', coins: 400, need: { terra: 16 }, cs: 'Znalec krajiny', en: 'Master of the land', cs_d: 'Splň všechny terénní úspěchy.', en_d: 'Earn every terrain achievement.' },
+  { id: 'events_all', coins: 300, need: { survived: 6 }, cs: 'Nic mě nesmete', en: 'Nothing sweeps me away', cs_d: 'Přečkej každou událost.', en_d: 'Survive every event.' },
 ];
 
 // weekly goals: 3 per ISO-UTC week (shared/weekly.js picks them), pool of 12. kind = what a finished run adds to the goal:

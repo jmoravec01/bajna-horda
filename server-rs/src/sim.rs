@@ -9,6 +9,7 @@ use crate::events::{self, Events, EvKind, MapEvent};
 
 pub const CULL: f64 = 290.0;     // a full-HD window shows up to ~275 px from the hero
 const BASE_SPEED: f64 = 52.0;
+const CROSSED: f64 = 32.0;   // px between getting on a footbridge and off it that count as a crossing (sim.js)
 const BASE_HP: f64 = 100.0;
 const PICKUP_R: f64 = 26.0;
 const TOUCH_R: f64 = 10.0;      // hearts, magnets and chests are not pulled in: walk over them
@@ -210,7 +211,7 @@ pub struct Player {
     pub power: i64,
     pub x: f64, pub y: f64, dx: f64, dy: f64, face: i32,
     pub hp: f64, pub max_hp: f64, pub spd: f64,
-    inv: f64, th_acc: f64, lav_acc: f64, ground: i32, site: Kind, star: i64, star_n: i64, pub dead: bool, rev: f64,
+    inv: f64, th_acc: f64, lav_acc: f64, ground: i32, site: Kind, seen: std::collections::BTreeSet<&'static str>, plank: Option<(f64, f64)>, star: i64, star_n: i64, pub dead: bool, rev: f64,
     pub level: u32, xp: f64, pub kills: u32, pub kinds: BTreeMap<String, u32>, pub coins: f64,
     pub weapons: Vec<PWeapon>,
     pub passives: Vec<(usize, u32)>,
@@ -294,7 +295,7 @@ pub enum Ev {
     Chest(u32, bool),      // C: the owner's chest pickup; true when the chest holds an evolution
 }
 
-pub struct OverPlayer { pub kills: u32, pub kinds: BTreeMap<String, u32>, pub evo: u32, pub coins: f64, pub reward: f64, pub dmg: f64, pub taken: f64, pub revs: u32, pub relics: Vec<String> }
+pub struct OverPlayer { pub kills: u32, pub kinds: BTreeMap<String, u32>, pub evo: u32, pub coins: f64, pub reward: f64, pub dmg: f64, pub taken: f64, pub revs: u32, pub relics: Vec<String>, pub seen: Vec<String> }
 pub struct Over { pub cleared: bool, pub time: f64, pub endless: f64, pub players: Vec<OverPlayer> }
 
 pub struct SimPlayerIn { pub name: String, pub cls: String, pub level: u32, pub equip: crate::meta::Equip, pub arms: std::collections::BTreeMap<String, u32>, pub held: String, pub talents: std::collections::BTreeMap<String, u32>, pub companion: String }
@@ -387,7 +388,7 @@ impl Sim {
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
         let rerolls = 2 + talent_fx(&c.talents).reroll as u32;
         let mut p = Player { id, cl, st: char_stats(&ch, &c.talents, &c.companion), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
-            root_at: -1e9, mk: false, stun_until: 0.0, inv: 0.0, th_acc: 0.0, lav_acc: 0.0, ground: 0, site: Kind::None, star: 0, star_n: -1, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, last_hurt: -9.0, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), anvil_cd: cl.anvil.map(|a| a.every).unwrap_or(0.0), mark_cd: cl.mark.map(|m| m.every).unwrap_or(0.0), mend_cd: cl.mend.map(|m| m.every).unwrap_or(0.0), brew_cd: cl.brew.map(|b| b.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0, amulet: String::new(), art: String::new(), art_spent: false, art_cd: 0 };
+            root_at: -1e9, mk: false, stun_until: 0.0, inv: 0.0, th_acc: 0.0, lav_acc: 0.0, ground: 0, site: Kind::None, seen: Default::default(), plank: None, star: 0, star_n: -1, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, last_hurt: -9.0, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), anvil_cd: cl.anvil.map(|a| a.every).unwrap_or(0.0), mark_cd: cl.mark.map(|m| m.every).unwrap_or(0.0), mend_cd: cl.mend.map(|m| m.every).unwrap_or(0.0), brew_cd: cl.brew.map(|b| b.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0, amulet: String::new(), art: String::new(), art_spent: false, art_cd: 0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         let held_id = arm_of(&ch).0.id.trim_end_matches(|c: char| c.is_ascii_digit()).to_string();   // the main-hand attack of the weapon in the hero's hand
         p.weapons.push(PWeapon { wix: weapon_idx(&format!("h_{}", held_id)), lvl: 1, cd: 0.7, ang: 0.0 });
@@ -651,6 +652,24 @@ impl Sim {
         if self.practice { return None; }
         self.evs.at(self.tick as i64).filter(|e| e.u >= 0 && self.boss_tick < self.tick as i64 - e.u - events::EV_WARN)
     }
+    // the marks for the bestiary and the achievements (mark_ in shared/sim.js): the ground, the event, a footbridge crossed
+    fn mark(terr: &Terrain, evt: Option<MapEvent>, p: &mut Player) {
+        if p.ground != 0 { p.seen.insert(if p.ground > 0 { "hill" } else { "hollow" }); }
+        match p.site {
+            Kind::None => if !p.seen.contains("road") && terr.road(p.x, p.y) { p.seen.insert("road"); },
+            Kind::Pool => { p.seen.insert(terr.pool_kind()); }
+            Kind::Bridge => { p.seen.insert("bridge"); }
+            k => { p.seen.insert(k.mark()); }
+        }
+        if p.site == Kind::Bridge { if p.plank.is_none() { p.plank = Some((p.x, p.y)); } }
+        else if let Some((x, y)) = p.plank.take() { if dist2(p.x, p.y, x, y) >= CROSSED * CROSSED { p.seen.insert("x_bridge"); } }
+        if let Some(e) = evt {
+            let (met, survived) = e.kind.marks();
+            p.seen.insert(met);
+            if e.u == events::EV_LEN - 1 { p.seen.insert(survived); }
+        }
+    }
+    fn felled(&mut self, pi: usize, kind: Option<Kind>) { if let Some(k) = kind { self.players[pi].seen.extend([k.mark(), if k == Kind::Wood { "x_wood" } else { "x_skulls" }]); } }
     fn event_step(&mut self, ev: MapEvent, alive: &[usize]) {
         let MapEvent { n, kind, u } = ev;
         match kind {
@@ -833,6 +852,8 @@ impl Sim {
         if boss {
             let eid = self.enemies[ei].id;
             self.aura = None;
+            let moves: Vec<&'static str> = self.enemies[ei].mlist.iter().filter_map(|(id, _)| match id.as_str() { "flood" => Some("b_flood"), "pour" => Some("b_pour"), _ => None }).collect();
+            for k in moves { for q in self.players.iter_mut().filter(|q| !q.dead) { q.seen.insert(k); } }   // Vodník and Čert: everyone still standing
             if self.boss_arena.is_some_and(|b| b.owner == eid) { self.boss_arena = None; }   // the arena closes with its boss
             for h in self.enemies.iter_mut() { if h.typ >= 10 { h.dead = true; } }     // the helpers leave with their boss
             if stage + 1 == self.dun.stages().len() {                                       // the last boss clears the dungeon
@@ -1091,6 +1112,7 @@ impl Sim {
                 p.x += p.dx * sp * dt; p.y += p.dy * sp * dt;
                 p.ground = self.terr.level(p.x, p.y);   // -1 hollow, 0 flat, 1 hill
                 p.site = self.terr.under(p.x, p.y);     // the wood, circle, ... he stands in (a pool does nothing here)
+                Self::mark(&self.terr, self.evt, p);
                 if p.site == Kind::Spring && p.hp < p.max_hp * SPRING_TO { p.hp = (p.hp + p.max_hp * SPRING_HEAL * dt).min(p.max_hp * SPRING_TO); }
                 if p.dx != 0.0 { p.face = if p.dx > 0.0 { 1 } else { -1 }; }
                 if p.cl.regen != 0.0 { p.hp = (p.hp + p.cl.regen * dt).min(p.max_hp); }
@@ -1193,7 +1215,7 @@ impl Sim {
     fn finish(&mut self, cleared: bool) {
         let cleared = cleared || self.won;   // a run quit after the last boss is still a clear
         // time = when the dungeon was cleared (the boss death, for an endless run); endless = seconds survived after it (the score)
-        self.over = Some(Over { cleared, time: if self.endless { self.endless_t } else { self.now() }, endless: if self.endless { self.now() - self.endless_t } else { 0.0 }, players: self.players.iter().map(|p| OverPlayer { kills: p.kills, kinds: p.kinds.clone(), evo: p.weapons.iter().filter(|w| w.lvl > data().consts.max_item_lvl).count() as u32, coins: p.coins, reward: p.reward, dmg: p.dmg_done.round(), taken: p.dmg_taken.round(), revs: p.revs, relics: p.relics.clone() }).collect() });
+        self.over = Some(Over { cleared, time: if self.endless { self.endless_t } else { self.now() }, endless: if self.endless { self.now() - self.endless_t } else { 0.0 }, players: self.players.iter().map(|p| OverPlayer { kills: p.kills, kinds: p.kinds.clone(), evo: p.weapons.iter().filter(|w| w.lvl > data().consts.max_item_lvl).count() as u32, coins: p.coins, reward: p.reward, dmg: p.dmg_done.round(), taken: p.dmg_taken.round(), revs: p.revs, relics: p.relics.clone(), seen: p.seen.iter().map(|k| k.to_string()).collect() }).collect() });
     }
 
     // ---------- shrines ----------
@@ -2511,7 +2533,7 @@ impl Sim {
                         self.knock(e, px, py, knock);
                         if stun != 0.0 { let f = if self.enemies[e].boss { 0.3 } else { stun }; self.enemies[e].freeze_until = now + f; }   // the bell: frozen where it hits
                     }
-                    self.blows(px, py, st.area);
+                    self.blows(pi, st.area);
                     self.emit(Ev::Ring(r1(px), r1(py), r1(st.area), wix));
                     self.players[pi].weapons[wi].cd = cd;
                 }
@@ -2527,7 +2549,7 @@ impl Sim {
                         self.hurt_enemy(e, dmg, Some(pi), false);
                         self.knock(e, px, py, knock);
                     }
-                    self.terr.chop(px, py, a.dcos(), a.dsin(), st.area);
+                    let k = self.terr.chop(px, py, a.dcos(), a.dsin(), st.area); self.felled(pi, k);
                     // a Ring event the client draws as an arc: the 6th value is the direction of the arc centre (centiradians rounded)
                     self.emit(Ev::Sweep(r1(px), r1(py), r1(st.area), wix, r2(a)));
                     self.players[pi].weapons[wi].cd = cd;
@@ -2596,13 +2618,16 @@ impl Sim {
     }
 
     /// A blow all round the hero hits the nearest tree or skull heap on each of his four sides.
-    fn blows(&mut self, x: f64, y: f64, reach: f64) { for (dx, dy) in [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)] { self.terr.chop(x, y, dx, dy, reach); } }
+    fn blows(&mut self, pi: usize, reach: f64) {
+        let (x, y) = (self.players[pi].x, self.players[pi].y);
+        for (dx, dy) in [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)] { let k = self.terr.chop(x, y, dx, dy, reach); self.felled(pi, k); }
+    }
 
     fn orbit(&mut self, pi: usize, wi: usize, st: &WStats, wix: usize, dmg: f64, t: f64) {
         let dt = data().consts.dt;
         let rev0 = (self.players[pi].weapons[wi].ang / 6.2832).floor();
         self.players[pi].weapons[wi].ang += st.speed * dt;
-        if (self.players[pi].weapons[wi].ang / 6.2832).floor() != rev0 { let (x, y, id) = (r1(self.players[pi].x), r1(self.players[pi].y), self.players[pi].id); self.emit(Ev::Atk(x, y, id, wix)); self.fire_fx(pi, wi, wix, None); let (px, py) = (self.players[pi].x, self.players[pi].y); self.blows(px, py, 26.0 + st.area * 0.3); }
+        if (self.players[pi].weapons[wi].ang / 6.2832).floor() != rev0 { let (x, y, id) = (r1(self.players[pi].x), r1(self.players[pi].y), self.players[pi].id); self.emit(Ev::Atk(x, y, id, wix)); self.fire_fx(pi, wi, wix, None); self.blows(pi, 26.0 + st.area * 0.3); }
         let ang = self.players[pi].weapons[wi].ang;
         let r = 26.0 + st.area * 0.3;
         let (px, py, pid) = (self.players[pi].x, self.players[pi].y, self.players[pi].id as i64);
@@ -2690,7 +2715,7 @@ impl Sim {
                     o.x = o.sx + (o.tx - o.sx) * k; o.y = o.sy + (o.ty - o.sy) * k;
                     if o.t <= 0.0 {
                         live = false;
-                        self.terr.strike(o.x, o.y);
+                        let k = self.terr.strike(o.x, o.y); self.felled(o.owner, k);
                         self.emit(Ev::Boom(r1(o.x), r1(o.y), o.r));
                         for e in self.near(o.x, o.y, o.r) {
                             self.hurt_enemy(e, o.dmg, Some(o.owner), false);
@@ -2730,7 +2755,7 @@ impl Sim {
                 }
                 OK::O => {}
             }
-            if matches!(o.kind, OK::P | OK::H | OK::B) && self.terr.cover(o.x, o.y) && !self.terr.cover(x0, y0) { self.terr.strike(o.x, o.y); }   // a hero's shot flies on through trees and skulls, but it hits the one it flies into
+            if matches!(o.kind, OK::P | OK::H | OK::B) && self.terr.cover(o.x, o.y) && !self.terr.cover(x0, y0) { let k = self.terr.strike(o.x, o.y); self.felled(o.owner, k); }   // a hero's shot flies on through trees and skulls, but it hits the one it flies into
             if live { keep.push(o); }
         }
         self.objs = keep;
@@ -7151,5 +7176,112 @@ mod terrain_boss_tests {
             }
             assert_eq!((sim.state_hash().as_str(), h), (hash, fold), "{dun}");
         }
+    }
+}
+
+/// The marks of the bestiary and the achievements of the terrain, the events and the terrain bosses: the twins of test/land.test.js.
+#[cfg(test)]
+mod land_tests {
+    use super::*;
+    use crate::terrain::{BLOCK, TOUGH_SKULLS, TOUGH_WOOD};
+    use crate::events::EV_LEN;
+
+    fn run(dun: &str) -> Sim {
+        let c = crate::meta::new_char(1, "T", "bohatyr");
+        let mut sim = Sim::new(3, dun, vec![SimPlayerIn { name: c.name, cls: c.cls, level: c.level, equip: c.equip, arms: c.arms, held: c.held, talents: Default::default(), companion: String::new() }], Mods::default());
+        sim.players[0].weapons.clear();
+        sim
+    }
+    fn step(sim: &mut Sim) { sim.enemies.clear(); sim.ebul.clear(); sim.players[0].hp = sim.players[0].max_hp; sim.players[0].pending.clear(); sim.step(); }
+    fn spot(t: &Terrain, want: impl Fn(Kind, f64) -> bool) -> (f64, f64, f64) { (1..).flat_map(|i| (-i..=i).map(move |j| (i, j))).find_map(|(i, j)| t.spot(i, j).filter(|s| want(s.0, s.1[0].2))).unwrap().1[0] }
+    fn has(sim: &Sim, k: &str) -> bool { sim.players[0].seen.contains(k) }
+
+    #[test]
+    fn standing_on_a_pool_or_a_site_gives_its_mark() {
+        for (dun, kind, mark) in [("s1", Kind::Pool, "water"), ("s2", Kind::Pool, "bones"), ("s3", Kind::Pool, "lava"), ("s9", Kind::Pool, "ice"), ("s5", Kind::Pool, "bog"), ("s18", Kind::Pool, "tar"),
+            ("s4", Kind::Wood, "wood"), ("s2", Kind::Skulls, "skulls"), ("s1", Kind::Spring, "spring"), ("s1", Kind::Circle, "circle"), ("s1", Kind::Ring, "ring"), ("s2", Kind::Holy, "holy")] {
+            let mut sim = run(dun); let (x, y, _) = spot(&sim.terr, |k, _| k == kind);
+            sim.players[0].x = x; sim.players[0].y = y; step(&mut sim);
+            assert!(has(&sim, mark), "{dun} {mark}");
+        }
+        for (lvl, mark) in [(1, "hill"), (-1, "hollow")] {
+            let mut sim = run("s1"); let mut x = 210.0; while [0.0, 8.0, -8.0].iter().any(|d| sim.terr.level(x + d, 0.0) != lvl) { x += BLOCK; }
+            sim.players[0].x = x; sim.players[0].y = 0.0; step(&mut sim);
+            assert!(has(&sim, mark), "{mark}");
+        }
+    }
+
+    #[test]
+    fn a_footbridge_is_crossed_only_off_its_far_side() {
+        for through in [false, true] {
+            let mut sim = run("s1");
+            let s = (1i32..).flat_map(|i| (-i..=i).map(move |j| (i, j))).find_map(|(i, j)| sim.terr.spot(i, j).filter(|s| s.0 == Kind::Pool && s.1[0].2 >= 30.0 && sim.terr.bridge(i, j, s.1[0]).is_some_and(|b| !b.0)).map(|s| (s.1[0], sim.terr.bridge(i, j, s.1[0]).unwrap()))).unwrap();
+            let ((x, _, r), (_, line)) = s;
+            sim.players[0].x = x - 1.7 * r; sim.players[0].y = line;
+            let mut on = 0;
+            for _ in 0..400 {
+                if sim.players[0].x >= x + 1.7 * r { break; }
+                sim.set_input(1, if on >= 2 && !through { -1.0 } else { 1.0 }, 0.0); step(&mut sim);
+                if sim.players[0].site == Kind::Bridge { on += 1; }
+                if !through && on >= 2 && sim.players[0].site != Kind::Bridge { break; }
+            }
+            assert!(has(&sim, "bridge")); assert_eq!(has(&sim, "x_bridge"), through, "through {through}");
+        }
+    }
+
+    #[test]
+    fn a_hero_s_hit_that_brings_down_a_tree_or_a_heap_is_his_mark() {
+        for (dun, kind, tough, mark) in [("s4", Kind::Wood, TOUGH_WOOD, "x_wood"), ("s11", Kind::Skulls, TOUGH_SKULLS, "x_skulls")] {
+            for hero in [true, false] {
+                let mut sim = run(dun); let (x, y, _) = spot(&sim.terr, |k, _| k == kind);
+                let mut edge = x; while sim.terr.cover(edge - BLOCK, y) { edge -= BLOCK; }
+                for _ in 1..tough { assert!(sim.terr.strike(edge, y).is_none()); }
+                sim.players[0].x = x - 200.0; sim.players[0].y = y + 90.0; sim.enemies.clear();
+                if hero {
+                    let id = sim.nid; sim.nid += 1;
+                    sim.objs = vec![Obj { id, kind: OK::P, wix: 0, x: edge - 12.0, y, vx: 120.0, vy: 0.0, r: 3.0, dmg: 1.0, life: 1.0, owner: 0, ..Default::default() }];
+                    sim.grid_build();
+                    for _ in 0..20 { sim.update_objs(1.0); }
+                } else {
+                    sim.ebul = vec![EBul { id: 9_000_000, x: edge - 12.0, y, vx: 60.0, vy: 0.0, dmg: 5.0, life: 5.0, col: 0, bounce: false, home: 0.0 }];
+                    for _ in 0..40 { sim.update_enemies(1.0, &[0]); }
+                }
+                assert!(!sim.terr.cover(edge, y), "{dun} {hero}");
+                assert_eq!(has(&sim, mark), hero, "{dun} {hero}"); assert_eq!(has(&sim, &mark[2..]), hero, "{dun} {hero}");
+            }
+        }
+    }
+
+    #[test]
+    fn an_event_is_met_and_survived_by_a_hero_alive_at_its_end() {
+        for (dun, start, kind) in [("s1", 110, "star"), ("s1", 155, "storm"), ("s1", 225, "hunt"), ("s1", 265, "moon"), ("s2", 110, "fog"), ("s2", 225, "rocks")] {
+            for dies in [false, true] {
+                let mut sim = run(dun); sim.tick = (start * 20 + EV_LEN - 10) as u64; sim.boss_n = 3; sim.mini_done = 2; sim.elite_done = 2;
+                step(&mut sim);
+                assert!(has(&sim, &format!("ev_{kind}")), "{kind}"); assert!(!has(&sim, &format!("sv_{kind}")), "not before the end");
+                if dies { sim.players[0].dead = true; }
+                for _ in 0..20 { step(&mut sim); }
+                assert_eq!(has(&sim, &format!("sv_{kind}")), !dies, "{kind} {dies}");
+            }
+        }
+    }
+
+    #[test]
+    fn vodnik_and_cert_beaten_mark_the_heroes_standing() {
+        for (dun, key) in [("s14", "b_flood"), ("s13", "b_pour"), ("s1", "")] {
+            let mut sim = run(dun); assert!(sim.start_practice(2)); sim.step();
+            let bi = sim.enemies.iter().position(|e| e.boss).unwrap(); sim.kill(bi, Some(0));
+            assert_eq!(sim.players[0].seen.iter().filter(|k| k.starts_with("b_")).copied().collect::<Vec<_>>(), if key.is_empty() { vec![] } else { vec![key] }, "{dun}");
+            sim.finish_now();
+            assert_eq!(sim.over.as_ref().unwrap().players[0].seen.iter().any(|k| k == key), !key.is_empty());
+        }
+    }
+
+    // the same walk as 'a long walk gives the same marks in both sims' in test/land.test.js
+    #[test]
+    fn a_walk_gives_the_same_marks_as_js() {
+        let mut sim = run("s4");
+        for i in 0..3600 { let k = i / 300 % 4; sim.set_input(1, [1.0, 0.3, -1.0, -0.2][k], [0.2, 1.0, -0.3, -1.0][k]); step(&mut sim); }
+        assert_eq!(sim.players[0].seen.iter().copied().collect::<Vec<_>>(), ["bridge", "hill", "hollow", "ring", "road", "water", "wood"]);
     }
 }

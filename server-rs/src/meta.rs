@@ -327,7 +327,7 @@ pub fn mon_coin_mul(p: &Profile) -> f64 { 1.0 + 0.01 * mon_types(p).min(10) as f
 pub fn ach_stats(p: &Profile, evo: u32) -> BTreeMap<&'static str, u64> {
     let bosses = data().dungeons.iter().filter(|d| p.kills.get(&format!("b:{}", d.id)).is_some_and(|n| *n > 0)).count() as u64;
     let biome = data().dungeons.iter().any(|d| d.mode == "single" && d.roster.iter().all(|r| mon_done(p, &r.arch)));
-    BTreeMap::from([
+    let mut st = BTreeMap::from([
         ("kills", p.kills.values().sum()), ("bosses", bosses), ("boss_all", (bosses == data().dungeons.len() as u64) as u64),
         ("clears", p.best.len() as u64), ("level", p.chars.iter().map(|c| c.level as u64).max().unwrap_or(0)),
         ("evo", (evo > 0) as u64), ("talent", p.talents.values().any(|l| *l > 0) as u64), ("companion", (!p.companion.is_empty()) as u64),
@@ -335,7 +335,12 @@ pub fn ach_stats(p: &Profile, evo: u32) -> BTreeMap<&'static str, u64> {
         ("runs", p.stats.runs as u64), ("coop", p.stats.coop as u64), ("evos", p.stats.evos as u64), ("endless", p.stats.endless as u64),
         ("relics", p.stats.relics.len() as u64), ("relic3", p.stats.relic3 as u64), ("relic3clear", p.stats.relic3clear as u64),
         ("classes", data().classes.iter().filter(|c| class_unlocked(p, &c.id)).count() as u64),
-    ])
+    ]);
+    let seen = |k: &String| p.stats.seen.contains(k) as u64;
+    for k in &data().seen_keys { st.insert(k.as_str(), seen(k)); }
+    st.insert("terra", data().terra_keys.iter().map(seen).sum());
+    st.insert("survived", data().seen_keys.iter().filter(|k| k.starts_with("sv_")).map(seen).sum());
+    st
 }
 
 /// Grants every achievement the account meets and does not have yet, paying its coins; returns the ids granted now (JS checkAchievements).
@@ -363,7 +368,7 @@ pub struct Skins { pub own: Vec<String>, pub sel: String }
 /// Run counters the achievements read: finished runs, co-op runs, evolved weapons, best endless seconds,
 /// relics found (distinct ids, account-wide), runs ending with 3 relics worn (`relic3`), cleared runs wearing 3 (`relic3clear`).
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct RunStats { pub runs: i64, pub coop: i64, pub evos: i64, pub endless: i64, pub relics: Vec<String>, pub relic3: i64, pub relic3clear: i64 }
+pub struct RunStats { pub runs: i64, pub coop: i64, pub evos: i64, pub endless: i64, pub relics: Vec<String>, pub relic3: i64, pub relic3clear: i64, pub seen: Vec<String> }
 
 /// What a finished run tells the weekly goals and the counters (JS: the object passed to weeklyRun / recordRun).
 pub struct RunInfo<'a> { pub cleared: bool, pub dun: &'a str, pub time_sec: f64, pub kills: i64, pub coins: i64, pub level: u32, pub kinds: &'a BTreeMap<String, u32>, pub coop: bool, pub evo: u32, pub endless: f64 }
@@ -410,7 +415,16 @@ pub fn clean_stats(v: &Value) -> RunStats {
     for id in v.get("relics").and_then(|x| x.as_array()).into_iter().flatten().filter_map(|x| x.as_str()) {
         if !relics.iter().any(|r| r == id) { relics.push(id.to_string()); }
     }
-    RunStats { runs: n("runs"), coop: n("coop"), evos: n("evos"), endless: n("endless"), relics, relic3: n("relic3"), relic3clear: n("relic3clear") }
+    let mut seen: Vec<String> = vec![];
+    for k in v.get("seen").and_then(|x| x.as_array()).into_iter().flatten().filter_map(|x| x.as_str()) {
+        if data().seen_keys.iter().any(|s| s == k) && !seen.iter().any(|s| s == k) { seen.push(k.to_string()); }
+    }
+    RunStats { seen, runs: n("runs"), coop: n("coop"), evos: n("evos"), endless: n("endless"), relics, relic3: n("relic3"), relic3clear: n("relic3clear") }
+}
+
+/// The marks a finished run gave the hero (JS shared/achievements.js recordSeen): the account keeps each once.
+pub fn record_seen(p: &mut Profile, marks: &[String]) {
+    for k in marks { if data().seen_keys.contains(k) && !p.stats.seen.contains(k) { p.stats.seen.push(k.clone()); } }
 }
 
 /// Relic counters after one finished run (JS shared/achievements.js recordRelics): the relics the hero ended with are found;
@@ -1186,5 +1200,35 @@ mod ascension_tests {
         let base = apply_run(&mut a, 1, &r).expect("reward").xp;
         let boosted = apply_run(&mut b, 1, &r).expect("reward").xp;
         assert_eq!(boosted, (base as f64 * 1.15).floor() as i64);
+    }
+}
+
+#[cfg(test)]
+mod land_meta_tests {
+    use super::*;
+    // the same sequence as the last test of test/land.test.js (parity)
+    #[test]
+    fn marks_and_achievements_match_the_js_recordseen() {
+        let marks = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let mut p = new_profile();
+        assert_eq!((ach_stats(&p, 0)["terra"], ach_stats(&p, 0)["survived"]), (0, 0));
+        assert!(check_achievements(&mut p, 0).is_empty());
+        record_seen(&mut p, &marks(&["hill", "water", "wood", "ev_storm", "sv_storm", "bogus"]));
+        record_seen(&mut p, &marks(&["hill", "x_wood"]));
+        assert_eq!(p.stats.seen, marks(&["hill", "water", "wood", "ev_storm", "sv_storm", "x_wood"]));
+        assert_eq!(check_achievements(&mut p, 0), marks(&["ter_hill", "ter_water", "ter_wood", "ev_storm"]));
+        assert_eq!(p.coins, 150);
+        record_seen(&mut p, &data().seen_keys.clone());
+        let got = check_achievements(&mut p, 0);
+        assert_eq!(got.len(), 27 - 4);
+        for id in ["terra_8", "terra_all", "events_all", "boss_vodnik", "boss_cert"] { assert!(got.iter().any(|g| g == id), "{id}"); }
+        assert_eq!((ach_stats(&p, 0)["terra"], ach_stats(&p, 0)["survived"]), (16, 6));
+        assert!(check_achievements(&mut p, 0).is_empty());
+    }
+    // an old account has no "seen" in its stats; unknown and repeated marks are dropped
+    #[test]
+    fn saved_stats_without_or_with_bad_marks_load() {
+        assert!(clean_stats(&serde_json::json!({"runs": 3})).seen.is_empty());
+        assert_eq!(clean_stats(&serde_json::json!({"seen": ["hill", "hill", "nope", 4]})).seen, vec!["hill".to_string()]);
     }
 }

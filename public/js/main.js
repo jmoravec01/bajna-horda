@@ -1,5 +1,5 @@
 // Screens and navigation.
-import { CURSES, MAX_CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf, WEAPONS, PASSIVE, RELICS, TALENTS, ASCENSION, MAX_LEVEL, COMPANIONS, BESTIARY, BOSS_LORE, ELITE_MODS, ELITE_LORE, ACHIEVEMENTS, SKINS, SKIN } from '../shared/data.js';
+import { CURSES, MAX_CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf, WEAPONS, PASSIVE, RELICS, TALENTS, ASCENSION, MAX_LEVEL, COMPANIONS, BESTIARY, LAND_LORE, EVENT_LORE, BOSS_LORE, ELITE_MODS, ELITE_LORE, ACHIEVEMENTS, SKINS, SKIN } from '../shared/data.js';
 import { dailySeed, weeklyMutator, curseBonus, charStats, power, xpNeed, upgradeCost, unlocked, classUnlocked, validName, armOf, armDmg, armUpCost, armSell, talentCost, skinUnlocked, ascPoints } from '../shared/meta.js';
 import { t, nm, ds, setLang, getLang, nextLang, detectLang, errText } from './i18n.js';
 import { MON_GOAL, MON_CAP, monTypes, monCoinMul } from '../shared/achievements.js';
@@ -641,7 +641,7 @@ const SCREENS = {
 
   bestiary(tab = 'mon') {                       // kill counters and lore (monsters and bosses), and the achievements in the same screen
     S.args = [tab]; const p = profile.p, kills = p.kills || {}, got = new Set(p.ach || []);
-    const tabs = [['mon', 'bes_tab_mon'], ['ach', 'bes_tab_ach'], ['runs', 'bes_tab_runs']].map(([k, l]) => `<button class="btn small ${tab === k ? '' : 'ghost'}" data-tab="${k}">${t(l)}</button>`).join('');
+    const tabs = [['mon', 'bes_tab_mon'], ['land', 'bes_tab_land'], ['ach', 'bes_tab_ach'], ['runs', 'bes_tab_runs']].map(([k, l]) => `<button class="btn small ${tab === k ? '' : 'ghost'}" data-tab="${k}">${t(l)}</button>`).join('');
     const monBar = (n) => { const k = Math.min(n, MON_GOAL), done = n >= MON_GOAL; return `<div class="bp"><i style="width:${k}%"></i></div><small class="${done ? 'done' : ''}">${done ? t('bes_done') : `${k}/${MON_GOAL}`} · ${t('bes_rew')}</small>`; };
     const bonus = `<p class="note">${t('bes_bonus')}: +${Math.round((monCoinMul(p) - 1) * 100)} % · ${monTypes(kills)}/${MON_CAP}</p>`;
     const mons = Object.entries(BESTIARY).filter(([id]) => hasEnemyArt(id)).map(([id, b]) => {   // the four boss archetypes have no monster sprite (their bosses are listed below)
@@ -654,10 +654,14 @@ const SCREENS = {
     }).join('');
     const elites = ELITE_MODS.map((m) => `<div class="talnode on"><b>${t('elite_' + m)}</b><small>${nm(ELITE_LORE[m])}</small></div>`).join('');   // the elite modifiers: always shown, no kill needed
     const achs = ACHIEVEMENTS.map((a) => `<div class="talnode ${got.has(a.id) ? 'on' : ''}"><b>${nm(a)}</b><small>${nm({ cs: a.cs_d, en: a.en_d })}</small><small>${got.has(a.id) ? t('ach_done') : t('ach_todo')} · +${a.coins} <i class="coinic"></i></small></div>`).join('');
+    // terrain and events: an entry opens with the hero's first mark of it; the icon is the HUD badge's own
+    const seen = new Set(p.stats?.seen || []), ico = { water: 'water', lava: 'water', ice: 'water', hollow: 'hill' };
+    const land = (lore, pre, cls) => Object.entries(lore).map(([k, e]) => { const on = seen.has(pre + k); return `<div class="talnode bes ${on ? 'on' : 'locked'}" data-land="${pre}${k}">${on ? `<span class="${cls} landic" data-k="${ico[k] || k}"><i></i></span><b>${nm(e)}</b><small>${nm(e.lore)}</small>` : `<b>???</b><small>${t('bes_unmet')}</small>`}</div>`; }).join('');
+    const landBody = `<h3>${t('bes_ter')}</h3><div class="talgrid">${land(LAND_LORE, '', 'ter')}</div><h3>${t('bes_ev')}</h3><div class="talgrid">${land(EVENT_LORE, 'ev_', 'evt ter')}</div>`;
     // the last 20 solo runs of this browser (runhist.js): dungeon, result, time, kills, date
     const runs = cleanRuns(store.d.runs).map((r) => { const x = runRow(r); return `<div class="talnode on"><b>${esc(DUNGEON[r.dun] ? nm(DUNGEON[r.dun]) : r.dun)}</b><small>${t(x.cleared ? 'run_won' : 'run_lost')} · ${x.time} · ${t('kills')}: ${x.kills}</small><small>${x.date}</small></div>`; }).join('');
     const runsBody = runs ? `<div class="talgrid">${runs}</div>` : `<p class="note">${t('runs_none')}</p>`;
-    const body = tab === 'runs' ? runsBody : tab === 'ach' ? `<div class="talgrid">${achs}</div>` : `${bonus}<h3>${t('bes_mon')}</h3><div class="talgrid">${mons}</div><h3>${t('bes_boss')}</h3><div class="talgrid">${bosses}</div><h3>${t('bes_elite')}</h3><div class="talgrid elites">${elites}</div>`;
+    const body = tab === 'runs' ? runsBody : tab === 'land' ? landBody : tab === 'ach' ? `<div class="talgrid">${achs}</div>` : `${bonus}<h3>${t('bes_mon')}</h3><div class="talgrid">${mons}</div><h3>${t('bes_boss')}</h3><div class="talgrid">${bosses}</div><h3>${t('bes_elite')}</h3><div class="talgrid elites">${elites}</div>`;
     view(`<div class="screen talents fit bestiary">${topbar('home')}<h2>${t('bes_title')}</h2><div class="row">${tabs}</div><div class="grow">${body}</div></div>`, (root) => {
       for (const c of root.querySelectorAll('canvas[data-mon]')) drawSprite(c, enemySprite(c.dataset.mon, monPal(c.dataset.mon))[0], 3, (kills[c.dataset.mon] || 0) > 0);
       for (const c of root.querySelectorAll('canvas[data-boss]')) { const d = DUNGEON[c.dataset.boss]; drawSprite(c, bossSprite(d.boss.designs.at(-1))[0], 2, (kills['b:' + d.id] || 0) > 0); }
@@ -983,7 +987,7 @@ async function startSingle(dunId) {
   S.run = new Run({ root: $app, mode: 'single', dun: dunId, seed: S.daily ? dailySeed(dunId) : undefined, curses: [...S.curses], mutator: S.daily ? weeklyMutator() : '', tips: !store.d.tipsDone, onTips: () => { store.d.tipsDone = 1; store.save(); }, debug: debugAllowed(location.search, { local: true, single: true }), players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, comp: profile.p.companion, skin: profile.p.skins?.sel || '', char: { ...c, talents: profile.p.talents, companion: profile.p.companion }, onEnd: (over, st) => {
     S.run = null;
     if (st.dbg) return go('result', { dun: dunId, debug: true, cleared: st.cleared, time: st.timeSec, kills: st.kills, reward: null, party: [{ name: c.name, cls: c.cls, level: c.level }] });
-    const j = profile.runFinishLocal(c.id, { dungeonId: dunId, kills: st.kills, coinsPicked: st.coinsPicked, timeSec: st.timeSec, cleared: st.cleared, curses: S.curses, mutator: S.daily ? weeklyMutator() : '', kinds: st.kinds, evo: st.evo, endless: st.endless, relics: st.relics });
+    const j = profile.runFinishLocal(c.id, { dungeonId: dunId, kills: st.kills, coinsPicked: st.coinsPicked, timeSec: st.timeSec, cleared: st.cleared, curses: S.curses, mutator: S.daily ? weeklyMutator() : '', kinds: st.kinds, evo: st.evo, endless: st.endless, relics: st.relics, seen: st.seen });
     toastAch(j.ach);
     go('result', { dun: dunId, cleared: st.cleared, lost: st.lost, time: st.timeSec, endless: st.endless, kills: st.kills, reward: j.reward, levelUp: j.levelUp, level: activeChar().level, party: [{ name: c.name, cls: c.cls, level: c.level }], replay: st.log, build: st.build, relics: st.relics || [], amulet: st.amulet || '' });
   } });

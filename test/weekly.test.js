@@ -119,7 +119,7 @@ test('run counters: runs, co-op runs, evolved weapons and the best endless secon
 test('achievements v3: 10 new entries, unique ids, each need reads a counter achStats gives', () => {
   const ids = new Set(ACHIEVEMENTS.map((a) => a.id));
   assert.equal(ids.size, ACHIEVEMENTS.length);
-  assert.equal(ACHIEVEMENTS.length, 30);   // + 5 relic achievements
+  assert.equal(ACHIEVEMENTS.length, 57);   // + 5 relic achievements
   const st = achStats(newProfile());
   for (const a of ACHIEVEMENTS) for (const k of Object.keys(a.need)) assert.ok(k in st, `${a.id} needs ${k}`);
 });

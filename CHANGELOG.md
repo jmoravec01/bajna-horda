@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-26 (terrain and events in the bestiary and achievements)
+- New bestiary tab Krajina / Land: 16 kinds of ground and 6 map events; an entry opens the first time the hero meets it.
+- 27 achievements: one per kind of ground (a tree felled, a skull heap broken and a footbridge crossed among them), one per event lived through, Vodník and Čert beaten, and three sums. Progress counts from now on; old saves load unchanged (new list `stats.seen`).
+- Both sims note the marks (`mark_` / `mark`), outside the snapshot and the checksum; the server grants them for accounts as it does the other achievements. No pin moved.
+
 ## 2026-12-26 (Vodník and Čert use the terrain)
 - Vodník is the new last boss of s14 Lysá bažina (his move `flood`): the nearest water pool in the arena swells to one and a half times its size; when all of them have, new water comes up under the hero. In this deep water a hero is slowed as in any pool, and after 1.5 s he drowns: 3 % of max HP every half a second. The heroes who swim (Hastrman, Vodyanoy) do not drown.
 - Čert is the new last boss of s13 Houska (his move `pour`): he wakes the nearest cold lava pool, then charges past the hero and leaves a streak of spreading lava behind. It burns 4 % of max HP every half a second. He does not heal from his bite as Drákula does.
