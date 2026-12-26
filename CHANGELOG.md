@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-26 (co-op fallen hint)
+- The hint shown to a fallen hero is shown once per fall. It was restarted with every snapshot, so it stayed invisible and wiped every other message (boss, artifact, pings) while down.
+- The boss arrival no longer shows a toast with the same words as the banner; in landscape they were drawn over each other and the boss name could not be read.
+
 ## 2026-12-25 (map events)
 - Something happens on the map for 20 s, announced 3 s ahead: Perun's storm, falling rocks (its twin under a roof), the Wild Hunt, a blood moon, fog, a falling star. Single maps at 1:50, 2:35, 3:45 and 4:25, then every 90 s in the endless part; a boss who still stands calls the event off, so an ordinary run gets about three. Never in the first 60 s, in a boss fight, in boss practice or in a raid.
 - Storm and rocks: circles on the ground for 1 s, then a strike: 40 % of max hp from a monster, 8 % from an elite or mini-boss, 10 % from a hero. Hunt: a lane shown for 1.4 s, then four riders, each 15 % from a monster, 3 % from a big one, 5 % from a hero. A hero never loses his last hp to them. The kill goes to the nearest hero, as with lava.

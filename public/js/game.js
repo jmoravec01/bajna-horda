@@ -464,8 +464,8 @@ export class Run {
           } else { if (v[3] === 1) { this.hitStopAt = performance.now(); this.hitStopMs = ELITE_HITSTOP_MS; } sfx(v[3] ? 'boom' : 'kill'); killFx(this.scene.fx, v[1], v[2], v[3] === 1); addKillDecal(v[1], v[2], this.dunData.deco); }
           break;
         }
-        case 'B': { const n = this.dunData.stages.length, k = v[1] || n; this.bossPhase2 = false; this.bossSeen = true; sfx('boss'); sfx('quake'); this.callAt[k] = performance.now(); roar(this.dunData.boss.designs[k - 1], k < n); setTempo(1 + 0.33 * k); this.bossName = this.dunData.boss.names[k - 1]; this.toast(`${t('boss')} ${k}/${n} · ${this.bossName}`); announce(bossLine(k, n, this.bossName), true);
-          const b = (snap.e || []).find((e) => e[1] === 5 + k), bx = b ? b[2] : me ? me[1] : 0, by = b ? b[3] : me ? me[2] : 0;   // the new boss, or the player until it shows up
+        case 'B': { const n = this.dunData.stages.length, k = v[1] || n; this.bossPhase2 = false; this.bossSeen = true; sfx('boss'); sfx('quake'); this.callAt[k] = performance.now(); roar(this.dunData.boss.designs[k - 1], k < n); setTempo(1 + 0.33 * k); this.bossName = this.dunData.boss.names[k - 1]; announce(bossLine(k, n, this.bossName), true);
+          const b = (snap.e || []).find((e) => e[1] === 5 + k), bx = b ? b[2] : me ? me[1] : 0, by = b ? b[3] : me ? me[2] : 0;   // the new boss, or the player until it shows up (no toast here: the banner says the same and in landscape the two lines overlapped)
           const ib = introFx(this.scene.fx, bx, by, k, n, this.bossName, t); if (me) addShock(bx, by, true); bossIntro(this.bossName, `${t('boss')} ${k}/${n}`, prefs.reduce, undefined, ib); break; }
         case 'P': { this.bossPhase2 = true; sfx('boss'); if (me) addShock(v[1], v[2], true); this.toast(`${t('phase2')} · ${this.bossName || t('boss')}`); break; }   // the boss hit half hp: phase 2
         case 'S': sfx(v[2] ? 'level' : 'boss'); this.toast(`${t(v[2] ? 'shrine_on' : 'shrine_lost')} · ${snap.sh.filter((h) => h[3]).length}/${snap.sh.length}`); break;
@@ -554,7 +554,8 @@ export class Run {
     if (sub) { const bs = bossMoveShake(m.bm); if (bs) shake(bs[0], bs[1]); }   // a heavy move (slam, bell, leap, charge) shakes the screen a little
     set('shield', '.bossbar', `${!!m.shield}${this.bossName}`, (e) => { e.classList.toggle('shield', !!m.shield); e.querySelector('b').textContent = m.shield ? t('shield') : this.bossName || t('boss'); });
     if (snap.sh) set('shr', '.shr', snap.sh.filter((h) => h[3]).length, (e, v) => { e.textContent = `⚑ ${v}/${snap.sh.length}`; });
-    if (m.dead && snap.p.length > 1) this.toast(t('revive'));
+    if (m.dead && !this.wasDead && snap.p.length > 1) this.toast(t('revive'));   // once per fall: repeating it every snapshot restarts the fade, so it never shows and it wipes every other toast
+    this.wasDead = m.dead;
     this.teamHud(snap, me);
     this.weaponRow(snap, m);
     this.levelCards(m);
