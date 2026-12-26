@@ -36,6 +36,7 @@ export class Scene {
   get land() { return (this.terrain ||= new TerrainView(this.dun)); }   // the ground of this run (terrain-view.js); land.t is its Terrain
   push(snap, now) {
     if (snap.tb) this.land.fallen(snap.tb, now, !this.cur);
+    if (snap.fl || this.terrain) this.land.pour(snap.fl);   // the pools of Vodník and Čert
     if (this.cur) {
       this.interval = Math.min(250, Math.max(40, this.interval * 0.8 + (now - this.tCur) * 0.2));
       this.pm.e = new Map(this.cur.e.map((a) => [a[0], a])); this.pm.o = new Map(this.cur.o.map((a) => [a[0], a])); this.pm.p = new Map(this.cur.p.map((a) => [a[0], a])); this.pm.g = new Map(this.cur.g.map((a) => [a[0], a]));

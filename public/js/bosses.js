@@ -262,9 +262,15 @@ const ART = {
     E(x, 14, 16, 11, 6, a); E(x, 14, 14, 7, 3, d); E(x, 6, 10, 3, 3, a); E(x, 22, 10, 3, 3, a); eye(x, 6, 9, c); eye(x, 22, 9, c);
     R(x, 4, 19, 4, 2, b); R(x, 21, 19, 4, 2, b); R(x, 9, 17, 2, 1, e); R(x, 16, 17, 2, 1, e);
   }],
-  certoun: [['#1a0a0a', '#050202', '#ff4a20', '#ff9a40', '#4a1408'], (x, a, b, c, d, e) => {
-    E(x, 14, 13, 8, 9, a); T(x, 7, 0, 4, 4, b); T(x, 17, 0, 4, 4, b); R(x, 10, 9, 2, 2, c); R(x, 16, 9, 2, 2, c); R(x, 12, 17, 4, 2, d);
-    R(x, 21, 10, 6, 1, e); R(x, 25, 6, 1, 6, d); R(x, 9, 22, 3, 3, b); R(x, 16, 22, 3, 3, b);
+  // Čert, the last boss of s13: horns, a red tongue, a shaggy coat, one hoof, a tufted tail and a pitchfork (no outline)
+  certoun: [['#a8402a', '#5a1c14', '#ffe040', '#e08a4a', '#e8dcc0'], (x, a, b, c, d, e) => {
+    R(x, 2, 15, 1, 6, b); R(x, 3, 20, 5, 1, b); R(x, 1, 13, 3, 2, d);
+    E(x, 15, 17, 7, 5, b); E(x, 15, 17, 4, 4, a); for (let i = 0; i < 4; i++) R(x, 12 + i * 2, 15 + (i % 2) * 3, 1, 2, b);
+    R(x, 6, 14, 3, 6, a); R(x, 6, 20, 3, 1, d); R(x, 22, 13, 4, 3, a);
+    R(x, 26, 4, 1, 21, '#8a5e34'); R(x, 24, 4, 5, 1, '#c8ccd4'); for (const i of [24, 26, 28]) R(x, i, 0, 1, 4, '#c8ccd4');
+    R(x, 10, 21, 4, 3, b); R(x, 17, 21, 4, 3, b); R(x, 10, 24, 3, 2, '#1a1210'); R(x, 17, 24, 5, 2, a);
+    E(x, 15, 9, 6, 4, a); R(x, 7, 8, 2, 2, b); R(x, 21, 8, 2, 2, b); R(x, 13, 10, 6, 3, d); R(x, 14, 11, 1, 1, K); R(x, 17, 11, 1, 1, K);
+    R(x, 8, 0, 2, 3, e); R(x, 9, 3, 3, 2, e); R(x, 20, 0, 2, 3, e); R(x, 18, 3, 3, 2, e); eye(x, 12, 7, c); eye(x, 17, 7, c); R(x, 14, 13, 3, 4, '#ff3a50');
   }],
   // m5 Rusalka Lake: a dragonfly-like lin, a swan and an eel (teal and pale)
   lin: [['#7ae0d0', '#1a6a6a', '#ff3030', '#e8fff8', '#3a9a9a'], (x, a, b, c, d, e) => {
@@ -305,12 +311,20 @@ const ART = {
     E(x, 14, 12, 9, 5, a); legs(x, [6, 10, 18, 22], 17, 8, 2, b); E(x, 24, 9, 4, 4, a); R(x, 26, 4, 2, 6, a); R(x, 22, 0, 1, 4, c); R(x, 25, 0, 1, 4, c);
     R(x, 28, 8, 4, 3, a); R(x, 31, 9, 1, 1, K); eye(x, 25, 7, c); R(x, 1, 9, 2, 2, d);
   }],
-  // s14 Lysá bažina: a mud lump, a water goblin and a duck (olive, moss and yellow)
+  // s14 Lysá bažina: a mud lump, Vodník and a duck (olive, moss and yellow)
   bahnik: [['#8a7a3a', '#3a3010', '#f33', '#6a5a2a', '#1a1408'], (x, a, b, c, d, e) => {
     E(x, 14, 15, 11, 8, a); E(x, 22, 10, 5, 4, a); eye(x, 11, 12, c); eye(x, 19, 12, c); R(x, 6, 20, 2, 4, e); R(x, 20, 21, 2, 3, e); R(x, 12, 22, 3, 2, d);
   }],
-  vodnik: [['#6a9a6a', '#1e3a1e', '#ff3', '#a8d8a0', '#0a1a0a'], (x, a, b, c, d, e) => {
-    E(x, 14, 8, 5, 5, a); R(x, 11, 13, 7, 8, b); R(x, 8, 15, 3, 6, a); R(x, 18, 15, 3, 6, a); legs(x, [11, 16], 21, 4, 2, d); eye(x, 12, 7, c); eye(x, 17, 7, c); R(x, 13, 4, 3, 1, e);
+  // Vodník, the last boss of s14: a green goblin in a tailcoat with a dripping tail, a hat with a ribbon, a pipe and webbed feet (no outline)
+  vodnik: [['#8ac860', '#1f7a56', '#ffe23a', '#d8f0a8', '#123c2c'], (x, a, b, c, d, e) => {
+    R(x, 8, 7, 2, 8, '#4f8f3a'); R(x, 21, 7, 2, 5, '#4f8f3a');
+    T(x, 7, 12, 16, 10, b); R(x, 5, 14, 3, 6, b); R(x, 5, 20, 3, 2, a); R(x, 22, 13, 4, 3, b); R(x, 25, 13, 2, 3, a);
+    R(x, 14, 13, 3, 8, d); R(x, 15, 14, 1, 1, '#c8452a'); R(x, 15, 17, 1, 1, '#c8452a'); R(x, 13, 13, 1, 9, e); R(x, 17, 13, 1, 9, e);
+    R(x, 3, 19, 2, 3, e); R(x, 3, 23, 1, 1, '#9fe6f6'); R(x, 4, 25, 1, 1, '#9fe6f6');
+    R(x, 9, 22, 3, 2, a); R(x, 8, 24, 6, 1, a); R(x, 18, 22, 3, 2, a); R(x, 17, 24, 6, 1, a);
+    E(x, 15, 8, 6, 4, a); R(x, 13, 11, 6, 1, e); eye(x, 12, 7, c); eye(x, 17, 7, c);
+    R(x, 11, 0, 9, 4, '#2c4a86'); R(x, 11, 3, 9, 1, '#d8402a'); R(x, 8, 4, 15, 1, '#223a6a');
+    R(x, 20, 10, 5, 1, '#9a6a3a'); R(x, 24, 8, 2, 3, '#9a6a3a'); R(x, 25, 5, 1, 2, '#dfe8e8'); R(x, 26, 3, 1, 1, '#dfe8e8');
   }],
   kachna: [['#e8d060', '#7a6a20', '#ff8a2a', '#fff8e0', '#3a2a10'], (x, a, b, c, d, e) => {
     E(x, 13, 16, 9, 5, a); E(x, 21, 10, 4, 4, a); R(x, 24, 10, 4, 2, c); eye(x, 22, 8, e); R(x, 6, 12, 4, 2, b); legs(x, [10, 15], 20, 3, 1, c); R(x, 10, 11, 4, 4, d);
@@ -364,8 +378,8 @@ export const BOSS_DESIGNS = Object.keys(ART);
 
 const cache = new Map();
 // two frames, the second one a pixel lower (a cheap walk bob), like the other enemies
-// wave G batch 3: the two new boss designs are drawn without the dark outline (the bevel stays)
-const NO_OUTLINE = new Set(['dracula', 'kostlivy_kral']);
+// wave G batch 3: these boss designs are drawn without the dark outline (the bevel stays)
+const NO_OUTLINE = new Set(['dracula', 'kostlivy_kral', 'vodnik', 'certoun']);
 export function bossSprite(id) {
   let s = cache.get(id);
   if (!s) {

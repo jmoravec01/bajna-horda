@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-26 (Vodník and Čert use the terrain)
+- Vodník is the new last boss of s14 Lysá bažina (his move `flood`): the nearest water pool in the arena swells to one and a half times its size; when all of them have, new water comes up under the hero. In this deep water a hero is slowed as in any pool, and after 1.5 s he drowns: 3 % of max HP every half a second. The heroes who swim (Hastrman, Vodyanoy) do not drown.
+- Čert is the new last boss of s13 Houska (his move `pour`): he wakes the nearest cold lava pool, then charges past the hero and leaves a streak of spreading lava behind. It burns 4 % of max HP every half a second. He does not heal from his bite as Drákula does.
+- The pools lie on open ground only: hills, woods, stone circles and footbridges stay dry, and a wide water pool brings its own footbridge. They dry up by themselves and vanish with the arena.
+- They replace the third bosses Zdislav (s14; Lumír has his duck now) and Vlad (s13). Dungeon ids, kill counts and saves are unchanged. New sprites without an outline, the move names, the ground badge and the boss texts in Czech and English.
+- `spill`, `spilt`, `deep` in `shared/terrain.js` and `server-rs/src/terrain.rs`; `spill`, `swell`, `spillStep` in both sims; no new rnd. New optional snapshot field `fl` (x, y, radius and the footbridge of each pool near the hero); the client walks and names the ground by the same rules.
+- .horde replay files are version 7 (older runs no longer replay).
+
 ## 2026-12-26 (s29 Říp)
 - New single map s29 Říp (Mount Říp, opens after Split Crag; bosses Labimír, Polan, Řípomil): north of the start lies a river valley, then a plain, then one mountain with a stone circle on its top. The first two bosses come to the hero as everywhere; the last one waits on the top from 5:00 until a hero climbs it, and his arena closes round the top. Nobody up there by 8:00 = the run is lost (the time limit every map has).
 - An arrow with a small mountain leads to the top from any distance; a message calls the hero up at 4:30 and 5:00 (six languages).

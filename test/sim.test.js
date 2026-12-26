@@ -392,7 +392,7 @@ test('every boss has its own Czech first name, three per dungeon (39 dungeons)',
 test('every boss has an animal design from the art; the s17-s24 and r4 bosses reuse the older designs (designs in use: see the count, 117 bosses)', async () => {
   const { BOSS_DESIGNS } = { BOSS_DESIGNS: [...(await import('node:fs')).readFileSync(new URL('../public/js/bosses.js', import.meta.url), 'utf8').matchAll(/^  (\w+): \[\[/gm)].map((m) => m[1]) };
   const all = Object.values(DUNGEON).flatMap((d) => d.boss.designs);
-  assert.equal(all.length, 117); assert.equal(new Set(all).size, 66);   // s27-s28 add kamzik (first boss use, art already there) [guess]; s17-s20 reuse designs; wave G put zmej and morena on s7 and s12, wave G batch 3 puts dracula on s13 and the kostlivy kral on s2 (their six old designs stay in the art, unused by bosses); every design is still in the art
+  assert.equal(all.length, 117); assert.equal(new Set(all).size, 67);   // B8 adds certoun (Čert, the art was there); s27-s28 add kamzik (first boss use, art already there) [guess]; s17-s20 reuse designs; wave G put zmej and morena on s7 and s12, wave G batch 3 puts dracula on s13 and the kostlivy kral on s2 (their six old designs stay in the art, unused by bosses); every design is still in the art
   // Original 21 designs have sprite implementations; the 9 new ones (A2) are string IDs only, art in A4
   const newDesigns = ['jelen', 'rosomak', 'zubr', 'orel', 'pes', 'bazilisek', 'jezevec', 'krysa', 'krtek'];
   for (const id of all) {
@@ -462,10 +462,10 @@ test('every dungeon boss has a move table for its three stages', () => {
 
 test('every boss move fires, and nothing goes NaN', () => {
   const none = bossMoveRun([]);
-  assert.equal(ALL_MOVES.length, 19);   // r5 adds the sun-ray (beam)   // wave G adds heads (zmej) and sweep (morena); batch 3 adds bats (dracula) and flame (dracula's fire aura)
+  assert.equal(ALL_MOVES.length, 21);   // B8 adds flood (Vodník) and pour (Čert)  // r5 adds the sun-ray (beam)   // wave G adds heads (zmej) and sweep (morena); batch 3 adds bats (dracula) and flame (dracula's fire aura)
   for (const id of ALL_MOVES) {
     const r = bossMoveRun(moveSet(id));
-    assert.ok(id === 'beam' ? r.hurt : (r.hz.size > none.hz.size || r.bul.size > none.bul.size), id + ' produced neither a hazard nor a bullet batch');   // beam (r5): a sun-ray hurts directly, no hazard
+    assert.ok(id === 'beam' ? r.hurt : id === 'flood' ? r.sim.terr.spill.length : (r.hz.size > none.hz.size || r.bul.size > none.bul.size), id + ' produced neither a hazard nor a bullet batch');   // beam (r5): a sun-ray hurts directly, no hazard
     for (const k of r.kinds) assert.ok(k === 'aoe' || k === 'zone', id + ' kind ' + k);
     assert.ok(r.sim.over === null, id + ' ended the run early');
   }

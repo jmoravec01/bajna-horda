@@ -23,7 +23,8 @@ export function heightTones(hex) {
 // lava is dark red with black crust plates: the warm hazards are flat bright orange discs with a white or yellow ring, so the two do not mix
 export const POOL_COL = {
   water: { rim: '#34799a', deep: '#286788', core: '#205674', fleck: '#4590b0', bank: '#173f58', glint: '#b8ecff' },
-  lava: { rim: '#4c1210', deep: '#6c1c0c', core: '#8c300c', fleck: '#3a0f0c', bank: '#3a0a0a', glint: '#ffb347' },
+  flood: { rim: '#2c6f86', deep: '#1d5470', core: '#143f5a', fleck: '#3f8fae', bank: '#0f3247', glint: '#d8f6ff', edge: '#a8e4f2' },   // what Vodník raises: deeper than a pool of the map, foam on its edge
+  lava: { rim: '#4c1210', deep: '#6c1c0c', core: '#8c300c', fleck: '#3a0f0c', bank: '#3a0a0a', glint: '#ffb347', edge: '#d8480e' },
   cold: { rim: '#3a2c2a', deep: '#46332f', core: '#4c3833', fleck: '#2c2020', bank: '#241a1a', glint: '#5a4540' },     // lava while a boss arena stands: a crust that burns nobody
   ice: { rim: '#4d7690', deep: '#57829c', core: '#5f8ba6', fleck: '#a9cfe0', bank: '#45697f', glint: '#f4fdff' },
   bog: { rim: '#4a4420', deep: '#3a3818', core: '#302f13', fleck: '#5c6428', bank: '#24220e', glint: '#8f9a4a' },
@@ -54,13 +55,13 @@ function paint(x, w, h, col) {
 // the ground at (x, y) as the HUD badge names it: the pool's kind, 'cold' (lava while a boss arena stands), the site, 'hill', 'road', 'hillroad' or '' (nothing special)
 export function groundUnder(t, x, y, cold) {
   const k = t.under(x, y);
-  if (k === 'pool') return cold && t.cfg.pool === 'lava' ? 'cold' : t.cfg.pool;
+  if (k === 'pool') { const deep = t.deep(x, y); return t.cfg.pool === 'lava' ? (cold && !deep ? 'cold' : 'lava') : t.cfg.pool === 'water' && deep ? 'flood' : t.cfg.pool; }   // deep: a boss's pool
   if (k) return k === 'holy' && cold ? '' : k;
   return (t.level(x, y) > 0 ? 'hill' : '') + (t.road(x, y) ? 'road' : '');
 }
 // the numbers of a badge, in per cent: {n} and {m} of its text
 const pc = (v) => Math.round(v * 100);
-const NUM = { hill: [pc(HILL_RANGE - 1)], road: [pc(ROAD_FAST - 1)], hillroad: [pc(HILL_RANGE - 1), pc(ROAD_FAST - 1)], wood: [pc(COVER_SLOW)], skulls: [pc(COVER_SLOW)], spring: [pc(SPRING_TO)], circle: [pc(CIRCLE_DMG - 1)], ring: [pc(RING_XP - 1)], holy: [], bridge: [], cold: [pc(POOLS.lava.slow)] };
+const NUM = { hill: [pc(HILL_RANGE - 1)], road: [pc(ROAD_FAST - 1)], hillroad: [pc(HILL_RANGE - 1), pc(ROAD_FAST - 1)], wood: [pc(COVER_SLOW)], skulls: [pc(COVER_SLOW)], spring: [pc(SPRING_TO)], circle: [pc(CIRCLE_DMG - 1)], ring: [pc(RING_XP - 1)], holy: [], bridge: [], flood: [], cold: [pc(POOLS.lava.slow)] };
 for (const [k, p] of Object.entries(POOLS)) NUM[k] = [pc(p.slow), pc(p.foe)];
 export const terText = (t, k) => t('ter_' + k).replace('{n}', NUM[k][0]).replace('{m}', NUM[k][1]);
 export const HELP_KINDS = ['road', 'wood', 'spring', 'circle', 'ring', 'bones', 'skulls', 'holy', 'bridge'];   // the lines of the help card
@@ -69,7 +70,7 @@ const MARKS = new Set(['spring', 'circle', 'ring']), MARK_R = 1000;       // the
 export class TerrainView {
   constructor(dun) {
     this.tone = heightTones(dun.bg[2]);
-    this.roads = roadCols(dun); this.id = dun.id; this.t = new Terrain(dun); this.kind = dun.terrain.pool; this.chunks = new Map(); this.pools = new Map(); this.reliefs = new Map(); this.falls = []; this.floorKey = '';
+    this.roads = roadCols(dun); this.id = dun.id; this.t = new Terrain(dun); this.kind = dun.terrain.pool; this.chunks = new Map(); this.pools = new Map(); this.reliefs = new Map(); this.falls = []; this.floorKey = ''; this.spills = new Map(); this.wet = new Map();
   }
 
   makeChunk(cx, cy) {
@@ -140,6 +141,7 @@ export class TerrainView {
     for (let i = 0; i < tb.length; i += 2) {
       const x = (tb[i] + 0.5) * PATCH, y = (tb[i + 1] + 0.5) * PATCH, cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), s = this.t.spot(cx, cy);
       if (!s || !this.t.fell(tb[i], tb[i + 1])) continue;
+      this.wet.clear(); this.spills.clear();                              // a boss's water runs over that ground now
       const p = this.pool(cx, cy, false), own = tb[i] * 65536 + tb[i + 1];
       if (!quiet) { if (s.k === 'skulls') this.falls.push({ k: 'skulls', x: s.d[0][0], y: s.d[0][1], r: s.d[0][2], t0: now }); else for (const [a, b, left] of p.trees) if (this.t.patch(s, a, b)[2] === own) this.falls.push({ k: 'wood', x: a, y: b, left, t0: now }); }
       for (const c of ['', 'c']) {
@@ -147,6 +149,46 @@ export class TerrainView {
         for (let j = Math.floor(p.y / CHUNK); j <= Math.floor((p.y + p.c.height) / CHUNK); j++) for (let q = Math.floor(p.x / CHUNK); q <= Math.floor((p.x + p.c.width) / CHUNK); q++) this.chunks.delete(q + ',' + j + c);
       }
     }
+  }
+
+  // fl of a snapshot: the pools a boss has poured. This Terrain has them too, so the predicted walk and the badge know them
+  pour(fl = []) { this.t.spill = fl.map(([x, y, r, a, line]) => ({ x, y, r, b: a === undefined ? null : [a, line] })); }
+
+  // the picture of a boss's pool s among the ones that touch it (near, s too): one surface, the blocks the sim counts; hills, sites and bridges stay dry
+  makeSpill(s, near) {
+    const n = Math.ceil(s.r * 2 / BLOCK) + 3, x0 = (Math.floor((s.x - s.r) / BLOCK) - 1) * BLOCK, y0 = (Math.floor((s.y - s.r) / BLOCK) - 1) * BLOCK;
+    const c = canvas(n * BLOCK, n * BLOCK), g = c.getContext('2d'), col = POOL_COL[this.kind === 'water' ? 'flood' : this.kind], depth = new Float32Array(n * n), spots = [];
+    const at = (i) => (i + 0.5) * BLOCK, over = (q, X, Y) => q.b && Math.abs((q.b[0] ? X : Y) - q.b[1]) < BRIDGE_HALF, d = (i, j) => (i < 0 || j < 0 || i >= n || j >= n ? 0 : depth[j * n + i]), away = (i, j) => Math.hypot(x0 + at(i) - s.x, y0 + at(j) - s.y);
+    let i0 = n, i1 = -1, j0 = n, j1 = -1;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const X = x0 + at(i), Y = y0 + at(j); let m = 0;
+      if (away(i, j) >= s.r + BLOCK || !keep(this.wet, 40000, X * 65536 + Y, () => { const k = this.t.ground(X, Y); return (!k || k === 'pool' || k === 'bridge') && this.t.level(X, Y) <= 0; })) continue;
+      for (const q of near) {
+        const e = q.r - Math.hypot(X - q.x, Y - q.y); if (e <= 0) continue;
+        if (!over(q, X, Y)) { m = Math.max(m, e); continue; }
+        m = -1e9; if (q === s) { i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); }
+        break;
+      }
+      if (m > 0 && this.t.ground(X, Y) === 'bridge') m = 0;
+      depth[j * n + i] = Math.max(0, m);
+    }
+    paint(g, n, n, (i, j) => {
+      const e = d(i, j);
+      return !e || away(i, j) >= s.r ? null : !d(i, j - 1) ? col.bank : e < 4 && (i + j * 3) % 5 < 3 ? col.edge || col.rim : e < 8 ? col.rim : j % 3 === 1 && (i + j * 5) % 9 < 2 ? col.fleck : e < 18 ? col.deep : col.core;
+    });
+    if (i1 >= 0) { if (s.b[0]) { j0--; j1++; } else { i0--; i1++; } planks(g, i0 * BLOCK, j0 * BLOCK, (i1 - i0 + 1) * BLOCK, (j1 - j0 + 1) * BLOCK, !!s.b[0]); }
+    for (let j = 1; j < n - 1; j += 3) for (let i = 1 + (j % 2) * 2; i < n - 1; i += 4) if (d(i, j) > 5) spots.push([x0 + i * BLOCK, y0 + j * BLOCK, (i * 7 + j * 13) % 11]);
+    return { c, x: x0, y: y0, spots, glint: col.glint };
+  }
+
+  glints(ctx, p, sx, sy, now, still) {
+    ctx.fillStyle = p.glint;
+    for (const [x, y, ph] of p.spots) {
+      const u = still ? 0.5 : (now / 2600 + ph / 11) % 1, a = Math.sin(u * Math.PI);
+      ctx.globalAlpha = 0.75 * a;
+      ctx.fillRect(sx(x + Math.round(u * 4)), sy(y + FOOT), 1 + Math.round(a * 4), 1);
+    }
+    ctx.globalAlpha = 1;
   }
 
   // camX, camY: the world point of the canvas corner; sx, sy: world -> canvas px (render.js). low: no glints; still: glints that do not move; cold: a boss arena stands; floor: the floor patterns under it all (render.js)
@@ -165,14 +207,14 @@ export class TerrainView {
       const p = this.pool(cx, cy, cold);
       if (!p) continue;
       if (p.k) { if (!low || p.k === 'bones' || p.k === 'holy') live(ctx, p, sx, sy, FOOT, now, still || low, arena); continue; }
-      if (low || cold) continue;
-      ctx.fillStyle = p.glint;
-      for (const [x, y, ph] of p.spots) {
-        const u = still ? 0.5 : (now / 2600 + ph / 11) % 1, a = Math.sin(u * Math.PI);
-        ctx.globalAlpha = 0.75 * a;
-        ctx.fillRect(sx(x + Math.round(u * 4)), sy(y + FOOT), 1 + Math.round(a * 4), 1);
-      }
-      ctx.globalAlpha = 1;
+      if (!low && !cold) this.glints(ctx, p, sx, sy, now, still);
+    }
+    for (const s of this.t.spill) {           // a boss's pools: painted again each time one of them has spread 2 px
+      if (s.x + s.r < camX || s.x - s.r > camX + W || s.y + s.r < y0 || s.y - s.r > y0 + H) continue;
+      const near = this.t.spill.filter((q) => Math.hypot(q.x - s.x, q.y - s.y) < q.r + s.r + 8), key = [s, ...near].map((q) => [q.x, q.y, Math.floor(q.r / 2)]).join();
+      const p = keep(this.spills, 40, key, () => this.makeSpill(s, near));
+      ctx.drawImage(p.c, sx(p.x), sy(p.y + FOOT));
+      if (!low) this.glints(ctx, p, sx, sy, now, still);
     }
     if (this.falls.length) {
       this.falls = still ? [] : this.falls.filter((f) => now - f.t0 < FALL_MS);

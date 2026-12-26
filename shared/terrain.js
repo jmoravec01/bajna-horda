@@ -2,7 +2,8 @@
 // sites (woods, skull heaps, springs, stone circles, witch rings, holy ground; SITES) and roads (ROADS).
 // A pure function of (dungeon id, x, y): nothing is drawn from the run's rnd and nothing goes over the network, so the client,
 // this sim and the Rust server (server-rs/src/terrain.rs, the same operations in the same order) all see the same ground.
-// The one thing a run changes: hits fell trees and break skull heaps (strike). What is gone goes to the clients in the snapshot field tb.
+// What a run changes: hits fell trees and break skull heaps (strike; what is gone goes to the clients in the snapshot field tb),
+// and two bosses pour more of the map's own pool over the ground while they fight (spill, snapshot field fl).
 export const BLOCK = 4;               // px: the ground is made of 4 px blocks, so what is drawn is exactly what counts
 export const SAFE_R = 200;            // px round the start: flat and dry
 export const LOOK = 16;               // a slope reaches 16 px to each side of a height edge
@@ -25,6 +26,10 @@ export const PATCH = 12;                           // px: a wood falls tree by t
 export const TOUGH = { wood: 4, skulls: 8 };      // hits (a hero's or a monster's) that fell a tree and break a skull heap
 export const BRIDGE_R = 30, BRIDGE_HALF = 8;       // a footbridge 16 px wide lies over every water pool whose biggest disc is this wide, half a radius off its middle
 export const ROAD_EACH = 3, ROAD_HALF = 12, ROAD_BEND = 60;   // a road follows every third cell line, 24 px wide, and bends up to 60 px off it to pass between the pools and sites
+// the water of Vodník and the lava of Čert: a disc that spreads from SPILL_FROM px, a natural pool he wakes swells to SWELL x its biggest disc, and in its last SPILL_DRY s it dries up.
+// It lies on open flat ground and in hollows: hills, sites and footbridges stay dry. Whoever stands in the water BREATH s starts to drown, the lava burns at once:
+// that share of his max hp every LAVA_EVERY s.
+export const SPILL_FROM = 6, SPILL_DRY = 1.5, SWELL = 1.5, BREATH = 1.5, DROWN = 0.03, SCORCH = 0.04;
 const RISE_DRY = 205;                 // px: a cell whose middle is this near the mountain has no pool, so none reaches it (half a cell's diagonal and the bend of the edge)
 const RAMP = 120;                     // px outside SAFE_R over which the heights grow to full
 
@@ -50,6 +55,7 @@ export class Terrain {
     for (const c of dun.id) this.salt = Math.imul(this.salt ^ c.charCodeAt(0), 0x01000193);
     this.cells = new Map(); this.bends = new Map();
     this.covers = this.cfg.sites.some((s) => COVER.has(s[0]));
+    this.spill = [];                   // the boss's pools now: { x, y, r, b: null or its footbridge like a pool's }
     this.hits = new Map(); this.gone = new Map();   // patch key -> hits so far; -> [gx, gy] of the patches that are gone, in the order they fell
     const h = (k) => Math.floor(hash(7, k, this.salt) * ROAD_EACH);
     this.first = [h(1), h(2)];         // which cell lines carry a road: x lines, y lines
@@ -98,7 +104,24 @@ export class Terrain {
     return c && this.shore(x, y) < 0 ? c : null;
   }
   // the kind of what is under (x, y) now: 'pool', 'bridge', a site's kind or '' (also where a tree or a skull heap is gone)
-  under(x, y) {
+  under(x, y) { const k = this.ground(x, y); return this.spill.length && (!k || k === 'pool') ? this.spilt(x, y) || k : k; }
+  // what a boss's pools make of open ground at (x, y): 'pool', 'bridge' or ''
+  spilt(x, y) {
+    x = block(x); y = block(y);
+    let k = '';
+    for (const s of this.spill) {
+      if ((x - s.x) * (x - s.x) + (y - s.y) * (y - s.y) >= s.r * s.r) continue;
+      if (s.b && Math.abs((s.b[0] ? x : y) - s.b[1]) < BRIDGE_HALF) { k = 'bridge'; break; }
+      k = 'pool';
+    }
+    return k && this.level(x, y) > 0 ? '' : k;
+  }
+  // in a boss's pool: deep water or hot lava (a natural pool under it counts too, its footbridge does not)
+  deep(x, y) { return this.spill.length > 0 && this.under(x, y) === 'pool' && this.spilt(x, y) === 'pool'; }
+  // the footbridge of a boss's water pool: as over a natural one, along the axis a, half a radius off the middle
+  plank(x, y, r, a) { return this.cfg.pool === 'water' && r >= BRIDGE_R ? [a, (a ? x : y) + 0.5 * r] : null; }
+  // the same without the boss's pools
+  ground(x, y) {
     const c = this.lies(x, y);
     if (!c) return '';
     if (c.b && Math.abs(block(c.b[0] ? x : y) - c.b[1]) < BRIDGE_HALF) return 'bridge';

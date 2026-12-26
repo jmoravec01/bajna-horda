@@ -171,6 +171,7 @@ pub struct RosterEntry {
 #[derive(Deserialize, Debug)]
 pub struct BossDef {
     pub arch: String,
+    pub designs: Vec<String>,   // the look of each stage
     pub hp: f64,
     pub scale: f64,
     pub moves: Vec<Vec<(String, Value)>>,   // [stage][ [move id, param overrides] ]
@@ -192,6 +193,7 @@ pub struct MoveParams {
     pub arms: f64, pub dur: f64, pub windup: f64, pub dist: f64, pub spd: f64,
     pub r: f64, pub fuse: f64, pub ring: f64, pub spread: f64, pub pull: f64,
     pub life: f64, pub tick: f64, pub gap: f64, pub inner: f64, pub off: f64,
+    pub grow: f64,   // flood and pour: s until a pool has its full radius
     pub len: f64, pub w: f64, pub om: f64,   // r5 beam: the sun-ray length and half-width, its sweep speed (rad/s)
 }
 

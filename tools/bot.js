@@ -49,6 +49,10 @@ export function botStep(sim, p) {
       if (d < R && d > 0.1) { const w = Math.min(1, (R - d) / LAVA_MARGIN) * 1.5; fx += dx / d * w; fy += dy / d * w; }
     }
   }
+  if (sim.dun.terrain.dmg || !p.cl.swim) for (const s of sim.terr.spill) {   // the water of Vodník and the lava of Čert: out of it, the same margin
+    const dx = p.x - s.x, dy = p.y - s.y, d = Math.sqrt(dx * dx + dy * dy), R = s.r + LAVA_MARGIN;
+    if (d < R && d > 0.1) { const w = Math.min(1, (R - d) / LAVA_MARGIN) * 1.5; fx += dx / d * w; fy += dy / d * w; }
+  }
   if (sim.dun.mech === 'tide') {                        // m5: near the shore the bot keeps its centre-seeking move
     const R = sim.arenaR(sim.tick * DT), d = Math.hypot(p.x, p.y);
     if (d > R - 25) { fx -= p.x / d * 0.9; fy -= p.y / d * 0.9; }

@@ -2,7 +2,7 @@
 // and on the server (co-op). Everything random goes through this.rnd(), never Math.random().
 import { DT, ARCH, CLASS, WEAPON, WEAPON_IDX, WEAPONS, PASSIVES, DUNGEON, MAX_KINDS, MAX_ITEM_LVL, BOSS_STAGES, PACE, BOSS_MOVES, BOSS_PHASE, EVOLUTIONS, EVOLUTION_CONFIG, WATER_DMG, heldAttack, RELICS, MAX_RELICS, AMULETS, ARTIFACTS } from './data.js';
 import { charStats, power, armOf, talentFx } from './meta.js';
-import { Terrain, HILL_PICK, HILL_REACH, HILL_RANGE, DOWNHILL, WET_SHOCK, ICE_BLOW, MELEE, LAVA_EVERY, LAVA_FOE, HOLY_FOE, SPRING_HEAL, SPRING_TO, CIRCLE_DMG, RING_XP, PATCH } from './terrain.js';
+import { Terrain, HILL_PICK, HILL_REACH, HILL_RANGE, DOWNHILL, WET_SHOCK, ICE_BLOW, MELEE, LAVA_EVERY, LAVA_FOE, HOLY_FOE, SPRING_HEAL, SPRING_TO, CIRCLE_DMG, RING_XP, PATCH, CELL as LAND, SPILL_FROM, SPILL_DRY, SWELL, BREATH, DROWN, SCORCH } from './terrain.js';
 import { Events, HIT, EV_WARN, BOLT_EVERY, BOLT_N, BOLT_R, WAVE, LANE_SEEN, RIDE_N, MOON_SPEED, MOON_XP, FOG_FAR, STAR_FALL, STAR_R, STAR_NEED, STAR_HEAL, STAR_XP } from './events.js';
 import { dsin, dcos, datan2, dpow } from './det.js';   // deterministic trig and pow (the Rust sim uses the same, server-rs/src/det.rs)
 export const CULL = 290;            // entities farther than this from a player are not sent to him (the Rust server uses the same 290)
@@ -311,6 +311,42 @@ export class Sim {
     let q = alive[0], bd = Infinity;
     for (const p of alive) { const d2 = (p.x - e.x) ** 2 + (p.y - e.y) ** 2; if (d2 < bd) { bd = d2; q = p; } }
     this.kill(e, q);
+  }
+  // ---------- the bosses that use the terrain: Vodník (flood) and Čert (pour) ----------
+  // a pool of the map's own kind spreads from (x, y); at most m.n of them lie at once (no rnd)
+  spill(m, x, y, R, b) {
+    const S = this.terr.spill, id = this.nid++;
+    if (S.length < m.n) S.push({ x, y, r: SPILL_FROM, R, t: 0, grow: m.grow, life: m.life, b: b || this.terr.plank(x, y, R, id & 1) });
+  }
+  // the natural pool nearest to (x, y) whose middle lies in the arena swells, unless it already does; false = there is none
+  swell(m, x, y) {
+    const A = this.bossArena, T = this.terr;
+    if (!A) return false;
+    let best = null, bd = Infinity;
+    for (let cx = Math.floor((A.x - A.R) / LAND); cx <= Math.floor((A.x + A.R) / LAND); cx++) for (let cy = Math.floor((A.y - A.R) / LAND); cy <= Math.floor((A.y + A.R) / LAND); cy++) {
+      const s = T.spot(cx, cy);
+      if (!s || s.k !== 'pool') continue;
+      const [px, py] = s.d[0], d = (px - x) * (px - x) + (py - y) * (py - y);
+      if (d >= bd || (px - A.x) * (px - A.x) + (py - A.y) * (py - A.y) >= A.R * A.R || T.spill.some((q) => q.x === px && q.y === py)) continue;
+      bd = d; best = s;
+    }
+    if (best) this.spill(m, best.d[0][0], best.d[0][1], best.d[0][2] * SWELL, best.b);
+    return !!best;
+  }
+  // the pools spread and dry up, and hurt the heroes in them (plain hp loss like the terrain lava's: no rnd, no dodge, no invulnerability); with the arena they are gone.
+  // A hero who swims (Vodník, Vodyanoy) does not drown.
+  spillStep(alive) {
+    const T = this.terr, hot = T.cfg.dmg > 0;
+    if (!this.bossArena) { T.spill = []; return; }
+    for (const s of T.spill) { s.t += DT; s.r = Math.min(s.R, SPILL_FROM + (s.R - SPILL_FROM) * s.t / s.grow, s.R * (s.life - s.t) / SPILL_DRY); }
+    T.spill = T.spill.filter((s) => s.t < s.life);
+    for (const p of alive) {
+      if (p.dead || (!hot && p.cl.swim) || !T.deep(p.x, p.y)) { p.lavAcc = 0; continue; }
+      p.lavAcc += DT;
+      if (p.lavAcc < (hot ? LAVA_EVERY : BREATH)) continue;
+      p.lavAcc -= LAVA_EVERY; p.hp -= p.maxHp * (hot ? SCORCH : DROWN); this.emit('u', p.id);
+      if (p.hp <= 0 && !this.artSaves(p)) { p.hp = 0; p.dead = true; p.rev = 0; p.mk = false; this.emit('x', p.id); }
+    }
   }
   // ---------- map events (events.js) ----------
   // the event of this tick once it runs. A boss arena at any time since its announcement calls it off, and boss practice has none.
@@ -695,6 +731,7 @@ export class Sim {
     if (this.dun.mech === 'tide' && this.tick % 10 === 0) { const R = this.arenaR(T); for (const p of alive) if (Math.sqrt(p.x * p.x + p.y * p.y) > R) { p.inv = 0; this.hurtPlayer(p, WATER_DMG, p.x, p.y); } }   // m5: the water hurts every 0.5 s (its own hits ignore the 0.5 s invulnerability, so they land on time)
     if (this.dun.mech === 'spoke') this.spokeHurt(T, alive);   // s27: the sun-wheel's arms hurt the heroes they touch
     if (this.dun.mech === 'chain') this.tether(T);   // r4: the chain pulls a stretched pair back
+    if (this.terr.spill.length) this.spillStep(alive);
     if (this.bossArena) this.arenaHurt(alive); else if (this.dun.terrain.dmg || this.dun.terrain.holy) this.lavaHurt(alive);
     if (this.evt) this.eventStep(alive);
     this.updateMinions(T, alive);
@@ -1180,7 +1217,7 @@ export class Sim {
           if (p.amulet === 'ostnak' && p.hp < hp0 && !e.dead) { e.hp -= (hp0 - p.hp) * 0.25; if (e.hp <= 0) this.kill(e, p); }   // ostnak (amulet): a quarter of what the bite took hurts the biter
           if (e.beh === 'flit') e.hp = Math.min(e.maxHp, e.hp + e.dmg * 0.25 * DT);   // a strzyga heals a quarter of its bite
           if (e.em === 'vampire' && p.hp < hp0) e.hp = Math.min(e.maxHp, e.hp + (hp0 - p.hp) * 0.2);   // Upírská: a fifth of what the bite took comes back to it
-          if (e.boss && this.dun.boss.arch === 'dracula' && p.hp < hp0) e.hp = Math.min(e.maxHp, e.hp + (hp0 - p.hp) * 0.5);   // dracula: every bite heals him half of what it took
+          if (e.boss && this.dun.boss.designs[e.stage] === 'dracula' && p.hp < hp0) e.hp = Math.min(e.maxHp, e.hp + (hp0 - p.hp) * 0.5);   // dracula: every bite heals him half of what it took
           if (e.beh === 'drain' && p.hp < hp0) {   // a vampyr drains half of what the bite took, then dives back for 0.6 s
             e.hp = Math.min(e.maxHp, e.hp + (hp0 - p.hp) * 0.5);
             if (e.st <= 0) { const dd = Math.sqrt((e.x - p.x) * (e.x - p.x) + (e.y - p.y) * (e.y - p.y)) || 1; e.st = 0.6; e.dashX = (e.x - p.x) / dd; e.dashY = (e.y - p.y) / dd; }
@@ -1329,9 +1366,16 @@ export class Sim {
         for (let i = 0; i < n; i++) { const a = off + i / n * 6.283; this.hazard(e.x + dcos(a) * 30, e.y + dsin(a) * 30, m.r, m.fuse, f, 'aoe'); }
         break;
       }
+      case 'flood':          // Vodník: a natural pool of the arena rises; when all of them have, new water comes up under the nearest hero
+        if (!this.swell(m, tp.x, tp.y)) this.spill(m, tp.x, tp.y, m.r);
+        break;
+      case 'pour':           // Čert: the nearest cold lava pool of the arena wakes up, and he charges past the hero, m.off px beside him, and leaves lava behind (see moveTick)
+        this.swell(m, tp.x, tp.y);
+      // falls through
       case 'charge': {       // the telegraph circle on itself, then a straight run of `dist` units
         this.hazard(e.x, e.y, 14, m.windup, 0, 'aoe');                                  // visual only (dmg 0)
-        e.mv = { id, m, dx: 0, dy: 0, drive: true, t: m.windup, left: m.dist, tx: tp.x, ty: tp.y, ang: datan2(tp.y - e.y, tp.x - e.x) };
+        e.mv = { id, m, dx: 0, dy: 0, drive: true, t: m.windup, left: m.dist, acc: 0, tx: tp.x, ty: tp.y, ang: datan2(tp.y - e.y, tp.x - e.x) };
+        if (id === 'pour') { const { mv } = e, s = this.nid & 1 ? m.off : -m.off, a = mv.ang; mv.ang = datan2(tp.y + dcos(a) * s - e.y, tp.x - dsin(a) * s - e.x); }   // the side by the id counter, no rnd
         break;
       }
       case 'leap': {         // a circle on the player, the boss lands there when it fires
@@ -1383,6 +1427,7 @@ export class Sim {
         if (mv.left <= 0) mv.done = true;
         return;
       }
+      case 'pour':             // the charge with a patch of lava every m.tick s
       case 'charge': {         // stands still for the windup, then runs dist units at spd x the normal boss speed
         mv.t -= DT;
         mv.dx = dcos(mv.ang); mv.dy = dsin(mv.ang);
@@ -1390,6 +1435,7 @@ export class Sim {
         if (mv.left <= 0) { mv.done = true; e.spd = 0; return; }
         const sp = m.spd * ARCH[this.dun.boss.arch].spd * 0.8 * this.spdMod;
         e.spd = sp; mv.left -= sp * DT;
+        if (mv.id === 'pour' && (mv.acc -= DT) <= 0) { mv.acc += m.tick; this.spill(m, e.x, e.y, m.r); }
         return;
       }
       case 'leap': {           // a circle on the player, then the boss stands there
@@ -1765,6 +1811,8 @@ export class Sim {
     if (this.dun.mech === 'gates') s.gt = GATES;
     const tb = []; for (const [gx, gy] of this.terr.gone.values()) if (near(gx * PATCH, gy * PATCH)) tb.push(gx, gy);
     if (tb.length) s.tb = tb;   // the felled trees and broken skull heaps near me: gx, gy, gx, gy, ... (12 px patches, terrain.js)
+    const fl = []; for (const q of this.terr.spill) if ((q.x - me.x) ** 2 + (q.y - me.y) ** 2 < (CULL + q.r) ** 2) fl.push([r1(q.x), r1(q.y), r1(q.r), ...(q.b ? [q.b[0], r1(q.b[1])] : [])]);
+    if (fl.length) s.fl = fl;   // the boss's pools near me: x, y, radius now, and with a footbridge its axis and middle line (terrain.js spill)
     if (fog) { const [fx, fy] = fogAt(T); s.fg = [r1(fx), r1(fy), FOG_R]; }   // s17: the murk disc (x, y, radius), for the client to draw
     if (this.dun.mech === 'mark') s.mk = this.mark && this.tick * DT < this.mark.until ? this.mark.pid : 0;
     if (this.bossArena) {       // the boss arena: centre, the radius so far (it grows over `grow` s), and my ramp in % of max HP per second (0 inside or in the grace)

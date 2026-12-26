@@ -33,6 +33,12 @@ const RISE_DRY: f64 = 205.0;
 pub const PATCH: f64 = 12.0;
 pub const TOUGH_WOOD: u32 = 4;
 pub const TOUGH_SKULLS: u32 = 8;
+pub const SPILL_FROM: f64 = 6.0;
+pub const SPILL_DRY: f64 = 1.5;
+pub const SWELL: f64 = 1.5;
+pub const BREATH: f64 = 1.5;
+pub const DROWN: f64 = 0.03;
+pub const SCORCH: f64 = 0.04;
 const BRIDGE_R: f64 = 30.0;
 const BRIDGE_HALF: f64 = 8.0;
 
@@ -65,15 +71,19 @@ impl Kind {
 }
 type Discs = [(f64, f64, f64); 3];
 
+/// A pool a boss pours over the ground (spill in shared/sim.js): r = its radius now, full = the one it spreads to in `grow` s; b = its footbridge (as bridge gives it).
+#[derive(Clone, Copy, Debug)]
+pub struct Spill { pub x: f64, pub y: f64, pub r: f64, pub full: f64, pub t: f64, pub grow: f64, pub life: f64, pub b: Option<(bool, f64)> }
+
 /// hits = the hits so far per patch; gone = the patches of the felled trees and broken skull heaps, felled = the same in the order they fell.
-pub struct Terrain { pub cfg: TerrainCfg, pub salt: i32, sites: Vec<(Kind, f64)>, first: [f64; 2], covers: bool, hits: HashMap<(i32, i32), u32>, gone: HashSet<(i32, i32)>, pub felled: Vec<(i32, i32)> }
+pub struct Terrain { pub cfg: TerrainCfg, pub salt: i32, sites: Vec<(Kind, f64)>, first: [f64; 2], covers: bool, hits: HashMap<(i32, i32), u32>, gone: HashSet<(i32, i32)>, pub felled: Vec<(i32, i32)>, pub spill: Vec<Spill> }
 
 impl Terrain {
     pub fn new(dun: &Dungeon) -> Terrain {
         let salt = dun.id.bytes().fold(0x811c9dc5u32 as i32, |s, c| (s ^ c as i32).wrapping_mul(0x01000193));
         let h = |k: i32| (hash(7, k, salt) * ROAD_EACH).floor();
         let sites: Vec<(Kind, f64)> = dun.terrain.sites.iter().map(|(id, share)| (Kind::of(id), *share)).collect();
-        Terrain { cfg: dun.terrain.clone(), salt, covers: sites.iter().any(|s| s.0.cover()), sites, first: [h(1), h(2)], hits: HashMap::new(), gone: HashSet::new(), felled: vec![] }
+        Terrain { cfg: dun.terrain.clone(), salt, covers: sites.iter().any(|s| s.0.cover()), sites, first: [h(1), h(2)], hits: HashMap::new(), gone: HashSet::new(), felled: vec![], spill: vec![] }
     }
     /// The pool of a cell: three overlapping discs (x, y, r), the first is the biggest; None = no pool.
     #[cfg(test)]
@@ -118,12 +128,35 @@ impl Terrain {
     }
     /// The footbridge of a pool whose biggest disc is d: (true = it runs along y, its middle line), see makeCell in shared/terrain.js.
     pub fn bridge(&self, cx: i32, cy: i32, (x, y, r): (f64, f64, f64)) -> Option<(bool, f64)> {
+        self.plank(x, y, r, hash(cx, cy, self.salt.wrapping_add(9)) >= 0.5)
+    }
+    /// The footbridge of a water pool of radius r, along the axis given.
+    pub fn plank(&self, x: f64, y: f64, r: f64, axis: bool) -> Option<(bool, f64)> {
         if self.cfg.pool != "water" || r < BRIDGE_R { return None; }
-        let axis = hash(cx, cy, self.salt.wrapping_add(9)) >= 0.5;
         Some((axis, if axis { x } else { y } + 0.5 * r))
     }
     /// What is under (x, y) now: a bridge over a pool, nothing where a tree or a skull heap is gone.
     pub fn under(&self, x: f64, y: f64) -> Kind {
+        let k = self.ground(x, y);
+        if self.spill.is_empty() || (k != Kind::None && k != Kind::Pool) { return k; }
+        let s = self.spilt(x, y);
+        if s == Kind::None { k } else { s }
+    }
+    /// What a boss's pools make of open ground at (x, y): Pool, Bridge or None. Hills stay dry.
+    fn spilt(&self, x: f64, y: f64) -> Kind {
+        let (x, y) = (block(x), block(y));
+        let mut k = Kind::None;
+        for s in &self.spill {
+            if (x - s.x) * (x - s.x) + (y - s.y) * (y - s.y) >= s.r * s.r { continue; }
+            if s.b.is_some_and(|(axis, line)| (if axis { x } else { y } - line).abs() < BRIDGE_HALF) { k = Kind::Bridge; break; }
+            k = Kind::Pool;
+        }
+        if k != Kind::None && self.level(x, y) > 0 { Kind::None } else { k }
+    }
+    /// In a boss's pool: deep water or hot lava (a natural pool under it counts too, its footbridge does not).
+    pub fn deep(&self, x: f64, y: f64) -> bool { !self.spill.is_empty() && self.under(x, y) == Kind::Pool && self.spilt(x, y) == Kind::Pool }
+    /// The same as under without the boss's pools.
+    fn ground(&self, x: f64, y: f64) -> Kind {
         let (d, k) = self.shore(block(x), block(y));
         if d >= 0.0 { return Kind::None; }
         if k == Kind::Pool && self.cfg.pool == "water" {

@@ -4,7 +4,7 @@ use crate::meta::{arm_of, char_stats, js_round, power, talent_fx, Char, Stats};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 use crate::det::Det;
-use crate::terrain::{Terrain, HILL_PICK, HILL_REACH, HILL_RANGE, DOWNHILL, WET_SHOCK, ICE_BLOW, MELEE, LAVA_EVERY, LAVA_FOE, HOLY_FOE, SPRING_HEAL, SPRING_TO, CIRCLE_DMG, RING_XP, PATCH, Kind};
+use crate::terrain::{Terrain, HILL_PICK, HILL_REACH, HILL_RANGE, DOWNHILL, WET_SHOCK, ICE_BLOW, MELEE, LAVA_EVERY, LAVA_FOE, HOLY_FOE, SPRING_HEAL, SPRING_TO, CIRCLE_DMG, RING_XP, PATCH, Kind, Spill, CELL as LAND, SPILL_FROM, SPILL_DRY, SWELL, BREATH, DROWN, SCORCH};
 use crate::events::{self, Events, EvKind, MapEvent};
 
 pub const CULL: f64 = 290.0;     // a full-HD window shows up to ~275 px from the hero
@@ -593,6 +593,47 @@ impl Sim {
             self.foe_loses(i, if hot { LAVA_FOE } else { HOLY_FOE }, alive);
         }
     }
+    // ---------- the bosses that use the terrain: Vodník (flood) and Čert (pour); the notes are in shared/sim.js ----------
+    /// A pool of the map's own kind spreads from (x, y); at most m.n of them lie at once (no rnd).
+    fn spill(&mut self, m: MoveParams, x: f64, y: f64, full: f64, b: Option<(bool, f64)>) {
+        let id = self.nid; self.nid += 1;
+        if self.terr.spill.len() >= m.n as usize { return; }
+        let b = b.or_else(|| self.terr.plank(x, y, full, id & 1 == 1));
+        self.terr.spill.push(Spill { x, y, r: SPILL_FROM, full, t: 0.0, grow: m.grow, life: m.life, b });
+    }
+    /// The natural pool nearest to (x, y) whose middle lies in the arena swells, unless it already does; false = there is none.
+    fn swell(&mut self, m: MoveParams, x: f64, y: f64) -> bool {
+        let Some(a) = self.boss_arena else { return false };
+        let c = |v: f64| (v / LAND).floor() as i32;
+        let (mut best, mut bd) = (None, f64::INFINITY);
+        for cx in c(a.x - a.r)..=c(a.x + a.r) { for cy in c(a.y - a.r)..=c(a.y + a.r) {
+            let Some((Kind::Pool, discs)) = self.terr.spot(cx, cy) else { continue };
+            let (px, py, r) = discs[0];
+            let d = dist2(px, py, x, y);
+            if d >= bd || dist2(px, py, a.x, a.y) >= a.r * a.r || self.terr.spill.iter().any(|q| q.x == px && q.y == py) { continue; }
+            bd = d; best = Some((px, py, r, self.terr.bridge(cx, cy, discs[0])));
+        } }
+        let Some((px, py, r, b)) = best else { return false };
+        self.spill(m, px, py, r * SWELL, b);
+        true
+    }
+    /// The pools spread and dry up, and hurt the heroes in them (spillStep in shared/sim.js); with the arena they are gone.
+    fn spill_step(&mut self, alive: &[usize]) {
+        let dt = data().consts.dt;
+        let hot = self.terr.cfg.dmg > 0.0;
+        if self.boss_arena.is_none() { self.terr.spill.clear(); return; }
+        for s in self.terr.spill.iter_mut() { s.t += dt; s.r = s.full.min(SPILL_FROM + (s.full - SPILL_FROM) * s.t / s.grow).min(s.full * (s.life - s.t) / SPILL_DRY); }
+        self.terr.spill.retain(|s| s.t < s.life);
+        for &pi in alive {
+            let p = &mut self.players[pi];
+            if p.dead || (!hot && p.cl.swim != 0.0) || !self.terr.deep(p.x, p.y) { p.lav_acc = 0.0; continue; }
+            p.lav_acc += dt;
+            if p.lav_acc < if hot { LAVA_EVERY } else { BREATH } { continue; }
+            p.lav_acc -= LAVA_EVERY; p.hp -= p.max_hp * if hot { SCORCH } else { DROWN };
+            let id = p.id; self.emit(Ev::Personal('u', id));
+            if self.players[pi].hp <= 0.0 && !self.art_saves(pi) { let p = &mut self.players[pi]; p.hp = 0.0; p.dead = true; p.rev = 0.0; p.mk = false; self.emit(Ev::Personal('x', id)); }
+        }
+    }
     /// A monster loses a share of its max hp to the map itself (foeLoses in shared/sim.js).
     fn foe_loses(&mut self, i: usize, share: f64, alive: &[usize]) {
         let e = &mut self.enemies[i];
@@ -1126,6 +1167,7 @@ impl Sim {
         if self.dun.mech == "spoke" { self.spoke_hurt(t, &alive); }   // s27: the sun-wheel's arms hurt the heroes they touch
         if self.dun.mech == "chain" { self.tether(t); }   // r4: the chain pulls a stretched pair back
         if self.dun.mech == "tide" && self.tick % 10 == 0 { let rr = self.arena_r(t); for &pi in &alive { let (x, y) = (self.players[pi].x, self.players[pi].y); if (x * x + y * y).sqrt() > rr { self.players[pi].inv = 0.0; self.hurt_player(pi, data().consts.water_dmg, x, y); } } }   // m5: the water hurts every 0.5 s (its own hits ignore the 0.5 s invulnerability)
+        if !self.terr.spill.is_empty() { self.spill_step(&alive); }
         if self.boss_arena.is_some() { self.arena_hurt(&alive); } else if self.dun.terrain.dmg != 0.0 || self.dun.terrain.holy { self.lava_hurt(&alive); }
         if let Some(e) = self.evt { self.event_step(e, &alive); }
         self.update_minions(&alive);
@@ -2019,7 +2061,7 @@ impl Sim {
                             let dead = { let e = &mut self.enemies[i]; e.hp -= got * 0.25; e.hp <= 0.0 };
                             if dead { self.kill(i, Some(p)); }
                         }
-                        if self.enemies[i].boss && self.dun.boss.arch == "dracula" && self.players[p].hp < hp0 { let got = hp0 - self.players[p].hp; let e = &mut self.enemies[i]; e.hp = (e.hp + got * 0.5).min(e.max_hp); }   // dracula: every bite heals him half of what it took
+                        if self.enemies[i].boss && self.dun.boss.designs[self.enemies[i].stage] == "dracula" && self.players[p].hp < hp0 { let got = hp0 - self.players[p].hp; let e = &mut self.enemies[i]; e.hp = (e.hp + got * 0.5).min(e.max_hp); }   // dracula: every bite heals him half of what it took
                         if self.enemies[i].beh == "flit" { let e = &mut self.enemies[i]; e.hp = (e.hp + edmg * 0.25 * dt).min(e.max_hp); }   // a strzyga heals a quarter of its bite
                         if self.enemies[i].em == "vampire" && self.players[p].hp < hp0 { let got = hp0 - self.players[p].hp; let e = &mut self.enemies[i]; e.hp = (e.hp + got * 0.2).min(e.max_hp); }   // Upírská: a fifth of what the bite took comes back to it
                         if self.enemies[i].beh == "drain" && self.players[p].hp < hp0 {   // a vampyr drains half of what the bite took, then dives back for 0.6 s
@@ -2216,9 +2258,14 @@ impl Sim {
                 let off = self.rnd.next() * 6.283;
                 for k in 0..n { let a = off + k as f64 / n as f64 * 6.283; self.hazard(bx + a.dcos() * MINE_RING, by + a.dsin() * MINE_RING, m.r, m.fuse, f, AOE, HazardExtra::default()); }
             }
-            "charge" => {                                                // the telegraph circle on itself, then a straight run of `dist` units
+            "flood" => if !self.swell(m, tpx, tpy) { self.spill(m, tpx, tpy, m.r, None) },   // Vodník: a natural pool of the arena rises; when all of them have, new water comes up under the nearest hero
+            "charge" | "pour" => {                                       // pour (Čert): the nearest cold lava pool of the arena wakes up, and he charges and leaves lava behind (see move_tick)
+                if id == "pour" { self.swell(m, tpx, tpy); }
+                // the telegraph circle on itself, then a straight run of `dist` units
                 self.hazard(bx, by, 14.0, m.windup, 0.0, AOE, HazardExtra::default());          // visual only (dmg 0)
-                self.enemies[i].mv = Some(MvState { id: id.to_string(), m, drive: true, t: m.windup, left: m.dist, tx: tpx, ty: tpy, ang: (tpy - by).datan2(tpx - bx), ..Default::default() });
+                let mut ang = (tpy - by).datan2(tpx - bx);
+                if id == "pour" { let s = if self.nid & 1 == 1 { m.off } else { -m.off }; ang = (tpy + ang.dcos() * s - by).datan2(tpx - ang.dsin() * s - bx); }   // past the hero, m.off px beside him: the side by the id counter, no rnd
+                self.enemies[i].mv = Some(MvState { id: id.to_string(), m, drive: true, t: m.windup, left: m.dist, tx: tpx, ty: tpy, ang, ..Default::default() });
             }
             "leap" => {                                                  // a circle on the player, the boss lands there when it fires
                 self.hazard(tpx, tpy, m.r, m.fuse, f, AOE, HazardExtra::default());
@@ -2272,7 +2319,7 @@ impl Sim {
                     if mv.left <= 0.0 { mv.done = true; }
                 }
             }
-            "charge" => {                                                 // stands still for the windup, then runs dist units at spd x the normal boss speed
+            "charge" | "pour" => {                                        // stands still for the windup, then runs dist units at spd x the normal boss speed
                 mv.t -= dt;
                 mv.dx = mv.ang.dcos(); mv.dy = mv.ang.dsin();
                 if mv.t > 0.0 { self.enemies[i].spd = 0.0; }
@@ -2280,6 +2327,7 @@ impl Sim {
                 else {
                     let sp = m.spd * self.enemies[i].arch_spd * 0.8 * self.mods.spd;
                     self.enemies[i].spd = sp; mv.left -= sp * dt;
+                    if mv.id == "pour" { mv.acc -= dt; if mv.acc <= 0.0 { mv.acc += m.tick; self.spill(m, bx, by, m.r, None); } }   // a patch of lava every m.tick s
                 }
             }
             "leap" => {                                                   // a circle on the player, then the boss stands there
@@ -2929,6 +2977,9 @@ impl Sim {
             let rate = if ov > 0.0 { (a.base + a.slope * ov).min(a.cap) } else { 0.0 };
             s["ar"] = json!([r1(ba.x), r1(ba.y), r1(ba.r * (((self.tick - ba.t0) as f64 * data().consts.dt) / a.grow).min(1.0)), js_round(rate * 100.0)]);
         }
+        // the boss's pools near me: x, y, radius now, and with a footbridge its axis and middle line (terrain.rs spill)
+        let fl: Vec<Value> = self.terr.spill.iter().filter(|q| dist2(q.x, q.y, me.x, me.y) < (CULL + q.r) * (CULL + q.r)).map(|q| match q.b { Some((axis, line)) => json!([r1(q.x), r1(q.y), r1(q.r), axis as u8, r1(line)]), None => json!([r1(q.x), r1(q.y), r1(q.r)]) }).collect();
+        if !fl.is_empty() { s["fl"] = Value::Array(fl); }
         if fog { let (fx, fy) = fog_at(now); s["fg"] = json!([r1(fx), r1(fy), FOG_R]); }   // s17: the murk disc (x, y, radius)
         let tb: Vec<i32> = self.terr.felled.iter().filter(|g| near(g.0 as f64 * PATCH, g.1 as f64 * PATCH)).flat_map(|g| [g.0, g.1]).collect();
         if !tb.is_empty() { s["tb"] = json!(tb); }   // the felled trees and broken skull heaps near me: gx, gy, gx, gy, ... (12 px patches, terrain.rs)
@@ -3294,6 +3345,9 @@ mod tests {
                 let Some(c) = sim.terr.cell((px / crate::terrain::CELL).floor() as i32 + cx, (py / crate::terrain::CELL).floor() as i32 + cy) else { continue };
                 for (lx, ly, lr) in c { let (dx, dy) = (px - lx, py - ly); let d = (dx * dx + dy * dy).sqrt(); let r = lr + LAVA_MARGIN; if d < r && d > 0.1 { let w = ((r - d) / LAVA_MARGIN).min(1.0) * 1.5; fx += dx / d * w; fy += dy / d * w; } }
             }
+        }
+        if sim.terr.cfg.dmg > 0.0 || sim.players[pi].cl.swim == 0.0 {   // the water of Vodník and the lava of Čert (= tools/bot.js)
+            for s in &sim.terr.spill { let (dx, dy) = (px - s.x, py - s.y); let d = (dx * dx + dy * dy).sqrt(); let r = s.r + LAVA_MARGIN; if d < r && d > 0.1 { let w = ((r - d) / LAVA_MARGIN).min(1.0) * 1.5; fx += dx / d * w; fy += dy / d * w; } }
         }
         if sim.dun.mech == "tide" {          // m5: near the shore the bot keeps its centre-seeking move
             let (rr, d) = (sim.arena_r(sim.now()), (px * px + py * py).sqrt());
@@ -3706,10 +3760,11 @@ mod tests {
     fn every_boss_move_fires() {
         let none = boss_move_run(&[], 20, 7);
         let keys: Vec<String> = data().boss_moves.keys().cloned().collect();
-        assert_eq!(keys.len(), 19);   // wave G adds heads (zmej) and sweep (morena); batch 3 adds bats (dracula) and flame (dracula's fire aura); r5 adds the sun-ray (beam)
+        assert_eq!(keys.len(), 21);   // wave G adds heads (zmej) and sweep (morena); batch 3 adds bats (dracula) and flame (dracula's fire aura); r5 adds the sun-ray (beam)
         for id in &keys {
             let r = boss_move_run(&[(id.as_str(), json!({}))], 20, 7);
             if id == "beam" { assert!(r.sim.players.iter().any(|p| p.dmg_taken > 0.0), "the sun-ray hurt nobody"); continue; }   // r5: a sun-ray hurts directly, no hazard or bullet
+            if id == "flood" { assert!(!r.sim.terr.spill.is_empty(), "no water rose"); continue; }   // Vodník: his pools are terrain, not hazards
             assert!(r.hz.len() > none.hz.len() || r.bul.len() > none.bul.len(), "{id} produced nothing");
             assert!(r.sim.over.is_none() || r.sim.over.as_ref().unwrap().cleared, "{id} killed the run");
         }
@@ -6998,5 +7053,103 @@ mod event_tests {
         let mut sim = bare("s1", 110, 0); let (x, y) = sim.evs.star(&sim.terr, 0, 0.0, 0.0); sim.players[0].hp = sim.players[0].max_hp * 0.4; let mut got = vec![];
         for i in 0..EV_LEN { sim.enemies.clear(); let s0 = sim.players[0].star_n; { let p = &mut sim.players[0]; p.x = if i % 40 < 30 { x + 10.0 } else { x + 60.0 }; p.y = y; } sim.step(); if sim.players[0].star_n != s0 { got.push(i); } }
         assert_eq!(got, [STAR_FALL + STAR_NEED + 9]); assert!((sim.players[0].hp - sim.players[0].max_hp * 0.65).abs() < 1e-6);
+    }
+}
+
+/// The two bosses that use the terrain, Vodník (s14, flood) and Čert (s13, pour): the twins of test/terrain-bosses.test.js.
+#[cfg(test)]
+mod terrain_boss_tests {
+    use super::*;
+    use crate::terrain::BLOCK;
+
+    fn run(dun: &str, seed: u32, cls: &str) -> Sim {
+        let c = crate::meta::new_char(1, "T", cls);
+        Sim::new(seed, dun, vec![SimPlayerIn { name: c.name, cls: c.cls, level: c.level, equip: c.equip, arms: c.arms, held: c.held, talents: Default::default(), companion: String::new() }], Mods::default())
+    }
+    fn pool_of(t: &Terrain, min: f64) -> (i32, i32, (f64, f64, f64)) { (1..).flat_map(|i| (-i..=i).map(move |j| (i, j))).find_map(|(i, j)| t.cell(i, j).filter(|c| c[0].2 >= min).map(|c| (i, j, c[0]))).unwrap() }
+    /// The last boss comes to a hero who stands dx px west of a pool; only the move given.
+    fn fight(dun: &str, dx: f64, only: &str, cls: &str) -> (Sim, (i32, i32, (f64, f64, f64))) {
+        let mut sim = run(dun, 7, cls);
+        let s = pool_of(&sim.terr, 30.0);
+        sim.players[0].x = s.2 .0 - dx; sim.players[0].y = s.2 .1;
+        assert!(sim.start_practice(2)); sim.players[0].weapons.clear(); sim.step();
+        sim.enemies.retain(|e| e.boss);
+        let e = &mut sim.enemies[0]; e.mlist.retain(|m| m.0 == only); e.mt = vec![FIRST_MOVE; e.mlist.len()];
+        (sim, s)
+    }
+    /// The boss alone, without his ring of bullets and helpers, and a hero whom only the ground can hurt.
+    fn quiet(sim: &mut Sim) {
+        sim.enemies.retain(|e| e.boss); sim.ebul.clear();
+        let e = &mut sim.enemies[0]; e.bs = 9.0; e.bt = 9.0; e.hp = e.max_hp; sim.players[0].inv = 9.0;
+    }
+
+    #[test]
+    fn the_flood_swells_the_pool_first_and_then_comes_up_under_the_hero() {
+        let (mut sim, (cx, cy, d)) = fight("s14", 60.0, "flood", "bohatyr");
+        let (mut first, mut second, mut most, mut wide) = (None, false, 0, 0.0f64);
+        for _ in 0..20 * 40 {
+            quiet(&mut sim); sim.players[0].hp = sim.players[0].max_hp; sim.step();
+            let (px, py) = (sim.players[0].x, sim.players[0].y);
+            most = most.max(sim.terr.spill.len());
+            if first.is_none() { if let Some(q) = sim.terr.spill.first() { first = Some(*q); assert!(q.r <= SPILL_FROM + 1.0); assert_eq!((q.x, q.y, q.full, q.b), (d.0, d.1, d.2 * SWELL, sim.terr.bridge(cx, cy, d))); } }
+            for q in &sim.terr.spill { assert!(q.r >= 0.0 && q.r <= q.full); if q.x == d.0 { wide = wide.max(q.r); } else { second |= q.x == px && q.y == py && q.full == 44.0; } }
+        }
+        assert!(first.is_some() && second && wide > d.2, "{wide}"); assert!((2..=5).contains(&most), "{most}");
+        sim.boss_arena = None; sim.step(); assert!(sim.terr.spill.is_empty(), "gone with the arena");
+    }
+
+    /// The share of his life a hero loses who stands at (x, y) for 3 s, one full pool of radius r over the start.
+    fn stand(dun: &str, y: f64, r: f64, cls: &str) -> f64 {
+        let (mut sim, _) = fight(dun, 60.0, "", cls);
+        sim.enemies[0].freeze_until = 1e9; sim.enemies[0].x = 150.0; sim.enemies[0].y = 0.0;
+        if let Some(a) = sim.boss_arena.as_mut() { a.x = 0.0; a.y = 0.0; }
+        let b = sim.terr.plank(0.0, 0.0, r, false);
+        sim.terr.spill = vec![Spill { x: 0.0, y: 0.0, r, full: r, t: 5.0, grow: 4.0, life: 1e3, b }];
+        let p = &mut sim.players[0]; p.x = 0.0; p.y = y; p.hp = p.max_hp;
+        for _ in 0..60 { quiet(&mut sim); sim.hazards.clear(); sim.step(); }
+        let p = &sim.players[0]; (p.max_hp - p.hp) / p.max_hp
+    }
+    #[test]
+    fn deep_water_drowns_lava_burns_and_a_swimmer_a_bridge_and_the_bank_are_safe() {
+        assert!((stand("s14", 0.0, 44.0, "bohatyr") - DROWN * 4.0).abs() < 1e-9, "{}", stand("s14", 0.0, 44.0, "bohatyr"));
+        let l = stand("s13", 0.0, 20.0, "bohatyr") / SCORCH; assert!((4.9..6.1).contains(&l), "{l}");
+        assert_eq!(stand("s14", 0.0, 44.0, "hastrman"), 0.0); assert!(stand("s13", 0.0, 20.0, "hastrman") > 0.0);
+        assert_eq!(stand("s14", 22.0, 44.0, "bohatyr"), 0.0, "the footbridge"); assert_eq!(stand("s14", 60.0, 44.0, "bohatyr"), 0.0, "the bank");
+        for dun in ["s13", "s14"] {   // a hill stays dry, the open ground does not
+            let mut t = Terrain::new(dungeon(dun).unwrap()); let mut x = 330.0; while t.level(x, 0.0) <= 0 || t.under(x, 0.0) != Kind::None { x += BLOCK; }
+            let pool = |x: f64| Spill { x, y: 30.0, r: 60.0, full: 60.0, t: 0.0, grow: 1.0, life: 9.0, b: None };
+            t.spill = vec![pool(x)]; assert!(t.under(x, 0.0) == Kind::None && !t.deep(x, 0.0));
+            t.spill = vec![pool(0.0)]; assert!(t.under(0.0, 0.0) == Kind::Pool && t.deep(0.0, 0.0));
+        }
+    }
+
+    #[test]
+    fn the_pour_wakes_the_cold_pool_and_leaves_a_streak() {
+        let (mut sim, (_, _, d)) = fight("s13", 100.0, "pour", "bohatyr");
+        sim.enemies[0].x = sim.players[0].x; sim.enemies[0].y = sim.players[0].y - 120.0;
+        assert!(sim.terr.pool(d.0, d.1) && !sim.terr.deep(d.0, d.1), "cold before the move");
+        for _ in 0..20 * 9 { quiet(&mut sim); sim.players[0].hp = sim.players[0].max_hp; sim.step(); }
+        let own: Vec<Spill> = sim.terr.spill.iter().filter(|q| q.x != d.0).copied().collect();
+        assert!(own.len() >= 5, "{}", own.len()); assert!(sim.terr.deep(d.0, d.1), "the woken pool is hot");
+        let (a, z) = (own[0], own[own.len() - 1]); assert!(dist2(a.x, a.y, z.x, z.y).sqrt() > 80.0);
+    }
+
+    /// The same steps as PIN_SPILL in test/terrain-bosses.test.js: the state hash and a fold of every fl row.
+    #[test]
+    fn the_same_terrain_bosses_as_js() {
+        for (dun, hash, fold) in [("s14", "6266e81d", 571_113_408i64), ("s13", "e9ad0949", 265_513_038)] {
+            let mut sim = run(dun, 11, "bohatyr"); let c = pool_of(&sim.terr, 0.0).2;
+            sim.players[0].x = c.0 - 60.0; sim.players[0].y = c.1; sim.players[0].inv = 9.0; sim.start_practice(2);
+            let mut h = 7i64;
+            for i in 0..20 * 45 {
+                sim.set_input(1, if i % 160 < 80 { 0.7 } else { -0.7 }, if i % 100 < 50 { 0.5 } else { -0.5 });
+                while !sim.players[0].pending.is_empty() { sim.choose(1, 0); }
+                for e in sim.enemies.iter_mut().filter(|e| e.boss) { e.hp = e.hp.max(e.max_hp * 0.3); }
+                sim.step();
+                if i % 10 == 0 { if let Some(rows) = sim.snapshot(1, None)["fl"].as_array() { for v in rows.iter().flat_map(|r| r.as_array().unwrap()) { h = (h * 31 + js_round(v.as_f64().unwrap() * 10.0) as i64 + 100000) % 1000000007; } } }
+                let p = &mut sim.players[0]; p.hp = p.max_hp; p.inv = 9.0;
+            }
+            assert_eq!((sim.state_hash().as_str(), h), (hash, fold), "{dun}");
+        }
     }
 }
