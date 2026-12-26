@@ -1248,12 +1248,25 @@ impl Sim {
             let held: Vec<usize> = (0..self.shrines.len()).filter(|&i| self.shrines[i].held).collect();
             if !held.is_empty() && !alive.is_empty() {
                 let si = held[(self.rnd.next() * held.len() as f64) as usize % held.len()];
-                let (sx, sy) = (self.shrines[si].x, self.shrines[si].y);
                 self.shrines[si].held = false; self.shrines[si].prog = 0.4;
                 self.emit(Ev::Shrine(si, false));
+                self.gather_shrines();
+                let (sx, sy) = (self.shrines[si].x, self.shrines[si].y);
                 let id = self.spawn(alive, 5);                     // an elite storms the lost shrine
                 if let Some(e) = self.enemies.iter_mut().find(|e| e.id == id) { e.x = sx; e.y = sy; }
             }
+        }
+    }
+
+    /// While a boss arena stands, a free shrine outside it (the boss is shielded until the shrines are held) moves inside, on a ring at 45 % of the arena radius.
+    fn gather_shrines(&mut self) {
+        let Some(ba) = self.boss_arena else { return };
+        let k = self.shrines.len();
+        for i in 0..k {
+            let h = &mut self.shrines[i];
+            if h.held || dist2(h.x, h.y, ba.x, ba.y) <= ba.r * ba.r * 0.64 { continue; }
+            let a = i as f64 / k as f64 * 6.283 + 0.5;
+            h.x = ba.x + a.dcos() * ba.r * 0.45; h.y = ba.y + a.dsin() * ba.r * 0.45;
         }
     }
 
@@ -1454,6 +1467,7 @@ impl Sim {
             let n = alive.len() as f64; cx /= n; cy /= n;
             if let Some(c) = d.terrain.rise.as_ref().filter(|_| e.stage + 1 == d.stages().len()) { cx = c.x; cy = c.y; }   // s29: on the top
             self.boss_arena = Some(BossArena { x: cx, y: cy, r: d.arena.r, t0: self.tick, owner: id });
+            self.gather_shrines();                  // team dungeons: free shrines out of the team's reach come into the arena (no rnd)
             let sd = dist.min(d.arena.r * 0.8); e.x = cx + a.dcos() * sd; e.y = cy + a.dsin() * sd;
         } else if let Some(ba) = self.boss_arena { (e.x, e.y) = in_arena(ba, e.x, e.y, e.r); }   // nothing spawns outside the arena
         if self.dun.mech == "echo" && !boss && !self.echoing && idx < 5 && !mini { self.echo_q.push((self.tick + ECHO_TICKS, idx, e.x, e.y)); }   // s21: the echo comes back later
@@ -3671,6 +3685,18 @@ mod tests {
         s.hurt_enemy(bi, 10.0, Some(0), false);
         assert!(s.enemies[bi].hp < hp, "one shrine opens the first boss");
         assert!(s.shielded(2), "the last boss wants every shrine");
+    }
+
+    #[test]
+    fn free_shrines_come_into_the_boss_arena() {
+        let mut s = Sim::new(5, "m1", vec![input("golem", 30), input("golem", 30)], Mods::default());
+        for p in s.players.iter_mut() { p.x = 600.0; p.y = -500.0; }   // the team is far from the start ring
+        s.tick = 20 * 121; s.step();
+        let ba = s.boss_arena.expect("arena");
+        assert!(s.shrines.iter().all(|h| dist2(h.x, h.y, ba.x, ba.y) < ba.r * ba.r), "every free shrine is inside the arena");
+        s.shrines[0].held = true; let (hx, hy) = (s.shrines[0].x, s.shrines[0].y);
+        s.gather_shrines();
+        assert_eq!((s.shrines[0].x, s.shrines[0].y), (hx, hy), "a held shrine stays");
     }
 
     #[test]
