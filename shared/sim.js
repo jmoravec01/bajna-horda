@@ -17,6 +17,7 @@ export const ENDLESS_STEP = 0.15;   // endless: enemy hp and damage +15 % for ev
 export const endlessMul = (secs) => 1 + ENDLESS_STEP * Math.floor(secs / 60);
 const ARENA_R = 900;
 const BELL_DMG = 14, SHARD_DMG = 10;   // s15 bell ring and s16 shard: the damage one hit does to a player
+const TOP_NEAR = 0.8;    // s29: the last boss comes when a hero is within this share of the arena's radius of the top
 const WALL_HOLD = 0.5;   // a player the wind or a gate puts into a boss arena is held this far inside its wall (float rounding must not read as outside)
 const SYNERGY_R = 80, TANK_SYNERGY = 0.9;   // co-op synergy: a healer this close (px) to a tank takes it to 90 % of the damage, see tankSynergy
 // s17-s20 (Dec 2026 plan): fog, lava cracks, thorns, night. The same numbers in server-rs/src/sim.rs.
@@ -136,6 +137,7 @@ export class Sim {
     this.tick = Math.round(st.at / DT); this.bossN = stage;
     this.miniDone = this.dun.mini.filter((t) => t < st.at).length;
     for (const p of this.players) {
+      if (this.dun.terrain.rise && stage === BOSS_STAGES.length - 1) ({ x: p.x, y: p.y } = this.dun.terrain.rise);   // s29: the practice of the last boss starts on the top
       p.level = PRACTICE_LEVEL; p.xp = 0;
       for (const def of WEAPONS) {
         if (p.weapons.filter((w) => !WEAPONS[WEAPON_IDX[w.id]].held).length >= PRACTICE_WEAPONS) break;
@@ -731,7 +733,9 @@ export class Sim {
     if (this.miniDone < d.mini.length && T >= d.mini[this.miniDone] && !this.enemies.some((e) => e.boss && !e.dead) && !(ARCH[d.roster[d.roster.length - 1][0]].beh === 'hag' && this.enemies.some((e) => e.beh === 'hag' && !e.dead))) { this.miniDone++; this.spawn(alive, d.roster.length - 1, false, true); }
     // one stage boss at a time: a due boss waits until the one alive dies, so there is only ever one boss arena (it closes with its boss)
     const st = BOSS_STAGES[this.bossN];
-    if (st && T >= st.at && !this.enemies.some((e) => e.boss && !e.dead)) { this.spawn(alive, 6 + this.bossN, true); this.bossN++; this.emit('B', this.bossN); }
+    // s29: the last boss waits on the top of the mountain until a hero comes up
+    const top = this.bossN === BOSS_STAGES.length - 1 && d.terrain.rise, up = !top || alive.some((p) => (p.x - top.x) ** 2 + (p.y - top.y) ** 2 < (d.arena.r * TOP_NEAR) ** 2);
+    if (st && T >= st.at && up && !this.enemies.some((e) => e.boss && !e.dead)) { this.spawn(alive, 6 + this.bossN, true); this.bossN++; this.emit('B', this.bossN); }
     // r2 Wild Hunt: every 20 s the horn picks one alive player (one rnd, always); marked for 6 s, six hounds come out on a 260 ring round him
     if (d.mech === 'mark' && this.tick % 400 === 0) {
       const pick = alive[Math.floor(this.rnd() * alive.length)];
@@ -866,6 +870,7 @@ export class Sim {
     }
     if (boss) {                                   // the boss arena: centred on the living players; the boss starts at its usual spawn distance, at most 0.8 R out, in its spawn direction (no rnd)
       let cx = 0, cy = 0; for (const p of alive) { cx += p.x; cy += p.y; } cx /= alive.length; cy /= alive.length;
+      if (d.terrain.rise && e.stage === BOSS_STAGES.length - 1) ({ x: cx, y: cy } = d.terrain.rise);   // s29: on the top
       this.bossArena = { x: cx, y: cy, R: d.arena.r, t0: this.tick, owner: e.id };
       const sd = Math.min(dist, d.arena.r * 0.8); e.x = cx + dcos(a) * sd; e.y = cy + dsin(a) * sd;
     } else if (this.bossArena) [e.x, e.y] = this.inArena(e.x, e.y, e.r);   // nothing spawns outside the arena

@@ -280,6 +280,11 @@ export function render(ctx, W, H, sc, now, lastDir) {
     ctx.fillStyle = col; for (let i = 0; i < 6; i++) ctx.fillRect(px + 1, py - 14 + i, 8 - i, 1);
     if (!held && h[2] > 0) { ctx.fillStyle = '#000'; ctx.fillRect(px - 10, py + 5, 20, 4); ctx.fillStyle = col; ctx.fillRect(px - 9, py + 6, Math.round(18 * h[2] / 100), 2); }
   }
+  // s29: the way to the top of the mountain (sc.goal, set by game.js), at any distance
+  if (sc.goal) {
+    const ch = offChip(sx(sc.goal.x), sy(sc.goal.y), W, H, 0, { ...offIns, t: (offIns?.t || 0) + 16 });   // 16 px lower: in landscape the clock hangs there
+    if (ch) { drawOffChip(ctx, ch, MM_COL.boss); const y0 = ch.y < H / 2 ? ch.y + 8 : ch.y - 15; for (let i = 0; i < 7; i++) { ctx.fillStyle = i < 2 ? '#f4f0e0' : '#9aa08a'; ctx.fillRect(ch.x - i, y0 + i, 2 * i + 1, 1); } }   // a small mountain says what the arrow leads to
+  }
   // chests out of view (tiers 6 and 7): a gold chip at the edge; the sim sends the pickups within 290 px of the hero only
   if (prefs.offscreen) for (const g of c.g) if ((g[1] === 6 || g[1] === 7) && !vis(g[2], g[3], 30)) {
     const ch = offChip(sx(g[2]), sy(g[3]), W, H, Math.hypot(g[2] - hwx, g[3] - hwy), offIns);

@@ -5658,6 +5658,171 @@
    }
   },
   {
+   "id": "s29",
+   "em": "guard",
+   "mini": [
+    90,
+    210
+   ],
+   "mode": "single",
+   "diff": 9,
+   "xp": 12.4,
+   "secs": 300,
+   "shrines": 0,
+   "pace": 1.1,
+   "spawn": 1.25,
+   "cap": 1,
+   "hit": 3,
+   "raid": false,
+   "mech": "",
+   "stages": "single",
+   "arena": {
+    "r": 180,
+    "grow": 1.5,
+    "grace": 1.5,
+    "base": 0.02,
+    "slope": 0.03,
+    "cap": 0.12
+   },
+   "terrain": {
+    "pool": "water",
+    "slow": 0.35,
+    "foe": 0.35,
+    "dmg": 0,
+    "n": 0.35,
+    "hill": 0.15,
+    "road": true,
+    "clear": 200,
+    "sites": [
+     [
+      "wood",
+      0.14
+     ],
+     [
+      "spring",
+      0.07
+     ],
+     [
+      "circle",
+      0.08
+     ]
+    ],
+    "holy": false,
+    "rise": {
+     "x": 110,
+     "y": -1156,
+     "r": 420,
+     "low": [
+      -460,
+      -230
+     ]
+    }
+   },
+   "events": [
+    "star",
+    "hunt",
+    "moon",
+    "storm"
+   ],
+   "roster": [
+    {
+     "arch": "boar",
+     "at": 0,
+     "weight": 5
+    },
+    {
+     "arch": "svatojansky_brouk",
+     "at": 30,
+     "weight": 4
+    },
+    {
+     "arch": "wolf",
+     "at": 70,
+     "weight": 4
+    },
+    {
+     "arch": "polednice_m",
+     "at": 140,
+     "weight": 2.5
+    },
+    {
+     "arch": "kamenny_obr",
+     "at": 240,
+     "weight": 2
+    }
+   ],
+   "elite": "golem",
+   "boss": {
+    "arch": "ogre",
+    "hp": 13000,
+    "scale": 3.9,
+    "moves": [
+     [
+      [
+       "sink",
+       {
+        "r": 24,
+        "cd": 7,
+        "col": 3
+       }
+      ],
+      [
+       "fan",
+       {
+        "n": 7,
+        "cd": 5,
+        "col": 2
+       }
+      ]
+     ],
+     [
+      [
+       "charge",
+       {
+        "dist": 150,
+        "cd": 6,
+        "col": 4
+       }
+      ],
+      [
+       "mines",
+       {
+        "n": 6,
+        "cd": 9,
+        "col": 1
+       }
+      ]
+     ],
+     [
+      [
+       "slam",
+       {
+        "r": 48,
+        "cd": 6,
+        "col": 1
+       }
+      ],
+      [
+       "rain",
+       {
+        "n": 9,
+        "cd": 6,
+        "col": 4
+       }
+      ],
+      [
+       "leap",
+       {
+        "r": 26,
+        "cd": 9,
+        "col": 1
+       }
+      ]
+     ]
+    ]
+   }
+  },
+  {
    "id": "m1",
    "em": "shield",
    "mini": [
@@ -7363,7 +7528,8 @@
   "s27": "spear7",
   "s28": "scythe7",
   "r4": "whip7",
-  "r5": "pick7"
+  "r5": "pick7",
+  "s29": "staff6"
  },
  "slots": [
   "armor",
@@ -9394,6 +9560,16 @@
    "need": 1,
    "price": 24000,
    "legend": "r5"
+  },
+  {
+   "id": "staff6",
+   "tier": 5,
+   "dmg": 4.15,
+   "perk": "cd",
+   "perk_val": 0.17,
+   "need": 1,
+   "price": 26500,
+   "legend": "s29"
   }
  ]
 }

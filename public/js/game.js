@@ -543,6 +543,10 @@ export class Run {
       e.classList.toggle('on', !!v); if (!v) return;
       e.dataset.k = v; e.lastChild.textContent = terText(t, v);
     });
+    // s29: an arrow leads to the top of the mountain (render.js) until its boss falls; half a minute before his time and when it comes a message says so
+    const n = this.dunData.stages.length, at = this.dunData.stages[n - 1].at, top = !snap.ar && (this.bossKills || 0) < n && this.dunData.terrain.rise;
+    this.scene.goal = top || null;
+    set('top', '.toast', top && snap.T >= at - 30 ? 1 + (snap.T >= at) : 0, (e, v) => { if (v) this.toast(t('climb')); });
     // low-HP pulse
     const hpRatio = me[4] > 0 ? me[3] / me[4] : 1;
     setLowHp(lowHpOn(prefs, hpRatio), hpRatio);

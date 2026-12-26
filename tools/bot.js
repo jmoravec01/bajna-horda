@@ -10,6 +10,7 @@ export const ARENA_EDGE = 25;   // the bot walks back in once it is this far fro
 export const CROWD_R = 120, CROWD_N = 12, CROWD_W = 1.5;   // monsters within 120 px; from 12 up, push away from their centroid
 export const SPOKE_MARGIN = 20;                              // s27: step out of an arm's line within half width + 20 px
 export const LAVA_MARGIN = 18;                               // terrain lava: the bot starts to turn away this many px before a pool's edge
+export const TOP_STAY = 100;                                  // s29: near enough to the top for the boss to come
 export const QUAKE_MARGIN = 14;                              // s28: keep 14 px more than the fissure circle's radius
 
 // a character with typical gear for its level: every slot at 1 + level/6, a plain sword upgraded as far.
@@ -132,6 +133,10 @@ export function botStep(sim, p) {
   for (const g of [...sim.picks, ...sim.piles]) {
     if (sim.bossArena && Math.sqrt((g.x - sim.bossArena.x) ** 2 + (g.y - sim.bossArena.y) ** 2) > sim.bossArena.R - ARENA_EDGE) continue;   // no gems out in the ring
     const d = (g.x - p.x) ** 2 + (g.y - p.y) ** 2; if (d < bd && d < 90 * 90) { bd = d; best = g; }
+  }
+  if (sim.dun.terrain.rise && !sim.bossArena && sim.bossN === 2) {   // s29: the last boss waits on the top; the bot goes up once the second one is down
+    const dx = sim.dun.terrain.rise.x - p.x, dy = sim.dun.terrain.rise.y - p.y, d = Math.hypot(dx, dy);
+    if (d > TOP_STAY) { fx += dx / d * 0.7; fy += dy / d * 0.7; }
   }
   if (star) { bd = (star[0] - p.x) ** 2 + (star[1] - p.y) ** 2; best = bd < 100 ? null : { x: star[0], y: star[1] }; }
   if (best && Math.hypot(fx, fy) < 0.6) { const d = Math.sqrt(bd) || 1; fx += (best.x - p.x) / d * 0.7; fy += (best.y - p.y) / d * 0.7; }

@@ -21,7 +21,7 @@ const poolOf = (t) => { for (let i = 1; ; i++) for (let j = -i; j <= i; j++) { c
 const spotOf = (t, lvl) => { for (let x = 330; ; x += BLOCK) if (!t.under(x, 0) && !t.road(x, 0) && t.level(x, 0) === lvl && t.level(x + 40, 0) === lvl && t.level(x - 40, 0) === lvl) return [x, 0]; };
 
 // PIN_TERRAIN: the Rust test in server-rs/src/terrain.rs folds the same samples and must get the same number
-const PIN_TERRAIN = 819605749;
+const PIN_TERRAIN = 428064229;
 const KINDS = ['', 'pool', 'wood', 'skulls', 'spring', 'circle', 'ring', 'holy', 'bridge'];   // = enum Kind in terrain.rs
 test('JS and Rust see the same ground (400 points on every map)', () => {
   let h = 7;

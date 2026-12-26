@@ -22,7 +22,7 @@ const foe = (sim, x, y, more = {}) => { const e = sim.spawn(sim.players, 0, fals
 const nth = (dun, kind) => EVENTS[dun].indexOf(kind);
 
 // PIN_EVENTS: the Rust test the_same_events_as_js folds the same samples
-const PIN_EVENTS = 238774216;
+const PIN_EVENTS = 193495619;
 test('JS and Rust see the same events: when, which and where', () => {
   let h = 7; const put = (v) => { h = (h * 31 + Math.floor(v * 100 + 0.5)) % 1000000007; if (h < 0) h += 1000000007; };
   for (const d of ALL) {

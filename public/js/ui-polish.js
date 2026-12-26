@@ -289,6 +289,7 @@ export const GRADE = Object.freeze({
   s26: { col: '#4a7a3a', mix: 'multiply', str: 0.12 },   // Hustý háj (thicket)
   s27: { col: '#5a7aa0', mix: 'multiply', str: 0.12 },   // Kolovratova dráha (spoke)
   s28: { col: '#6a6a72', mix: 'multiply', str: 0.12 },   // Rozštěpená skála (quake)
+  s29: { col: '#7a9a4a', mix: 'multiply', str: 0.1 },    // Říp
   r2:  { col: '#5a5a8a', mix: 'overlay',  str: 0.12 },   // Divoký lov (raid)
   r3:  { col: '#6a4a3a', mix: 'overlay',  str: 0.12 },   // Čtyři kříže (raid)
   r4:  { col: '#4a5468', mix: 'overlay',  str: 0.12 },

@@ -203,7 +203,11 @@ pub struct ArenaCfg { pub r: f64, pub grow: f64, pub grace: f64, pub base: f64, 
 /// pool = the kind of its pools (water, lava, ice, bog, tar, bones), slow (a hero), foe (a monster) and dmg = what they do;
 /// sites = what else lies in the cells (kind, share), road = it has roads, clear = no site or road this near the start, holy = it has holy ground.
 #[derive(Deserialize, Debug, Clone)]
-pub struct TerrainCfg { pub pool: String, pub n: f64, pub hill: f64, pub slow: f64, pub foe: f64, pub dmg: f64, pub road: bool, pub clear: f64, pub sites: Vec<(String, f64)>, pub holy: bool }
+pub struct TerrainCfg { pub pool: String, pub n: f64, pub hill: f64, pub slow: f64, pub foe: f64, pub dmg: f64, pub road: bool, pub clear: f64, pub sites: Vec<(String, f64)>, pub holy: bool, #[serde(default)] pub rise: Option<Rise> }
+
+/// A map with a valley, a plain and a mountain (RISE in shared/data.js): its top (x, y), its radius and the y range of the valley. The last boss waits on the top.
+#[derive(Deserialize, Debug, Clone)]
+pub struct Rise { pub x: f64, pub y: f64, pub r: f64, pub low: (f64, f64) }
 
 fn one() -> f64 { 1.0 }   // serde default for Dungeon.cap
 

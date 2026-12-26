@@ -13,7 +13,7 @@ const keepAlive = (sim) => { sim.players[0].hp = sim.players[0].maxHp; };
 
 test('s27-s28 follow s26 in the single list and open one after the other', () => {
   const ids = DUNGEONS.single.map((d) => d.id);
-  assert.deepEqual(ids.slice(25), ['s26', 's27', 's28']);
+  assert.deepEqual(ids.slice(25, 28), ['s26', 's27', 's28']);   // s29 follows in test/dungeon-s29.test.js
   const p = newProfile();
   for (const id of ['s27', 's28']) {
     const k = DUNGEONS.single.indexOf(DUNGEON[id]);

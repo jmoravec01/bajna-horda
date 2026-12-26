@@ -29,6 +29,7 @@ const ROAD_HALF: f64 = 12.0;
 const ROAD_BEND: f64 = 60.0;
 const SHORE: f64 = 22.0;
 const RAMP: f64 = 120.0;
+const RISE_DRY: f64 = 205.0;
 pub const PATCH: f64 = 12.0;
 pub const TOUGH_WOOD: u32 = 4;
 pub const TOUGH_SKULLS: u32 = 8;
@@ -77,11 +78,19 @@ impl Terrain {
     /// The pool of a cell: three overlapping discs (x, y, r), the first is the biggest; None = no pool.
     #[cfg(test)]
     pub fn cell(&self, cx: i32, cy: i32) -> Option<Discs> { self.spot(cx, cy).and_then(|(k, d)| if k == Kind::Pool { Some(d) } else { None }) }
+    /// A map with a mountain (s29): 1 = the mountain, -1 = the valley, 0 = the plain; see zone in shared/terrain.js.
+    fn zone(&self, c: &crate::data::Rise, x: f64, y: f64, m: f64) -> i32 {
+        let (dx, dy) = (x - c.x, y - c.y);
+        let w = (noise(x, y, 150.0, self.salt.wrapping_add(11)) - 0.5) * 80.0;
+        if (dx * dx + dy * dy).sqrt() + w < c.r + m { 1 } else if y + w > c.low.0 && y + w < c.low.1 { -1 } else { 0 }
+    }
     /// What lies in a cell, with its three discs (a site of one disc has two empty ones).
     pub fn spot(&self, cx: i32, cy: i32) -> Option<(Kind, Discs)> {
         let h = |k: i32| hash(cx, cy, self.salt.wrapping_add(k));
         let mut k = Kind::Pool;
-        let mut u = h(1) - self.cfg.n;
+        let z = self.cfg.rise.as_ref().map_or(0, |c| self.zone(c, (cx as f64 + 0.5) * CELL, (cy as f64 + 0.5) * CELL, RISE_DRY));
+        if let Some(c) = self.cfg.rise.as_ref().filter(|c| z > 0 && (c.x / CELL).floor() as i32 == cx && (c.y / CELL).floor() as i32 == cy) { return Some((Kind::Circle, [(c.x, c.y, Kind::Circle.shape().0), (c.x, c.y, 0.0), (c.x, c.y, 0.0)])); }
+        let mut u = h(1) - match z { -1 => 1.0, 1 => 0.0, _ => self.cfg.n };
         if u >= 0.0 {
             k = Kind::None;
             for &(id, share) in &self.sites { if u < share { k = id; break; } u -= share; }
@@ -182,6 +191,7 @@ impl Terrain {
         let (x, y) = (block(x), block(y));
         let mut f = clamp1(((x * x + y * y).sqrt() - SAFE_R) / RAMP);
         if f == 0.0 { return 0; }
+        if let Some(c) = &self.cfg.rise { let z = self.zone(c, x, y, 0.0); return if z < 0 && self.shore(x, y).0 < 6.0 { 0 } else { z }; }
         f *= clamp1(self.shore(x, y).0 / SHORE);
         let (u, v) = (x * 0.8 + y * 0.6, y * 0.8 - x * 0.6);
         let e = (noise(u, v, 150.0, self.salt.wrapping_add(11)) * 0.75 + noise(u, v, 55.0, self.salt.wrapping_add(12)) * 0.25 - 0.5) * f;
@@ -217,7 +227,7 @@ mod tests {
         }
         assert_eq!(h, PIN_TERRAIN);
     }
-    const PIN_TERRAIN: i64 = 819605749;
+    const PIN_TERRAIN: i64 = 428064229;
 
     /// The same steps as the walk in test/terrain.test.js (PIN_WALK).
     #[test]

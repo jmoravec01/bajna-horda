@@ -279,7 +279,7 @@ export const TERRAIN = {
   s11: ['bones', 0.45, 0.16], s12: ['ice', 0.6, 0.13], s13: ['lava', 0.55, 0.15], s14: ['water', 0.6, 0.18], s15: ['bog', 0.4, 0.14],
   s16: ['ice', 0.6, 0.11], s17: ['water', 0.55, 0.13], s18: ['tar', 0.5, 0.14], s19: ['water', 0.45, 0.16], s20: ['water', 0.5, 0.13],
   s21: ['water', 0.55, 0.13], s22: ['bog', 0.45, 0.16], s23: ['water', 0.45, 0.15], s24: ['lava', 0.4, 0.12], s25: ['water', 0.6, 0.14],
-  s26: ['bog', 0.45, 0.15], s27: ['ice', 0.55, 0.16], s28: ['lava', 0.4, 0.11],
+  s26: ['bog', 0.45, 0.15], s27: ['ice', 0.55, 0.16], s28: ['lava', 0.4, 0.11], s29: ['water', 0.35, 0.15],
   m1: ['water', 0.5, 0.14], m2: ['bog', 0.65, 0.18], m3: ['ice', 0.65, 0.13], m4: ['lava', 0.4, 0.14], m5: ['bog', 0.45, 0.17],
   r1: ['bones', 0.5, 0.14], r2: ['water', 0.5, 0.14], r3: ['bog', 0.4, 0.14], r4: ['ice', 0.55, 0.14], r5: ['lava', 0.4, 0.15],
 };
@@ -291,12 +291,14 @@ export const SITES = {
   s9: { wood: 0.16, spring: 0.05, circle: 0.1 }, s10: { wood: 0.08, spring: 0.05, ring: 0.07 }, s11: { skulls: 0.18, holy: 0.14 }, s12: { wood: 0.14, circle: 0.06 }, s13: { circle: 0.07 },
   s14: { wood: 0.1, circle: 0.05, ring: 0.08 }, s15: { spring: 0.06 }, s16: { spring: 0.06, circle: 0.1 }, s17: { wood: 0.18, spring: 0.07, circle: 0.07, ring: 0.06 }, s18: { circle: 0.07 },
   s19: { wood: 0.1, spring: 0.09, ring: 0.07 }, s20: { wood: 0.12, circle: 0.07, ring: 0.07 }, s21: { spring: 0.1, ring: 0.1 }, s22: { wood: 0.12, spring: 0.05, ring: 0.07 },
-  s23: { wood: 0.06, spring: 0.05, circle: 0.08 }, s24: { circle: 0.12 }, s25: { spring: 0.1 }, s26: { wood: 0.3, spring: 0.05, ring: 0.08 }, s27: { spring: 0.05, circle: 0.1 }, s28: { circle: 0.08 },
+  s23: { wood: 0.06, spring: 0.05, circle: 0.08 }, s24: { circle: 0.12 }, s25: { spring: 0.1 }, s26: { wood: 0.3, spring: 0.05, ring: 0.08 }, s27: { spring: 0.05, circle: 0.1 }, s28: { circle: 0.08 }, s29: { wood: 0.14, spring: 0.07, circle: 0.08 },
   m1: { spring: 0.05, ring: 0.08 }, m2: { wood: 0.12, spring: 0.05, ring: 0.07 }, m3: { circle: 0.07 }, m4: { ring: 0.08 }, m5: { wood: 0.1, spring: 0.1, ring: 0.08 },
   r1: { skulls: 0.2, circle: 0.08 }, r2: { wood: 0.2, circle: 0.07, ring: 0.06 }, r3: { wood: 0.08, spring: 0.05, circle: 0.07 }, r4: { wood: 0.1, circle: 0.07 }, r5: { circle: 0.1 },
 };
-export const ROADS = ['s1', 's4', 's5', 's6', 's8', 's15', 's17', 's19', 's20', 's23', 'r2', 'r3'];   // the maps people walk through: two bands of roads, one every 660 px each way
-const terrainOf = (id) => { const [pool, n, hill] = TERRAIN[id]; return { pool, ...POOLS[pool], n, hill, road: ROADS.includes(id), clear: id === 's19' ? 380 : 200, sites: Object.entries(SITES[id]), holy: !!SITES[id].holy }; };   // clear: no site or road this near the start (s19: past its thorn hedges)
+export const ROADS = ['s1', 's4', 's5', 's6', 's8', 's15', 's17', 's19', 's20', 's23', 's29', 'r2', 'r3'];   // the maps people walk through: two bands of roads, one every 660 px each way
+// a map with a lay of its own instead of the noise hills: a river valley (the y range `low`), a plain, and one mountain (its top x, y and its radius). The last boss waits on the top.
+export const RISE = { s29: { x: 110, y: -1156, r: 420, low: [-460, -230] } };
+const terrainOf = (id) => { const [pool, n, hill] = TERRAIN[id]; return { pool, ...POOLS[pool], n, hill, road: ROADS.includes(id), clear: id === 's19' ? 380 : 200, sites: Object.entries(SITES[id]), holy: !!SITES[id].holy, ...(RISE[id] && { rise: RISE[id] }) }; };   // clear: no site or road this near the start (s19: past its thorn hedges)
 // the map events (shared/events.js) by the theme of the map, in the order they come: an ordinary run has room for four, an endless one goes round the list.
 // Under a roof (crypt, ossuary, caves, abyss) rocks fall in the place of the bolts, and there is neither a moon nor a star; no event that doubles the map's own
 // mechanic (fog s17, lightning s23), no star where the water or the thorns bar the way. The team maps have only what lets a hero hold a shrine, the raids none.
@@ -307,7 +309,7 @@ export const EVENTS = {
   s13: ['moon', 'storm', 'hunt'], s14: ['fog', 'moon', 'star'], s15: ['storm', 'hunt', 'moon', 'star'], s16: ['star', 'storm', 'fog'],
   s17: ['hunt', 'star', 'moon'], s18: ['rocks', 'moon', 'hunt'], s19: ['moon', 'fog', 'hunt'], s20: ['star', 'moon', 'hunt'], s21: ['rocks', 'fog', 'hunt'],
   s22: ['storm', 'moon', 'hunt'], s23: ['star', 'hunt', 'moon'], s24: ['rocks', 'hunt', 'fog'], s25: ['fog', 'star', 'moon'], s26: ['fog', 'hunt', 'moon'],
-  s27: ['star', 'storm', 'moon'], s28: ['rocks', 'storm', 'hunt'],
+  s27: ['star', 'storm', 'moon'], s28: ['rocks', 'storm', 'hunt'], s29: ['star', 'hunt', 'moon', 'storm'],
   m1: ['fog', 'hunt'], m2: ['moon', 'fog'], m3: ['hunt', 'fog'], m4: ['fog', 'hunt'], m5: ['moon', 'fog'], r1: [], r2: [], r3: [], r4: [], r5: [],
 };
 const dun = (o) => ({ ...(o.mode === 'multi' ? { secs: TEAM_SECONDS, stages: TEAM_STAGES, shrines: 3, pace: 0.9, spawn: 1.2, hit: 1.5 } : { secs: RUN_SECONDS, stages: BOSS_STAGES, shrines: 0, pace: PACE, spawn: 1.25, hit: 1.5 }), ...o, arena: { ...ARENA, ...(o.arena || {}) }, terrain: terrainOf(o.id), events: EVENTS[o.id] });
@@ -418,6 +420,10 @@ export const DUNGEONS = {
     dun({ id: 's28', mode: 'single', cs: 'Rozštěpená skála', en: 'Split Crag', diff: 9.8, xp: 12.0, hit: 3.4, spawn: 1.25, mech: 'quake', bg: ['#3a3a40', '#303036', '#46464e', '#1c1c22'], deco: 'rocks',
       roster: [['skel', ['#d8d0b8', '#6a6250', '#e33'], 0, 5], ['bat', ['#5a5a6a', '#22222e', '#ff8'], 30, 4], ['strasidlo_helma', ['#8a8a96', '#34343e', '#ffd060'], 70, 3], ['cernoknaznik', ['#3a2a5a', '#14101e', '#7fe0ff'], 140, 2.5], ['cernokneznik_faust', ['#3a3a48', '#14141c', '#e8402a'], 240, 2]],
       elite: ['frankenstein', ['#5a9a4a', '#1e3a18', '#ffe84a']], boss: { arch: 'ogre', pal: ['#b8a890', '#4a4234', '#fff'], names: ['Trhoslav', 'Zemomil', 'Hlubovid'], designs: ['krtek', 'medved', 'kamzik'], hp: 18000, scale: 4.0, moves: [[['slam', { r: 40, cd: 6, col: 1 }], ['mines', { n: 5, cd: 8, col: 1 }]], [['trail', { dur: 3, r: 12, cd: 7, col: 1 }], ['charge', { dist: 150, cd: 7, col: 4 }]], [['rain', { n: 8, cd: 5, col: 1 }], ['gapring', { n: 18, gap: 0.6, speed: 42, cd: 6, col: 4 }]]] } }),
+    // s29 (Dec 2026): the legend of forefather Čech: from the start over the river valley and the plain up the mountain (RISE); the last boss waits on its top until a hero climbs it
+    dun({ id: 's29', mode: 'single', cs: 'Říp', en: 'Mount Říp', diff: 9.0, xp: 12.4, hit: 3.0, spawn: 1.25, bg: ['#34482a', '#2c3e23', '#3f5633', '#202e19'], deco: 'grass',
+      roster: [['boar', ['#7a5a3a', '#33220f', '#ffe0a0'], 0, 5], ['svatojansky_brouk', ['#e8f070', '#4a5a1a', '#fffb8a'], 30, 4], ['wolf', ['#a89a6a', '#5a4e2a', '#ee5'], 70, 4], ['polednice_m', ['#f4ecd8', '#8a7a4a', '#ffd040'], 140, 2.5], ['kamenny_obr', ['#6a6e76', '#26282e', '#ffb050'], 240, 2]],
+      elite: ['golem', ['#5a5e68', '#1e2026', '#ffb050']], boss: { arch: 'ogre', pal: ['#8a8e9a', '#2a2c34', '#ffb050'], names: ['Labimír', 'Polan', 'Řípomil'], designs: ['bobr', 'tur', 'orlice'], hp: 13000, scale: 3.9, moves: [[['sink', { r: 24, cd: 7, col: 3 }], ['fan', { n: 7, cd: 5, col: 2 }]], [['charge', { dist: 150, cd: 6, col: 4 }], ['mines', { n: 6, cd: 9, col: 1 }]], [['slam', { r: 48, cd: 6, col: 1 }], ['rain', { n: 9, cd: 6, col: 4 }], ['leap', { r: 26, cd: 9, col: 1 }]]] } }),
   ],
    multi: [
     dun({ id: 'm1', mode: 'multi', cs: 'Jeskyně', en: 'Cave', diff: 1.25, xp: 1.2, hit: 1.6, bg: ['#453c34', '#3a322c', '#51473d', '#2c2722'], deco: 'rocks',
@@ -493,7 +499,7 @@ export const ELITE_LORE = {
 export const MINI_AT = { single: [90, 210], team: [225, 435] };
 // the 24 single dungeons (s1..s24, first in the list) each get their own modifier; the team dungeons (m1..m5, r1..r4) cycle through the same list [guess]
 // s25 and s26 were added to the single list later: they take their own mod and are not counted, so no older dungeon (multi ones included) changes its mod
-const EM_LATE = { s25: 'summon', s26: 'shield', s27: 'pull', s28: 'plague' };   // [guess] taste picks for the late dungeons
+const EM_LATE = { s25: 'summon', s26: 'shield', s27: 'pull', s28: 'plague', s29: 'guard' };   // [guess] taste picks for the late dungeons
 let emOld = 0;
 [...DUNGEONS.single, ...DUNGEONS.multi].forEach((d) => { d.em = EM_LATE[d.id] ?? ELITE_MODS[emOld++ % ELITE_MODS.length]; d.mini = d.stages === BOSS_STAGES ? MINI_AT.single : MINI_AT.team; });
 
@@ -616,6 +622,7 @@ const LEGENDS = [
   ['s28', 'scythe', 4.10, 0.17, 26000, 'Kosa štěrbin', 'Rift Scythe', 7],
   ['r4', 'whip', 3.85, 0.16, 23500, 'Bič Moraniných okovů', "Morana's Shackle Whip", 7],
   ['r5', 'pick', 3.90, 0.16, 24000, 'Slunečný krumpáč Dažboga', "Dazhbog's Sun Pick", 7],
+  ['s29', 'staff', 4.15, 0.17, 26500, 'Hůl praotce Čecha', "Forefather Čech's Staff", 6],
 ];
 // the id digit is the sprite slot: 5 for the first legend of a type, 6 when a type already has one (s14-16 reuse club, hammer, sword); tier stays 5 for cost and need
 for (const [dun, type, dmg, perkVal, price, cs, en, slot = 5] of LEGENDS) ARMS.push({ id: type + slot, type, tier: 5, legend: dun, cs, en, dmg, perk: ARM_TYPES[type].perk, perkVal, need: 1, price });
@@ -876,6 +883,7 @@ export const BOSS_LORE = {
   s26: { cs: 'Lesní pán, jehož houští roste kolem hrdinů a pichá jako trní. Kdo stojí v něm dlouho, zarůstá.', en: 'The lord of the thicket, whose brambles grow round the heroes and prick. Whoever stands in them long enough gets overgrown.' },
   s27: { cs: 'Pán kola, jehož čtyři ramena se točí kolem středu a dotknou se každého, kdo stojí dost blízko. Kolovrat se nezastaví.', en: 'The lord of the wheel, whose four arms turn round the centre and touch everyone standing close enough. The wheel does not stop.' },
   s28: { cs: 'Pán skály, který rozštípne zem pod nohama hrdinů. Nejdřív se objeví puklina, pak přijde otřes.', en: 'The lord of the rock, who splits the ground under the heroes\' feet. First a crack shows, then the tremor comes.' },
+  s29: { cs: 'Strážce hory, na kterou praotec Čech vyvedl svůj lid. Dolů nejde: kdo ho chce potkat, musí přes řeku a pláň až nahoru.', en: 'The keeper of the mountain where forefather Čech led his people. He does not come down: to meet him you must cross the river and the plain and climb to the top.' },
   s24: { cs: 'Pán propasti, jehož gravitační víry táhnou hrdiny i nestvůry dolů do středu. Každý pád je pomalý, ale neúprosný.', en: 'The lord of the abyss, whose gravity wells drag heroes and monsters down to the centre. Every fall is slow, but it never lets go.' },
   m1:  { cs: 'Pán jeskyní, který vidí ve tmě a slyší každý krok nad sebou.', en: 'The lord of the caves sees in the dark and hears every step above him.' },
   m2:  { cs: 'Bažinný král se svou družinou žab, vodních ptáků a pijavic.', en: 'The swamp king with his court of frogs, waterbirds and leeches.' },

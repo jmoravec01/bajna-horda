@@ -95,6 +95,9 @@ export const SCORES = {
   // Rozštěpená skála / Split Crag (single): a driving C minor, the stones knocking under it
   s28: { bpm: 112, u: 4, w: { lead: 'sawtooth', bass: 'triangle' }, bass: 2, chords: 'Cm Ab Eb Bb Cm Ab G Cm',
     lead: 'c4:4 eb4:4 g4:8  ab4:4 g4:4 eb4:8  eb4:4 g4:4 bb4:8  bb3:4 c4:4 eb4:8  c4:4 eb4:4 g4:8  ab4:4 g4:4 f4:8  g4:4 b4:4 d5:8  c5:8 -:8' },
+  // Říp / Mount Říp (single): a broad D major march, climbing a step with every bar
+  s29: { bpm: 100, u: 4, w: { lead: 'triangle', bass: 'triangle' }, bass: 2, chords: 'D G D A Bm G A D',
+    lead: 'd4:4 f#4:4 a4:8  b4:4 a4:4 g4:8  a4:4 d5:4 f#5:8  e5:4 c#5:4 a4:8  b4:4 d5:4 f#5:8  g5:4 f#5:4 d5:8  e5:4 c#5:4 a4:8  d5:8 -:8' },
   // Záplavy / Rising Flood (single): a rolling 6/8-like lilt in E minor, the water coming up under it
   s22: { bpm: 104, u: 4, w: { lead: 'sine', bass: 'triangle' }, bass: 2, chords: 'Em C G D Em C D Em',
     lead: 'e4:8 g4:4 b4:4  c4:8 e4:4 g4:4  g4:8 b4:4 d5:4  d4:8 f#4:4 a4:4  e4:8 g4:4 b4:4  c4:8 e4:4 g4:4  d4:8 f#4:4 a4:4  e4:8 -:8' },

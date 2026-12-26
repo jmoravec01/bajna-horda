@@ -27,6 +27,7 @@ const MINE_RING: f64 = 30.0;      // mines sit on a ring this far from the boss
 const ARENA_R: f64 = 900.0;
 pub const PRACTICE_LEVEL: u32 = 20;   // boss practice: the hero's level (shared/sim.js PRACTICE_LEVEL)
 pub const PRACTICE_WEAPONS: usize = 3;   // boss practice: non-held weapons per hero (shared/sim.js PRACTICE_WEAPONS)
+const TOP_NEAR: f64 = 0.8;    // s29: the last boss comes when a hero is within this share of the arena's radius of the top
 const WALL_HOLD: f64 = 0.5;   // a player the wind or a gate puts into a boss arena is held this far inside its wall (float rounding must not read as outside)
 /// s13 Houska: the two hell gates (radius 14; a player through one comes out of the other)
 const GATES: [(f64, f64); 2] = [(-180.0, 0.0), (180.0, 0.0)];       // the play area is a ring this wide: the vortex pull and the leap / blink landings use it
@@ -455,7 +456,9 @@ impl Sim {
         self.tick = (at / data().consts.dt).round() as u64; self.boss_n = stage;
         self.mini_done = self.dun.mini.iter().filter(|&&t| t < at).count() as u32;
         let d = data();
+        let top = self.dun.terrain.rise.as_ref().filter(|_| stage + 1 == self.dun.stages().len());   // s29: the practice of the last boss starts on the top
         for p in self.players.iter_mut() {
+            if let Some(c) = top { p.x = c.x; p.y = c.y; }
             p.level = PRACTICE_LEVEL; p.xp = 0.0;
             for (wi, def) in d.weapons.iter().enumerate() {
                 if p.weapons.iter().filter(|w| !d.weapons[w.wix].held).count() >= PRACTICE_WEAPONS { break; }
@@ -1205,7 +1208,9 @@ impl Sim {
         // one stage boss at a time: a due boss waits until the one alive dies, so there is only ever one boss arena (the JS director)
         let boss_alive = self.enemies.iter().any(|e| e.boss && !e.dead);
         if let Some(st) = self.dun.stages().get(self.boss_n) {
-            if t >= st.at && !boss_alive { self.spawn(alive, 6 + self.boss_n); self.boss_n += 1; self.emit(Ev::BossWarn(self.boss_n)); }
+            // s29: the last boss waits on the top of the mountain until a hero comes up
+            let up = match &self.dun.terrain.rise { Some(c) if self.boss_n + 1 == self.dun.stages().len() => alive.iter().any(|&p| dist2(self.players[p].x, self.players[p].y, c.x, c.y) < (self.dun.arena.r * TOP_NEAR) * (self.dun.arena.r * TOP_NEAR)), _ => true };
+            if t >= st.at && up && !boss_alive { self.spawn(alive, 6 + self.boss_n); self.boss_n += 1; self.emit(Ev::BossWarn(self.boss_n)); }
         }
         // r2 Wild Hunt: every 20 s the horn picks one alive player (one rnd, always); marked for 6 s, six hounds come out on a 260 ring round him
         if self.dun.mech == "mark" && self.tick % 400 == 0 {
@@ -1386,6 +1391,7 @@ impl Sim {
             let (mut cx, mut cy) = (0.0, 0.0);
             for &p in alive { cx += self.players[p].x; cy += self.players[p].y; }
             let n = alive.len() as f64; cx /= n; cy /= n;
+            if let Some(c) = d.terrain.rise.as_ref().filter(|_| e.stage + 1 == d.stages().len()) { cx = c.x; cy = c.y; }   // s29: on the top
             self.boss_arena = Some(BossArena { x: cx, y: cy, r: d.arena.r, t0: self.tick, owner: id });
             let sd = dist.min(d.arena.r * 0.8); e.x = cx + a.dcos() * sd; e.y = cy + a.dsin() * sd;
         } else if let Some(ba) = self.boss_arena { (e.x, e.y) = in_arena(ba, e.x, e.y, e.r); }   // nothing spawns outside the arena
@@ -3262,6 +3268,7 @@ mod tests {
 
     // Port of tools/bot.js: flees from enemies, collects gems, always takes the first upgrade.
     const ARENA_EDGE: f64 = 25.0;   // tools/bot.js ARENA_EDGE: the bot walks back in once it is this far from the arena wall
+    const TOP_STAY: f64 = 100.0;   // = tools/bot.js
     const LAVA_MARGIN: f64 = 18.0;   // the bot starts to turn away from a lava pool this many px before its edge (= tools/bot.js)
     fn bot_step(sim: &mut Sim, pi: usize) {
         let id = sim.players[pi].id;
@@ -3329,6 +3336,10 @@ mod tests {
         for (gx, gy) in sim.picks.iter().map(|g| (g.x, g.y)).chain(sim.piles.iter().map(|pl| (pl.x, pl.y))) {
             if let Some(ba) = sim.boss_arena { if dist2(gx, gy, ba.x, ba.y).sqrt() > ba.r - ARENA_EDGE { continue; } }   // no gems out in the ring
             let d = dist2(gx, gy, px, py); if d < bd && d < 90.0 * 90.0 { bd = d; best = Some((gx, gy)); }
+        }
+        if let Some(c) = sim.dun.terrain.rise.as_ref().filter(|_| sim.boss_arena.is_none() && sim.boss_n == 2) {   // s29: up to the top, where the last boss waits (= tools/bot.js)
+            let (dx, dy) = (c.x - px, c.y - py); let d = dx.hypot(dy);
+            if d > TOP_STAY { fx += dx / d * 0.7; fy += dy / d * 0.7; }
         }
         if let Some((x, y)) = star { best = Some((x, y)); bd = dist2(x, y, px, py); if bd < 100.0 { best = None; } }
         if sim.players[pi].gate_cd > 0.0 {   // s13: keep 34 units away from the gate it just came out of, for the rest
@@ -4500,7 +4511,7 @@ mod tests {
                 assert!(seen.insert(key), "duplicate move set in dungeon {}", d.id);
             }
         }
-        assert_eq!(count, 114, "should have 114 boss stages");
+        assert_eq!(count, 117, "should have 117 boss stages");
     }
 
     /// The same scripted run as test/sim.test.js `weapons send a cast event per shot...`: seed 7, s1, a bohatyr and five more
@@ -4586,7 +4597,7 @@ mod tests {
             enrage.step();
             if i % 40 == 0 { fp_snapshot(&mut h, &enrage.snapshot(1, None)); }
         }
-        for n in 1..=28 {   // then one elite of every single dungeon (s1..s28), hit for 30 at 3 s, 12 s each
+        for n in 1..=29 {   // then one elite of every single dungeon (s1..s29), hit for 30 at 3 s, 12 s each
             let id = format!("s{}", n);
             let mut sim = Sim::new(7, &id, vec![input("bohatyr", 1)], Mods::default());
             let eid = place(&mut sim, 40.0);
@@ -4599,7 +4610,7 @@ mod tests {
         }
         assert_eq!(h, ELITE_VARIANTS_CHECKSUM);   // the same number as ELITE_CHECKSUM in test/elite-variants.test.js
     }
-    const ELITE_VARIANTS_CHECKSUM: i64 = 885_538_776;   // s1..s28 (s1..s26 gave 935_099_405 before s27-s28)
+    const ELITE_VARIANTS_CHECKSUM: i64 = 333_576_039;   // s1..s29 (s1..s28 gave 885_538_776, s1..s26 gave 935_099_405 before s27-s28)
     /// The scripted mini-boss scene of test/mini-bosses.test.js (`miniChecksum`): s1 for 110 s, the hero standing still,
     /// the mini-boss (1:30) hit for 30 at 92.5 s. Pinned by the same number as MINI_CHECKSUM there.
     #[test]
@@ -6264,6 +6275,55 @@ mod s23_24 {
     }
 }
 
+/// s29 Říp: the last boss waits on the top of the mountain until a hero climbs it (the twins of test/dungeon-s29.test.js).
+#[cfg(test)]
+mod s29 {
+    use super::*;
+    use crate::meta::Equip;
+    const TOP: (f64, f64) = (110.0, -1156.0);
+
+    fn run(seed: u32, n: usize) -> Sim {
+        let i = SimPlayerIn { name: "t".into(), cls: "bohatyr".into(), level: 1, equip: Equip::new(), arms: std::collections::BTreeMap::from([("staff1".to_string(), 0)]), held: "staff1".into(), talents: Default::default(), companion: String::new() };
+        let mut sim = Sim::new(seed, "s29", vec![i], Mods::default());
+        sim.tick = [1200, 3600, 6000][n]; sim.boss_n = n; sim.mini_done = 2; sim.elite_done = 2;
+        sim
+    }
+    fn at(n: usize, x: f64, y: f64, ticks: u32) -> Sim {
+        let mut sim = run(3, n);
+        for _ in 0..ticks { let p = &mut sim.players[0]; p.x = x; p.y = y; p.hp = p.max_hp; sim.step(); }
+        sim
+    }
+
+    #[test]
+    fn s29_the_last_boss_waits_on_the_top() {
+        for n in 0..2 { let sim = at(n, 300.0, 40.0, 20); let a = sim.boss_arena.unwrap(); assert_eq!((sim.boss_n, a.x, a.y), (n + 1, 300.0, 40.0)); }
+        assert!(at(2, 300.0, 40.0, 100).boss_arena.is_none());
+        assert!(at(2, TOP.0, TOP.1 + 146.0, 20).boss_arena.is_none());
+        let up = at(2, TOP.0, TOP.1 + 142.0, 20);
+        let a = up.boss_arena.unwrap();
+        assert_eq!((up.boss_n, a.x, a.y), (3, TOP.0, TOP.1));
+        let mut pr = run(3, 0); pr.tick = 0; pr.boss_n = 0;
+        assert!(pr.start_practice(2)); pr.step();
+        assert_eq!(pr.boss_arena.unwrap().y, TOP.1);
+    }
+
+    #[test]
+    fn s29_the_same_climb_as_js() {
+        let mut sim = run(7, 2); sim.tick = 5600;
+        let mut end = -1;
+        for i in 0..1400 {
+            if i == end { break; }
+            let (x, y) = (sim.players[0].x, sim.players[0].y);
+            if sim.boss_n < 3 { sim.set_input(1, TOP.0 - x, TOP.1 - y); } else { sim.set_input(1, 0.0, 0.0); }
+            while !sim.players[0].pending.is_empty() { sim.choose(1, 0); }
+            sim.players[0].hp = 1e6; sim.step();
+            if sim.boss_n == 3 && end < 0 { end = i + 100; }
+        }
+        assert_eq!(sim.boss_n, 3);
+        assert_eq!(sim.state_hash(), "51aec4d8");   // PIN_CLIMB
+    }
+}
+
 /// Content batch s27-s28 (Dec 2026 plan): s27 Kolovratova dráha (four arms of a sun-wheel hurt the heroes they touch) and
 /// s28 Rozštěpená skála (a fissure of five telegraph circles opens near a hero every 5 s). The same runs are pinned in test/dungeons-s27-28.test.js.
 #[cfg(test)]
@@ -6879,7 +6939,7 @@ mod event_tests {
         }
         assert_eq!(h, PIN_EVENTS);
     }
-    const PIN_EVENTS: i64 = 238774216;
+    const PIN_EVENTS: i64 = 193495619;
 
     /// The same steps as PIN_SCENES in test/events.test.js.
     #[test]

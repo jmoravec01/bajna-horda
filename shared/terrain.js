@@ -25,6 +25,7 @@ export const PATCH = 12;                           // px: a wood falls tree by t
 export const TOUGH = { wood: 4, skulls: 8 };      // hits (a hero's or a monster's) that fell a tree and break a skull heap
 export const BRIDGE_R = 30, BRIDGE_HALF = 8;       // a footbridge 16 px wide lies over every water pool whose biggest disc is this wide, half a radius off its middle
 export const ROAD_EACH = 3, ROAD_HALF = 12, ROAD_BEND = 60;   // a road follows every third cell line, 24 px wide, and bends up to 60 px off it to pass between the pools and sites
+const RISE_DRY = 205;                 // px: a cell whose middle is this near the mountain has no pool, so none reaches it (half a cell's diagonal and the bend of the edge)
 const RAMP = 120;                     // px outside SAFE_R over which the heights grow to full
 
 export const hash = (x, y, s) => {
@@ -62,9 +63,16 @@ export class Terrain {
     if (c === undefined) this.cells.set(key, c = this.makeCell(cx, cy));
     return c;
   }
+  // a map with a mountain (cfg.rise, s29): 1 = the mountain (a disc of radius r, m px wider), -1 = the valley (a band of y), 0 = the plain; the noise bends their edges
+  zone(x, y, m = 0) {
+    const { x: tx, y: ty, r, low } = this.cfg.rise, dx = x - tx, dy = y - ty, w = (noise(x, y, 150, this.salt + 11 | 0) - 0.5) * 80;
+    return Math.sqrt(dx * dx + dy * dy) + w < r + m ? 1 : y + w > low[0] && y + w < low[1] ? -1 : 0;
+  }
   makeCell(cx, cy) {
     const h = (k) => hash(cx, cy, this.salt + k | 0);
-    let k = 'pool', u = h(1) - this.cfg.n;
+    const z = this.cfg.rise ? this.zone((cx + 0.5) * CELL, (cy + 0.5) * CELL, RISE_DRY) : 0;
+    if (z > 0) { const { x, y } = this.cfg.rise; if (Math.floor(x / CELL) === cx && Math.floor(y / CELL) === cy) return { k: 'circle', d: [[x, y, SHAPE.circle[0]], [x, y, 0], [x, y, 0]] }; }   // a stone circle marks the top
+    let k = 'pool', u = h(1) - (z ? (z < 0 ? 1 : 0) : this.cfg.n);   // the river fills the valley, no pool lies on the mountain
     if (u >= 0) { k = ''; for (const [id, share] of this.cfg.sites) { if (u < share) { k = id; break; } u -= share; } }
     if (!k) return null;
     const [r0, dr, wide] = SHAPE[k], r = r0 + dr * h(2), m = (wide ? 1.35 : 1) * r + SHORE;   // every disc stays within 1.35 r of the centre on each axis
@@ -144,11 +152,12 @@ export class Terrain {
     }
     return false;
   }
-  // -1 hollow, 0 flat, 1 hill; the ground is flat at the start and round a pool or a site
+  // -1 hollow, 0 flat, 1 hill; the ground is flat at the start and round a pool or a site (on s29 the sites on the mountain lie on the hill)
   level(x, y) {
     x = block(x); y = block(y);
     let f = clamp1((Math.sqrt(x * x + y * y) - SAFE_R) / RAMP);
     if (f === 0) return 0;
+    if (this.cfg.rise) { const z = this.zone(x, y); return z < 0 && this.shore(x, y) < 6 ? 0 : z; }   // the water lies between flat banks
     f *= clamp1(this.shore(x, y) / SHORE);
     const u = x * 0.8 + y * 0.6, v = y * 0.8 - x * 0.6;            // the noise grid is turned, so its straight lines do not show as level edges
     const e = (noise(u, v, 150, this.salt + 11 | 0) * 0.75 + noise(u, v, 55, this.salt + 12 | 0) * 0.25 - 0.5) * f;

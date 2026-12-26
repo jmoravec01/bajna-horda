@@ -9,7 +9,7 @@ const SINGLE = DUNGEONS.single;
 const profileAt = (progress, best = {}) => ({ ...newProfile(), progress: { ...newProfile().progress, single: progress }, best });
 
 test('every single dungeon gets exactly one node, rows hold MAP_COLS nodes', () => {
-  assert.equal(SINGLE.length, 28);
+  assert.equal(SINGLE.length, 29);
   assert.equal(mapRows(SINGLE.length), 6);
   const cells = SINGLE.map((_, i) => mapCell(i));
   assert.equal(new Set(cells.map((c) => c.row + ':' + c.col)).size, SINGLE.length, 'no two nodes share a cell');

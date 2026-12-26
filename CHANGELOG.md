@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-26 (s29 Říp)
+- New single map s29 Říp (Mount Říp, opens after Split Crag; bosses Labimír, Polan, Řípomil): north of the start lies a river valley, then a plain, then one mountain with a stone circle on its top. The first two bosses come to the hero as everywhere; the last one waits on the top from 5:00 until a hero climbs it, and his arena closes round the top. Nobody up there by 8:00 = the run is lost (the time limit every map has).
+- An arrow with a small mountain leads to the top from any distance; a message calls the hero up at 4:30 and 5:00 (six languages).
+- `RISE` in `shared/data.js` (top, radius, y range of the valley), `zone` in `shared/terrain.js` and `server-rs/src/terrain.rs`. The mountain, the hollow, the pools, bridges and sites are the existing ones; no snapshot field, no new rnd, every other map unchanged.
+- Legendary weapon staff6 (Hůl praotce Čecha). Armory 119 ids, 39 legendary, 39 dungeons, 117 boss stages. Pins that go over all maps moved: terrain 428064229, events 193495619, elites 333576039 (without s29 they still give the old numbers).
+
 ## 2026-12-26 (trees and skull heaps fall, footbridges)
 - A wood falls tree by tree: 4 hits fell the tree in one 12 px patch, the shots then fly through the gap. A skull heap breaks as a whole after 8 hits. A hit is a monster's shot that stops there, a hero's shot that flies in (it still flies on), a sweep in its direction, a pulse or a turn of an orbit on four sides, a bomb that lands there. What is gone gives no cover and does not slow; it stays gone for the run.
 - A footbridge lies over every water pool with a radius of 30 px or more: 16 px wide, dry for heroes and monsters (no slow, no extra lightning damage).
