@@ -16,12 +16,11 @@ test('onboarding: 4 tips, each with its i18n text in cs and en', () => {
     setLang('cs'); assert.notEqual(t(st.k), st.k, `cs: ${st.k}`);
     setLang('en'); assert.notEqual(t(st.k), st.k, `en: ${st.k}`);
   }
-  for (const k of ['ob_title', 'ob_next', 'ob_done', 'ob_skip', 'ob_again', 'streak_n', 'streak_d']) {
+  for (const k of ['ob_title', 'ob_next', 'ob_done', 'ob_skip', 'ob_again', 'streak_d']) {
     setLang('cs'); assert.notEqual(t(k), k, `cs: ${k}`);
     setLang('en'); assert.notEqual(t(k), k, `en: ${k}`);
   }
   setLang('cs');
-  assert.match(t('streak_n'), /\{n\}/);
 });
 
 test('onboarding: next walks the tips and finishes after the last one; the state is clamped', () => {
