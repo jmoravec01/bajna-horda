@@ -74,7 +74,7 @@ test('pref: offscreen is on by default, kept as a boolean, dropped otherwise', (
   assert.equal('offscreen' in loadPrefs({ offscreen: 'no' }), false);
 });
 
-test('strings: the settings label exists in cs and en', () => {
+test('strings: the settings label exists in all six languages', () => {
   const i18n = readFileSync(new URL('../public/js/i18n.js', import.meta.url), 'utf8');
-  assert.equal((i18n.match(/offscreen_ind: '[^']+'/g) || []).length, 2, 'one string per language');
+  assert.equal((i18n.match(/offscreen_ind: '[^']+'/g) || []).length, 6, 'one string per language');
 });

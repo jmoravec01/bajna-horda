@@ -2,6 +2,8 @@
 import { CURSES, MAX_CURSES, CLASSES, CLASS, DUNGEONS, DUNGEON, SLOTS, MAX_EQUIP, MAX_CHARS, ARMS, ARM, ARM_TYPES, MAX_PLUS, LEGEND_OF, starterOf, WEAPONS, PASSIVE, RELICS, TALENTS, ASCENSION, MAX_LEVEL, COMPANIONS, BESTIARY, LAND_LORE, EVENT_LORE, BOSS_LORE, ELITE_MODS, ELITE_LORE, ACHIEVEMENTS, SKINS, SKIN } from '../shared/data.js';
 import { dailySeed, weeklyMutator, curseBonus, charStats, power, xpNeed, upgradeCost, unlocked, classUnlocked, validName, armOf, armDmg, armUpCost, armSell, talentCost, skinUnlocked, ascPoints } from '../shared/meta.js';
 import { t, nm, ds, setLang, getLang, nextLang, detectLang, errText } from './i18n.js';
+import * as DATA from '../shared/data.js';
+import { localize } from './i18n-content.js';
 import { MON_GOAL, MON_CAP, monTypes, monCoinMul } from '../shared/achievements.js';
 import { store, profile, Net, OFFLINE, publicRooms } from './net.js';
 import { inviteCode, inviteLink, spectateCode, spectateLink, quickPick } from './invite.js';
@@ -38,6 +40,8 @@ import { streakNow, streakPreview } from '../shared/streak.js';
 import { dayNumber } from '../shared/meta.js';
 import './snow.js';
 import { canInstall, promptInstall, onInstallChange } from './install.js';
+
+localize(DATA);   // sk, de, pl, ru names and descriptions of the data entries
 let installHooked = false;   // the settings screen re-renders when the install offer appears or goes
 
 const $app = document.getElementById('app');
@@ -653,7 +657,7 @@ const SCREENS = {
       return `<div class="talnode bes ${n ? 'on' : 'locked'}"><canvas data-boss="${d.id}"></canvas><b>${n ? d.boss.names.join(' · ') : '???'}</b>${n ? `<small>${nm(d)} · ${t('bes_kills')}: ${n}</small><small>${nm(BOSS_LORE[d.id])}</small>` : `<small>${t('bes_unknown')}</small>`}</div>`;
     }).join('');
     const elites = ELITE_MODS.map((m) => `<div class="talnode on"><b>${t('elite_' + m)}</b><small>${nm(ELITE_LORE[m])}</small></div>`).join('');   // the elite modifiers: always shown, no kill needed
-    const achs = ACHIEVEMENTS.map((a) => `<div class="talnode ${got.has(a.id) ? 'on' : ''}"><b>${nm(a)}</b><small>${nm({ cs: a.cs_d, en: a.en_d })}</small><small>${got.has(a.id) ? t('ach_done') : t('ach_todo')} · +${a.coins} <i class="coinic"></i></small></div>`).join('');
+    const achs = ACHIEVEMENTS.map((a) => `<div class="talnode ${got.has(a.id) ? 'on' : ''}"><b>${nm(a)}</b><small>${ds(a)}</small><small>${got.has(a.id) ? t('ach_done') : t('ach_todo')} · +${a.coins} <i class="coinic"></i></small></div>`).join('');
     // terrain and events: an entry opens with the hero's first mark of it; the icon is the HUD badge's own
     const seen = new Set(p.stats?.seen || []), ico = { water: 'water', lava: 'water', ice: 'water', hollow: 'hill' };
     const land = (lore, pre, cls) => Object.entries(lore).map(([k, e]) => { const on = seen.has(pre + k); return `<div class="talnode bes ${on ? 'on' : 'locked'}" data-land="${pre}${k}">${on ? `<span class="${cls} landic" data-k="${ico[k] || k}"><i></i></span><b>${nm(e)}</b><small>${nm(e.lore)}</small>` : `<b>???</b><small>${t('bes_unmet')}</small>`}</div>`; }).join('');
@@ -695,7 +699,7 @@ const SCREENS = {
     const comps = COMPANIONS.map((n) => {                 // companions: one active; locked until its dungeon is cleared once
       const open = p.best?.[n.dun] != null, on = p.companion === n.id;
       const act = on ? `<span class="maxed">${t('comp_on')}</span>` : `<button class="btn small" data-comp="${n.id}" ${open ? '' : 'disabled'}>${open ? t('comp_pick') : t('comp_locked')}</button>`;
-      return `<div class="talnode ${on ? 'on' : ''}"><b>${nm(n)}</b><small>${nm({ cs: n.cs_d, en: n.en_d })}${open ? '' : ` · ${t('comp_clear')}: ${nm(DUNGEON[n.dun])}`}</small>${act}</div>`;
+      return `<div class="talnode ${on ? 'on' : ''}"><b>${nm(n)}</b><small>${ds(n)}${open ? '' : ` · ${t('comp_clear')}: ${nm(DUNGEON[n.dun])}`}</small>${act}</div>`;
     }).join('');
     view(`<div class="screen talents fit">${topbar('home')}<h2>${t('shrine')}</h2><p class="sub">${t('shrine_d')}</p><div class="grow"><div class="talgrid">${cols}</div><h3>${t('comp_title')}</h3><p class="sub">${t('comp_d')}</p><div class="talgrid">${comps}</div></div><div class="row homerow"><button class="btn alt small" data-go="ascend"><i class="ti ti-shrine"></i>${t('asc_btn')} · ${ascPoints(p)}</button></div><p class="msg"></p></div>`, (root) => wire(root, async (e) => {
       const b = e.target.closest('[data-tal]'), c = e.target.closest('[data-comp]');

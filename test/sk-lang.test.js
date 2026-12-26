@@ -1,5 +1,5 @@
 // Slovak UI language (Settings > Language, one-tap button cycles cs -> en -> sk -> cs).
-// Client only: missing sk keys fall back to Czech, placeholders must match the Czech text.
+// Client only: every key is translated (i18n-parity.test.js), placeholders must match the Czech text.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -17,16 +17,11 @@ test('the sk block has keys and every one exists in the Czech dictionary', () =>
   for (const k of new Set(skKeys)) assert.notEqual(t(k), k, `cs lacks ${k}`);
 });
 
-test('Slovak strings are returned in sk and missing keys fall back to Czech', () => {
+test('Slovak strings are returned in sk', () => {
   setLang('sk');
   assert.equal(t('pause'), 'Pauza');
   assert.equal(t('play'), 'Hrať');
   assert.equal(getLang(), 'sk');
-  setLang('cs');
-  const czech = t('sell_note');                     // not translated: must come back as Czech, not the key
-  setLang('sk');
-  assert.equal(t('sell_note'), czech);
-  assert.notEqual(czech, 'sell_note');
   setLang('cs');
 });
 

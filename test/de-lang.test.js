@@ -1,5 +1,5 @@
 // German UI language (Settings > Language, one-tap button cycles cs -> en -> sk -> de -> cs).
-// Client only: missing de keys fall back to Czech, placeholders must match the Czech text.
+// Client only: every key is translated (i18n-parity.test.js), placeholders must match the Czech text.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

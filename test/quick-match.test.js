@@ -40,8 +40,8 @@ test('the button, its handler and the list-and-set-public step are wired', () =>
   assert.match(main, /data-act=mine\]'\)\) \{[^\n]*S\.quick = false/);
 });
 
-test('cs and en have the quick match strings', () => {
+test('all six languages have the quick match strings', () => {
   const i18n = readFileSync(new URL('../public/js/i18n.js', import.meta.url), 'utf8');
   const hits = i18n.match(/quick: '[^']+', quick_d: '[^']+'/g) || [];
-  assert.equal(hits.length, 2);
+  assert.equal(hits.length, 6);
 });

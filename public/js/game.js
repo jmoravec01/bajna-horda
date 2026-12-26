@@ -7,7 +7,7 @@ import { groundUnder, terText } from './terrain-view.js';
 import { mountDebugPanel } from './debug-panel.js';
 import { perfHeader } from './perf-line.js';
 import { shotName, saveCanvas, hudLine, composeShot } from './shot.js';
-import { DT, DUNGEON, WEAPONS, PASSIVE, WEAPON_IDX, MAX_ITEM_LVL, RELICS } from '../shared/data.js';
+import { DT, DUNGEON, WEAPONS, PASSIVE, WEAPON_IDX, MAX_ITEM_LVL, RELICS, EVOLUTION_CONFIG } from '../shared/data.js';
 import { runMods, curseBonus, mutatorOf } from '../shared/meta.js';
 import { CdTracker, cdFormula, cdLabel, dep as cdDep } from './cooldown.js';
 import { Scene, render } from './render.js';
@@ -621,7 +621,7 @@ export class Run {
         const w = WEAPONS[WEAPON_IDX[id]]; name = nm(w); lv = lvl;
         // evolution visual: tint overlay and name suffix
         const evo = applyEvolution(id, lvl);
-        evoSuffix = evo ? nm({ cs: evo.nameSuffix, en: evo.nameSuffixEn }) : '';
+        evoSuffix = evo ? nm(EVOLUTION_CONFIG[id].suffix) : '';
         evoTint = evo ? evo.tint : null;
         const ndps = weaponDps(id, lvl);
         if (lvl > 1) {

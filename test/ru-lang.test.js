@@ -1,5 +1,5 @@
 // Russian UI language (Settings > Language, one-tap button cycles cs -> en -> sk -> de -> pl -> ru -> cs).
-// Client only: missing ru keys fall back to Czech, placeholders must match the Czech text.
+// Client only: every key is translated (i18n-parity.test.js), placeholders must match the Czech text.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -24,15 +24,6 @@ test('Russian strings come back in ru; the button names the next language (CS)',
   assert.equal(t('lang'), 'CS');
   assert.equal(t('boss'), 'БОСС');
   assert.equal(document.documentElement.lang, 'ru');
-  setLang('cs');
-});
-
-test('missing Russian keys fall back to Czech, not to the key name', () => {
-  setLang('cs');
-  const czech = t('sell_note');
-  setLang('ru');
-  assert.equal(t('sell_note'), czech);
-  assert.notEqual(czech, 'sell_note');
   setLang('cs');
 });
 
