@@ -11,7 +11,6 @@ const { newChar } = await import('../shared/meta.js');
 const { stateHash } = await import('../shared/replay.js');
 const { TerrainView, HELP_KINDS, terText, groundUnder } = await import('../public/js/terrain-view.js');
 const { roadCols } = await import('../public/js/terrain-sites.js');
-const { miniDots, MM_COL } = await import('../public/js/minimap.js');
 globalThis.document.documentElement ??= {};
 const { t: tr, setLang } = await import('../public/js/i18n.js');
 const { PICK_COLS } = await import('../public/js/sprites.js');
@@ -196,9 +195,3 @@ test('the badge names every site and road, and the help card has a short line fo
   setLang('cs'); assert.equal(seen.size, 6); assert.equal(terText(tr, 'road'), 'Cesta: rychlost +20 %'); assert.equal(terText(tr, 'bones'), 'Kosti: ty −30, oni −60 %');
 });
 
-test('the minimap marks the springs, stone circles and witch rings, under everything else', () => {
-  const v = new TerrainView(DUNGEON.s4), m = v.marks(0, 0), c = { p: [[1, 0, 0]] };
-  assert.deepEqual([...new Set(m.map((s) => s[2]))].sort(), ['circle', 'ring', 'spring']); assert.equal(v.marks(50, 60), m, 'made once per cell'); assert.notEqual(v.marks(-50, 0), m);
-  const d = miniDots(c, 0, 0, 1, false, m); assert.ok(['spring', 'circle', 'ring'].every((k) => d.some((q) => q.col === MM_COL[k] && q.s === 3))); assert.equal(d.at(-1).col, MM_COL.me);
-  assert.equal(miniDots(c, 0, 0, 1).length, 1);
-});

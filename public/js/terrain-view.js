@@ -65,7 +65,6 @@ const NUM = { hill: [pc(HILL_RANGE - 1)], road: [pc(ROAD_FAST - 1)], hillroad: [
 for (const [k, p] of Object.entries(POOLS)) NUM[k] = [pc(p.slow), pc(p.foe)];
 export const terText = (t, k) => t('ter_' + k).replace('{n}', NUM[k][0]).replace('{m}', NUM[k][1]);
 export const HELP_KINDS = ['road', 'wood', 'spring', 'circle', 'ring', 'bones', 'skulls', 'holy', 'bridge'];   // the lines of the help card
-const MARKS = new Set(['spring', 'circle', 'ring']), MARK_R = 1000;       // the rare sites the minimap shows (MM_RANGE of minimap.js)
 
 export class TerrainView {
   constructor(dun) {
@@ -227,14 +226,5 @@ export class TerrainView {
     const k = this.t.under(x, y);
     if (k === 'wood') ctx.drawImage(tuft(this.id), px - 5, py - 3);
     else if (k === 'pool' && this.kind === 'bones') { const n = still ? 1 : Math.floor(now / 260 + x) & 1; ctx.drawImage(hand(n), px - 5, py - 5); ctx.drawImage(hand(1 - n), px + 1, py - 4); }
-  }
-
-  // the springs, stone circles and witch rings within the minimap's range of the cell of (x, y): [[x, y, kind]], made once per cell
-  marks(x, y) {
-    const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), key = cx + ',' + cy, n = Math.ceil(MARK_R / CELL);
-    if (this.markKey === key) return this.markList;
-    this.markKey = key; this.markList = [];
-    for (let i = cx - n; i <= cx + n; i++) for (let j = cy - n; j <= cy + n; j++) { const s = this.t.spot(i, j); if (s && MARKS.has(s.k)) this.markList.push([s.d[0][0], s.d[0][1], s.k]); }
-    return this.markList;
   }
 }
