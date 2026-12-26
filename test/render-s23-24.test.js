@@ -36,3 +36,10 @@ test('s24 wells: drawn only when the snapshot gives them (gw); the other dungeon
   assert.doesNotThrow(() => draw('s24', base({ gw: [[0, 0], [5, 5]] })));
   assert.doesNotThrow(() => draw('s22', base()));
 });
+
+test('a dark mage: his three orbs are drawn round him from ob, and nothing without it', () => {
+  const e = [[9, 3, 0, 0, 100, 0]], px = (snap) => { const { cv } = draw('s28', snap); return cv.ctx.buf; };
+  const without = px(base({ e })), withOrbs = px(base({ e, ob: [[9, 0]] }));
+  const changed = without.reduce((n, v, i) => n + (v !== withOrbs[i] ? 1 : 0), 0);
+  assert.ok(changed > 100, `the orbs add pixels (${changed})`);
+});

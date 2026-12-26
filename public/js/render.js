@@ -464,6 +464,15 @@ export function render(ctx, W, H, sc, now, lastDir) {
     if (bs && fxOn(bs)) { drawFire(ctx, bs, px, py, trailAngle(b[0], b[1], b[2]), 1, now); continue; }
     const s = bulletSprite(col); ctx.drawImage(s, px - (s.width >> 1), py - (s.height >> 1));
   }
+  // a dark mage's three orbs (ob = [enemy id, angle in thousandths of a radian]): 50 px round him, the same sum as the sim, which hurts a hero 12 px from one
+  for (const [id, an] of c.ob || []) {
+    const m = c.e.find((e) => e[0] === id); if (!m) continue;
+    const col = (cbp ? cbp.bullets : BULLET_COL)[2], s = bulletSprite(col);
+    for (let k = 0; k < 3; k++) {
+      const a = an / 1000 + k * 2.0944, px = sx(m[2] + Math.cos(a) * 50), py = sy(m[3] + Math.sin(a) * 50);
+      disc(ctx, px, py, 7, col, 0.4); ctx.drawImage(s, px - (s.width >> 1), py - (s.height >> 1));
+    }
+  }
   // hazards (hz): aoe (kind 0) = red disc + white/red outline rings + a telegraph that fills the
   // radius as the fuse runs out, pulsing faster as fuse -> 0; zone (kind 1) = dim purple disc
   for (const h of c.hz || []) if (vis(h[1], h[2])) {

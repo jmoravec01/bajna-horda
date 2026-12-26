@@ -143,6 +143,16 @@ test('a whirlwind gust cannot blow a hero out of a boss arena: the wall holds hi
   assert.ok(Math.abs(Math.hypot(p.x, p.y) - 99.5) < 1e-6, `held on the wall: ${p.x},${p.y}`);
 });
 
+test('a geyser cannot throw a hero out of a boss arena: the wall holds him', () => {
+  const sim = new Sim({ seed: 6, dungeonId: 's25', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  sim.bossArena = { x: 0, y: 0, R: 100, t0: 0, owner: -1 };
+  const p = sim.players[0]; p.x = 70; p.y = 0;
+  sim.hazard(50, 0, 34, DT, 0, 'aoe', { push: 80 });
+  sim.setInput(1, 0, 0); sim.step();
+  assert.ok(Math.abs(Math.hypot(p.x, p.y) - 99.5) < 1e-6, `held on the wall: ${p.x},${p.y}`);
+});
+
 test('a dash through the ring (about 1 s outside) costs nothing; the ramp is a slow hurt, not an instant kill', () => {
   const { sim, boss } = atBoss('s3');
   freeze(boss);

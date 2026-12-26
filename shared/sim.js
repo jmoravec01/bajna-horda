@@ -1071,9 +1071,9 @@ export class Sim {
           if (e.st > 0) { e.st -= DT; mx = e.dashX; my = e.dashY; sp = 150; }
           else if (e.t % 4 < DT) { e.x = tp.x - ux * 300; e.y = tp.y - uy * 300; e.dashX = ux; e.dashY = uy; e.st = 2.0; mx = ux; my = uy; sp = 150; }
           break;
-        case 'dig':            // a dwarf digs: every 5 s it stands 0.9 s, sinks under the ground for 0.8 s (untargetable, no bite), then pops up under the hero
-          if (e.under) { sp = 0; if ((e.st -= DT) <= 0) { e.under = false; e.st = 0; e.x = tp.x; e.y = tp.y; } }
-          else if (e.st > 0) { sp = 0; if ((e.st -= DT) <= 0) { e.under = true; e.st = 0.8; } }
+        case 'dig':            // a dwarf digs: every 5 s it stands 0.9 s, sinks for 0.8 s under the spot the hero stands on then (a heap of earth there: untargetable, no bite) and pops up on it, so a hero who steps aside is missed
+          if (e.under) { sp = 0; if ((e.st -= DT) <= 0) { e.under = false; e.st = 0; } }
+          else if (e.st > 0) { sp = 0; if ((e.st -= DT) <= 0) { e.under = true; e.st = 0.8; e.x = tp.x; e.y = tp.y; } }
           else if (e.t % 5 < DT) { e.st = 0.9; sp = 0; }
           break;
         case 'golem':          // a rock golem walks at the hero very slowly; every 7 s it throws a boulder at him (34 units/s, 0.9x its damage, col 2)
@@ -1431,7 +1431,7 @@ export class Sim {
       if (h.kind === 'aoe') {
         if ((h.fuse -= DT) > 0) { keep.push(h); continue; }
         if (h.dmg || h.stun) for (const p of alive) { const d2 = (p.x - h.x) ** 2 + (p.y - h.y) ** 2; if (d2 < h.r * h.r && d2 >= (h.inner || 0) ** 2) { if (h.dmg) this.hurtPlayer(p, h.dmg, h.x, h.y); if (h.stun) p.stunUntil = this.tick * DT + h.stun; } }   // stun: the heroes inside stop walking for h.stun s   // dmg 0 = a telegraph circle only; inner: only the band between inner and r (the bell)
-        if (h.push) for (const p of alive) { const dx = p.x - h.x, dy = p.y - h.y, d2 = dx * dx + dy * dy; if (d2 < h.r * h.r && d2 > 0) { const d = Math.sqrt(d2); [p.x, p.y] = this.arena(p.x + dx / d * h.push, p.y + dy / d * h.push); } }   // s25 geyser: a hero inside is thrown straight out from the vent, held inside the arena
+        if (h.push) for (const p of alive) { const dx = p.x - h.x, dy = p.y - h.y, d2 = dx * dx + dy * dy; if (d2 < h.r * h.r && d2 > 0) { const d = Math.sqrt(d2), x = p.x + dx / d * h.push, y = p.y + dy / d * h.push; [p.x, p.y] = this.bossArena ? this.inArena(x, y, WALL_HOLD) : this.arena(x, y); } }   // s25 geyser: a hero inside is thrown straight out from the vent, held inside the arena (a boss arena's wall holds him too)
         if (h.ring) { const off = this.rnd() * 6.283; for (let i = 0; i < h.ring; i++) this.eb(h.bx, h.by, off + i / h.ring * 6.283, 45, h.bdmg, h.bcol); }
         if (h.grave) { const m = this.spawn(alive, 0, false); m.x = h.x; m.y = h.y; }   // a grave opens: the dungeon's first monster (a skel in s8) climbs out
         continue;
@@ -1761,6 +1761,8 @@ export class Sim {
     if (this.dun.mech === 'tide') s.tr = Math.round(this.arenaR(this.tick * DT));
     if (this.dun.mech === 'spoke') s.sp = Math.round(SPOKE_W * T * 1000);   // s27: the arms' angle in thousandths of a radian
     if (this.dun.mech === 'flood') s.tr = Math.round(floodR(T));   // s22: the water line, drawn like the m5 shore
+    const ob = []; for (const e of this.enemies) if (!e.dead && e.beh === 'orbs' && near(e.x, e.y)) ob.push([e.id, Math.round(e.t * 2.2 * 1000)]);
+    if (ob.length) s.ob = ob;   // the dark mages near me: [enemy id, the angle of the first orb in thousandths of a radian], for the client to draw the orbs that hurt
     if (this.dun.mech === 'gravity') s.gw = gravWells(T).map(([x, y]) => [r1(x), r1(y)]);   // s24: the two wells, for the client to draw
     const bw = this.enemies.find((e) => e.boss && !e.dead && e.mv && e.mv.id === 'beam' && e.mv.t <= 0 && e.mv.left > 0);
     if (bw) s.bw = [r1(bw.x), r1(bw.y), r1(bw.mv.ang), bw.mv.m.len];   // r5: the sun-ray (x, y, angle, len), only while it sweeps

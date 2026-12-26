@@ -1296,6 +1296,21 @@ test('a dwarf digs: it stands, sinks for 0.8 s (untargetable), then pops up exac
   const hp = t.hp; t.under = true; t.st = 0.5; sim.hurtEnemy(t, 5, null, true); assert.equal(t.hp, hp, 'untargetable under the ground');
 });
 
+test('a dwarf can be dodged: his heap of earth shows where he comes up, and a hero who walks off it is not hurt', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's16', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  const t = sim.spawn([p], rosterIdxAny('s16', 'trpaslik_zly'), false);
+  t.x = p.x + 200; t.y = p.y; t.t = 4.99;
+  while (!t.under) { p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); lone(sim, t); }
+  assert.ok(Math.hypot(t.x - p.x, t.y - p.y) < 1e-6, 'he sinks under the spot the hero stands on');
+  const [x0, y0] = [t.x, t.y], hp0 = p.hp = p.maxHp;
+  p.weapons = [];   // his blows would knock the heap away
+  while (t.under) { sim.setInput(1, 0, 1); sim.step(); lone(sim, t); }
+  assert.deepEqual([t.x, t.y], [x0, y0], 'he comes up on that spot');
+  assert.ok(Math.hypot(t.x - p.x, t.y - p.y) > 20 && p.hp === hp0, 'the hero who stepped aside is not hurt');
+});
+
 test('a rock golem throws a boulder every 7 s (34 units/s, col 2)', () => {
   const sim = new Sim({ seed: 9, dungeonId: 's7', players: [ch('bohatyr')] });
   sim.enemies = [];
@@ -1340,7 +1355,7 @@ function waveE1Checksum() {
   h = waveE1Run(h, 's18', 'salamandr', 12, 20, 150);          // spits from 150 px
   return h;
 }
-const WAVE_E1_CHECKSUM = 979017318;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_e1_checksum_as_the_js_sim
+const WAVE_E1_CHECKSUM = 348346161;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_e1_checksum_as_the_js_sim
 
 test('the wave-E1 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveE1Checksum(), WAVE_E1_CHECKSUM);
@@ -1516,6 +1531,24 @@ test('an orb-mage keeps 40 px, and an orb that comes within 12 px of a hero hurt
   const mine = hits.filter(([, fx, fy]) => Math.abs(Math.hypot(fx - m.x, fy - m.y) - 50) < 3);   // an orb is 50 px from him
   assert.ok(mine.length >= 1, 'an orb hit the hero while it orbited');
   for (const [dmg] of mine) assert.ok(Math.abs(dmg - m.dmg * 0.6) < 1e-9, '0.6x its damage');
+});
+
+test('the snapshot gives the angle of a dark mage\'s orbs (ob), so the client draws them where they hurt; no mage, no field', () => {
+  const sim = new Sim({ seed: 4, dungeonId: 's28', players: [ch('bohatyr')] });
+  sim.enemies = [];
+  const p = hero(sim);
+  const m = sim.spawn([p], rosterIdxAny('s28', 'cernoknaznik'), false);
+  m.x = p.x + 60; m.y = p.y;
+  let hits = 0;
+  const orig = sim.hurtPlayer.bind(sim);
+  sim.hurtPlayer = (pp, dmg, fx, fy) => {
+    const row = sim.snapshot(1).ob.find((r) => r[0] === m.id), at = [0, 1, 2].map((k) => row[1] / 1000 + k * 2.0944);
+    if (Math.abs(Math.hypot(fx - m.x, fy - m.y) - 50) < 1e-6) { hits++; assert.ok(at.some((a) => Math.hypot(m.x + Math.cos(a) * 50 - fx, m.y + Math.sin(a) * 50 - fy) < 0.1), 'the hit comes from a drawn orb'); }
+    return orig(pp, dmg, fx, fy);
+  };
+  for (let i = 0; i < 20 * 6; i++) { p.hp = p.maxHp; sim.setInput(1, 0, 0); sim.step(); lone(sim, m); }
+  assert.ok(hits > 0, 'an orb hit the hero');
+  assert.equal(new Sim({ seed: 4, dungeonId: 's28', players: [ch('bohatyr')] }).snapshot(1).ob, undefined);
 });
 
 test('a čert drags the nearest hero 60 px toward him every 4 s, and only then', () => {

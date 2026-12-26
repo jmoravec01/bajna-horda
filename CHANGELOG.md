@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-26 (three unfair hits)
+- Evil Dwarf (Glass Mountain): he now sinks under the spot where the hero stands and comes up there 0.8 s later; the heap of earth marks it, so stepping aside works, as his bestiary entry says. He used to come up under the hero wherever he had run, and bit at once.
+- Dark Mage (Bell Tower, Dizzy Abyss, Split Crag): his three orbs are drawn. They hurt before too, but nobody could see them. New optional snapshot field `ob`.
+- Geyser Vale: a geyser no longer throws a hero out of a boss arena; the wall holds him.
+- .horde replay files are version 5 (older runs no longer replay).
+
 ## 2026-12-26 (whirlwind gusts in boss arenas)
 - A whirlwind's gust no longer blows a hero out of a boss arena: the wall holds him, as it already does for the wind and the gravity wells. On Lightning Steppe the gusts threw heroes over the wall within seconds and the wall then burned them.
 - .horde replay files are version 4 (older runs no longer replay).

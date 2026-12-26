@@ -1810,15 +1810,15 @@ impl Sim {
                         mx = ux; my = uy; sp = 150.0;
                     }
                 }
-                "dig" => {           // a dwarf digs: every 5 s it stands 0.9 s, sinks under the ground for 0.8 s (untargetable, no bite), then pops up under the hero
+                "dig" => {           // a dwarf digs: every 5 s it stands 0.9 s, sinks for 0.8 s under the spot the hero stands on then (a heap of earth there: untargetable, no bite) and pops up on it, so a hero who steps aside is missed
                     if self.enemies[i].under {
                         sp = 0.0;
                         self.enemies[i].st -= dt;
-                        if self.enemies[i].st <= 0.0 { let e = &mut self.enemies[i]; e.under = false; e.st = 0.0; e.x = tpx; e.y = tpy; }
+                        if self.enemies[i].st <= 0.0 { let e = &mut self.enemies[i]; e.under = false; e.st = 0.0; }
                     } else if self.enemies[i].st > 0.0 {
                         sp = 0.0;
                         self.enemies[i].st -= dt;
-                        if self.enemies[i].st <= 0.0 { let e = &mut self.enemies[i]; e.under = true; e.st = 0.8; }
+                        if self.enemies[i].st <= 0.0 { let e = &mut self.enemies[i]; e.under = true; e.st = 0.8; e.x = tpx; e.y = tpy; }
                     } else if self.enemies[i].t % 5.0 < dt {
                         self.enemies[i].st = 0.9; sp = 0.0;
                     }
@@ -2363,7 +2363,7 @@ impl Sim {
                     for &pi in alive {
                         let (px, py) = { let p = &self.players[pi]; (p.x, p.y) };
                         let (dx, dy) = (px - hx, py - hy); let d2 = dx * dx + dy * dy;
-                        if d2 < hr * hr && d2 > 0.0 { let d = d2.sqrt(); let (x, y) = arena(px + dx / d * h.push, py + dy / d * h.push, ARENA_R); self.players[pi].x = x; self.players[pi].y = y; }
+                        if d2 < hr * hr && d2 > 0.0 { let d = d2.sqrt(); let (x, y) = (px + dx / d * h.push, py + dy / d * h.push); let (x, y) = match self.boss_arena { Some(ba) => in_arena(ba, x, y, WALL_HOLD), None => arena(x, y, ARENA_R) }; self.players[pi].x = x; self.players[pi].y = y; }
                     }
                 }
                 if h.ring > 0 {
@@ -2917,6 +2917,8 @@ impl Sim {
         }
         if fog { let (fx, fy) = fog_at(now); s["fg"] = json!([r1(fx), r1(fy), FOG_R]); }   // s17: the murk disc (x, y, radius)
         if self.dun.mech == "gates" { s["gt"] = json!([[GATES[0].0, GATES[0].1], [GATES[1].0, GATES[1].1]]); }
+        let ob: Vec<Value> = self.enemies.iter().filter(|e| !e.dead && e.beh == "orbs" && near(e.x, e.y)).map(|e| json!([e.id, js_round(e.t * 2.2 * 1000.0)])).collect();
+        if !ob.is_empty() { s["ob"] = Value::Array(ob); }   // the dark mages near me: [enemy id, the angle of the first orb in thousandths of a radian], for the client to draw the orbs that hurt
         if self.dun.mech == "gravity" { s["gw"] = json!(grav_wells(now).iter().map(|w| json!([r1(w.0), r1(w.1)])).collect::<Vec<_>>()); }   // s24: the two wells, for the client to draw
         if let Some(bw) = self.enemies.iter().find(|e| e.boss && !e.dead && e.mv.as_ref().map_or(false, |v| v.id == "beam" && v.t <= 0.0 && v.left > 0.0)) {   // r5: the sun-ray (x, y, angle, len), only while it sweeps
             let v = bw.mv.as_ref().unwrap();
@@ -4140,6 +4142,18 @@ mod tests {
         sim.spawn(&[0], idx);
         let last = sim.enemies.len() - 1;
         sim.enemies[last].x = 30.0; sim.enemies[last].y = 0.0; sim.enemies[last].t = 4.99;
+        sim.set_input(1, 0.0, 0.0); sim.step();
+        let d = (sim.players[0].x.powi(2) + sim.players[0].y.powi(2)).sqrt();
+        assert!((d - 99.5).abs() < 1e-6, "held on the wall: {d}");
+    }
+
+    #[test]
+    fn a_geyser_cannot_throw_a_hero_out_of_the_arena() {
+        let mut sim = Sim::new(6, "s25", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        sim.boss_arena = Some(BossArena { x: 0.0, y: 0.0, r: 100.0, t0: 0, owner: -1 });
+        sim.players[0].x = 70.0; sim.players[0].y = 0.0;
+        sim.hazard(50.0, 0.0, 34.0, data().consts.dt, 0.0, AOE, HazardExtra { push: 80.0, ..Default::default() });
         sim.set_input(1, 0.0, 0.0); sim.step();
         let d = (sim.players[0].x.powi(2) + sim.players[0].y.powi(2)).sqrt();
         assert!((d - 99.5).abs() < 1e-6, "held on the wall: {d}");
@@ -5471,13 +5485,35 @@ mod tests {
     }
 
     #[test]
+    fn a_dwarf_comes_up_where_the_hero_stood_and_the_snapshot_gives_a_mages_orbs() {
+        let mut sim = Sim::new(5, "s16", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let id = sim.spawn(&[0], roster_idx("s16", "trpaslik_zly"));
+        let lone = |sim: &mut Sim| sim.enemies.retain(|e| e.id == id);
+        sim.enemies[0].x = sim.players[0].x + 200.0; sim.enemies[0].y = sim.players[0].y; sim.enemies[0].t = 4.99;
+        while !sim.enemies[0].under { sim.set_input(1, 0.0, 0.0); sim.step(); lone(&mut sim); }
+        let (x0, y0) = (sim.enemies[0].x, sim.enemies[0].y);
+        assert!((x0 - sim.players[0].x).hypot(y0 - sim.players[0].y) < 1e-6, "he sinks under the hero");
+        sim.players[0].hp = sim.players[0].max_hp; sim.players[0].weapons.clear();   // his blows would knock the heap away
+        while sim.enemies[0].under { sim.set_input(1, 0.0, 1.0); sim.step(); lone(&mut sim); }
+        assert_eq!((sim.enemies[0].x, sim.enemies[0].y), (x0, y0), "he comes up on that spot");
+        assert_eq!(sim.players[0].hp, sim.players[0].max_hp, "the hero who stepped aside is not hurt");
+        assert!(sim.snapshot(1, None).get("ob").is_none(), "no mage, no field");
+        let mut s28 = Sim::new(4, "s28", vec![input("bohatyr", 1)], Mods::default());
+        s28.enemies.clear();
+        let mage = s28.spawn(&[0], roster_idx("s28", "cernoknaznik"));
+        s28.enemies[0].x = s28.players[0].x + 60.0; s28.enemies[0].y = s28.players[0].y; s28.enemies[0].t = 1.5;
+        assert_eq!(s28.snapshot(1, None)["ob"], json!([[mage, 3300.0]]), "2.2 rad/s in thousandths");
+    }
+
+    #[test]
     fn the_same_wave_e1_checksum_as_the_js_sim() {
         let mut h = 0i64;
         wave_e1_run(&mut h, "s16", "jeskynni_netopyr", 12, 20, 0.0);
         wave_e1_run(&mut h, "s16", "trpaslik_zly", 12, 20, 0.0);
         wave_e1_run(&mut h, "s7", "kamenny_obr", 12, 20, 0.0);
         wave_e1_run(&mut h, "s18", "salamandr", 12, 20, 150.0);
-        assert_eq!(h, 979_017_318);   // the same number as WAVE_E1_CHECKSUM in test/monsters-per-map.test.js
+        assert_eq!(h, 348_346_161);   // the same number as WAVE_E1_CHECKSUM in test/monsters-per-map.test.js
     }
 
     // the wave-E2 scene (as waveE2Run in test/monsters-per-map.test.js): a mostní troll in s12 (walks in, swings), a vichřice in s7 (120 px, gusts), a dráček in s3 (150 px, breathes); seed 7
