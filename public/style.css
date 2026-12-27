@@ -203,6 +203,8 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
 .bossintro b { font-size: 26px; color: var(--gold); }
 .bossintro.dead b { color: #ffd23f; }
 @media (prefers-reduced-motion: reduce) { .bossintro { animation: none; opacity: 1; } .bossintro.dunintro { animation: none; } }
+/* a level-up or pause sheet is open: the boss-down banner would be drawn over its header */
+.play:has(.sheet:not([hidden])) .bossintro:not(.dunintro) { visibility: hidden; }
 .bossintro.dunintro { animation: dunfade 2s linear forwards; }   // dungeon name at run start: fades in, holds, fades out over 2 s
 .bossintro.dunintro.still { animation: none; opacity: 1; }
 @keyframes dunfade { 0% { opacity: 0; } 25%, 75% { opacity: 1; } 100% { opacity: 0; } }
