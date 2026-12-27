@@ -339,7 +339,7 @@ export function heroSprite(cls, frame, skin = '') {     // skin: a hero skin id 
   const h = HERO[cls], col = (SKIN_BY[skin]?.tint) || CLASS[cls].col, face = h.skin || SKIN, bob = frame ? 1 : 0;
   s = make(12, 17, (x) => {
     if (h.big) {
-      rects(x, [[2, 2 + bob, 8, 6, face], [1, 8 + bob, 10, 5, shade(face, 0.85)], [3, 4 + bob, 2, 1, '#ee5'], [7, 4 + bob, 2, 1, '#ee5'], [0, 8 + bob, 1, 4, face], [11, 8 + bob, 1, 4, face],
+      rects(x, [[2, 2 + bob, 8, 6, face], [1, 8 + bob, 10, 5, skin ? col : shade(face, 0.85)], [3, 4 + bob, 2, 1, '#ee5'], [7, 4 + bob, 2, 1, '#ee5'], [0, 8 + bob, 1, 4, face], [11, 8 + bob, 1, 4, face],
         [2, 13, 3, 3 - (frame ? 1 : 0), shade(face, 0.7)], [7, 13, 3, 3 - (frame ? 0 : 1), shade(face, 0.7)]]);
       rects(x, h.extra.map(([a, b, c, d, e]) => [a, b + bob, c, d, e]));
       return;

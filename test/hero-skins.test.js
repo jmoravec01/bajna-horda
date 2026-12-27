@@ -77,9 +77,9 @@ test('skins: a profile saved before skins loads with the default look', () => {
   assert.deepEqual(old.skins, { own: [], sel: '' });
 });
 
-test('skins: a recoloured hero has the same size and shape, only the tunic colour changes', () => {
-  const base = heroSprite('perun', 0);
-  const gold = heroSprite('perun', 0, 'zlaty');
+for (const cls of ['perun', 'golem']) test(`skins: a recoloured ${cls} has the same size and shape, only the body colour changes`, () => {
+  const base = heroSprite(cls, 0);
+  const gold = heroSprite(cls, 0, 'zlaty');
   assert.equal(gold.width, base.width);
   assert.equal(gold.height, base.height);
   const a = base.getContext('2d').getImageData(0, 0, base.width, base.height).data;
@@ -91,7 +91,7 @@ test('skins: a recoloured hero has the same size and shape, only the tunic colou
   }
   assert.equal(alphaDiff, 0, 'no outline or shape change');
   assert.ok(changed > 0, 'the tunic changed');
-  assert.notEqual(CLASS.perun.col, SKIN.zlaty.tint);
-  assert.equal(heroSprite('perun', 0), base, 'the default look is cached as before');
-  assert.equal(heroSprite('perun', 0, 'zlaty'), gold, 'a skin is cached per skin');
+  assert.notEqual(CLASS[cls].col, SKIN.zlaty.tint);
+  assert.equal(heroSprite(cls, 0), base, 'the default look is cached as before');
+  assert.equal(heroSprite(cls, 0, 'zlaty'), gold, 'a skin is cached per skin');
 });
