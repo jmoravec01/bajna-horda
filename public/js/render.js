@@ -692,7 +692,7 @@ function lightLayer(d, gp, W, H, gfx = null) {
 const CARD = { bg: '#1a1426', panel: '#2b2140', edge: '#0b0814', text: '#f3eefc', dim: '#a99cc4', gold: '#ffd23f', red: '#e04a4a', green: '#66e07a' };
 const fmtCard = (s) => `${Math.floor((s || 0) / 60)}:${String(Math.floor((s || 0) % 60)).padStart(2, '0')}`;
 
-// res: the result-screen object (+ party: [{name, cls, level}], modList for a custom run);
+// res: the result-screen object (+ party: [{name, cls, level, skin}], modList for a custom run);
 // char: {name, cls, level, arm: {id, plus}} or null; dun: the dungeon data or null (co-op fallback)
 export async function generateResultImage(res, char, dun) {
   const W = 800, H = 1000, cv = document.createElement('canvas');
@@ -734,9 +734,9 @@ export async function generateResultImage(res, char, dun) {
   // the hero, or the whole party in a co-op run
   const party = (res.party || []).filter((p) => p && p.cls);
   const co = party.length > 1;
-  // only my own hero wears my skin (other players' skins are not sent). `me` comes from the room id; names are not unique, so the name is only the fallback
+  // my hero wears my current skin, team mates the skin the lobby sent (missing = default). `me` comes from the room id; names are not unique, so the name is only the fallback
   const isMe = (p) => (p.me != null ? !!p.me : !!char && p.name === char.name);
-  const skinFor = (p) => (isMe(p) && char ? char.skin || '' : '');
+  const skinFor = (p) => (isMe(p) && char ? char.skin || '' : wornSkin(p.skin));
   panel(PAD, 198, inner, co ? 224 : 206);
   if (co) {
     txt(t('players').toUpperCase(), W / 2, 228, 19, CARD.dim, 'center');

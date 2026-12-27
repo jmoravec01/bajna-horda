@@ -72,6 +72,18 @@ test('a co-op run lists the party and marks my hero', async () => {
   assert.ok(band(cv, 436, 586) > 4000, 'the stats panel sits below the taller party panel');
 });
 
+test('a co-op team mate wears the skin the lobby sent; an unknown id and my own cell are unchanged', async () => {
+  const mk = (skin) => ({ ...baseRes(), multi: true, party: [
+    { name: 'Bohatýr', cls: 'bohatyr', level: 7, me: true },
+    { name: 'Vědma', cls: 'vedma', level: 5, skin },
+  ] });
+  const cell = (cv, k) => { const cw = (800 - 72) / 2, out = []; for (let j = 250; j < 360; j++) for (let i = Math.round(36 + cw * k); i < Math.round(36 + cw * (k + 1)); i++) out.push(px(cv, i, j).join()); return out.join('|'); };
+  const plain = await card(mk(''), hero, s1), gold = await card(mk('zlaty'), hero, s1), junk = await card(mk('nahodny-kod'), hero, s1);
+  assert.notEqual(cell(gold, 1), cell(plain, 1), 'the team mate portrait changes with a known skin');
+  assert.equal(cell(junk, 1), cell(plain, 1), 'an unknown skin id falls back to the default look');
+  assert.equal(cell(gold, 0), cell(plain, 0), 'my own cell is not affected by a team mate skin');
+});
+
 test('a custom run paints the modifiers instead of the rewards', async () => {
   const cv = await card({ ...baseRes(), custom: true, reward: null, modList: 'HP nepřátel ×1.5 · Poškození nepřátel ×2.0', drops: [] }, hero, s1);
   assert.ok(band(cv, 0, 120) > 500, 'the header is painted');
@@ -98,6 +110,7 @@ test('the result screen carries the Share button next to Again/Next/Menu and wir
   assert.match(main, /navigator\.share\(\{ title: 'BÁJNÁ HORDA'[\s\S]*?files: \[file\(\)\] \}/, 'the native share sends the PNG file');
   assert.match(main, /a\.download = 'bajna-horda\.png'/, 'the fallback downloads the PNG');
   assert.match(main, /party: \(\[\]\)|party: \[/, 'the result object carries the party');
+  assert.match(main, /party: \(S\.room\?\.members \|\| \[\]\)\.map\(\(q\) => \(\{[^}]*skin: q\.skin/, 'the co-op party carries each member skin');
 });
 
 test('the share modal and the toast have styles, and the strings exist in both languages', () => {
