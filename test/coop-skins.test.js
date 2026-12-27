@@ -28,3 +28,11 @@ test('co-op skins: lobby cards and team mates in the run read the server field',
   assert.match(main, /heroCv\(m\.cls, 3, null, wornSkin\(m\.skin\)\)/);
   assert.match(render, /e\[0\] === sc\.meId \? sc\.skin : wornSkin\(pl\.skin\)/);
 });
+
+// the HTML result list and a spectator read the same field: team rows carry each member's skin, a watcher sees player 1's skin, not their own
+test('co-op skins: result list rows and the spectator camera wear the run skins', () => {
+  const main = readFileSync(new URL('../public/js/main.js', import.meta.url), 'utf8');
+  assert.match(main, /skin: q\.id === run\?\.meId \? run\.skin \|\| '' : wornSkin\(p\?\.skin\)/);
+  assert.match(main, /heroCv\(q\.cls, 1, null, q\.skin \|\| ''\)/);
+  assert.match(main, /skin: spec \? wornSkin\(m\.players\.find\(\(q\) => q\.id === 1\)\?\.skin\)/);
+});

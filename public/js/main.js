@@ -871,7 +871,7 @@ function teamBox(team) {
   if (!team || team.length < 2) return '';
   const top = team.reduce((a, b) => (b.dmg > a.dmg ? b : a));
   const fmt = (n) => (n >= 10000 ? Math.round(n / 1000) + 'k' : n);
-  return `<div class="card teamres"><div class="th"><span></span><b title="${t('t_dmg')}">⚔</b><b title="${t('kills')}">☠</b><b title="${t('t_revs')}">♥</b><b title="${t('t_taken')}">🛡</b></div>${team.map((q) => `<div class="tr${q === top ? ' mvp' : ''}"><span class="who">${q.cls && CLASS[q.cls] ? heroCv(q.cls, 1) : ''}${q === top ? '🏆 ' : ''}${esc(q.name)}</span><b>${fmt(q.dmg)}</b><b>${q.kills}</b><b>${q.revs}</b><b>${fmt(q.taken)}</b></div>`).join('')}<p class="note">${t('t_legend')}</p></div>`;
+  return `<div class="card teamres"><div class="th"><span></span><b title="${t('t_dmg')}">⚔</b><b title="${t('kills')}">☠</b><b title="${t('t_revs')}">♥</b><b title="${t('t_taken')}">🛡</b></div>${team.map((q) => `<div class="tr${q === top ? ' mvp' : ''}"><span class="who">${q.cls && CLASS[q.cls] ? heroCv(q.cls, 1, null, q.skin || '') : ''}${q === top ? '🏆 ' : ''}${esc(q.name)}</span><b>${fmt(q.dmg)}</b><b>${q.kills}</b><b>${q.revs}</b><b>${fmt(q.taken)}</b></div>`).join('')}<p class="note">${t('t_legend')}</p></div>`;
 }
 
 // ---------- share the run result as an image ----------
@@ -1111,7 +1111,7 @@ function onNet(m) {
       const spec = !!m.spectate;   // a watcher: the same run, read-only, the camera on player 1
       if (S.net) S.net.dropAt = 0; reconnectBox(null); S.run?.destroy();   // a resumed run replaces the frozen one
       const host = !spec && !S.solo && !!S.room && S.room.hostId === S.room.you;   // the host can copy the watch link during the run
-      S.run = new Run({ root: $app, mode: 'multi', dun: m.dun, players: m.players, meId: spec ? 1 : m.you, mutator: m.mutator || '', comp: profile.p?.companion, skin: profile.p?.skins?.sel || '', net: spec ? watchNet(S.net) : S.net, spectate: spec, onLeave: leaveSpectate,
+      S.run = new Run({ root: $app, mode: 'multi', dun: m.dun, players: m.players, meId: spec ? 1 : m.you, mutator: m.mutator || '', comp: profile.p?.companion, skin: spec ? wornSkin(m.players.find((q) => q.id === 1)?.skin) : profile.p?.skins?.sel || '', net: spec ? watchNet(S.net) : S.net, spectate: spec, onLeave: leaveSpectate,
         specLink: host ? spectateLink(location.origin + location.pathname, S.room.code) : '', onSpecCopy: copyWatchLink,
         onEnd: () => (S.solo ? S.net?.send({ t: 'leave' }) : leaveRoom()) });   // solo: the server answers a leave with the result
       setDungeonGrade(m.dun);   // per-dungeon colour tint over the game
@@ -1128,7 +1128,7 @@ function onNet(m) {
       break;
     case 'end': {
       const run = S.run; S.run = null; run?.destroy(); toastAch(m.ach); S.screen = 'result';   // the room message comes right after this one: it must not show the lobby before the result
-      const team = (m.team || []).map((q) => { const p = run?.players?.find((x) => x.id === q.id); return { ...q, name: p?.name || '#' + q.id, cls: p?.cls || '' }; });
+      const team = (m.team || []).map((q) => { const p = run?.players?.find((x) => x.id === q.id); return { ...q, name: p?.name || '#' + q.id, cls: p?.cls || '', skin: q.id === run?.meId ? run.skin || '' : wornSkin(p?.skin) }; });   // the result list wears the skins of the run
       const solo = S.solo; S.chest = m.chest ? { items: m.chest.items, taken: null } : null;
       if (solo) { S.solo = false; if (!S.chest) { const n = S.net; S.net = null; n?.close(); } }      // a chest keeps the connection until it is opened
       profile.load().catch(() => {}).finally(() => go('result', { multi: !solo, dun: solo ? S.curDun : S.room?.dun, cleared: m.over.cleared, lost: !m.over.cleared, time: m.over.time, kills: m.kills, team, reward: m.reward, levelUp: m.levelUp || 0, level: m.level, carry: m.carry, drops: m.drops, chest: !!m.chest, replay: solo && m.replay ? m.replay : null, party: (S.room?.members || []).map((q) => ({ name: q.name, cls: q.cls, level: q.level, skin: q.skin || '', me: q.id === S.room?.you })) }));
