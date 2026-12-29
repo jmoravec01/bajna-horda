@@ -6821,6 +6821,22 @@ mod r5_parity {
     }
 
     #[test]
+    fn meluzina_in_co_op_blows_around_the_hit_hero_only() {
+        let mut s = Sim::new(9, "m1", vec![input("bohatyr", 1), input("bohatyr", 1)], Mods::default());
+        s.gain_relic(1, "meluzina"); s.enemies.clear();
+        for p in s.players.iter_mut() { p.inv = 0.0; }
+        s.players[0].x = 0.0; s.players[0].y = 0.0; s.players[1].x = 400.0; s.players[1].y = 0.0;
+        let foe = |x: f64| Enemy { x, y: 0.0, hp: 100.0, max_hp: 100.0, r: 5.0, beh: "chase".into(), ..Default::default() };
+        s.enemies.push(foe(30.0)); s.enemies.push(foe(430.0));
+        s.hurt_player(0, 5.0, -10.0, 0.0);
+        assert_eq!(gusts(&s), 0, "hero 0 has no relic");
+        s.hurt_player(1, 5.0, 390.0, 0.0);
+        assert_eq!(gusts(&s), 1);
+        let kx: Vec<i64> = s.enemies.iter().map(|e| js_round(e.kx) as i64).collect();
+        assert_eq!(kx, vec![0, 120], "only the foe near hero 1 is blown");
+    }
+
+    #[test]
     fn meluzina_gust_scene_is_the_js_one() {
         let mut s = gust_sim("meluzina"); let (mut h, mut n) = (0i64, 0);
         for i in 1..=1800 {
