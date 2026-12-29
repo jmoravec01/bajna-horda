@@ -489,6 +489,8 @@ const O = {
   17: () => fromArt(['.www.', 'wwwwg', 'wwwwg', 'gwwgg', '.ggg.'], { w: '#a8a89c', g: '#7a7a72' }),                                                        // prak: a small stone
   18: () => fromArt(['.bbbbb.', '.bwwwbb', 'bwwbbbb', 'bbbbbbb', 'bbababb', 'bbbbbbb', '.bbbbb.', '..bbb..'], { b: '#4aa8d8', w: '#cfeeff', a: '#eaf8ff' }), // boure: a water orb with a foam fleck
   19: () => fromArt(['..rr...', '.rrrr..', 'rrrrr..', '.rrrrr.', '..rrrr.', '...rr..', '..gg...', '.ggg...', 'ggg....'], { r: '#a01818', g: '#4a7a2a' }), // krvavylist: a blood leaf on a stem
+  // the Chaloupka's shot: an egg from the hut on hen's legs (no outline)
+  egg: () => make(3, 4, (x) => rects(x, [[1, 0, 1, 1, '#fff6dc'], [0, 1, 3, 2, '#f2e2b8'], [1, 3, 1, 1, '#c9a05a'], [0, 1, 1, 1, '#fffdf4']]), false, true),
   // index 40: the Šumař's song, a folded eighth note
   40: () => fromArt(['...nn', '...nn', '...n.', '...n.', '...n.', 'nnnn.', 'nnnnn'], { n: '#e8b84a' }),   // pisen: a music note
   // index 41 (Svarožič's first spell): the anvil; index 42 (Leší's first spell): a green tracking arrow

@@ -449,18 +449,22 @@ export function render(ctx, W, H, sc, now, lastDir) {
     const s = objSprite(o[1]);
     if (!s) continue;
     const px = sx(x), py = sy(y);
-    // a fire-class shot (the homing fire souls) flies as a fireball streak, the ice shards as an ice ball, along its heading (sheet on; low keeps the sprite)
-    const shot = shotSheet(WEAPONS[o[1]]?.id);
-    if (shot && fxOn(shot)) { drawFire(ctx, shot, px, py, o[4], 0.5, now); continue; }
-    // check if this weapon is evolved (tint overlay)
+    // evolved weapon: a tint over its sprite (by my own build; the snapshot does not say whose object it is)
     const wix = o[1];
     const meWeapon = c.me?.w?.find(([wi]) => wi === wix);
     const evo = meWeapon ? applyEvolution(WEAPONS[wix].id, meWeapon[1]) : null;
-    if (o[1] === 11) { ctx.drawImage(s, px - (s.width >> 1), py - (s.height >> 1) + Math.round(Math.sin(now / 150 + o[0]) * 1)); continue; }
+    const tint = (sp, x, y) => { if (evo) { ctx.globalAlpha = 0.35; ctx.drawImage(tinted(sp, evo.tint), x, y); ctx.globalAlpha = 1; } };
+    // a fire-class shot (the homing fire souls) flies as a fireball streak, the ice shards as an ice ball, along its heading (sheet on; low keeps the sprite)
+    const shot = shotSheet(WEAPONS[o[1]]?.id);
+    if (shot && fxOn(shot)) { drawFire(ctx, shot, px, py, o[4], 0.5, now); tint(s, px - (s.width >> 1), py - (s.height >> 1)); continue; }   // evolved: the tinted sprite glows in the streak
+    if (wix === 11) {   // the hut bobs; the shots it fires carry its weapon index too (radius 3, the hut 7) and are eggs, not little huts
+      const hut = o[5] >= 7, sp = hut ? s : objSprite('egg'), x = px - (sp.width >> 1), y = py - (sp.height >> 1) + (hut ? Math.round(Math.sin(now / 150 + o[0]) * 1) : 0);
+      ctx.drawImage(sp, x, y); tint(sp, x, y); continue;
+    }
     ctx.save(); ctx.translate(px, py);
     ctx.rotate(o[1] === 0 ? o[4] + Math.PI / 2 : o[1] === 9 ? o[4] : o[4] + (o[1] === 1 ? Math.PI * 0.5 + now / 60 : Math.PI / 2));
     ctx.drawImage(s, -(s.width >> 1), -(s.height >> 1));
-    if (evo) { ctx.globalAlpha = 0.35; ctx.drawImage(tinted(s, evo.tint), -(s.width >> 1), -(s.height >> 1)); ctx.globalAlpha = 1; }   // evolution tint follows the sprite silhouette
+    tint(s, -(s.width >> 1), -(s.height >> 1));   // evolution tint follows the sprite silhouette
     ctx.restore();
   }
   if (evt) { sc.ev.sky(ctx, evt, evv); sc.ev.fog(ctx, evt, evv, sc.spectate ? W / 2 : sx(sc.predicted ? sc.predicted[0] : hwx), sc.spectate ? H / 2 : sy(sc.predicted ? sc.predicted[1] : hwy), groundAvg(d, gp)); }   // riders, bolts, stars; the fog hides the monsters, never a shot or a hazard
