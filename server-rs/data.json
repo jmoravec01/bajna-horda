@@ -7927,6 +7927,9 @@
   },
   {
    "id": "rarasek"
+  },
+  {
+   "id": "jezinka"
   }
  ],
  "max_relics": 3,
@@ -8525,7 +8528,7 @@
    "id": "relic_all",
    "coins": 400,
    "need": {
-    "relics": 28
+    "relics": 29
    }
   },
   {

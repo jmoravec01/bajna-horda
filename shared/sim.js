@@ -420,6 +420,7 @@ export class Sim {
     if (p && this.cw >= 0) { dmg = this.heldBonus(e, dmg, p); const g = this.groundMul(e, p); if (g > 1) { dmg *= g; this.bf |= 1; } }
     if (e.markUntil > this.tick * DT) dmg *= 1 + e.markF;   // Leší's mark: +30 % from every hero while it lasts
     if (p && this.rel(p, 'mora') && (e.elite || e.mini || e.boss)) dmg *= 1.12;   // mora: +12 % against elites, mini-bosses and bosses (no rnd)
+    if (p && this.rel(p, 'jezinka') && e.hp >= e.maxHp) dmg *= 1.25;   // jezinka: +25 % against a monster nobody has hurt yet (no rnd)
     if (p && !quiet) {
       if (this.rel(p, 'rarasek') && ++p.relHits % 5 === 0) dmg *= 2;   // rarasek: every fifth hit the hero lands deals double (a counter, no rnd)
       if (this.rnd() < this.critChance(p)) { dmg *= this.rel(p, 'perun') ? 2.5 : 2; this.bf |= 2; this.emit('k', r1(e.x), r1(e.y)); }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-30 (a 29th relic: Jezinka)
+- Jezinka, the forest hag who strikes the unwary: a hit on a monster that nobody has hurt yet (full hp) deals 25 % more damage. The 25 % is a [guess].
+- The relic pool is 29, so a run may draw another relic than before from the same seed; the achievement Museum of lore asks for all 29 (who has it keeps it).
+- Replay files are version 15.
+
 ## 2026-12-29 (a 28th relic: Rarášek)
 - Rarášek, the hobgoblin who counts your blows: every fifth hit the hero lands deals double damage. The quiet hits (the class aura and orbit ticks, and the other ticks the code passes as quiet) do not count. The relic has no ring; its chip shows a green ✦. The fifth and the doubling are a [guess].
 - The relic pool is 28, so a run may draw another relic than before from the same seed; the achievement Museum of lore asks for all 28 (who has it keeps it).

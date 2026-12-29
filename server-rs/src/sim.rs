@@ -768,6 +768,7 @@ impl Sim {
         if let Some(pi) = owner {      // mora: +12 % against elites, mini-bosses and bosses (no rnd)
             let e = &self.enemies[ei];
             if Self::rel(&self.players[pi], "mora") && (e.elite || e.mini || e.boss) { dmg *= 1.12; }
+            if Self::rel(&self.players[pi], "jezinka") && e.hp >= e.max_hp { dmg *= 1.25; }   // jezinka: +25 % against a monster nobody has hurt yet (no rnd; as in shared/sim.js)
         }
         if let Some(pi) = owner {
             if !quiet {
@@ -4933,12 +4934,12 @@ mod tests {
     fn close(a: f64, b: f64) -> bool { (a - b).abs() < 1e-9 }
 
     #[test]
-    fn relic_pool_is_twenty_eight_with_a_cap_of_three() {
-        assert_eq!(data().relics.len(), 28);
+    fn relic_pool_is_twenty_nine_with_a_cap_of_three() {
+        assert_eq!(data().relics.len(), 29);
         assert_eq!(data().max_relics, 3);
         let mut ids: Vec<&str> = data().relics.iter().map(|r| r.id.as_str()).collect();
         ids.sort(); ids.dedup();
-        assert_eq!(ids.len(), 28);
+        assert_eq!(ids.len(), 29);
         assert!(relic_sim(7).players[0].relics.is_empty());
     }
 
@@ -5101,11 +5102,11 @@ mod tests {
             if i >= 1700 && i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
         let relics = sim.players[0].relics.join(",");
-        assert_eq!(relics, "rarasek", "the mini-boss at 1:30 is sure to drop one (the pool is 28 now)");
+        assert_eq!(relics, "jezinka", "the mini-boss at 1:30 is sure to drop one (the pool is 29 now)");
         for c in relics.chars() { h = (h * 31 + c as i64) % MOD; }
         assert_eq!(h, RELIC_CHECKSUM);
     }
-    const RELIC_CHECKSUM: i64 = 573_923_803;   // the same number as RELIC_CHECKSUM in test/relics.test.js (the 28th relic; it was 21_304_324)
+    const RELIC_CHECKSUM: i64 = 596_032_875;   // the same number as RELIC_CHECKSUM in test/relics.test.js (the 29th relic; it was 573_923_803)
 
     /// The long relic scene of test/det-drift.test.js: the relic scene run to 130 s (2600 ticks), past the point where the sims used to
     /// drift apart a few seconds after the mini-boss death (the cause was the one-ulp gap of Math.sin/cos, see det.rs). Pinned by the same number.
@@ -5125,9 +5126,9 @@ mod tests {
             if i >= 1700 && i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
         let relics = sim.players[0].relics.join(",");
-        assert_eq!(relics, "rarasek");
+        assert_eq!(relics, "jezinka");
         for c in relics.chars() { h = (h * 31 + c as i64) % MOD; }
-        assert_eq!(h, 839_107_989);   // the same number as LONG_SCENE_CHECKSUM in test/det-drift.test.js (the 28th relic; it was 730_352_706)
+        assert_eq!(h, 348_587_654);   // the same number as LONG_SCENE_CHECKSUM in test/det-drift.test.js (the 29th relic; it was 839_107_989)
     }
 
     /// The boss phase scene of test/boss-phases.test.js (`phaseChecksum`): s1, the hero standing still; the first boss is set to
@@ -6040,7 +6041,7 @@ mod curse_parity_tests {
         }
         assert!(sim.enemies.iter().all(|e| e.elite || e.boss || e.mini || e.child), "no ordinary monsters");
         assert!(sim.enemies.iter().any(|e| e.elite), "elites come");
-        assert_eq!(h, 823_986_675);   // the same number as ELITE_CHECKSUM in test/mutator.test.js (the 28th relic; it was 823_988_075)
+        assert_eq!(h, 823_988_075);   // the same number as ELITE_CHECKSUM in test/mutator.test.js (the 29th relic; it was 823_986_675)
     }
 
     #[test]
@@ -6954,6 +6955,13 @@ mod r5_parity {
         let (with, n) = rar_run("rarasek", 9, 4);
         for i in 0..9 { let want = if i == 8 { plain[i] * 2.0 } else { plain[i] }; assert!((with[i] - want).abs() < 1e-9, "hit {}", i + 1); }
         assert_eq!(n, 5);
+    }
+    // ---------- jezinka, the 29th relic: test/relic-jezinka.test.js (the same rule; same seed, same crit rolls) ----------
+    #[test]
+    fn jezinka_adds_a_quarter_to_the_first_hit_only() {
+        let (plain, _) = rar_run("", 4, 0);
+        let (with, _) = rar_run("jezinka", 4, 0);
+        for i in 0..4 { let want = if i == 0 { plain[i] * 1.25 } else { plain[i] }; assert!((with[i] - want).abs() < 1e-9, "hit {}", i + 1); }
     }
     // ---------- sudicka, the 27th relic: test/relic-sudicka.test.js (the same rules, the same pinned scene) ----------
     fn wards(s: &Sim) -> usize { s.events().iter().filter(|e| matches!(e, Ev::Ring(_, _, r, _) if *r == 24.0)).count() }
