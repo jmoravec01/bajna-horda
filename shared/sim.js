@@ -152,7 +152,7 @@ export class Sim {
   makePlayer(id, c) {
     const cl = CLASS[c.cls], st = charStats(c, c.talents, c.companion);
     const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0, gateCd: 0,
-      rootAt: -1e9, inv: 0, thAcc: 0, lavAcc: 0, ground: 0, site: '', seen: new Set(), plank: null, star: 0, starN: -1, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, anvilCd: cl.anvil ? cl.anvil.every : 0, markCd: cl.mark ? cl.mark.every : 0, stillT: 0, bellAt: 0, mendCd: cl.mend ? cl.mend.every : 0, brewCd: cl.brew ? cl.brew.every : 0, mn: null, relics: [], relShield: 0, relCd: 0, gustAt: 0, mk: false, amulet: null, art: null, artSpent: false, artCd: 0 };   // art: the artifact id or null; artSpent: zivy_kmen already used; artCd: ticks toward the next perunuv_hrom bolt   // amulet: the one amulet id of the run (AMULETS) or null   // relics: the held ids (MAX_RELICS); relShield: a bulwark charge (1 = up), relCd: ticks toward the next one; gustAt: when meluzina may blow again (s)   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
+      rootAt: -1e9, inv: 0, thAcc: 0, lavAcc: 0, ground: 0, site: '', seen: new Set(), plank: null, star: 0, starN: -1, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, anvilCd: cl.anvil ? cl.anvil.every : 0, markCd: cl.mark ? cl.mark.every : 0, stillT: 0, bellAt: 0, wardUntil: 0, wardAt: 0, mendCd: cl.mend ? cl.mend.every : 0, brewCd: cl.brew ? cl.brew.every : 0, mn: null, relics: [], relShield: 0, relCd: 0, gustAt: 0, mk: false, amulet: null, art: null, artSpent: false, artCd: 0 };   // art: the artifact id or null; artSpent: zivy_kmen already used; artCd: ticks toward the next perunuv_hrom bolt   // amulet: the one amulet id of the run (AMULETS) or null   // relics: the held ids (MAX_RELICS); relShield: a bulwark charge (1 = up), relCd: ticks toward the next one; gustAt: when meluzina may blow again (s); wardUntil, wardAt: sudicka's ward lasts until / may come again (s)   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
     p.weapons.push({ id: cl.weapon, lvl: 1, cd: 0.4, ang: 0 });
     p.weapons.push({ id: heldAttack(armOf(c)[0].id), lvl: 1, cd: 0.7, ang: 0 });   // the main-hand attack of the weapon in the hero's hand
     this.recalc(p); p.hp = p.maxHp;
@@ -638,7 +638,7 @@ export class Sim {
     return [x, y];
   }
   hurtPlayer(p, dmg, fromX, fromY) {
-    if (p.dead || p.inv > 0 || this.won) return;
+    if (p.dead || p.inv > 0 || this.won || this.tick * DT < p.wardUntil) return;   // wardUntil: sudicka (boss contact and thorns clear inv, not this)
     const dodge = (p.cl.dodge || 0) + 0.03 * this.pl(p, 'plast');   // plast (passive): +3 % dodge per level; the roll is only drawn when the chance is non-zero
     if (dodge && this.rnd() < dodge) { p.inv = 0.2; this.emit('m', p.id); return; }
     if (p.relShield > 0) { p.relShield = 0; p.inv = 0.5; return; }   // bulwark: the charge takes this hit (no rnd)
@@ -657,9 +657,14 @@ export class Sim {
     p.dmgTaken += dmg; p.hp -= dmg; p.inv = 0.5; p.lastHurt = this.tick * DT;
     this.emit('u', p.id);
     if (p.hp <= 0 && !this.artSaves(p)) { p.hp = 0; p.dead = true; p.rev = 0; p.mk = false; this.emit('x', p.id); }
-    else if (this.rel(p, 'meluzina') && p.lastHurt >= p.gustAt) {   // meluzina: a hit that lands blows the monsters within 60 px about 30 px away, at most every 5 s (a big one less, a boss not; no rnd)
+    else {
+    if (this.rel(p, 'sudicka') && p.hp < 0.3 * p.maxHp && p.lastHurt >= p.wardAt) {   // sudicka: a hit that leaves the hero under 30 % hp wards him for 2 s, at most every 60 s (no rnd)
+      p.wardAt = p.lastHurt + 60; p.wardUntil = p.lastHurt + 2; p.inv = 2; this.emit('r', r1(p.x), r1(p.y), 24, 6);
+    }
+    if (this.rel(p, 'meluzina') && p.lastHurt >= p.gustAt) {   // meluzina: a hit that lands blows the monsters within 60 px about 30 px away, at most every 5 s (a big one less, a boss not; no rnd)
       p.gustAt = p.lastHurt + 5; this.emit('r', r1(p.x), r1(p.y), 60, 6);
       for (const e of this.enemies) if (!e.dead && !e.under && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < (60 + e.r) ** 2) this.knock(e, p.x, p.y, 20);
+    }
     }
   }
 

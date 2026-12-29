@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-29 (a 27th relic: Sudička)
+- Sudička, who spins the hero's thread and will not let it be cut yet: a hit that leaves him below 30 % hp wards him for 2 s, no blow or shot hurts (the ground still does), at most every 60 s; a small ring shows it. All three numbers are a [guess].
+- The relic pool is 27, so a run may draw another relic than before from the same seed; the achievement Museum of lore asks for all 27 (who has it keeps it).
+- Replay files are version 13.
+
 ## 2026-12-29 (a 26th relic: Klekánice)
 - Klekánice, who comes for those still out when the evening bell rings: stand still for 2 s and the bell rings once a monster is within 80 px. Every such monster stands for 1.5 s (a boss not), then the bell rests 30 s; a ring shows it. All four numbers are a [guess].
 - The relic pool is 26, so a run may draw another relic than before from the same seed; the achievement Museum of lore asks for all 26 (who has it keeps it).
