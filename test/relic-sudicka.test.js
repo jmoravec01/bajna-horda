@@ -35,6 +35,15 @@ test('only under 30 % hp, only with the relic, not for a fallen hero, again afte
   sim.tick += 1; hit(sim, 0.2); assert.equal(wards(sim), 1, 'again at 60 s');
 });
 
+// thorns, the tide and boss contact clear inv before they hit; a storm bolt asks only inv (strike)
+test('a ward outlasts a source that clears inv: the flicker stays and a storm bolt does not hurt', () => {
+  const sim = fresh(); hit(sim, 0.2);
+  sim.tick += 10; assert.equal(hit(sim, 0.2), 0);
+  assert.equal(hero(sim).inv, 1.5, 'the rest of the ward');
+  const hp = hero(sim).hp; sim.strike([hero(sim)], { foe: 0, big: 0, hero: 0.1 }, () => true);
+  assert.equal(hero(sim).hp, hp);
+});
+
 // s1 for 150 s, the hero standing still and held at 25 % hp between hits: every ward and the hp after each tick, folded
 test('the ward scene: the same wards as in the Rust sim (checksum pinned)', () => {
   const sim = fresh(); let h = 0, n = 0;

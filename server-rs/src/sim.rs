@@ -1031,7 +1031,9 @@ impl Sim {
     }
 
     fn hurt_player(&mut self, pi: usize, dmg: f64, fx: f64, fy: f64) {
-        if self.players[pi].dead || self.players[pi].inv > 0.0 || self.won || (self.tick as f64 * data().consts.dt) < self.players[pi].ward_until { return; }   // ward_until: sudicka (as in shared/sim.js)
+        if self.players[pi].dead || self.players[pi].inv > 0.0 || self.won { return; }
+        let now = self.tick as f64 * data().consts.dt;
+        if now < self.players[pi].ward_until { self.players[pi].inv = self.players[pi].ward_until - now; return; }   // sudicka (as in shared/sim.js)
         let (dodge, blink, blink_cd) = { let p = &self.players[pi]; (p.cl.dodge + 0.03 * Self::pl(p, "plast") as f64, p.cl.blink, p.blink_cd) };   // plast (passive): +3 % dodge per level
         if dodge != 0.0 && self.rnd.next() < dodge { self.players[pi].inv = 0.2; let id = self.players[pi].id; self.emit(Ev::Personal('m', id)); return; }
         if self.players[pi].relic_shield > 0 { self.players[pi].relic_shield = 0; self.players[pi].inv = 0.5; return; }   // bulwark: the charge takes this hit (no rnd)
@@ -6945,6 +6947,15 @@ mod r5_parity {
         let mut s = gust_sim(""); ward_hit(&mut s, 0.2); assert_eq!(wards(&s), 0, "no relic");
         let mut s = gust_sim("sudicka"); s.ev.clear(); s.players[0].inv = 0.0; s.players[0].hp = 1.0; s.hurt_player(0, 50.0, 0.0, 0.0);
         assert!(s.players[0].dead); assert_eq!(wards(&s), 0);
+    }
+
+    #[test]
+    fn sudicka_ward_outlasts_a_source_that_clears_inv() {
+        let mut s = gust_sim("sudicka"); ward_hit(&mut s, 0.2);
+        s.tick += 10; assert_eq!(ward_hit(&mut s, 0.2), 0.0);
+        assert_eq!(s.players[0].inv, 1.5, "the rest of the ward");
+        let hp = s.players[0].hp; s.strike(&[0], (0.0, 0.0, 0.1), |_, _, _| true);
+        assert_eq!(s.players[0].hp, hp);
     }
 
     #[test]

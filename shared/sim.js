@@ -638,7 +638,8 @@ export class Sim {
     return [x, y];
   }
   hurtPlayer(p, dmg, fromX, fromY) {
-    if (p.dead || p.inv > 0 || this.won || this.tick * DT < p.wardUntil) return;   // wardUntil: sudicka (boss contact and thorns clear inv, not this)
+    if (p.dead || p.inv > 0 || this.won) return;
+    if (this.tick * DT < p.wardUntil) { p.inv = p.wardUntil - this.tick * DT; return; }   // sudicka: boss contact, thorns and the tide clear inv first; give it back, for the flicker and for strike()
     const dodge = (p.cl.dodge || 0) + 0.03 * this.pl(p, 'plast');   // plast (passive): +3 % dodge per level; the roll is only drawn when the chance is non-zero
     if (dodge && this.rnd() < dodge) { p.inv = 0.2; this.emit('m', p.id); return; }
     if (p.relShield > 0) { p.relShield = 0; p.inv = 0.5; return; }   // bulwark: the charge takes this hit (no rnd)
