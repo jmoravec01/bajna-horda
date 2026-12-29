@@ -417,7 +417,7 @@ export function render(ctx, W, H, sc, now, lastDir) {
       ctx.restore();
       if (tv && !e[5]) tv.feet(ctx, x, y, px, py + 9, now, calm);
       if (atk) {
-        const meWeapon = c.me?.w?.find(([wi]) => wi === atk[1]);
+        const meWeapon = e[0] === sc.meId && c.me?.w?.find(([wi]) => wi === atk[1]);   // only my swing takes my evolution tint: a mate's weapon level is not in the snapshot
         const weaponLevel = meWeapon ? meWeapon[1] : 1;
         atkFx(ctx, atk[0], atk[1], px, py - 3, atk[2], atk[3], heroSkin(pl.cls), CLASS[pl.cls].col, arm, now, weaponLevel);
       }
