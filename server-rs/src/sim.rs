@@ -6836,6 +6836,29 @@ mod r5_parity {
         assert_eq!(kx, vec![0, 120], "only the foe near hero 1 is blown");
     }
 
+    // push after 0.4 s (8 ticks, the monsters stand still: spd 0): small ~30 px, big 0.4x of that, boss none (n = 8 each)
+    #[test]
+    fn meluzina_pushes_big_monsters_about_half_as_far_and_bosses_not_at_all() {
+        let run = |relic: &str| -> Vec<(f64, f64)> {
+            let mut s = gust_sim(relic); s.enemies.clear();
+            let (x, y) = (s.players[0].x, s.players[0].y);
+            for k in 0..3 { for i in 0..8 {
+                let a = i as f64 * 0.785;
+                s.enemies.push(Enemy { x: x + 30.0 * a.cos(), y: y + 30.0 * a.sin(), hp: 1e6, max_hp: 1e6, r: 5.0, beh: "chase".into(), big: k == 1, boss: k == 2, ..Default::default() });
+            } }
+            gust_hit(&mut s);
+            for _ in 0..8 { s.players[0].hp = s.players[0].max_hp; s.set_input(1, 0.0, 0.0); s.step(); }   // 8 ticks = 0.4 s: before the hero's own weapon starts knocking the control ring too
+            s.enemies.iter().map(|e| (e.x, e.y)).collect()
+        };
+        let (with, without) = (run("meluzina"), run(""));
+        let mean = |k: usize| (0..8).map(|i| { let (a, b) = (with[k * 8 + i], without[k * 8 + i]); ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt() }).sum::<f64>() / 8.0;
+        let (small, big, boss) = (mean(0), mean(1), mean(2));
+        eprintln!("gust push after 0.4 s: small {small:.1} px, big {big:.1} px, boss {boss:.1} px");
+        assert!(small > 23.0 && small < 27.0, "small {small}");
+        assert!(big > 11.0 && big < 12.5, "big {big} (48 vs 120 impulse: about 0.45x of small after 0.4 s, 12 px in the end)");
+        assert!(boss < 0.5, "boss {boss}");
+    }
+
     #[test]
     fn meluzina_gust_scene_is_the_js_one() {
         let mut s = gust_sim("meluzina"); let (mut h, mut n) = (0i64, 0);
