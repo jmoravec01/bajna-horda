@@ -1,4 +1,5 @@
 // Co-op team view: render() must not throw with off-screen teammates (alive and down), teamHud builds the HP rows and the spectate button.
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installCanvasStub } from '../tools/canvas-stub.mjs';
@@ -40,4 +41,10 @@ test('pings and phrases: marker in view and at the edge, bubble over a hero, bot
   render(mk(320, 180).getContext('2d'), 320, 180, sc, t0 + 100, 0);
   render(mk(320, 180).getContext('2d'), 320, 180, sc, t0 + 5000, 0);
   assert.equal(sc.marks.length, 0);
+});
+
+test('in portrait the team list starts under the relic row', () => {
+  const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
+  const top = (sel) => +css.match(new RegExp(`^\\${sel} \\{[^}]*?top: (\\d+)px`, 'm'))[1];
+  assert.ok(top('.team') >= top('.relics') + 24);
 });
