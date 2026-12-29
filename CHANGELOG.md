@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-29 (a 25th relic: Meluzína)
+- Meluzína, the wind that wails in the chimney: a hit that hurts the hero raises a gust. Every monster within 60 px is blown about 30 px away from him (a big one 12 px, a boss not at all), at most every 5 s; a ring shows it. A hit the Bulwark takes, a dodge or the ground raises none.
+- The relic pool is 25, so a run may draw another relic than before from the same seed; the achievement Museum of lore asks for all 25 (who has it keeps it).
+- Replay files are version 11.
+
 ## 2026-12-26 (weapons and passives stop at level 6)
 - `MAX_ITEM_LVL` is 6 (it was 8): the last two levels of every weapon and passive are gone, what each level gives is unchanged, so a full build is weaker. A chest evolves a weapon at level 6 into its second form (level 7). With everything full a level-up offers the heal, as before.
 - The team maps and raids are retuned to it, so the bot party does about as well as before (`diff`, boss `hp` in `shared/data.js`): m1 1.25 -> 1.03, 3400 -> 2900; m2 1.6 -> 1.36, 4600 -> 4150; m3 2.19 -> 1.53, 13500 -> 11500; m4 2.68 -> 1.88, 30000 -> 24000; m5 3.6 -> 2.7, 14000 -> 11900; r1 2.3 -> 1.6, 32000 -> 25600; r2 3.36 -> 2.38, 32000 -> 28000; r3 3.6 -> 2.45, 34000 -> 25500; r4 3.8 -> 2.58, 35000 -> 26000; r5 2.5 -> 1.8, 36000 -> 26000. Single maps are unchanged.

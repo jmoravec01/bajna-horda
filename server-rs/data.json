@@ -7915,6 +7915,9 @@
   },
   {
    "id": "vrana"
+  },
+  {
+   "id": "meluzina"
   }
  ],
  "max_relics": 3,
@@ -8513,7 +8516,7 @@
    "id": "relic_all",
    "coins": 400,
    "need": {
-    "relics": 24
+    "relics": 25
    }
   },
   {

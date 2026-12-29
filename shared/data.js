@@ -672,6 +672,7 @@ export const RELICS = [
   { id: 'skritek', col: '#c77d3a', g: '⚑' },      // one more level-up reroll for the run
   { id: 'dub', col: '#6e8b3d', g: '♣' },         // each elite or mini-boss kill heals 10 % max hp
   { id: 'vrana', col: '#2b2d42', g: '✜' },       // hearts heal 1.5x
+  { id: 'meluzina', col: '#b8d8e8', g: '↻' },    // a hit taken blows the monsters within 60 px away, at most every 5 s
 ];
 export const MAX_RELICS = 3;   // held relics per hero
 // the amulet slot: one per hero per run, from a special chest (pickup tier 7); the chest's v is the index here (server-rs/src/sim.rs AMULETS)
@@ -958,7 +959,7 @@ export const ACHIEVEMENTS = [
   // relics (RELICS below): counted from the run's held relics; stats.relics = distinct relics found, relic3 = runs ending with 3 worn, relic3clear = clears with 3 worn
   { id: 'relic_1',     coins: 30,   need: { relics: 1 },      cs: 'První relikvie', en: 'First relic', cs_d: 'Najdi první relikvii.', en_d: 'Find your first relic.' },
   { id: 'relic_5',     coins: 120,  need: { relics: 5 },      cs: 'Sběratel relikvií', en: 'Relic collector', cs_d: 'Najdi pět různých relikvií.', en_d: 'Find five different relics.' },
-  { id: 'relic_all',   coins: 400,  need: { relics: 24 },     cs: 'Muzeum pověr', en: 'Museum of lore', cs_d: 'Najdi všech 24 relikvií.', en_d: 'Find all 24 relics.' },
+  { id: 'relic_all',   coins: 400,  need: { relics: 25 },     cs: 'Muzeum pověr', en: 'Museum of lore', cs_d: 'Najdi všech 25 relikvií.', en_d: 'Find all 25 relics.' },
   { id: 'relic_wear3', coins: 150,  need: { relic3: 1 },      cs: 'Plná výbava', en: 'Full kit', cs_d: 'Dokonči run se třemi relikviemi nasazenými zároveň.', en_d: 'Finish a run wearing three relics at once.' },
   { id: 'relic_clear3', coins: 200, need: { relic3clear: 1 }, cs: 'Tři amulety', en: 'Three amulets', cs_d: 'Vyčisti dungeon se třemi relikviemi.', en_d: 'Clear a dungeon wearing three relics.' },
   // terrain, events and the two bosses that use the terrain: read from the marks of SEEN_KEYS; terra = terrain marks of TERRA_KEYS, survived = events lived through

@@ -221,7 +221,7 @@ pub struct Player {
     lure_cd: f64, mn: Option<Minion>,   // Hejkal's call timer; Utopenec's minion (None until it is first summoned)
     anvil_cd: f64, mark_cd: f64,        // Svarožič's anvil timer; Leší's mark timer
     mend_cd: f64, brew_cd: f64,         // Mokoš's thread timer; Ježibaba's brew timer
-    pub relics: Vec<String>, relic_shield: u32, relic_cd: u32, pub amulet: String, pub art: String, art_spent: bool, art_cd: u32,   // amulet: the one amulet id of the run, "" = none;  // relics held (MAX_RELICS); bulwark: a charge (1 = up) and the ticks toward the next one
+    pub relics: Vec<String>, relic_shield: u32, relic_cd: u32, gust_at: f64, pub amulet: String, pub art: String, art_spent: bool, art_cd: u32,   // amulet: the one amulet id of the run, "" = none;  // relics held (MAX_RELICS); bulwark: a charge (1 = up) and the ticks toward the next one; gust_at: when meluzina may blow again (s)
     pub gone: bool,
     pub reward: f64,
     pub dmg_done: f64,
@@ -387,7 +387,7 @@ impl Sim {
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
         let rerolls = 2 + talent_fx(&c.talents).reroll as u32;
         let mut p = Player { id, cl, st: char_stats(&ch, &c.talents, &c.companion), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
-            root_at: -1e9, mk: false, stun_until: 0.0, inv: 0.0, th_acc: 0.0, lav_acc: 0.0, ground: 0, site: Kind::None, seen: Default::default(), plank: None, star: 0, star_n: -1, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, last_hurt: -9.0, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), anvil_cd: cl.anvil.map(|a| a.every).unwrap_or(0.0), mark_cd: cl.mark.map(|m| m.every).unwrap_or(0.0), mend_cd: cl.mend.map(|m| m.every).unwrap_or(0.0), brew_cd: cl.brew.map(|b| b.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0, amulet: String::new(), art: String::new(), art_spent: false, art_cd: 0 };
+            root_at: -1e9, mk: false, stun_until: 0.0, inv: 0.0, th_acc: 0.0, lav_acc: 0.0, ground: 0, site: Kind::None, seen: Default::default(), plank: None, star: 0, star_n: -1, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, last_hurt: -9.0, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), anvil_cd: cl.anvil.map(|a| a.every).unwrap_or(0.0), mark_cd: cl.mark.map(|m| m.every).unwrap_or(0.0), mend_cd: cl.mend.map(|m| m.every).unwrap_or(0.0), brew_cd: cl.brew.map(|b| b.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0, gust_at: 0.0, amulet: String::new(), art: String::new(), art_spent: false, art_cd: 0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         let held_id = arm_of(&ch).0.id.trim_end_matches(|c: char| c.is_ascii_digit()).to_string();   // the main-hand attack of the weapon in the hero's hand
         p.weapons.push(PWeapon { wix: weapon_idx(&format!("h_{}", held_id)), lvl: 1, cd: 0.7, ang: 0.0 });
@@ -1055,6 +1055,12 @@ impl Sim {
         if died { p.hp = 0.0; p.dead = true; p.rev = 0.0; p.mk = false; }
         self.emit(Ev::Personal('u', id));
         if died { self.emit(Ev::Personal('x', id)); }
+        else if Self::rel(&self.players[pi], "meluzina") && lt >= self.players[pi].gust_at {   // meluzina: a hit that lands blows the monsters within 60 px about 30 px away, at most every 5 s (as in shared/sim.js)
+            self.players[pi].gust_at = lt + 5.0;
+            let (px, py) = (self.players[pi].x, self.players[pi].y);
+            self.emit(Ev::Ring(r1(px), r1(py), 60.0, 6));
+            for ei in 0..self.enemies.len() { let e = &self.enemies[ei]; if !e.dead && !e.under && dist2(e.x, e.y, px, py) < (60.0 + e.r) * (60.0 + e.r) { self.knock(ei, px, py, 20.0); } }
+        }
     }
 
     // ---------- main step ----------
@@ -4902,12 +4908,12 @@ mod tests {
     fn close(a: f64, b: f64) -> bool { (a - b).abs() < 1e-9 }
 
     #[test]
-    fn relic_pool_is_twenty_four_with_a_cap_of_three() {
-        assert_eq!(data().relics.len(), 24);
+    fn relic_pool_is_twenty_five_with_a_cap_of_three() {
+        assert_eq!(data().relics.len(), 25);
         assert_eq!(data().max_relics, 3);
         let mut ids: Vec<&str> = data().relics.iter().map(|r| r.id.as_str()).collect();
         ids.sort(); ids.dedup();
-        assert_eq!(ids.len(), 24);
+        assert_eq!(ids.len(), 25);
         assert!(relic_sim(7).players[0].relics.is_empty());
     }
 
@@ -5070,11 +5076,11 @@ mod tests {
             if i >= 1700 && i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
         let relics = sim.players[0].relics.join(",");
-        assert_eq!(relics, "vrana", "the mini-boss at 1:30 is sure to drop one (the pool is 24 now)");
+        assert_eq!(relics, "meluzina", "the mini-boss at 1:30 is sure to drop one (the pool is 25 now)");
         for c in relics.chars() { h = (h * 31 + c as i64) % MOD; }
         assert_eq!(h, RELIC_CHECKSUM);
     }
-    const RELIC_CHECKSUM: i64 = 406_446_726;   // the same number as RELIC_CHECKSUM in test/relics.test.js
+    const RELIC_CHECKSUM: i64 = 625_490_966;   // the same number as RELIC_CHECKSUM in test/relics.test.js
 
     /// The long relic scene of test/det-drift.test.js: the relic scene run to 130 s (2600 ticks), past the point where the sims used to
     /// drift apart a few seconds after the mini-boss death (the cause was the one-ulp gap of Math.sin/cos, see det.rs). Pinned by the same number.
@@ -5094,9 +5100,9 @@ mod tests {
             if i >= 1700 && i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
         let relics = sim.players[0].relics.join(",");
-        assert_eq!(relics, "vrana");
+        assert_eq!(relics, "meluzina");
         for c in relics.chars() { h = (h * 31 + c as i64) % MOD; }
-        assert_eq!(h, 788_037_830);   // the same number as LONG_SCENE_CHECKSUM in test/det-drift.test.js
+        assert_eq!(h, 246_844_534);   // the same number as LONG_SCENE_CHECKSUM in test/det-drift.test.js
     }
 
     /// The boss phase scene of test/boss-phases.test.js (`phaseChecksum`): s1, the hero standing still; the first boss is set to
@@ -6782,6 +6788,46 @@ mod r5_parity {
             h = fold(h, sim.players[0].max_hp);
         }
         assert_eq!(h, 634524439, "relic scene (JS R5_RELICS)");
+    }
+
+    // ---------- meluzina, the 25th relic: test/relic-meluzina.test.js (the same rules, the same pinned scene) ----------
+    fn gust_sim(relic: &str) -> Sim { let mut s = Sim::new(7, "s1", vec![input("bohatyr", 1)], Mods::default()); if !relic.is_empty() { s.gain_relic(0, relic); } s }
+    fn gust_hit(s: &mut Sim) { s.players[0].inv = 0.0; let (x, y) = (s.players[0].x, s.players[0].y); s.hurt_player(0, 5.0, x - 10.0, y); }
+    fn gusts(s: &Sim) -> usize { s.events().iter().filter(|e| matches!(e, Ev::Ring(_, _, r, _) if *r == 60.0)).count() }
+
+    #[test]
+    fn meluzina_blows_the_near_monsters_away_from_the_hero() {
+        let mut s = gust_sim("meluzina"); s.enemies.clear();
+        let (x, y) = (s.players[0].x, s.players[0].y);
+        let foe = |dx: f64| Enemy { x: x + dx, y, hp: 100.0, max_hp: 100.0, r: 5.0, beh: "chase".into(), ..Default::default() };
+        s.enemies.push(foe(30.0)); s.enemies.push(foe(-30.0)); s.enemies.push(Enemy { big: true, ..foe(30.0) });
+        s.enemies.push(foe(100.0)); s.enemies.push(Enemy { under: true, ..foe(30.0) }); s.enemies.push(Enemy { boss: true, ..foe(30.0) });
+        gust_hit(&mut s);
+        let kx: Vec<i64> = s.enemies.iter().map(|e| js_round(e.kx) as i64).collect();
+        assert_eq!(kx, vec![120, -120, 48, 0, 0, 0]);
+        assert_eq!(gusts(&s), 1);
+    }
+
+    #[test]
+    fn meluzina_blows_at_most_every_five_seconds_and_only_on_a_hit_that_lands() {
+        let mut s = gust_sim("meluzina"); s.enemies.clear();
+        gust_hit(&mut s); s.tick += 99; gust_hit(&mut s);
+        assert_eq!(gusts(&s), 1, "not yet at 4.95 s");
+        s.tick += 1; gust_hit(&mut s);
+        assert_eq!(gusts(&s), 2, "again at 5 s");
+        let mut s = gust_sim(""); gust_hit(&mut s); assert_eq!(gusts(&s), 0, "no relic");
+        let mut s = gust_sim("meluzina"); s.players[0].relic_shield = 1; gust_hit(&mut s); assert_eq!(gusts(&s), 0, "the bulwark took the hit");
+        let mut s = gust_sim("meluzina"); s.players[0].hp = 1.0; gust_hit(&mut s); assert!(s.players[0].dead); assert_eq!(gusts(&s), 0, "a fallen hero raises none");
+    }
+
+    #[test]
+    fn meluzina_gust_scene_is_the_js_one() {
+        let mut s = gust_sim("meluzina"); let (mut h, mut n) = (0i64, 0);
+        for i in 1..=1800 {
+            s.players[0].hp = s.players[0].max_hp; s.set_input(1, 0.0, 0.0); s.step(); n += gusts(&s);
+            if i % 20 == 0 { for e in &s.enemies { h = fold(h, e.x * 100.0); h = fold(h, e.y * 100.0); } }
+        }
+        assert_eq!((n, h), (8, 321780413), "JS GUSTS, GUST_CHECKSUM");
     }
 
     // r5 tune (balance, Dec 2026): diff 1.8 (2.5 before items stopped at level 6), hit 1.7 (was 2.3), spawn cap x0.5 (r5 only); same numbers as shared/data.js
