@@ -991,7 +991,7 @@ async function startSingle(dunId) {
     if (st.dbg) return go('result', { dun: dunId, debug: true, cleared: st.cleared, time: st.timeSec, kills: st.kills, reward: null, party: [{ name: c.name, cls: c.cls, level: c.level }] });
     const j = profile.runFinishLocal(c.id, { dungeonId: dunId, kills: st.kills, coinsPicked: st.coinsPicked, timeSec: st.timeSec, cleared: st.cleared, curses: S.curses, mutator: S.daily ? weeklyMutator() : '', kinds: st.kinds, evo: st.evo, relics: st.relics, seen: st.seen });
     toastAch(j.ach);
-    go('result', { dun: dunId, cleared: st.cleared, lost: st.lost, time: st.timeSec, kills: st.kills, reward: j.reward, levelUp: j.levelUp, level: activeChar().level, party: [{ name: c.name, cls: c.cls, level: c.level }], replay: st.log, build: st.build, relics: st.relics || [], amulet: st.amulet || '' });
+    go('result', { dun: dunId, cleared: st.cleared, lost: st.lost, time: st.timeSec, kills: st.kills, bosses: st.bosses, reward: j.reward, levelUp: j.levelUp, level: activeChar().level, party: [{ name: c.name, cls: c.cls, level: c.level }], replay: st.log, build: st.build, relics: st.relics || [], amulet: st.amulet || '' });
   } });
   setDungeonGrade(dunId);      // per-dungeon colour tint over the game
   S.run.start();
@@ -1014,7 +1014,7 @@ function startPractice(dunId) {
   const c = activeChar(); S.curDun = dunId;
   S.run = new Run({ root: $app, mode: 'single', dun: dunId, practice: { stage: 0 }, curses: [], mutator: '', players: [{ id: 1, name: c.name, cls: c.cls, arm: armOf(c)[0].id, plus: armOf(c)[1] }], meId: 1, comp: profile.p.companion, skin: profile.p.skins?.sel || '', char: { ...c, talents: profile.p.talents, companion: profile.p.companion }, onEnd: (over, st) => {
     S.run = null;
-    go('result', { dun: dunId, practice: true, cleared: st.cleared, lost: st.lost, time: st.timeSec, kills: st.kills, reward: null, replay: st.log, party: [{ name: c.name, cls: c.cls, level: c.level }] });
+    go('result', { dun: dunId, practice: true, cleared: st.cleared, lost: st.lost, time: st.timeSec, kills: st.kills, bosses: st.bosses, reward: null, replay: st.log, party: [{ name: c.name, cls: c.cls, level: c.level }] });
   } });
   setDungeonGrade(dunId);
   S.run.start();
@@ -1131,7 +1131,7 @@ function onNet(m) {
       const team = (m.team || []).map((q) => { const p = run?.players?.find((x) => x.id === q.id); return { ...q, name: p?.name || '#' + q.id, cls: p?.cls || '', skin: q.id === run?.meId ? run.skin || '' : wornSkin(p?.skin) }; });   // the result list wears the skins of the run
       const solo = S.solo; S.chest = m.chest ? { items: m.chest.items, taken: null } : null;
       if (solo) { S.solo = false; if (!S.chest) { const n = S.net; S.net = null; n?.close(); } }      // a chest keeps the connection until it is opened
-      profile.load().catch(() => {}).finally(() => go('result', { multi: !solo, dun: solo ? S.curDun : S.room?.dun, cleared: m.over.cleared, lost: !m.over.cleared, time: m.over.time, kills: m.kills, team, reward: m.reward, levelUp: m.levelUp || 0, level: m.level, carry: m.carry, drops: m.drops, chest: !!m.chest, replay: solo && m.replay ? m.replay : null, party: (S.room?.members || []).map((q) => ({ name: q.name, cls: q.cls, level: q.level, skin: q.skin || '', me: q.id === S.room?.you })) }));
+      profile.load().catch(() => {}).finally(() => go('result', { multi: !solo, dun: solo ? S.curDun : S.room?.dun, cleared: m.over.cleared, lost: !m.over.cleared, time: m.over.time, kills: m.kills, bosses: run?.bossKills, team, reward: m.reward, levelUp: m.levelUp || 0, level: m.level, carry: m.carry, drops: m.drops, chest: !!m.chest, replay: solo && m.replay ? m.replay : null, party: (S.room?.members || []).map((q) => ({ name: q.name, cls: q.cls, level: q.level, skin: q.skin || '', me: q.id === S.room?.you })) }));
       break;
     }
   }

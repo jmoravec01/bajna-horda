@@ -47,6 +47,14 @@ test('a cleared single run paints every section of the card and returns a PNG bl
   for (let i = 0; i < 3; i++) assert.ok(colourNear(cv, Math.round(36 + cw * (i + 0.5)), 764, [102, 224, 122]), `boss ${i + 1} has a green ✓ on a cleared run`);
 });
 
+test('a lost run counts the boss deaths the run saw, not the marker time', async () => {
+  const cv = await card({ ...baseRes(), cleared: false, time: 400, bosses: 1, drops: [], reward: { coins: 40, xp: 12 }, levelUp: 0 }, hero, s1);
+  const cw = (800 - 72) / 3;
+  assert.ok(colourNear(cv, Math.round(36 + cw * 0.5), 764, [102, 224, 122]), 'one boss killed: the first is down');
+  assert.ok(colourNear(cv, Math.round(36 + cw * 1.5), 764, [224, 74, 74]), 'the second marker passed but it never died');
+  assert.ok(colourNear(cv, Math.round(36 + cw * 2.5), 764, [224, 74, 74]), 'the third marker passed but it never died');
+});
+
 test('a lost run shows the red banner and only the bosses whose marker passed', async () => {
   const cv = await card({ ...baseRes(), cleared: false, time: 75, drops: [], reward: { coins: 40, xp: 12 }, levelUp: 0 }, hero, s1);
   assert.deepEqual(px(cv, 60, 150), [224, 74, 74, 255], 'a loss banner is red');

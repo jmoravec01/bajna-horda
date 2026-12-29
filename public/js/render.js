@@ -784,7 +784,7 @@ export async function generateResultImage(res, char, dun) {
 
   // the three bosses, each with its own animal and a ✓ / ✗
   if (dun && dun.stages) {
-    const down = dun.stages.map((st) => win || st.at <= (res.time || 0));    // shortcut: which bosses fell is not on the wire — a boss counts as down when its marker passed and the run ended later (a cleared run beat all three)
+    const down = dun.stages.map((st, i) => win || (typeof res.bosses === 'number' ? i < res.bosses : st.at <= (res.time || 0)));    // the run counts the boss deaths it saw; a result without the count (old history) falls back to marker time <= run time
     const got = down.filter(Boolean).length;
     panel(PAD, y, inner, 196);
     txt(`${t('bosses').toUpperCase()} ${got}/${down.length}`, PAD + 22, y + 28, 18, CARD.dim);
