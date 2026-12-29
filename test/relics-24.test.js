@@ -17,9 +17,9 @@ const dealt = (sim, e, amount = 10) => { const h = hero(sim); e.hp = 1e6; e.maxH
 
 const NEW = ['vodnik', 'hastrman', 'zmok', 'vlkodlak', 'lektvar', 'skritek', 'dub', 'vrana'];
 
-test('the pool holds 25 relics (meluzina came later), all distinct, each new id is in it', () => {
-  assert.equal(RELICS.length, 25);
-  assert.equal(new Set(RELICS.map((r) => r.id)).size, 25);
+test('the pool holds 26 relics (meluzina and klekanice came later), all distinct, each new id is in it', () => {
+  assert.equal(RELICS.length, 26);
+  assert.equal(new Set(RELICS.map((r) => r.id)).size, 26);
   for (const id of NEW) assert.ok(RELICS.some((r) => r.id === id), id);
 });
 

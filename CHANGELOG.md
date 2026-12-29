@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-29 (a 26th relic: Klekánice)
+- Klekánice, who comes for those still out when the evening bell rings: stand still for 2 s and the bell rings once a monster is within 80 px. Every such monster stands for 1.5 s (a boss not), then the bell rests 30 s; a ring shows it. All four numbers are a [guess].
+- The relic pool is 26, so a run may draw another relic than before from the same seed; the achievement Museum of lore asks for all 26 (who has it keeps it).
+- Replay files are version 12.
+
 ## 2026-12-29 (a 25th relic: Meluzína)
 - Meluzína, the wind that wails in the chimney: a hit that hurts the hero raises a gust. Every monster within 60 px is blown about 30 px away from him (a big one 12 px, a boss not at all), at most every 5 s; a ring shows it. A hit the Bulwark takes, a dodge or the ground raises none.
 - The relic pool is 25, so a run may draw another relic than before from the same seed; the achievement Museum of lore asks for all 25 (who has it keeps it).

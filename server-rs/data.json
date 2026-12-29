@@ -7918,6 +7918,9 @@
   },
   {
    "id": "meluzina"
+  },
+  {
+   "id": "klekanice"
   }
  ],
  "max_relics": 3,
@@ -8516,7 +8519,7 @@
    "id": "relic_all",
    "coins": 400,
    "need": {
-    "relics": 25
+    "relics": 26
    }
   },
   {

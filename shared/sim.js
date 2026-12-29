@@ -152,7 +152,7 @@ export class Sim {
   makePlayer(id, c) {
     const cl = CLASS[c.cls], st = charStats(c, c.talents, c.companion);
     const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0, gateCd: 0,
-      rootAt: -1e9, inv: 0, thAcc: 0, lavAcc: 0, ground: 0, site: '', seen: new Set(), plank: null, star: 0, starN: -1, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, anvilCd: cl.anvil ? cl.anvil.every : 0, markCd: cl.mark ? cl.mark.every : 0, mendCd: cl.mend ? cl.mend.every : 0, brewCd: cl.brew ? cl.brew.every : 0, mn: null, relics: [], relShield: 0, relCd: 0, gustAt: 0, mk: false, amulet: null, art: null, artSpent: false, artCd: 0 };   // art: the artifact id or null; artSpent: zivy_kmen already used; artCd: ticks toward the next perunuv_hrom bolt   // amulet: the one amulet id of the run (AMULETS) or null   // relics: the held ids (MAX_RELICS); relShield: a bulwark charge (1 = up), relCd: ticks toward the next one; gustAt: when meluzina may blow again (s)   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
+      rootAt: -1e9, inv: 0, thAcc: 0, lavAcc: 0, ground: 0, site: '', seen: new Set(), plank: null, star: 0, starN: -1, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, anvilCd: cl.anvil ? cl.anvil.every : 0, markCd: cl.mark ? cl.mark.every : 0, stillT: 0, bellAt: 0, mendCd: cl.mend ? cl.mend.every : 0, brewCd: cl.brew ? cl.brew.every : 0, mn: null, relics: [], relShield: 0, relCd: 0, gustAt: 0, mk: false, amulet: null, art: null, artSpent: false, artCd: 0 };   // art: the artifact id or null; artSpent: zivy_kmen already used; artCd: ticks toward the next perunuv_hrom bolt   // amulet: the one amulet id of the run (AMULETS) or null   // relics: the held ids (MAX_RELICS); relShield: a bulwark charge (1 = up), relCd: ticks toward the next one; gustAt: when meluzina may blow again (s)   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
     p.weapons.push({ id: cl.weapon, lvl: 1, cd: 0.4, ang: 0 });
     p.weapons.push({ id: heldAttack(armOf(c)[0].id), lvl: 1, cd: 0.7, ang: 0 });   // the main-hand attack of the weapon in the hero's hand
     this.recalc(p); p.hp = p.maxHp;
@@ -745,6 +745,16 @@ export class Sim {
       if (p.cl.freeze && (p.freezeCd -= DT) <= 0) {
         p.freezeCd = 10; this.emit('r', r1(p.x), r1(p.y), 60, 6);
         for (const e of this.enemies) if (!e.dead && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < (60 + e.r) ** 2) { e.freezeUntil = T + (e.boss ? 0.8 : 2); }
+      }
+      if (this.rel(p, 'klekanice')) {   // klekanice: 2 s (40 ticks) without moving rings the evening bell once a monster is within 80 px: each stands 1.5 s (a boss not), then 30 s of rest (no rnd)
+        p.stillT = p.dx || p.dy ? 0 : p.stillT + 1;
+        if (p.stillT >= 40 && this.tick >= p.bellAt) {
+          const near = this.enemies.filter((e) => !e.dead && !e.under && !e.boss && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < (80 + e.r) ** 2);
+          if (near.length) {
+            p.bellAt = this.tick + 600; this.emit('r', r1(p.x), r1(p.y), 80, 6);
+            for (const e of near) e.freezeUntil = Math.max(e.freezeUntil, T + 1.5);
+          }
+        }
       }
       if (p.cl.aura) {                                    // Drowning Aura: the enemies within 30 px take damage twice a second
         p.auraAcc += DT;
