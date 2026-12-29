@@ -7,8 +7,8 @@ import { achStats, checkAchievements, recordRelics } from '../shared/achievement
 
 const RELIC_IDS = ['relic_1', 'relic_5', 'relic_all', 'relic_wear3', 'relic_clear3'];
 
-test('five relic achievements, each with cs and en text, and the full pool of 27 relics', () => {
-  assert.equal(RELICS.length, 27);
+test('five relic achievements, each with cs and en text, and the full pool of 28 relics', () => {
+  assert.equal(RELICS.length, 28);
   for (const id of RELIC_IDS) {
     const a = ACHIEVEMENTS.find((x) => x.id === id);
     assert.ok(a, id);

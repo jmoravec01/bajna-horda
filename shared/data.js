@@ -675,6 +675,7 @@ export const RELICS = [
   { id: 'meluzina', col: '#b8d8e8', g: '↻' },    // a hit taken blows the monsters within 60 px away, at most every 5 s
   { id: 'klekanice', col: '#b39ddb', g: '♪' },   // standing still for 2 s rings the evening bell: monsters within 80 px are stunned 1.5 s (bosses not), then 30 s of rest
   { id: 'sudicka', col: '#e8c66a', g: '✂' },      // a hit that leaves the hero under 30 % hp: for 2 s no hit hurts him, at most every 60 s
+  { id: 'rarasek', col: '#7fbf8e', g: '✦' },      // every fifth hit the hero lands deals double damage (a counter, no rnd)
 ];
 export const MAX_RELICS = 3;   // held relics per hero
 // the amulet slot: one per hero per run, from a special chest (pickup tier 7); the chest's v is the index here (server-rs/src/sim.rs AMULETS)
@@ -961,7 +962,7 @@ export const ACHIEVEMENTS = [
   // relics (RELICS below): counted from the run's held relics; stats.relics = distinct relics found, relic3 = runs ending with 3 worn, relic3clear = clears with 3 worn
   { id: 'relic_1',     coins: 30,   need: { relics: 1 },      cs: 'První relikvie', en: 'First relic', cs_d: 'Najdi první relikvii.', en_d: 'Find your first relic.' },
   { id: 'relic_5',     coins: 120,  need: { relics: 5 },      cs: 'Sběratel relikvií', en: 'Relic collector', cs_d: 'Najdi pět různých relikvií.', en_d: 'Find five different relics.' },
-  { id: 'relic_all',   coins: 400,  need: { relics: 27 },     cs: 'Muzeum pověr', en: 'Museum of lore', cs_d: 'Najdi všech 27 relikvií.', en_d: 'Find all 27 relics.' },
+  { id: 'relic_all',   coins: 400,  need: { relics: 28 },     cs: 'Muzeum pověr', en: 'Museum of lore', cs_d: 'Najdi všech 28 relikvií.', en_d: 'Find all 28 relics.' },
   { id: 'relic_wear3', coins: 150,  need: { relic3: 1 },      cs: 'Plná výbava', en: 'Full kit', cs_d: 'Dokonči run se třemi relikviemi nasazenými zároveň.', en_d: 'Finish a run wearing three relics at once.' },
   { id: 'relic_clear3', coins: 200, need: { relic3clear: 1 }, cs: 'Tři amulety', en: 'Three amulets', cs_d: 'Vyčisti dungeon se třemi relikviemi.', en_d: 'Clear a dungeon wearing three relics.' },
   // terrain, events and the two bosses that use the terrain: read from the marks of SEEN_KEYS; terra = terrain marks of TERRA_KEYS, survived = events lived through

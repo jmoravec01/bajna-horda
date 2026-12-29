@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-29 (a 28th relic: Rarášek)
+- Rarášek, the hobgoblin who counts your blows: every fifth hit the hero lands deals double damage. The quiet hits (the class aura and orbit ticks, and the other ticks the code passes as quiet) do not count. The relic has no ring; its chip shows a green ✦. The fifth and the doubling are a [guess].
+- The relic pool is 28, so a run may draw another relic than before from the same seed; the achievement Museum of lore asks for all 28 (who has it keeps it).
+- Replay files are version 14.
+
 ## 2026-12-29 (a 27th relic: Sudička)
 - Sudička, who spins the hero's thread and will not let it be cut yet: a hit that leaves him below 30 % hp wards him for 2 s, no blow or shot hurts (the ground still does), at most every 60 s; a small ring shows it. All three numbers are a [guess].
 - The relic pool is 27, so a run may draw another relic than before from the same seed; the achievement Museum of lore asks for all 27 (who has it keeps it).
