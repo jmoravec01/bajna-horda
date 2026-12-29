@@ -2824,7 +2824,7 @@ impl Sim {
                 let d2 = dist2(p.x, p.y, g.x, g.y);
                 let rad = if g.tier <= 3 { PICKUP_R * p.st.magnet * or1(p.cl.magnet) * (1.0 + 0.25 * Self::pl(p, "magnet") as f64) * Self::relic_mul(p, "lodestone", 1.3) * if p.ground > 0 { HILL_PICK } else { 1.0 } } else { TOUCH_R };
                 if d2 < bd { bd = d2; best = Some(pi); }
-                if !self.won && (g.mag || d2 < rad * rad) { g.mag = true; best = Some(pi); bd = d2; break; }
+                if !self.won && d2 < rad * rad { g.mag = true; }   // once pulled it flies to the nearest hero, not the first one alive
             }
             if let (Some(b), true) = (best, g.mag || self.won) {   // the run is won: everything, chests too, flies to the nearest hero
                 let d = { let d = bd.sqrt(); if d == 0.0 { 1.0 } else { d } };
@@ -4003,7 +4003,7 @@ mod tests {
     /// The same scene as test/class-sumar.test.js `the song scene`: seed 9, s1, a sumar and a bohatyr 60 px apart, both standing still for 600 ticks; the fold is every 100 ticks and at the end.
     #[test]
     fn the_same_song_checksum_as_the_js_sim() {
-        const SONG_CHECKSUM: i64 = 641_669_311;   // the same number as test/class-sumar.test.js
+        const SONG_CHECKSUM: i64 = 649_138_528;   // the same number as test/class-sumar.test.js
         let mut sim = Sim::new(9, "s1", vec![input("sumar", 1), input("bohatyr", 1)], Mods::default());
         sim.players[0].x = 0.0; sim.players[0].y = 0.0; sim.players[1].x = 60.0; sim.players[1].y = 0.0;
         let mut h = 0i64;
@@ -6840,6 +6840,15 @@ mod r5_parity {
         let mut s = gust_sim(""); gust_hit(&mut s); assert_eq!(gusts(&s), 0, "no relic");
         let mut s = gust_sim("meluzina"); s.players[0].relic_shield = 1; gust_hit(&mut s); assert_eq!(gusts(&s), 0, "the bulwark took the hit");
         let mut s = gust_sim("meluzina"); s.players[0].hp = 1.0; gust_hit(&mut s); assert!(s.players[0].dead); assert_eq!(gusts(&s), 0, "a fallen hero raises none");
+    }
+
+    #[test]
+    fn a_pulled_gem_flies_to_the_nearest_hero_not_the_first_alive() {
+        let mut s = Sim::new(9, "m1", vec![input("bohatyr", 1), input("bohatyr", 1)], Mods::default());
+        s.players[0].x = 0.0; s.players[0].y = 0.0; s.players[1].x = 400.0; s.players[1].y = 0.0;
+        s.picks = vec![Pick { id: 99999, tier: 0, x: 380.0, y: 0.0, v: 1.0, mag: true }];
+        s.update_picks(&[0, 1]);
+        assert!(s.picks.is_empty() || s.picks[0].x > 380.0, "gem moved towards hero 1, x {:?}", s.picks.first().map(|g| g.x));
     }
 
     #[test]

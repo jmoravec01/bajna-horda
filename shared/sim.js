@@ -1769,7 +1769,7 @@ export class Sim {
         // only xp gems and coins (tiers 0-3) are pulled in; hearts, magnets and chests (upgrades) must be walked over
         const d2 = (p.x - g.x) ** 2 + (p.y - g.y) ** 2, rad = g.tier <= 3 ? PICKUP_R * p.st.magnet * (p.cl.magnet || 1) * (1 + 0.25 * this.pl(p, 'magnet')) * (this.rel(p, 'lodestone') ? 1.3 : 1) * (p.ground > 0 ? HILL_PICK : 1) : TOUCH_R;
         if (d2 < bd) { bd = d2; best = p; }
-        if (!this.won && (g.mag || d2 < rad * rad)) { g.mag = true; best = p; bd = d2; break; }
+        if (!this.won && d2 < rad * rad) g.mag = true;   // once pulled it flies to the nearest hero, not the first one alive
       }
       if (best && (g.mag || this.won)) {   // the run is won: everything, chests too, flies to the nearest hero
         const d = Math.sqrt(bd) || 1, sp = (this.won ? LOOT_SPEED : 140) * DT;
