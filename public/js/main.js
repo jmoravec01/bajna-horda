@@ -111,7 +111,8 @@ function drawSprite(c, src, k, shown) {
 }
 const monPal = (arch) => (DUNGEONS.single.flatMap((d) => d.roster).find((r) => r[0] === arch) || DUNGEONS.single[0].roster[0])[1];   // the first palette the monster wears in the single dungeons
 // body and screen toasts stack downwards from the top, clear of the buttons at the bottom
-const toastTop = () => `calc(env(safe-area-inset-top) + ${6 + 46 * document.querySelectorAll('.stoast').length}px)`;
+const toastTop = () => { const bar = document.querySelector('#app .screen > .top');   // under the top bar, where the screen has one
+  return `calc(${bar ? `${Math.round(bar.getBoundingClientRect().bottom)}px` : 'env(safe-area-inset-top)'} + ${6 + 46 * document.querySelectorAll('.stoast').length}px)`; };
 // unlocks (achievements) as toasts on the body, so they survive a screen change
 function toastAch(ids = []) {
   for (const text of achToastTexts(ids, ACHIEVEMENTS, t('ach_unlock'), nm)) {

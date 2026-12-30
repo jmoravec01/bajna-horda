@@ -635,7 +635,7 @@ export class Run {
           const cdps = cur ? weaponDps(WEAPONS[cur[0]].id, cur[1]) : 0;
           const dv = cdps > 0 ? pct(ndps, cdps) : 0;
           fx = dd(w);
-          cd = `${weaponNow(id, 1)} · DPS: ${Math.round(ndps)}${cdps > 0 ? ` (${dv >= 0 ? '+' : ''}${dv}% vs current)` : ''}`;
+          cd = `${weaponNow(id, 1)} · DPS: ${Math.round(ndps)}${cdps > 0 ? ` (${dv >= 0 ? '+' : ''}${dv}% ${t('vs_cur')})` : ''}`;
         }
       }
       else if (k === 'p') { const p = PASSIVE[id], d = dd(p); name = nm(p); fx = d; cd = lvl > 1 ? `${t('total')} ${passiveTotal(d, lvl)}` : ''; lv = lvl; }

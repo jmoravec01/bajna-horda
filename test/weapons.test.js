@@ -87,12 +87,12 @@ test('the level-up card shows a new weapon with its name, description and the st
   assert.match(box.html, /Dosah 46/, 'the bell shows its area');
   assert.match(box.html, /0\.6 s/, 'the stun number is shown');
   assert.match(box.html, /Omr/, 'the stun stat has its cs label');
-  assert.match(box.html, /DPS: \d+ \([-+]?\d+% vs current\)/, 'the new weapon card shows DPS vs current');
+  assert.match(box.html, /DPS: \d+ \([-+]?\d+% oproti současné\)/, 'the new weapon card shows DPS vs current');
   box.html = ''; run.shown = null;
   run.levelCards({ ch: [['w', 'kosa', 1]], w: [[0, 1]], ps: {} });
   assert.match(box.html, /Kosa/);
   assert.match(box.html, /Dosah 30/, 'the sweep shows its area');
-  assert.match(box.html, /DPS: \d+ \([-+]?\d+% vs current\)/, 'the sweep card shows DPS vs current');
+  assert.match(box.html, /DPS: \d+ \([-+]?\d+% oproti současné\)/, 'the sweep card shows DPS vs current');
 });
 
 test('the level-up card shows the DPS delta on a weapon upgrade', () => {

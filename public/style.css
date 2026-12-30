@@ -739,3 +739,29 @@ img, canvas { -webkit-user-drag: none; }
 /* short screens (360x640): the claimable row must not push the weekly card under the tab bar */
 @media (max-height: 680px) { .streakrow { padding: 3px 8px; } .streakrow .btn { min-height: 28px; padding: 4px 10px; } }
 .streakic { display: inline-block; width: 1.2em; height: 1em; vertical-align: -.15em; margin-right: 4px; image-rendering: pixelated; background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%238b5a2b' d='M0 3h8v4H0z'/><path fill='%23b5773a' d='M0 1h8v2H0z'/><path fill='%23ffd23f' d='M3 0h2v8H3z'/></svg>") center / contain no-repeat; }
+
+/* SHORT SCREENS. A sheet taller than the screen scrolls from its top (centring alone cut the heading off); .play has touch-action none */
+.sheet.lvlup, .sheet.pausebox { justify-content: safe center; overflow-y: auto; touch-action: pan-y; }
+.sheet.lvlup > *, .sheet.pausebox > * { flex-shrink: 0; }
+.lvlup button.card:has(.ban) > :last-child { padding-right: 24px; }   /* the ✕ sits over the last text line */
+/* landscape phones: the level-up cards stand side by side */
+@media (max-height: 420px) and (orientation: landscape) {
+  .lvlup .lvpanel { flex-direction: row; flex-wrap: wrap; max-width: 640px; }
+  .lvlup .lvpanel > :not(button) { flex: 1 0 100%; }
+  .lvlup button.card { flex: 1 1 0; min-width: 0; align-content: start; }
+  .lvlup button.card .ic { grid-row: auto; }
+  .lvlup button.card .ct { flex-wrap: wrap; justify-content: flex-start; }
+  .lvlup button.card .ct b { white-space: normal; }
+  .lvlup button.card .fx, .lvlup button.card .cd { grid-column: 1 / -1; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  /* pause: the three buttons share one row, so the item list keeps its room */
+  .sheet.pausebox:not([hidden]) { display: grid; grid-template-columns: repeat(3, minmax(0, 180px)); justify-content: center; align-content: safe center; }
+  .pausebox > * { grid-column: 1 / -1; justify-self: center; }
+  .pausebox > .btn { grid-column: auto; }
+  .pausebox .items { max-height: 40vh; }
+  /* share: the preview beside the buttons, not squeezed between them */
+  .sharebox .card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; column-gap: 12px; width: 100%; max-width: 520px; }
+  .sharebox .shareimg { grid-column: 1; grid-row: 1 / span 4; width: auto; height: calc(100vh - 84px); }
+  .sharebox .card > :not(.shareimg) { grid-column: 2; }
+}
