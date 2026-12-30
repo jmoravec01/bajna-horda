@@ -20,3 +20,17 @@ test('short landscape: names whole, pause list keeps its row, result buttons and
   assert.match(css, /\.screen\.result \.acts \.btn\[data-act=next\] \{ flex: 1 1 140px;/);
   assert.match(css, /\.screen\.result \.card\.chest \{ flex-direction: row;/);
 });
+
+test('result tiles: the label style stays off the counted number; replay speed row sits under the pause button', () => {
+  const css = read('style.css');
+  assert.doesNotMatch(css, /\.rt span\b/);   // kills and coins are a span inside the <b>: a descendant rule shrank and greyed them
+  assert.match(css, /\.rt > span \{ color: var\(--dim\)/);
+  assert.match(css, /\.spds \{ position: absolute; top: 44px;/);   // pause ends 44px below the row top
+});
+
+test('level-up card names wrap on every screen, never cut with an ellipsis', () => {
+  const css = read('style.css');
+  const b = css.match(/^\.lvlup button\.card \.ct b \{[^}]*\}/m)[0];
+  assert.doesNotMatch(b, /nowrap|ellipsis/);
+  assert.match(css, /^\.lvlup button\.card \.ct \{ display: flex; flex-wrap: wrap;/m);
+});

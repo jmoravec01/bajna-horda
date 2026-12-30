@@ -159,10 +159,10 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
 .stats .loot { justify-content: center; gap: 22px; }
 /* result hero: time, kills and coins as three tiles above the stats; a record gets a gold frame and a NEW BEST tag */
 .rhero { display: flex; gap: 6px; } .rt { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 9px; background: var(--panel); box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge); }
-.rt span { color: var(--dim); font-size: 14px; } .rt b { font-size: 26px; line-height: 1.1; color: var(--gold); white-space: nowrap; } .rt b .coinic { vertical-align: -2px; }
+.rt > span { color: var(--dim); font-size: 14px; } .rt b { font-size: 26px; line-height: 1.1; color: var(--gold); white-space: nowrap; } .rt b .coinic { vertical-align: -2px; }
 .rt.best { box-shadow: 0 -3px 0 var(--gold), 0 3px 0 var(--gold), -3px 0 0 var(--gold), 3px 0 0 var(--gold); }
 .newbest { font-style: normal; font-size: 12px; font-weight: 700; line-height: 1; padding: 2px 6px; margin-top: 2px; background: var(--gold); color: #3a2a00; box-shadow: 0 0 0 2px #000; }
-@media (max-height: 520px) { .rt b { font-size: 22px; } .rt span { font-size: 13px; } .rt { padding: 5px 4px 6px; } }
+@media (max-height: 520px) { .rt b { font-size: 22px; } .rt > span { font-size: 13px; } .rt { padding: 5px 4px 6px; } }
 
 .stats .build { flex-direction: row; align-items: center; gap: 10px; }   /* the label and the icons on one line: the result card must fit 437 px high */
 .stats .build > span { flex: none; }
@@ -253,15 +253,15 @@ button.card .ct small { background: #0006; padding: 1px 7px; } button.card .ct s
 /* evolution: tint overlay on evolved weapon cards and name suffix badge */
 button.card.evolved .ic canvas { filter: drop-shadow(0 0 4px var(--evo-tint)); }
 button.card.evolved .ic canvas:hover { filter: drop-shadow(0 0 8px var(--evo-tint)) brightness(1.1); }
-.evo-badge { font-size: 14px; font-weight: 700; color: #fff; text-shadow: 1px 1px 0 #000; margin-left: 4px; padding: 0 4px; box-shadow: 0 0 0 1px #000; }
+.evo-badge { font-size: 14px; font-weight: 700; color: #fff; text-shadow: 1px 1px 0 #000; display: inline-block; margin-left: 4px; padding: 0 4px; box-shadow: 0 0 0 1px #000; }
 button.card.evolved .ct { align-items: center; }
 
 /* LEVEL-UP CARDS v2: bigger icon, name row with level + NEW/EVOLVES tags, one short effect line, DPS detail under it */
 .lvlup button.card { grid-template-columns: 56px 1fr; gap: 2px 10px; padding: 10px 12px; align-items: center; }
 .lvlup button.card .ic { grid-row: span 3; } .lvlup button.card .ic canvas { width: 56px; height: 56px; }
-.lvlup button.card .ct { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; font-size: 18px; line-height: 1.1; }
-.lvlup button.card .ct b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lvlup .tags { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; }
+.lvlup button.card .ct { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; font-size: 18px; line-height: 1.1; }
+.lvlup button.card .ct b { min-width: 0; overflow-wrap: anywhere; }   /* a long evolution name wraps, the tags drop under it; never cut */
+.lvlup .tags { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; margin-left: auto; }
 .lvlup .card-badge { position: static; box-shadow: none; font-size: 12px; padding: 2px 6px; }
 .lvlup button.card .ct small.lv { background: #0006; color: var(--gold); font-size: 15px; padding: 1px 6px; }
 .lvlup button.card .fx { grid-column: 2; color: var(--text); font-size: 16px; line-height: 1.15; }
@@ -725,10 +725,10 @@ img, canvas { -webkit-user-drag: none; }
 .spdbtn { width: auto; min-width: 40px; padding: 0 6px; }
 .spdbtn[aria-pressed="true"] { background: #3d2f5c; color: var(--gold); }
 /* phone widths: the top row has no room for pause + timer + 3 speed buttons (the timer covered 1x, the bar ran under pause),
-   so the speed row moves to its own line under the top row, right side (clear of the hp line on the left and the boss bar at 82 px) */
+   so the speed row moves to its own line under the pause button, right side (clear of the hp line on the left and the boss bar at 82 px) */
 @media (max-width: 700px) {
-  .spds { position: absolute; top: 36px; right: 0; z-index: 2; pointer-events: auto; }
-  .spdbtn { min-width: 36px; height: 30px; }
+  .spds { position: absolute; top: 44px; right: 0; z-index: 2; pointer-events: auto; }
+  .spdbtn { min-width: 36px; height: 28px; }
 }
 
 /* daily chest row on the home hub (above the weekly goals): one line, the button never wraps, 360 px wide ok */

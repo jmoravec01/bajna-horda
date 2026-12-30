@@ -74,3 +74,10 @@ test('level text: Lv N for weapons and passives, none for the heal and the chest
   assert.equal(cardLevelText(MAX_ITEM_LVL + 1, 'evolution'), '');
   assert.equal(cardLevelText(0, 'common'), '');
 });
+
+test('the badge text is translated: cardBadge returns the class name, the card shows t()', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = (f) => readFileSync(new URL('../public/js/' + f, import.meta.url), 'utf8');
+  assert.match(read('game.js'), /t\(badge === 'NEW' \? 'new' : 'evolves'\)/);
+  assert.equal((read('i18n.js').match(/[ ,]evolves: '/g) || []).length, 6, 'one per language');
+});

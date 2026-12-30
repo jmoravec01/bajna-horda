@@ -642,9 +642,9 @@ export class Run {
       else { name = t('heal'); fx = t('heal_d'); lv = 0; }
       const rarity = cardRarity(k, lvl);
       const badge = cardBadge(k, id, lvl, ownedWeapons, ownedPassives);
-      // the level is always shown (the chest card has none, its EVOLVES badge says it); NEW/EVOLVES sit in the same row
+      // the level is always shown (the chest card has none, its evolution badge says it); the new/evolves badge sits in the same row
       const lvTxt = cardLevelText(lv, rarity);
-      const tags = badge || lvTxt ? `<span class="tags">${badge ? `<span class="card-badge ${badge.toLowerCase()}">${esc(badge)}</span>` : ''}${lvTxt ? `<small class="lv">${lvTxt}</small>` : ''}</span>` : '';
+      const tags = badge || lvTxt ? `<span class="tags">${badge ? `<span class="card-badge ${badge.toLowerCase()}">${t(badge === 'NEW' ? 'new' : 'evolves')}</span>` : ''}${lvTxt ? `<small class="lv">${lvTxt}</small>` : ''}</span>` : '';
       const evoHtml = evoSuffix ? `<span class="evo-badge" style="background:${evoTint}">${esc(evoSuffix)}</span>` : '';
       return `<button class="card${evoSuffix ? ' evolved' : ''}" data-i="${i}" data-rarity="${rarity}" style="--i:${i}${evoTint ? `;--evo-tint:${evoTint}` : ''}">${m.bn > 0 && k !== 'h' ? `<span class="ban" data-ban="${i}" title="${t('banish')}">✕</span>` : ''}<span class="ic" data-k="${k === 'h' ? 'p' : k}" data-id="${k === 'h' ? 'srdce' : esc(id)}"></span><span class="ct"><b>${esc(name)}${evoHtml}</b>${tags}</span><span class="fx">${esc(fx)}</span>${cd ? `<span class="cd">${esc(cd)}</span>` : ''}</button>`;
     }).join('');
