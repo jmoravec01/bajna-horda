@@ -110,10 +110,12 @@ function drawSprite(c, src, k, shown) {
   c.getContext('2d').drawImage(src, 0, 0); c.classList.toggle('silhouette', !shown);
 }
 const monPal = (arch) => (DUNGEONS.single.flatMap((d) => d.roster).find((r) => r[0] === arch) || DUNGEONS.single[0].roster[0])[1];   // the first palette the monster wears in the single dungeons
+// body and screen toasts stack downwards from the top, clear of the buttons at the bottom
+const toastTop = () => `calc(env(safe-area-inset-top) + ${6 + 46 * document.querySelectorAll('.stoast').length}px)`;
 // unlocks (achievements) as toasts on the body, so they survive a screen change
 function toastAch(ids = []) {
   for (const text of achToastTexts(ids, ACHIEVEMENTS, t('ach_unlock'), nm)) {
-    const el = document.createElement('div'); el.className = 'stoast achtoast'; el.setAttribute('role', 'status'); el.style.bottom = 26 + 46 * document.querySelectorAll('.achtoast').length + 'px';
+    const el = document.createElement('div'); el.className = 'stoast achtoast'; el.setAttribute('role', 'status'); el.style.top = toastTop();
     el.textContent = text; document.body.append(el); sfx('win');
     setTimeout(() => el.remove(), 3200);
   }
@@ -878,7 +880,7 @@ const shareCard = async (res) => {
   const c = activeChar(), aw = c ? armOf(c) : null;
   return generateResultImage(res, c ? { name: c.name, cls: c.cls, level: c.level, arm: { id: aw[0].id, plus: aw[1] }, skin: profile.p?.skins?.sel || '' } : null, res.dun ? DUNGEON[res.dun] : null);
 };
-const toast = (s) => { const el = document.createElement('div'); el.className = 'stoast'; el.setAttribute('role', 'status'); el.textContent = s; $app.append(el); setTimeout(() => el.remove(), 2400); };
+const toast = (s) => { const el = document.createElement('div'); el.className = 'stoast'; el.setAttribute('role', 'status'); el.style.top = toastTop(); el.textContent = s; $app.append(el); setTimeout(() => el.remove(), 2400); };
 async function shareRun(res) {
   let blob;
   try { blob = await shareCard(res); } catch { return toast(t('share_err')); }
