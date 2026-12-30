@@ -775,11 +775,11 @@ img, canvas { -webkit-user-drag: none; }
   .lvlup.mp button.card:has(.ban) > :last-child { padding-right: 0; }
   .lvlup.mp .ban { top: -4px; right: -4px; bottom: auto; }   /* beside the icon, off the text */
   .lvlup.mp .lvrr { padding: 6px 14px; font-size: 14px; } .lvlup.mp .lvbn { font-size: 13px; }
-  /* the dock covers the top right corner: pause and ping wait below its tallest offer (ru, 267 px) while it is open */
-  .hud:has(~ .lvlup.mp:not([hidden])) .pbtn { position: fixed; right: 8px; top: calc(280px + env(safe-area-inset-top)); }
-  .hud:has(~ .lvlup.mp:not([hidden])) .pingbtn { top: calc(332px + env(safe-area-inset-top)); }
-  .hud:has(~ .lvlup.mp:not([hidden])) .watchlink { top: calc(332px + env(safe-area-inset-top)); }
-  .hud:has(~ .lvlup.mp:not([hidden])) .pingwheel { top: calc(366px + env(safe-area-inset-top)); }
+  /* the dock covers the top right corner: pause and ping wait below its tallest offer (ru: 272 px at 360 wide, 284 px at 320 wide) while it is open */
+  .hud:has(~ .lvlup.mp:not([hidden])) .pbtn { position: fixed; right: 8px; top: calc(288px + env(safe-area-inset-top)); }
+  .hud:has(~ .lvlup.mp:not([hidden])) .pingbtn { top: calc(340px + env(safe-area-inset-top)); }
+  .hud:has(~ .lvlup.mp:not([hidden])) .watchlink { top: calc(340px + env(safe-area-inset-top)); }
+  .hud:has(~ .lvlup.mp:not([hidden])) .pingwheel { top: calc(374px + env(safe-area-inset-top)); z-index: 1; }   /* above the faded hint, which still takes taps (320x568: 4 buttons) */
 }
 /* co-op on short landscape phones (up to 440 px tall): a top or centred panel hid the hero, so the three cards stack in a column right of him; the left thumb stays free */
 @media (max-height: 440px) and (orientation: landscape) {

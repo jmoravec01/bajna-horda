@@ -53,8 +53,11 @@ test('co-op on small phones: portrait docks the offer to the top, short landscap
   assert.match(land, /\.lvlup\.mp \.lvpanel \{ flex-direction: column;[^}]*width: calc\(50vw - 32px\);/);
   // E217: the offer covered pause and ping (568x320, 360x640): they move aside only while a co-op offer is open
   const open = '\\.hud:has\\(~ \\.lvlup\\.mp:not\\(\\[hidden\\]\\)\\) ';
-  assert.match(portrait, new RegExp(open + '\\.pbtn \\{ position: fixed;[^}]*top: calc\\(280px'));
-  assert.match(portrait, new RegExp(open + '\\.pingbtn \\{ top: calc\\(332px'));
+  assert.match(portrait, new RegExp(open + '\\.pbtn \\{ position: fixed;[^}]*top: calc\\(288px'));
+  assert.match(portrait, new RegExp(open + '\\.pingbtn \\{ top: calc\\(340px'));
+  // E218, measured: the tallest ru offer ends at 272 px (360x640) and 284 px (320x568), over a pause button at 280;
+  // at 320x568 the faded hint also took the taps of 4 wheel buttons
+  assert.match(portrait, new RegExp(open + '\\.pingwheel \\{ top: calc\\(374px[^}]*z-index: 1;'));
   assert.match(land, new RegExp(open + '\\.pingbtn \\{ position: fixed;[^}]*bottom:'));
   assert.match(land, new RegExp('@media \\(max-height: 360px\\) and \\(orientation: landscape\\) \\{\\s*' + open + '\\.pbtn \\{ position: fixed;'));
   // every rule in both blocks is scoped to co-op
