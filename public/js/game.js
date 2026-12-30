@@ -25,7 +25,7 @@ import { hitStopHeld, ELITE_HITSTOP_MS, HITSTOP_MS } from './hitstop.js';
 import { frameDue } from './frame-cap.js';
 import { addKillDecal, addBossDecal, addStreak, addPop, addShock, addDmg, mergeDmg, addCritBurst, setLowHp, bossIntro, addProc } from './juice.js';
 import { initHud, updateHud, cardRarity, cardBadge, cardLevelText } from './ui-polish.js';
-import { t, nm, dd, EMO } from './i18n.js';
+import { t, nm, dd, EMO, nbPct } from './i18n.js';
 import { announce, bossLine, levelUpLine } from './announce.js';
 import { guideStart, guideTick, guideText } from './guided.js';
 import { bossStatusLabel, telegraphSubtitle, subStill, SUB_MS, bossMoveShake } from './boss-warn.js';
@@ -646,7 +646,7 @@ export class Run {
       const lvTxt = cardLevelText(lv, rarity);
       const tags = badge || lvTxt ? `<span class="tags">${badge ? `<span class="card-badge ${badge.toLowerCase()}">${t(badge === 'NEW' ? 'new' : 'evolves')}</span>` : ''}${lvTxt ? `<small class="lv">${lvTxt}</small>` : ''}</span>` : '';
       const evoHtml = evoSuffix ? `<span class="evo-badge" style="background:${evoTint}">${esc(evoSuffix)}</span>` : '';
-      return `<button class="card${evoSuffix ? ' evolved' : ''}" data-i="${i}" data-rarity="${rarity}" style="--i:${i}${evoTint ? `;--evo-tint:${evoTint}` : ''}">${m.bn > 0 && k !== 'h' ? `<span class="ban" data-ban="${i}" title="${t('banish')}">✕</span>` : ''}<span class="ic" data-k="${k === 'h' ? 'p' : k}" data-id="${k === 'h' ? 'srdce' : esc(id)}"></span><span class="ct"><b>${esc(name)}${evoHtml}</b>${tags}</span><span class="fx">${esc(fx)}</span>${cd ? `<span class="cd">${esc(cd)}</span>` : ''}</button>`;
+      return `<button class="card${evoSuffix ? ' evolved' : ''}" data-i="${i}" data-rarity="${rarity}" style="--i:${i}${evoTint ? `;--evo-tint:${evoTint}` : ''}">${m.bn > 0 && k !== 'h' ? `<span class="ban" data-ban="${i}" title="${t('banish')}">✕</span>` : ''}<span class="ic" data-k="${k === 'h' ? 'p' : k}" data-id="${k === 'h' ? 'srdce' : esc(id)}"></span><span class="ct"><b>${esc(name)}${evoHtml}</b>${tags}</span><span class="fx">${esc(nbPct(fx))}</span>${cd ? `<span class="cd">${esc(nbPct(cd))}</span>` : ''}</button>`;
     }).join('');
     const rr = `<div class="lvtools">${m.rr > 0 ? `<button class="lvrr" data-rr>⟳ ${t('reroll')} ×${m.rr}</button>` : ''}${m.bn > 0 ? `<span class="lvbn">✕ ${t('banish')} ×${m.bn}</span>` : ''}</div>`;
     box.innerHTML = `<div class="lvpanel"><h2>${t('levelup')}</h2><p>${t('choose')}</p>${cards}${rr}</div>`;

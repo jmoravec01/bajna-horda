@@ -51,3 +51,10 @@ test('co-op on small phones: the offer docks to the top as narrow cards, single 
   const rules = block.replace(/\/\*.*?\*\//g, '').replace(/@media[^{]*\{/g, '').match(/[^{}]+(?=\{)/g);
   for (const sel of rules.flatMap((r) => r.split(','))) assert.match(sel, /\.lvlup\.mp\b/, sel.trim());
 });
+
+test('level-up cards: a number and its % stay on one line', async () => {
+  const { nbPct } = await import('../public/js/i18n.js');
+  assert.equal(nbPct('+5 % урона · −8 % перезарядка'), '+5\u00a0% урона · −8\u00a0% перезарядка');
+  assert.equal(nbPct('DPS: 10 → 12 (+20%)'), 'DPS: 10 → 12 (+20%)');
+  assert.match(read('js/game.js'), /class="fx">\$\{esc\(nbPct\(fx\)\)\}.*esc\(nbPct\(cd\)\)/);
+});

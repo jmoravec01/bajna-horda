@@ -741,6 +741,7 @@ export function setLang(l) { lang = LANGS.includes(l) ? l : 'cs'; document.docum
 export const getLang = () => lang;
 export const EMO = { ping: ['🚩', '🆘', '👹', '🔮', '💰'], say: ['🙏', '⏳', '💖', '⚠️', '👍', '💎'], emo: ['😂', '😭', '🔥', '🎉'] };   // ping wheel, quick phrases and emotes as icons; the text stays as tooltip (emotes: the icon itself)
 export const t = (k) => D[lang][k] ?? D.cs[k] ?? k;
+export const nbPct = (s) => s.replace(/ %/g, '\u00a0%');   // the number and its % never break apart
 export const nm = (o) => o[lang] || o.cs;                     // {cs, en} name of a data entry
 export const dd = (o) => o[`d_${lang}`] || o.d_cs || '';              // description of a weapon / passive (keys d_cs, d_en)
 export const ds = (o, k = 'd') => o[`${lang}_${k}`] || o[`cs_${k}`] || '';
