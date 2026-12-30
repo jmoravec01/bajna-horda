@@ -802,6 +802,7 @@ img, canvas { -webkit-user-drag: none; }
 @media (max-height: 360px) and (orientation: landscape) {
   .hud:has(~ .lvlup.mp:not([hidden])) .pbtn { position: fixed; right: calc(min(50vw - 32px, 300px) + 12px + env(safe-area-inset-right)); bottom: calc(48px + env(safe-area-inset-bottom)); }
   .hud:has(~ .lvlup.mp:not([hidden])) .pingwheel { bottom: calc(100px + env(safe-area-inset-bottom)); }
+  .hud:has(~ .lvlup.mp:not([hidden])) .hint { visibility: hidden; }   /* it lay over the top half of the moved pause button and took its taps, even faded */
 }
 @media (max-height: 520px) and (orientation: landscape) {
   /* pause: the three buttons share one row, so the item list keeps its room */
