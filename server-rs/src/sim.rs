@@ -6963,6 +6963,30 @@ mod r5_parity {
         let (with, _) = rar_run("jezinka", 4, 0);
         for i in 0..4 { let want = if i == 0 { plain[i] * 1.25 } else { plain[i] }; assert!((with[i] - want).abs() < 1e-9, "hit {}", i + 1); }
     }
+    // loss of hp + shield per hit of two heroes; hitters[i] says which hero lands hit i
+    fn jez_coop(relic: &str, shield: f64, hitters: [usize; 4]) -> Vec<f64> {
+        let mut s = Sim::new(7, "s1", vec![input("bohatyr", 1), input("bohatyr", 1)], Mods::default());
+        if !relic.is_empty() { s.gain_relic(0, relic); s.gain_relic(1, relic); }
+        s.enemies.clear(); s.spawn(&[0, 1], 0);
+        let ei = s.enemies.len() - 1;
+        { let e = &mut s.enemies[ei]; e.hp = 1e6; e.max_hp = 1e6; e.shield = shield; e.spd = 0.0; }
+        hitters.iter().map(|&pi| { let was = s.enemies[ei].hp + s.enemies[ei].shield; s.hurt_enemy(ei, 10.0, Some(pi), false); was - s.enemies[ei].hp - s.enemies[ei].shield }).collect()
+    }
+    fn jez_factors(shield: f64, hitters: [usize; 4], want: [f64; 4]) -> Vec<f64> {
+        let (plain, with) = (jez_coop("", shield, hitters), jez_coop("jezinka", shield, hitters));
+        for i in 0..4 { assert!((with[i] - plain[i] * want[i]).abs() < 1e-9, "shield {shield}, hit {}: {} vs {}", i + 1, with[i], plain[i]); }
+        plain
+    }
+    #[test]
+    fn jezinka_on_both_heroes_does_not_stack() {
+        jez_factors(0.0, [0, 1, 0, 1], [1.25, 1.0, 1.0, 1.0]);
+        jez_factors(0.0, [1, 0, 1, 0], [1.25, 1.0, 1.0, 1.0]);
+    }
+    #[test]
+    fn jezinka_applies_while_an_elite_shield_holds() {
+        let p = jez_factors(1000.0, [0, 1, 0, 1], [1.25; 4]);   // the shield holds all four
+        jez_factors(1.25 * p[0] + 0.5 * p[1], [0, 1, 0, 1], [1.25, 1.25, 1.0, 1.0]);   // the second hit breaks it and reaches hp
+    }
     // ---------- sudicka, the 27th relic: test/relic-sudicka.test.js (the same rules, the same pinned scene) ----------
     fn wards(s: &Sim) -> usize { s.events().iter().filter(|e| matches!(e, Ev::Ring(_, _, r, _) if *r == 24.0)).count() }
     fn ward_hit(s: &mut Sim, share: f64) -> f64 { s.ev.clear(); let p = &mut s.players[0]; p.inv = 0.0; p.hp = p.max_hp * share + 5.0; let (x, y, was) = (p.x, p.y, p.hp); s.hurt_player(0, 5.0, x - 10.0, y); was - s.players[0].hp }
