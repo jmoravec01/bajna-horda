@@ -759,6 +759,30 @@ img, canvas { -webkit-user-drag: none; }
   .lvlup button.card .ic canvas { width: 36px; height: 36px; }
   .lvlup button.card .ct b { overflow-wrap: anywhere; }
 }
+/* co-op on small phones: the game runs on, so the offer docks to the top as three narrow cards; the hero and the thumb stay free */
+@media (max-width: 500px) and (orientation: portrait), (max-height: 360px) and (orientation: landscape) {
+  .sheet.lvlup.mp { justify-content: flex-start; padding: max(4px, env(safe-area-inset-top)) 4px 4px; }
+  .lvlup.mp .lvpanel { flex-direction: row; flex-wrap: wrap; gap: 4px; max-width: 500px; padding: 11px 5px 4px; }
+  .lvlup.mp .lvpanel > h2, .lvlup.mp .lvpanel > p { display: none; }
+  .lvlup.mp .lvpanel > .lvtools { flex: 1 0 100%; }
+  .lvlup.mp button.card { flex: 1 1 0; min-width: 0; padding: 4px 2px; }
+  .lvlup.mp button.card .ct { gap: 2px 4px; font-size: 13px; }
+  .lvlup.mp button.card .tags { margin: 0; flex-wrap: wrap; }
+  .lvlup.mp button.card .fx { font-size: 12px; }
+  .lvlup.mp button.card .cd { font-size: 11px; line-height: 1.15; }
+  .lvlup.mp .lvrr { padding: 6px 14px; font-size: 14px; } .lvlup.mp .lvbn { font-size: 13px; }
+}
+@media (max-width: 500px) and (orientation: portrait) {
+  .lvlup.mp button.card { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; text-align: center; }
+  .lvlup.mp button.card .ic canvas { width: 28px; height: 28px; }
+  .lvlup.mp button.card .ct, .lvlup.mp button.card .tags { justify-content: center; }
+  .lvlup.mp button.card:has(.ban) > :last-child { padding-right: 0; }
+  .lvlup.mp .ban { top: -4px; right: -4px; bottom: auto; }   /* beside the icon, off the text */
+}
+@media (max-height: 360px) and (orientation: landscape) {   /* the icon sits beside the name: one row less */
+  .lvlup.mp button.card { grid-template-columns: 24px minmax(0, 1fr); column-gap: 4px; padding: 4px; }
+  .lvlup.mp button.card .ic canvas { width: 24px; height: 24px; }
+}
 @media (max-height: 520px) and (orientation: landscape) {
   /* pause: the three buttons share one row, so the item list keeps its room */
   .sheet.pausebox:not([hidden]) { display: grid; grid-template-columns: repeat(3, minmax(0, 180px)); justify-content: center; align-content: safe center; }

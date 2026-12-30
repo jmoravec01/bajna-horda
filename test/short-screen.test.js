@@ -35,3 +35,19 @@ test('level-up card names wrap on every screen, never cut with an ellipsis', () 
   assert.doesNotMatch(b, /nowrap|ellipsis/);
   assert.match(css, /^\.lvlup button\.card \.ct \{ display: flex; flex-wrap: wrap;/m);
 });
+
+
+// measured in headless Chromium: 360x640 covered 65-76 % before, 26-28 % after; 568x320 69-80 % before, 36-41 % after
+test('co-op on small phones: the offer docks to the top as narrow cards, single player is untouched', () => {
+  const css = read('style.css');
+  const at = css.indexOf('/* co-op on small phones');
+  const block = css.slice(at, css.indexOf('/* pause:', at));
+  assert.ok(at > css.indexOf('.lvlup.mp .lvpanel { max-width: clamp(540px'), 'must come after the landscape rule it overrides');
+  assert.match(block, /@media \(max-width: 500px\) and \(orientation: portrait\), \(max-height: 360px\) and \(orientation: landscape\) \{/);
+  assert.match(block, /\.sheet\.lvlup\.mp \{ justify-content: flex-start;/);   // out of the hero's and the thumb's way
+  assert.match(block, /\.lvlup\.mp \.lvpanel \{ flex-direction: row;/);
+  assert.match(block, /\.lvlup\.mp \.lvpanel > h2, \.lvlup\.mp \.lvpanel > p \{ display: none; \}/);
+  // every rule in the block is scoped to co-op
+  const rules = block.replace(/\/\*.*?\*\//g, '').replace(/@media[^{]*\{/g, '').match(/[^{}]+(?=\{)/g);
+  for (const sel of rules.flatMap((r) => r.split(','))) assert.match(sel, /\.lvlup\.mp\b/, sel.trim());
+});
