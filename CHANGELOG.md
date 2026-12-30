@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-30 (level-up on taller landscape phones)
+- Landscape screens up to 520 px tall (was 420) show the level-up cards side by side, so the sheet no longer needs scrolling there (Russian at 780x437: up to 63 px before, 0 now). The 520 px limit is a [guess].
+
 ## 2026-12-30 (a monster: Přelud)
 - Přelud (Apparition), a night apparition that chases the hero: it takes the bomb's slot in the Lava Cracks roster (s18, from 30 s, weight kept). Its numbers are [guess]: 10 hp, 7 damage, speed 34. Bestiary entry in cs and en, the other four languages in i18n-content.js. Two-frame sprite without an outline.
 - Client and Rust sim in parity (same data.json, checksum scene pinned 619473192 in both). No sim rule changed; no id or save field changed. HORDE_V not bumped (the wave monsters did not bump it either).

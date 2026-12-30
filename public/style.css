@@ -745,7 +745,7 @@ img, canvas { -webkit-user-drag: none; }
 .sheet.lvlup > *, .sheet.pausebox > * { flex-shrink: 0; }
 .lvlup button.card:has(.ban) > :last-child { padding-right: 24px; }   /* the ✕ sits over the last text line */
 /* landscape phones: the level-up cards stand side by side */
-@media (max-height: 420px) and (orientation: landscape) {
+@media (max-height: 520px) and (orientation: landscape) {
   .lvlup .lvpanel { flex-direction: row; flex-wrap: wrap; max-width: 640px; }
   .lvlup .lvpanel > :not(button) { flex: 1 0 100%; }
   .lvlup button.card { flex: 1 1 0; min-width: 0; align-content: start; }
