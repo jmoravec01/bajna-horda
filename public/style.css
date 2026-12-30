@@ -132,6 +132,7 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
 /* the share card preview: the generated PNG, pixel-crisp, next to the share/save buttons */
 .sharebox .card { max-width: 420px; } .shareimg { width: 100%; height: auto; background: var(--bg); box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge); }
 .stoast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: var(--panel); color: var(--text); font-size: 14px; padding: 10px 16px; box-shadow: 0 -2px 0 var(--edge), 0 2px 0 var(--edge), -2px 0 0 var(--edge), 2px 0 0 var(--edge); z-index: 60; }
+.achtoast { width: max-content; max-width: 92vw; pointer-events: none; }   /* a toast never takes the tap meant for the button under it */
 [data-act=snd] { font-size: 26px; line-height: 1; } [data-act=snd] .mute { inset: 6px; } [data-act=snd] .mute::before, [data-act=snd] .mute::after { opacity: .9; }
 
 /* team dungeons, merchant, chest */

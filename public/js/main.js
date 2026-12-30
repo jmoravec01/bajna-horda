@@ -15,7 +15,7 @@ import { mountOnboarding, unmountOnboarding, onbReset, touchStreak, dayKey } fro
 import { initHud, updateHud, initMenus, screenTransition, setDungeonGrade, clearDungeonGrade } from './ui-polish.js';
 import { heroSprite, armSprite, armGlow, ground, enemySprite, hasEnemyArt, wornSkin, passiveSprite, objSprite } from './sprites.js';
 import { relicInk } from './relic-ink.js';
-import { isNewBest, countAt } from './resultstats.js';
+import { isNewBest, countAt, achToastTexts } from './resultstats.js';
 import { addRun, cleanRuns, runRow } from './runhist.js';
 import { applyCb, CB_MODES } from './cb.js';
 import { FOCUSABLE, pickNeighbour, newlyDown, axisDir, DPAD } from './menu-nav.js';
@@ -112,10 +112,9 @@ function drawSprite(c, src, k, shown) {
 const monPal = (arch) => (DUNGEONS.single.flatMap((d) => d.roster).find((r) => r[0] === arch) || DUNGEONS.single[0].roster[0])[1];   // the first palette the monster wears in the single dungeons
 // unlocks (achievements) as toasts on the body, so they survive a screen change
 function toastAch(ids = []) {
-  for (const id of ids) {
-    const a = ACHIEVEMENTS.find((x) => x.id === id); if (!a) continue;
+  for (const text of achToastTexts(ids, ACHIEVEMENTS, t('ach_unlock'), nm)) {
     const el = document.createElement('div'); el.className = 'stoast achtoast'; el.setAttribute('role', 'status'); el.style.bottom = 26 + 46 * document.querySelectorAll('.achtoast').length + 'px';
-    el.textContent = `🏆 ${t('ach_unlock')}: ${nm(a)} · +${a.coins}`; document.body.append(el); sfx('win');
+    el.textContent = text; document.body.append(el); sfx('win');
     setTimeout(() => el.remove(), 3200);
   }
 }

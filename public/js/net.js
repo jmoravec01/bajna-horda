@@ -139,5 +139,6 @@ export class Net {
   resume() { this.connect({ ...this.opts, resume: true }); }
   ping() { clearInterval(this.pt); this.pt = setInterval(() => this.send({ t: 'ping', n: performance.now() }), 2000); }
   send(m) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); }
-  close() { clearInterval(this.pt); try { this.ws?.close(); } catch { /* ignore */ } this.ws = null; this.open = false; }
+  // a close we asked for is silent: the socket's close event comes later, and h.close would then drop the next run's connection
+  close() { clearInterval(this.pt); if (this.ws) this.ws.onclose = this.ws.onmessage = null; try { this.ws?.close(); } catch { /* ignore */ } this.ws = null; this.open = false; }
 }

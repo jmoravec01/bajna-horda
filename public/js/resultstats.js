@@ -19,3 +19,9 @@ export function countAt(to, elapsed, dur = 900) {
   if (!(dur > 0) || elapsed >= dur) return target;
   return Math.round(target * easeOutCubic(Math.max(0, elapsed) / dur));
 }
+
+// the toasts for freshly unlocked achievements: up to two say their names, more become one summary so they do not cover the result screen
+export function achToastTexts(ids, list, label, name) {
+  const a = ids.map((id) => list.find((x) => x.id === id)).filter(Boolean);
+  return a.length > 2 ? [`🏆 ${label}: ${a.length}× · +${a.reduce((s, x) => s + x.coins, 0)}`] : a.map((x) => `🏆 ${label}: ${name(x)} · +${x.coins}`);
+}
