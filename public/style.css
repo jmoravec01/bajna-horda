@@ -130,7 +130,7 @@ button.card .ic { grid-row: span 2; } button.card .ic canvas { width: 44px; heig
 
 .popup { position: fixed; inset: 0; background: #000b; display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 50; } .popup .card { max-width: 340px; text-align: center; display: flex; flex-direction: column; gap: 10px; } .popup h3 { color: var(--gold); font-size: 20px; margin: 0; } .popup p { color: var(--text); margin: 0; font-size: 15px; }
 /* the share card preview: the generated PNG, pixel-crisp, next to the share/save buttons */
-.sharebox .card { max-width: 420px; } .shareimg { width: 100%; height: auto; background: var(--bg); box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge); }
+.sharebox .card { max-width: 420px; max-height: 100%; } .shareimg { width: 100%; height: auto; min-height: 0; object-fit: contain; background: var(--bg); box-shadow: 0 -3px 0 var(--edge), 0 3px 0 var(--edge), -3px 0 0 var(--edge), 3px 0 0 var(--edge); }
 .stoast { position: fixed; left: 50%; top: 6px; width: max-content; max-width: 92vw; pointer-events: none; transform: translateX(-50%); background: var(--panel); color: var(--text); font-size: 14px; padding: 10px 16px; box-shadow: 0 -2px 0 var(--edge), 0 2px 0 var(--edge), -2px 0 0 var(--edge), 2px 0 0 var(--edge); z-index: 60; }
 [data-act=snd] { font-size: 26px; line-height: 1; } [data-act=snd] .mute { inset: 6px; } [data-act=snd] .mute::before, [data-act=snd] .mute::after { opacity: .9; }
 
