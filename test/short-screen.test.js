@@ -51,6 +51,12 @@ test('co-op on small phones: portrait docks the offer to the top, short landscap
   assert.match(land, /@media \(max-height: 440px\) and \(orientation: landscape\) \{/);
   assert.match(land, /\.sheet\.lvlup\.mp \{ align-items: flex-end;/);
   assert.match(land, /\.lvlup\.mp \.lvpanel \{ flex-direction: column;[^}]*width: calc\(50vw - 32px\);/);
+  // E217: the offer covered pause and ping (568x320, 360x640): they move aside only while a co-op offer is open
+  const open = '\\.hud:has\\(~ \\.lvlup\\.mp:not\\(\\[hidden\\]\\)\\) ';
+  assert.match(portrait, new RegExp(open + '\\.pbtn \\{ position: fixed;[^}]*top: calc\\(280px'));
+  assert.match(portrait, new RegExp(open + '\\.pingbtn \\{ top: calc\\(332px'));
+  assert.match(land, new RegExp(open + '\\.pingbtn \\{ position: fixed;[^}]*bottom:'));
+  assert.match(land, new RegExp('@media \\(max-height: 360px\\) and \\(orientation: landscape\\) \\{\\s*' + open + '\\.pbtn \\{ position: fixed;'));
   // every rule in both blocks is scoped to co-op
   const rules = block.replace(/\/\*.*?\*\//g, '').replace(/^.*?\*\//, '').replace(/@media[^{]*\{/g, '').match(/[^{}]+(?=\{)/g);
   for (const sel of rules.flatMap((r) => r.split(/,(?![^(]*\))/))) assert.match(sel, /\.lvlup\.mp\b/, sel.trim());

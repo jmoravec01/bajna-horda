@@ -775,6 +775,11 @@ img, canvas { -webkit-user-drag: none; }
   .lvlup.mp button.card:has(.ban) > :last-child { padding-right: 0; }
   .lvlup.mp .ban { top: -4px; right: -4px; bottom: auto; }   /* beside the icon, off the text */
   .lvlup.mp .lvrr { padding: 6px 14px; font-size: 14px; } .lvlup.mp .lvbn { font-size: 13px; }
+  /* the dock covers the top right corner: pause and ping wait below its tallest offer (ru, 267 px) while it is open */
+  .hud:has(~ .lvlup.mp:not([hidden])) .pbtn { position: fixed; right: 8px; top: calc(280px + env(safe-area-inset-top)); }
+  .hud:has(~ .lvlup.mp:not([hidden])) .pingbtn { top: calc(332px + env(safe-area-inset-top)); }
+  .hud:has(~ .lvlup.mp:not([hidden])) .watchlink { top: calc(332px + env(safe-area-inset-top)); }
+  .hud:has(~ .lvlup.mp:not([hidden])) .pingwheel { top: calc(366px + env(safe-area-inset-top)); }
 }
 /* co-op on short landscape phones (up to 440 px tall): a top or centred panel hid the hero, so the three cards stack in a column right of him; the left thumb stays free */
 @media (max-height: 440px) and (orientation: landscape) {
@@ -788,6 +793,15 @@ img, canvas { -webkit-user-drag: none; }
   .lvlup.mp button.card .fx { font-size: 12px; line-height: 1.1; }
   .lvlup.mp button.card .cd { font-size: 11px; line-height: 1.1; }
   .lvlup.mp .lvrr { padding: 3px 10px; font-size: 13px; } .lvlup.mp .lvbn { font-size: 11px; line-height: 1.1; }
+  /* the column covers the ping button: it waits at the bottom, just left of the column, while the offer is open */
+  .hud:has(~ .lvlup.mp:not([hidden])) .pingbtn { position: fixed; right: calc(min(50vw - 32px, 300px) + 12px + env(safe-area-inset-right)); top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .hud:has(~ .lvlup.mp:not([hidden])) .watchlink { position: fixed; right: calc(min(50vw - 32px, 300px) + 46px + env(safe-area-inset-right)); top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .hud:has(~ .lvlup.mp:not([hidden])) .pingwheel { position: fixed; right: calc(min(50vw - 32px, 300px) + 12px + env(safe-area-inset-right)); top: auto; bottom: calc(48px + env(safe-area-inset-bottom)); z-index: 1; }   /* above the faded hint, which still takes taps */
+}
+/* so short that the column reaches the pause button too (568x320 ru): it goes above the ping button */
+@media (max-height: 360px) and (orientation: landscape) {
+  .hud:has(~ .lvlup.mp:not([hidden])) .pbtn { position: fixed; right: calc(min(50vw - 32px, 300px) + 12px + env(safe-area-inset-right)); bottom: calc(48px + env(safe-area-inset-bottom)); }
+  .hud:has(~ .lvlup.mp:not([hidden])) .pingwheel { bottom: calc(100px + env(safe-area-inset-bottom)); }
 }
 @media (max-height: 520px) and (orientation: landscape) {
   /* pause: the three buttons share one row, so the item list keeps its room */
