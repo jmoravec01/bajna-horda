@@ -433,7 +433,7 @@ img, canvas { -webkit-user-drag: none; }
 .watchlink { position: absolute; right: 42px; top: 60px; width: 28px; height: 28px; font-size: 13px; line-height: 1; padding: 0; pointer-events: auto; opacity: .85; }
 .bossbar:where(:has(~ .pingbtn)) { right: 80px; }   /* co-op: the boss bar ends before the ping and watch-link buttons instead of running under them */
 .watchbar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 6; display: flex; gap: 10px; align-items: center; padding: 4px 10px; background: rgba(12, 8, 6, .78); color: #fff; font-size: 13px; white-space: nowrap; pointer-events: auto; }
-.pingwheel { position: absolute; right: 8px; top: 94px; display: grid; grid-template-columns: repeat(4, auto); gap: 4px; pointer-events: auto; } .pingwheel[hidden] { display: none; }
+.pingwheel { position: absolute; z-index: 1; right: 8px; top: 94px; display: grid; grid-template-columns: repeat(4, auto); gap: 4px; pointer-events: auto; } .pingwheel[hidden] { display: none; }
 .pingwheel button { min-height: 36px; min-width: 40px; padding: 0 6px; font-size: 20px !important; line-height: 1; background: none; color: #fff; border: 0; text-shadow: 0 0 3px #000, 0 0 6px #000; font: inherit; font-size: 13px; cursor: pointer; }
 /* desktop (wide window): one thing per corner, progress and time in the middle; phones keep the layout above */
 @media (min-width: 701px) and (not (pointer: coarse)) {
@@ -796,12 +796,11 @@ img, canvas { -webkit-user-drag: none; }
   /* the column covers the ping button: it waits at the bottom, just left of the column, while the offer is open */
   .hud:has(~ .lvlup.mp:not([hidden])) .pingbtn { position: fixed; right: calc(min(50vw - 32px, 300px) + 12px + env(safe-area-inset-right)); top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); }
   .hud:has(~ .lvlup.mp:not([hidden])) .watchlink { position: fixed; right: calc(min(50vw - 32px, 300px) + 46px + env(safe-area-inset-right)); top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); }
-  .hud:has(~ .lvlup.mp:not([hidden])) .pingwheel { position: fixed; right: calc(min(50vw - 32px, 300px) + 12px + env(safe-area-inset-right)); top: auto; bottom: calc(48px + env(safe-area-inset-bottom)); z-index: 1; }   /* above the faded hint, which still takes taps */
+  .hud:has(~ .lvlup.mp:not([hidden])) .pingwheel { position: fixed; right: calc(50vw + 28px); top: auto; bottom: calc(48px + env(safe-area-inset-bottom)); z-index: 1; }   /* left of the hero: beside the column it lay over his HP bar; above the faded hint, which still takes taps */
 }
 /* so short that the column reaches the pause button too (568x320 ru): it goes above the ping button */
 @media (max-height: 360px) and (orientation: landscape) {
   .hud:has(~ .lvlup.mp:not([hidden])) .pbtn { position: fixed; right: calc(min(50vw - 32px, 300px) + 12px + env(safe-area-inset-right)); bottom: calc(48px + env(safe-area-inset-bottom)); }
-  .hud:has(~ .lvlup.mp:not([hidden])) .pingwheel { bottom: calc(100px + env(safe-area-inset-bottom)); }
   .hud:has(~ .lvlup.mp:not([hidden])) .hint { visibility: hidden; }   /* it lay over the top half of the moved pause button and took its taps, even faded */
 }
 @media (max-height: 520px) and (orientation: landscape) {

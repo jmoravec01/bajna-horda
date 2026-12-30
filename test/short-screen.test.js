@@ -59,6 +59,10 @@ test('co-op on small phones: portrait docks the offer to the top, short landscap
   // at 320x568 the faded hint also took the taps of 4 wheel buttons
   assert.match(portrait, new RegExp(open + '\\.pingwheel \\{ top: calc\\(374px[^}]*z-index: 1;'));
   assert.match(land, new RegExp(open + '\\.pingbtn \\{ position: fixed;[^}]*bottom:'));
+  // E221, measured at 568x320 without an offer: the hint took the taps of 3 wheel buttons
+  assert.match(css, /^\.pingwheel \{ position: absolute; z-index: 1;/m);
+  // E221, measured: beside the column the open wheel covered 69 % (568x320) and 83 % (640x360) of the hero HP bar; the bar is 48 px wide at the centre
+  assert.match(land, new RegExp(open + '\\.pingwheel \\{ position: fixed; right: calc\\(50vw \\+ 28px\\);'));
   assert.match(land, new RegExp('@media \\(max-height: 360px\\) and \\(orientation: landscape\\) \\{\\s*' + open + '\\.pbtn \\{ position: fixed;'));
   // E219, measured at 568x320: the hint (y 212-250, also when faded) took the taps of the top half of the moved pause button (228-272)
   assert.match(land, new RegExp(open + '\\.hint \\{ visibility: hidden; \\}'));
