@@ -223,6 +223,9 @@ const ART = {
     ['....ddddd....', '...dhhhhhd...', '...dhcahcd...', '...daaaaad...', '..daakkkaad..', '..daaaaaaad..', '..daaaaaaad..', '.daaaaaaaaad.', 'bbbbbbbbbbbbb', 'bbbbbbbbbbbbb', 'bbbbbbbbbbbbb', '..bbbbbbbbb..']],
   zombie_horda: [['....ddddd....', '...daaaaad...', '..dwkaaakwd..', '..dbaaaaabd..', '.aabbaaabbaa.', '.aabbaaabbaa.', '...dbbbbbd...', '...abb.bba...', '...bb...bb...', '..kk.....kk..', '..kk.....kk..', '.............'],
     ['....ddddd....', '...daaaaad...', '..dwkaaakwd..', '..dbaaaaabd..', '.aabbaaabbaa.', '..dbbbbbd....', '...dbbbbbd...', '...abb.bba...', '...bb...bb...', '..kk.....kk..', '.kk.......kk.', '.............']],
+  // wave E5 (prelud): a night apparition that sits on sleepers; a dark hood, pale glowing eyes, long arms out (frame 1) then down (frame 2)
+  prelud: [['...bbbbb...', '..baaaaab..', '..bcaaacb..', '..baaaaab..', '.bbaaaaabb.', 'bbbaaaabbb.', '...baaab...', '..bb.bb....', '.bb...bb...', '.b.....b...'],
+         ['...bbbbb...', '..baaaaab..', '..bcaaacb..', '..baaaaab..', '...baaab...', '..baaaaab..', '...baaab...', '..bb.bb....', '..bb.bb....', '.bb...bb...']],
 };
 const enemyCache = new Map();
 export function enemySprite(arch, pal) {

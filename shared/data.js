@@ -198,6 +198,8 @@ export const ARCH = {
   rakev:       { hp: 22, dmg: 9,  spd: 0,  r: 7, xp: 3, beh: 'coffin', undead: true },
   hrobnik:     { hp: 16, dmg: 7,  spd: 14, r: 7, xp: 3, beh: 'grave' },
   bludicka:    { hp: 9,  dmg: 2,  spd: 26, r: 5, xp: 3, beh: 'wisp', fly: true },
+  // wave E5: a night hag that chases the hero (plain chase; the numbers are the only new thing) [guess]
+  prelud:      { hp: 10, dmg: 7, spd: 34, r: 5, xp: 2, beh: 'chase' },
   // wave C, batch 2
   hejkal:      { hp: 14, dmg: 8, spd: 30, r: 7, xp: 3, beh: 'blink' },
   polednice_m: { hp: 12, dmg: 6, spd: 22, r: 6, xp: 3, beh: 'thorns' },
@@ -379,7 +381,7 @@ export const DUNGEONS = {
       elite: ['ogre', ['#6a7a6a', '#222e26', '#fff']], boss: { arch: 'ogre', pal: ['#c8d8d0', '#3a4a44', '#fff'], names: ['Mlhomír', 'Šeptal', 'Oldroš'], designs: ['netopyr', 'rys', 'medved'], hp: 12500, scale: 3.5, moves: [[['fan', { n: 8, cd: 5, col: 2 }], ['blink', { dist: 70, cd: 7, col: 2 }]], [['spiral', { arms: 2, dur: 3, col: 2 }], ['charge', { dist: 110, cd: 8, col: 1 }]], [['vortex', { pull: 30, col: 2 }], ['rain', { n: 6, cd: 8, col: 2 }], ['mines', { n: 6, cd: 9, col: 2 }]]] } }),
     // s18 (Dec 2026 plan): a crack opens near a player every 4 s, 1 s telegraph, then 3 s of lava that hurts (mech 'lava')
     dun({ id: 's18', mode: 'single', cs: 'Lávové praskliny', en: 'Lava Cracks', diff: 6.9, xp: 8.2, hit: 2.45, spawn: 1.25, mech: 'lava', bg: ['#3a1808', '#2c1206', '#4a200c', '#1a0a04'], deco: 'lava',
-      roster: [['imp', ['#e8502a', '#7a1a0a', '#ff0'], 0, 5], ['bomb', ['#4a3a3a', '#1a1010', '#f80'], 30, 3], ['skel', ['#7a4a3a', '#2a1410', '#f33'], 70, 4], ['salamandr', ['#f07a20', '#6a2a0a', '#ff0'], 140, 2.5], ['revenant', ['#6a5a4a', '#221a12', '#f80'], 240, 2]],
+      roster: [['imp', ['#e8502a', '#7a1a0a', '#ff0'], 0, 5], ['prelud', ['#4a3a5a', '#1a1428', '#c8f0ff'], 30, 3], ['skel', ['#7a4a3a', '#2a1410', '#f33'], 70, 4], ['salamandr', ['#f07a20', '#6a2a0a', '#ff0'], 140, 2.5], ['revenant', ['#6a5a4a', '#221a12', '#f80'], 240, 2]],
       elite: ['ogre', ['#a03a1a', '#4a1408', '#ff0']], boss: { arch: 'ogre', pal: ['#ff7a20', '#5a1a05', '#fff'], names: ['Pálivec', 'Žhavka', 'Hořan'], designs: ['kocour', 'sova', 'drak'], hp: 13000, scale: 3.5, moves: [[['slam', { r: 44, fuse: 1.2, cd: 6, col: 1 }], ['leap', { r: 22, cd: 10, col: 1 }]], [['trail', { dur: 6, r: 10, cd: 9, col: 1 }], ['fan', { n: 8, cd: 5, col: 1 }]], [['rain', { n: 7, cd: 7, col: 1 }], ['mines', { n: 6, cd: 9, col: 1 }], ['slam', { r: 40, fuse: 1.1, cd: 7, col: 1 }]]] } }),
     // s19 (Dec 2026 plan): thorn bushes block the way; within 40 px of one a hero is slowed 40 % and hurt (mech 'thorns')
     dun({ id: 's19', mode: 'single', cs: 'Trnová stezka', en: 'Thorn Path', diff: 7.1, xp: 8.6, hit: 2.5, spawn: 1.25, mech: 'thorns', bg: ['#2a3a1e', '#22301a', '#34462a', '#16200e'], deco: 'grass',
@@ -858,6 +860,7 @@ export const BESTIARY = {
   zombie_horda: { cs: 'Zombie', en: 'Zombie', lore: { cs: 'Zelený šourající se mrtvý. Chodí pomalu, ale v hordách po osmi. Když jedné odpadne ruka, jde dál. Jedna rána nestačí, osm ano.', en: 'A green shambling corpse. It walks slowly, but in hordes of eight. When an arm falls off it keeps coming. One blow is not enough, eight are.' } },
   polednice_m: { cs: 'Divoženka', en: 'Forest Maiden', lore: { cs: 'Zelenovlasá lesní žena s pytlíkem trnů. Každé tři vteřiny kolem sebe hodí kruh šesti trnů a mezi nimi musíš najít mezeru.', en: 'A green-haired forest woman with a bundle of thorns. Every three seconds she throws a ring of six thorns around her, and you have to find a gap between them.' } },
   kikimora: { cs: 'Kikimora', en: 'Kikimora', lore: { cs: 'Shrbená bažinná bába se sítí. Každých šest vteřin po tobě hodí háček a přitáhne tě o kousek blíž.', en: 'A hunched bog hag with a net. Every six seconds she casts a hook and drags you a little closer.' } },
+  prelud: { cs: 'Přelud', en: 'Apparition', lore: { cs: 'Noční přízrak, který sedá na spící a tiskne jim dech. Žene se za tebou a nedá ti vydechnout.', en: 'A night apparition that sits on sleepers and presses the breath out of them. It rushes after you and gives you no time to breathe.' } },
   rakev: { cs: 'Rakev', en: 'Coffin', lore: { cs: 'Stojí zavřená a nehýbe se. Když se k ní přiblížíš, víko se otevře a z něj vylétnou kosti ve vějíři.', en: 'Stands shut and does not move. When you come near, the lid opens and bones fly out in a fan.' } },
   hrobnik: { cs: 'Hrobník', en: 'Gravedigger', lore: { cs: 'Jde za tebou s lopatou a lampou. Každé čtyři vteřiny pod sebou vykope hrob, ze kterého se za tři vteřiny zvedne kostlivec.', en: 'Follows you with a shovel and a lamp. Every four seconds he digs a grave under his feet, and a skeleton climbs out of it after three seconds.' } },
   bludicka: { cs: 'Bludička', en: 'Will-o-wisp', lore: { cs: 'Modrý plamének s malou lucerničkou těká sem a tam. Za sebou nechává zářivé louže, v nichž se pomaleji hýbeš.', en: 'A blue flame with a tiny lantern flits about. It leaves glowing puddles behind, and you move slower in them.' } },

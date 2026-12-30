@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-30 (a monster: Přelud)
+- Přelud (Apparition), a night apparition that chases the hero: it takes the bomb's slot in the Lava Cracks roster (s18, from 30 s, weight kept). Its numbers are [guess]: 10 hp, 7 damage, speed 34. Bestiary entry in cs and en, the other four languages in i18n-content.js. Two-frame sprite without an outline.
+- Client and Rust sim in parity (same data.json, checksum scene pinned 619473192 in both). No sim rule changed; no id or save field changed. HORDE_V not bumped (the wave monsters did not bump it either).
+
 ## 2026-12-30 (a 29th relic: Jezinka)
 - Jezinka, the forest hag who strikes the unwary: a hit on a monster that nobody has hurt yet (full hp) deals 25 % more damage. The 25 % is a [guess].
 - The relic pool is 29, so a run may draw another relic than before from the same seed; the achievement Museum of lore asks for all 29 (who has it keeps it).

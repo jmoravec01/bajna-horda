@@ -2177,3 +2177,42 @@ function waveG5Checksum() {
 test('the wave-G5 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveG5Checksum(), WAVE_G5_CHECKSUM);
 });
+
+// ---- wave E5: a přelud (a night apparition that chases the hero, plain chase) in the s18 roster, in the slot of the bomb (weight kept) [guess numbers]
+test('wave E5: the přelud is a chase archetype with a bestiary entry (cs + en) and two sprite frames; s18 has it in the bomb slot, weight 3, at 30 s', () => {
+  assert.equal(ARCH.prelud.beh, 'chase');
+  assert.ok(BESTIARY.prelud.cs && BESTIARY.prelud.en && BESTIARY.prelud.lore.cs && BESTIARY.prelud.lore.en);
+  const frames = enemySprite('prelud', ['#888888', '#444444', '#ff3333']);
+  assert.equal(frames.length, 2, 'two frames');
+  assert.ok(frames[0].width > 0 && frames[0].height > 0 && frames[1].width > 0, 'frames are drawn');
+  const r = DUNGEONS.single.find((d) => d.id === 's18').roster;
+  assert.deepEqual(r.find((x) => x[0] === 'prelud').slice(2), [30, 3]);
+  assert.equal(r.filter((x) => x[0] === 'bomb').length, 0, 'the bomb slot is the přelud now');
+  assert.equal(r.length, 5, 'five slots');
+});
+
+test('wave E5: a přelud walks at the hero and is in reach after 3 s from 200 px (it does not stop short of the body)', () => {
+  const sim = new Sim({ seed: 7, dungeonId: 's18', players: [scene()] });
+  sim.enemies = [];
+  const p = sim.spawn([hero(sim)], rosterIdx('s18', 'prelud'), false);
+  p.x = hero(sim).x + 200; p.y = hero(sim).y;
+  const d0 = Math.hypot(p.x - hero(sim).x, p.y - hero(sim).y);
+  for (let i = 1; i <= 20 * 3; i++) { hero(sim).hp = hero(sim).maxHp; sim.setInput(1, 0, 0); sim.step(); }
+  const d1 = Math.hypot(p.x - hero(sim).x, p.y - hero(sim).y);
+  assert.ok(d1 < d0 - 60, `closes in: ${d0.toFixed(1)} -> ${d1.toFixed(1)}`);
+});
+
+function preludChecksum() {
+  let h = 0;
+  const sim = new Sim({ seed: 7, dungeonId: 's18', players: [scene()] });
+  sim.enemies = [];
+  const m = sim.spawn([hero(sim)], rosterIdx('s18', 'prelud'), false);
+  m.x = hero(sim).x + 100; m.y = hero(sim).y;
+  for (let i = 1; i <= 20 * 12; i++) { hero(sim).hp = hero(sim).maxHp; sim.setInput(1, 0, 0); sim.step(); if (i % 20 === 0) h = fold(h, sim.snapshot(1)); }
+  return h;
+}
+const PRELUD_CHECKSUM = 619473192;   // measured on the JS sim (was 0 before the test ran), then matched by the Rust sim: the same number as the Rust test the_same_prelud_checksum_as_the_js_sim
+
+test('the wave-E5 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(preludChecksum(), PRELUD_CHECKSUM);
+});

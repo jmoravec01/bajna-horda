@@ -1195,6 +1195,14 @@
    "beh": "wisp",
    "fly": true
   },
+  "prelud": {
+   "hp": 10,
+   "dmg": 7,
+   "spd": 34,
+   "r": 5,
+   "xp": 2,
+   "beh": "chase"
+  },
   "hejkal": {
    "hp": 14,
    "dmg": 8,
@@ -4167,7 +4175,7 @@
      "weight": 5
     },
     {
-     "arch": "bomb",
+     "arch": "prelud",
      "at": 30,
      "weight": 3
     },
