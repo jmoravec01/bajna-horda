@@ -12,3 +12,11 @@ test('short screens: tall sheets scroll from the top, landscape lays cards, paus
   assert.match(read('js/main.js'), /#app \.screen > \.top'\)/);   // toasts go under the top bar
   assert.doesNotMatch(read('js/game.js'), /vs current/);   // translated through vs_cur
 });
+
+test('short landscape: names whole, pause list keeps its row, result buttons and chest stay compact', () => {
+  const css = read('style.css');
+  assert.match(css, /\.lvlup button\.card \.ct b \{ overflow-wrap: anywhere; \}/);
+  assert.match(css, /\.sheet\.pausebox:not\(\[hidden\]\) \{ grid-auto-rows: max-content;/);
+  assert.match(css, /\.screen\.result \.acts \.btn\[data-act=next\] \{ flex: 1 1 140px;/);
+  assert.match(css, /\.screen\.result \.card\.chest \{ flex-direction: row;/);
+});

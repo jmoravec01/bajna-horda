@@ -753,13 +753,26 @@ img, canvas { -webkit-user-drag: none; }
   .lvlup button.card .ct { flex-wrap: wrap; justify-content: flex-start; }
   .lvlup button.card .ct b { white-space: normal; }
   .lvlup button.card .fx, .lvlup button.card .cd { grid-column: 1 / -1; }
+  /* a narrower icon column: long names (ru, de) stay whole in a third of 568 px */
+  .lvlup button.card { grid-template-columns: 36px minmax(0, 1fr); column-gap: 6px; padding: 6px; }
+  .lvlup button.card .ic canvas { width: 36px; height: 36px; }
+  .lvlup button.card .ct b { overflow-wrap: anywhere; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
   /* pause: the three buttons share one row, so the item list keeps its room */
   .sheet.pausebox:not([hidden]) { display: grid; grid-template-columns: repeat(3, minmax(0, 180px)); justify-content: center; align-content: safe center; }
   .pausebox > * { grid-column: 1 / -1; justify-self: center; }
   .pausebox > .btn { grid-column: auto; }
+  .sheet.pausebox:not([hidden]) { grid-auto-rows: max-content; padding: 4px 12px; gap: 6px; }   /* else a two-line button squeezes the list's row and the list runs under the next one */
   .pausebox .items { max-height: 40vh; }
+  /* result: buttons share rows and the chest lies flat, so the whole chest fits the scrolling part */
+  .screen.result .acts .btn, .screen.result .acts .btn[data-act=next] { flex: 1 1 140px; padding: 4px 6px; }
+  .screen.result .acts .btn[data-act=next] { font-size: 15px; line-height: 1.15; }
+  .screen.result .card.chest { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+  .screen.result .card.chest > :not(.loot, .btn) { flex-basis: 100%; margin: 0; }
+  .screen.result .card.chest .loot { margin: 0; gap: 4px; }
+  .screen.result .card.chest .atile { width: 56px; }
+  .screen.result .card.chest .btn { width: auto; padding-left: 8px; padding-right: 8px; }
   /* share: the preview beside the buttons, not squeezed between them */
   .sharebox .card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; column-gap: 12px; width: 100%; max-width: 520px; }
   .sharebox .shareimg { grid-column: 1; grid-row: 1 / span 4; width: auto; height: calc(100vh - 84px); }
