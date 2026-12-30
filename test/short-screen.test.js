@@ -47,8 +47,8 @@ test('co-op on small phones: portrait docks the offer to the top, short landscap
   assert.match(portrait, /@media \(max-width: 500px\) and \(orientation: portrait\) \{/);
   assert.match(portrait, /\.sheet\.lvlup\.mp \{ justify-content: flex-start;/);   // out of the hero's and the thumb's way
   assert.match(portrait, /\.lvlup\.mp \.lvpanel \{ flex-direction: row;/);
-  // 568x320: a top panel hid the HP bar; the column starts right of the hero and leaves the left thumb free
-  assert.match(land, /@media \(max-height: 400px\) and \(orientation: landscape\) \{/);
+  // 568x320 and 780x437: a top or centred panel hid the HP bar; the column starts right of the hero and leaves the left thumb free
+  assert.match(land, /@media \(max-height: 440px\) and \(orientation: landscape\) \{/);
   assert.match(land, /\.sheet\.lvlup\.mp \{ align-items: flex-end;/);
   assert.match(land, /\.lvlup\.mp \.lvpanel \{ flex-direction: column;[^}]*width: calc\(50vw - 32px\);/);
   // every rule in both blocks is scoped to co-op

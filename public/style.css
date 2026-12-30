@@ -776,8 +776,8 @@ img, canvas { -webkit-user-drag: none; }
   .lvlup.mp .ban { top: -4px; right: -4px; bottom: auto; }   /* beside the icon, off the text */
   .lvlup.mp .lvrr { padding: 6px 14px; font-size: 14px; } .lvlup.mp .lvbn { font-size: 13px; }
 }
-/* co-op on short landscape phones: any top panel hid the hero, so the three cards stack in a column right of him; the left thumb stays free */
-@media (max-height: 400px) and (orientation: landscape) {
+/* co-op on short landscape phones (up to 440 px tall): a top or centred panel hid the hero, so the three cards stack in a column right of him; the left thumb stays free */
+@media (max-height: 440px) and (orientation: landscape) {
   .sheet.lvlup.mp { align-items: flex-end; padding: 4px max(4px, env(safe-area-inset-right)) 4px 4px; }
   .lvlup.mp .lvpanel { flex-direction: column; flex-wrap: nowrap; gap: 2px; width: calc(50vw - 32px); max-width: 300px; padding: 10px 5px 2px; }
   .lvlup.mp .lvpanel > h2, .lvlup.mp .lvpanel > p { display: none; }
