@@ -8,6 +8,7 @@ test('short screens: tall sheets scroll from the top, landscape lays cards, paus
   const css = read('style.css');
   assert.match(css, /\.sheet\.lvlup, \.sheet\.pausebox \{ justify-content: safe center; overflow-y: auto; touch-action: pan-y; \}/);
   assert.match(css, /@media \(max-height: 520px\) and \(orientation: landscape\) \{\s*\.lvlup \.lvpanel \{ flex-direction: row;/);
+  assert.match(css, /\.lvlup\.mp \.lvpanel \{ max-width: clamp\(540px/);   // co-op: thumb room beside the sheet
   assert.match(css, /\.sharebox \.shareimg \{ grid-column: 1;/);
   assert.match(read('js/main.js'), /#app \.screen > \.top'\)/);   // toasts go under the top bar
   assert.doesNotMatch(read('js/game.js'), /vs current/);   // translated through vs_cur

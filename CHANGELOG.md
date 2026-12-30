@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-30 (co-op level-up leaves room for the thumb)
+- Co-op on landscape screens up to 520 px tall: the level-up panel is narrower (540 to 640 px, was always up to 640), so a thumb beside it can still steer while the game runs on. Single player is unchanged. The side gap (120 px at 780 wide) is a [guess].
+
 ## 2026-12-30 (level-up on taller landscape phones)
 - Landscape screens up to 520 px tall (was 420) show the level-up cards side by side, so the sheet no longer needs scrolling there (Russian at 780x437: up to 63 px before, 0 now). The 520 px limit is a [guess].
 

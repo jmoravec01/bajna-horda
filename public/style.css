@@ -747,6 +747,7 @@ img, canvas { -webkit-user-drag: none; }
 /* landscape phones: the level-up cards stand side by side */
 @media (max-height: 520px) and (orientation: landscape) {
   .lvlup .lvpanel { flex-direction: row; flex-wrap: wrap; max-width: 640px; }
+  .lvlup.mp .lvpanel { max-width: clamp(540px, calc(100vw - 260px), 640px); }   /* co-op runs on behind it: room for the thumb on both sides */
   .lvlup .lvpanel > :not(button) { flex: 1 0 100%; }
   .lvlup button.card { flex: 1 1 0; min-width: 0; align-content: start; }
   .lvlup button.card .ic { grid-row: auto; }
