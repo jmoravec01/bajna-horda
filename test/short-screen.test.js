@@ -89,6 +89,8 @@ test('co-op on small phones: portrait docks the offer to the top, short landscap
   assert.match(portrait, /\(min-width: 701px\) and \(orientation: portrait\) and \(pointer: coarse\) \{\s*\.sheet\.lvlup\.mp \{ zoom: 1 !important; justify-content: flex-end; \}/);
   // E229, measured at 780x437: the ping toast (y 86-104) lay 2304-4232 px2 over the boss bar and the move text (y 152-168) 435-1024 px2 over the in-world names
   assert.match(land, new RegExp('@media \\(min-height: 420px\\) and \\(max-height: 440px\\) and \\(orientation: landscape\\) \\{\\s*' + open + '\\.toast \\{ top: calc\\(117px[^}]*\\}\\s*' + open + '\\.bsub \\{ top: auto; bottom: calc\\(8px'));
+  // E230, measured at 568x320, 640x360, 667x375: the toast (y 86-104) lay 2304-3936 px2 over the boss bar and, with the move text (y 152-168), over the in-world names
+  assert.match(land, new RegExp('@media \\(max-height: 419px\\) and \\(orientation: landscape\\) \\{\\s*' + open + '\\.toast \\{ top: calc\\(234px[^}]*\\}\\s*' + open + '\\.bsub \\{ top: auto; bottom: calc\\(6px'));
   // every rule in both blocks is scoped to co-op
   const rules = block.replace(/\/\*.*?\*\//g, '').replace(/^.*?\*\//, '').replace(/@media[^{]*\{/g, '').match(/[^{}]+(?=\{)/g);
   for (const sel of rules.flatMap((r) => r.split(/,(?![^(]*\))/))) assert.match(sel, /\.lvlup\.mp\b/, sel.trim());
