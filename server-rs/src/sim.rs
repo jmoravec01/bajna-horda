@@ -5758,7 +5758,7 @@ mod tests {
             sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
             if i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
-        assert_eq!(h, 440_066_099);   // the same number as PLIVNIK_CHECKSUM in test/monsters-per-map.test.js
+        assert_eq!(h, 450_734_842);   // the same number as PLIVNIK_CHECKSUM in test/monsters-per-map.test.js
     }
 
     // the wave-F1 scene (as waveF1Run in test/monsters-per-map.test.js): a mage in s15 (60 px, the orbs circle), a čert in s13 (150 px, drags), a firefly in s6 (100 px, lights and bursts); seed 7

@@ -1204,8 +1204,8 @@
    "beh": "chase"
   },
   "plivnik": {
-   "hp": 9,
-   "dmg": 7,
+   "hp": 8,
+   "dmg": 5,
    "spd": 24,
    "r": 5,
    "xp": 2,
@@ -5757,8 +5757,8 @@
     },
     {
      "arch": "plivnik",
-     "at": 30,
-     "weight": 3
+     "at": 60,
+     "weight": 2
     },
     {
      "arch": "strasidlo_helma",

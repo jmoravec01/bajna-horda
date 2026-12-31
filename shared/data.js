@@ -201,7 +201,7 @@ export const ARCH = {
   // wave E5: a night hag that chases the hero (plain chase; the numbers are the only new thing) [guess]
   prelud:      { hp: 10, dmg: 7, spd: 34, r: 5, xp: 2, beh: 'chase' },
   // wave E6: the plivník, a house imp hatched from a black hen's egg; it spits fire like the salamander (beh 'spit'), weaker and a bit quicker [guess]
-  plivnik:     { hp: 9, dmg: 7, spd: 24, r: 5, xp: 2, beh: 'spit' },
+  plivnik:     { hp: 8, dmg: 5, spd: 24, r: 5, xp: 2, beh: 'spit' },
   // wave C, batch 2
   hejkal:      { hp: 14, dmg: 8, spd: 30, r: 7, xp: 3, beh: 'blink' },
   polednice_m: { hp: 12, dmg: 6, spd: 22, r: 6, xp: 3, beh: 'thorns' },
@@ -423,7 +423,7 @@ export const DUNGEONS = {
       elite: ['ogre', ['#7ab0e0', '#1a3a6a', '#fff']], boss: { arch: 'ogre', pal: ['#f0d080', '#5a4a1a', '#fff'], names: ['Svantovít', 'Rujevít', 'Čtyřhlav'], designs: ['jelen', 'orel', 'rosomak'], hp: 17500, scale: 3.9, moves: [[['fan', { n: 8, cd: 4, col: 2 }], ['spiral', { arms: 3, dur: 2.5, col: 2 }]], [['charge', { dist: 140, cd: 6, col: 4 }], ['gapring', { n: 20, gap: 0.5, speed: 44, cd: 6, col: 2 }]], [['vortex', { pull: 34, col: 4 }], ['mines', { n: 7, cd: 8, col: 2 }], ['rain', { n: 8, cd: 6, col: 2 }]]] } }),
     // s28 (Dec 2026 plan): every 5 s a fissure opens near a hero: five telegraph circles in a line, 6 damage and a short stun (mech 'quake')
     dun({ id: 's28', mode: 'single', cs: 'Rozštěpená skála', en: 'Split Crag', diff: 9.8, xp: 12.0, hit: 3.4, spawn: 1.25, mech: 'quake', bg: ['#3a3a40', '#303036', '#46464e', '#1c1c22'], deco: 'rocks',
-      roster: [['skel', ['#d8d0b8', '#6a6250', '#e33'], 0, 5], ['plivnik', ['#d8602a', '#5a2410', '#ffe060'], 30, 3], ['strasidlo_helma', ['#8a8a96', '#34343e', '#ffd060'], 70, 3], ['cernoknaznik', ['#3a2a5a', '#14101e', '#7fe0ff'], 140, 2.5], ['cernokneznik_faust', ['#3a3a48', '#14141c', '#e8402a'], 240, 2]],
+      roster: [['skel', ['#d8d0b8', '#6a6250', '#e33'], 0, 5], ['plivnik', ['#d8602a', '#5a2410', '#ffe060'], 60, 2], ['strasidlo_helma', ['#8a8a96', '#34343e', '#ffd060'], 70, 3], ['cernoknaznik', ['#3a2a5a', '#14101e', '#7fe0ff'], 140, 2.5], ['cernokneznik_faust', ['#3a3a48', '#14141c', '#e8402a'], 240, 2]],
       elite: ['frankenstein', ['#5a9a4a', '#1e3a18', '#ffe84a']], boss: { arch: 'ogre', pal: ['#b8a890', '#4a4234', '#fff'], names: ['Trhoslav', 'Zemomil', 'Hlubovid'], designs: ['krtek', 'medved', 'kamzik'], hp: 18000, scale: 4.0, moves: [[['slam', { r: 40, cd: 6, col: 1 }], ['mines', { n: 5, cd: 8, col: 1 }]], [['trail', { dur: 3, r: 12, cd: 7, col: 1 }], ['charge', { dist: 150, cd: 7, col: 4 }]], [['rain', { n: 8, cd: 5, col: 1 }], ['gapring', { n: 18, gap: 0.6, speed: 42, cd: 6, col: 4 }]]] } }),
     // s29 (Dec 2026): the legend of forefather Čech: from the start over the river valley and the plain up the mountain (RISE); the last boss waits on its top until a hero climbs it
     dun({ id: 's29', mode: 'single', cs: 'Říp', en: 'Mount Říp', diff: 9.0, xp: 12.4, hit: 3.0, spawn: 1.25, bg: ['#34482a', '#2c3e23', '#3f5633', '#202e19'], deco: 'grass',
