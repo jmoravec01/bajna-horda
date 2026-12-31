@@ -226,6 +226,9 @@ const ART = {
   // wave E5 (prelud): a night apparition that sits on sleepers; a dark hood, pale glowing eyes, long arms out (frame 1) then down (frame 2)
   prelud: [['...bbbbb...', '..baaaaab..', '..bcaaacb..', '..baaaaab..', '.bbaaaaabb.', 'bbbaaaabbb.', '...baaab...', '..bb.bb....', '.bb...bb...', '.b.....b...'],
          ['...bbbbb...', '..baaaaab..', '..bcaaacb..', '..baaaaab..', '...baaab...', '..baaaaab..', '...baaab...', '..bb.bb....', '..bb.bb....', '.bb...bb...']],
+  // wave E7 (skrat): a small goblin with a red cap, eyes open wide on frame 2 (no outline)
+  skrat: [['...ccccc...', '..ccccccc..', '..bbbbbbb..', '.baaaaaaab.', '.baakaakab.', '.baaaaaaab.', '..baaaaab..', '..bb.bb....', '.bb...bb...', '.b.....b...'],
+          ['...ccccc...', '..ccccccc..', '..bbbbbbb..', '.bawaaawab.', '.baaaaaaab.', '..baaaaab..', '.bb.....bb.', '.b.......b.', 'bb.......bb', '...........']],
   // wave E6 (plivnik): a squat imp with a hen's comb and a yellow beak; the beak opens on frame 2
   plivnik: [['....cc.....', '...hhhh....', '..haaaaa...', '..akaaka...', '..aaccaa...', '.baaaaaab..', 'bbaaaaaabb.', '.baaaaaab..', '..aaaaaa...', '...b..b....', '..bb..bb...'],
             ['....cc.....', '...hhhh....', '..haaaaa...', '..akaaka...', '..acccca...', '.baakkaab..', '.baaccaab..', 'bbaaaaaabb.', '..aaaaaa...', '...b..b....', '.bb....bb..']],

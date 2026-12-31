@@ -201,7 +201,9 @@ export const ARCH = {
   // wave E5: a night hag that chases the hero (plain chase; the numbers are the only new thing) [guess]
   prelud:      { hp: 10, dmg: 7, spd: 34, r: 5, xp: 2, beh: 'chase' },
   // wave E6: the plivník, a house imp hatched from a black hen's egg; it spits fire like the salamander (beh 'spit'), weaker and a bit quicker [guess]
-  plivnik:     { hp: 8, dmg: 5, spd: 24, r: 5, xp: 2, beh: 'spit' },
+  plivnik: { hp: 8, dmg: 5, spd: 24, r: 5, xp: 2, beh: 'spit' },
+  // wave E7: a weak, quick goblin that nips at the hero (plain chase; the numbers are a [guess])
+  skrat: { hp: 4, dmg: 3, spd: 40, r: 4, xp: 1, beh: 'chase' },
   // wave C, batch 2
   hejkal:      { hp: 14, dmg: 8, spd: 30, r: 7, xp: 3, beh: 'blink' },
   polednice_m: { hp: 12, dmg: 6, spd: 22, r: 6, xp: 3, beh: 'thorns' },
@@ -337,7 +339,7 @@ export const DUNGEONS = {
       elite: ['ogre', ['#4a4a5a', '#1a1a2a', '#ff0']], boss: { arch: 'ogre', pal: ['#7a5a3a', '#2a1a10', '#f33'], names: ['Jaromír', 'Miloslav', 'Radomír'], designs: ['orel', 'pes', 'bazilisek'], hp: 7000, scale: 3.0, moves: [[['fan', { n: 10, cd: 4, col: 0 }], ['blink', { col: 2 }]], [['charge', { dist: 143, cd: 6, col: 1 }], ['gapring', { col: 4 }]], [['vortex', { col: 2 }], ['rain', { n: 9, cd: 6, col: 1 }]]] } }),
     // s6 and s7 were added after the raid existed: they only extend the single list, so every earlier index stays put
     dun({ id: 's6', mode: 'single', cs: 'Žitné lány', en: 'Rye Fields', diff: 3.6, xp: 3.2, hit: 1.75, bg: ['#403a1e', '#383219', '#4a4224', '#2e2914'], deco: 'wheat',
-      roster: [['wolf', ['#a89a6a', '#5a4e2a', '#ee5'], 0, 5], ['svatojansky_brouk', ['#e8f070', '#4a5a1a', '#fffb8a'], 30, 4], ['frostwolf', ['#cfeaff', '#5a8ab0', '#3ff'], 80, 3], ['mole', ['#a8844a', '#5a4020', '#fff'], 160, 2.5], ['ogre', ['#c8a850', '#6a5a20', '#e33'], 250, 1.8]],
+      roster: [['skrat', ['#7aa35a', '#2e4a22', '#e0403a'], 0, 5], ['svatojansky_brouk', ['#e8f070', '#4a5a1a', '#fffb8a'], 30, 4], ['frostwolf', ['#cfeaff', '#5a8ab0', '#3ff'], 80, 3], ['mole', ['#a8844a', '#5a4020', '#fff'], 160, 2.5], ['ogre', ['#c8a850', '#6a5a20', '#e33'], 250, 1.8]],
       elite: ['ogre', ['#8a3a2a', '#3a1008', '#ff0']], boss: { arch: 'ogre', pal: ['#e0c040', '#6a5010', '#f33'], names: ['Neklan', 'Mojmír', 'Svatopluk'], designs: ['vrana', 'zajic', 'strasak'], hp: 6100, scale: 3.0, moves: [[['fan', { n: 12, cd: 4, arc: 1.2, col: 0 }], ['mines', { n: 6, col: 3 }]], [['charge', { dist: 150, cd: 6, col: 1 }], ['spiral', { arms: 3, dur: 3, col: 3 }]], [['vortex', { pull: 32, col: 2 }], ['rain', { n: 10, cd: 6, col: 1 }], ['leap', { r: 26, col: 0 }]]] } }),
     dun({ id: 's7', mode: 'single', cs: 'Bouřná hora', en: 'Thunder Peak', diff: 3.9, xp: 3.8, hit: 1.9, bg: ['#2e3550', '#262c44', '#3a4262', '#1e2338'], deco: 'storm',
       roster: [['imp', ['#6a9aff', '#1a2a7a', '#ff0'], 0, 5], ['vichrice', ['#dfe8f4', '#5a6e88', '#fff'], 30, 4], ['kamenny_obr', ['#8a8c84', '#3a3c36', '#ee5'], 80, 3], ['strzyga', ['#5a5a7a', '#22223a', '#8ef'], 150, 2.5], ['ogre', ['#7a8098', '#2a3048', '#ff0'], 240, 1.8]],
@@ -866,6 +868,7 @@ export const BESTIARY = {
   kikimora: { cs: 'Kikimora', en: 'Kikimora', lore: { cs: 'Shrbená bažinná bába se sítí. Každých šest vteřin po tobě hodí háček a přitáhne tě o kousek blíž.', en: 'A hunched bog hag with a net. Every six seconds she casts a hook and drags you a little closer.' } },
   prelud: { cs: 'Přelud', en: 'Apparition', lore: { cs: 'Noční přízrak, který sedá na spící a tiskne jim dech. Žene se za tebou a nedá ti vydechnout.', en: 'A night apparition that sits on sleepers and presses the breath out of them. It rushes after you and gives you no time to breathe.' } },
   plivnik: { cs: 'Plivník', en: 'Plivnik', lore: { cs: 'Skřet z vejce černé slepice. Hospodáři nosí obilí, tobě jen plivne oheň pod nohy: uhni z kruhu dřív, než dopadne.', en: "An imp hatched from a black hen's egg. It carries grain to its master, but for you it only spits fire at your feet: step out of the circle before it lands." } },
+  skrat: { cs: 'Škrat', en: 'Goblin', lore: { cs: 'Malý zlomyslný škrat s červenou čepičkou. Běhá po žitném poli rychle a kousne jen lehce, ale v houfu zdrží.', en: 'A small mischievous goblin in a red cap. It runs quickly through the rye and bites only lightly, but in a crowd it holds you up.' } },
   rakev: { cs: 'Rakev', en: 'Coffin', lore: { cs: 'Stojí zavřená a nehýbe se. Když se k ní přiblížíš, víko se otevře a z něj vylétnou kosti ve vějíři.', en: 'Stands shut and does not move. When you come near, the lid opens and bones fly out in a fan.' } },
   hrobnik: { cs: 'Hrobník', en: 'Gravedigger', lore: { cs: 'Jde za tebou s lopatou a lampou. Každé čtyři vteřiny pod sebou vykope hrob, ze kterého se za tři vteřiny zvedne kostlivec.', en: 'Follows you with a shovel and a lamp. Every four seconds he digs a grave under his feet, and a skeleton climbs out of it after three seconds.' } },
   bludicka: { cs: 'Bludička', en: 'Will-o-wisp', lore: { cs: 'Modrý plamének s malou lucerničkou těká sem a tam. Za sebou nechává zářivé louže, v nichž se pomaleji hýbeš.', en: 'A blue flame with a tiny lantern flits about. It leaves glowing puddles behind, and you move slower in them.' } },

@@ -1211,6 +1211,14 @@
    "xp": 2,
    "beh": "spit"
   },
+  "skrat": {
+   "hp": 4,
+   "dmg": 3,
+   "spd": 40,
+   "r": 4,
+   "xp": 1,
+   "beh": "chase"
+  },
   "hejkal": {
    "hp": 14,
    "dmg": 8,
@@ -2325,7 +2333,7 @@
    ],
    "roster": [
     {
-     "arch": "wolf",
+     "arch": "skrat",
      "at": 0,
      "weight": 5
     },

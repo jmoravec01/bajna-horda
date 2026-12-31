@@ -285,7 +285,7 @@ function waveAChecksum() {
   h = waveARun(h, 's6', 'frostwolf', 10, 20, []);         // volleys from 120 px
   return h;
 }
-const WAVE_A_CHECKSUM = 273705704;   // the same number as the Rust test the_same_wave_a_checksum_as_the_js_sim
+const WAVE_A_CHECKSUM = 560669847;   // re-pinned for E7 (the škrat takes the wolf slot on s6; was 273705704)   // the same number as the Rust test the_same_wave_a_checksum_as_the_js_sim
 
 test('the wave-A scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveAChecksum(), WAVE_A_CHECKSUM);
@@ -1610,7 +1610,7 @@ function waveF1Checksum() {
   h = waveF1Run(h, 's6', 'svatojansky_brouk', 12, 20, 100);
   return h;
 }
-const WAVE_F1_CHECKSUM = 142617746;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_f1_checksum_as_the_js_sim
+const WAVE_F1_CHECKSUM = 304317851;   // re-pinned for E7 (s6 roster; was 142617746)   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_f1_checksum_as_the_js_sim
 
 test('the wave-F1 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveF1Checksum(), WAVE_F1_CHECKSUM);
@@ -2248,4 +2248,41 @@ test('wave E6 scene: the same snapshots as the Rust sim (checksum pinned)', () =
   const run = plivnikRun();
   assert.ok(run.spits > 0, "it spat at least once");
   assert.equal(run.h, PLIVNIK_CHECKSUM);
+});
+
+// ---- wave E7: a škrat (a small quick goblin that chases, beh 'chase') takes the wolf's opening slot in the s6 roster (0 s, weight 5 kept) [guess numbers]
+test('wave E7: the škrat chases, has a bestiary entry and two sprite frames; s6 has it at 0 s, weight 5', () => {
+  assert.equal(ARCH.skrat.beh, 'chase');
+  assert.ok(BESTIARY.skrat.cs && BESTIARY.skrat.en && BESTIARY.skrat.lore.cs && BESTIARY.skrat.lore.en);
+  const frames = enemySprite('skrat', ['#888888', '#444444', '#ff3333']);
+  assert.equal(frames.length, 2, 'two frames');
+  const r = DUNGEONS.single.find((d) => d.id === 's6').roster;
+  assert.deepEqual(r.find((x) => x[0] === 'skrat').slice(2), [0, 5]);
+  assert.equal(r.length, 5, 'five slots');
+});
+
+test('wave E7: a škrat closes in on the hero', () => {
+  const sim = new Sim({ seed: 5, dungeonId: 's6', players: [scene()] });
+  sim.enemies = [];
+  const p = sim.spawn([hero(sim)], rosterIdx('s6', 'skrat'), false);
+  p.x = hero(sim).x + 200; p.y = hero(sim).y;
+  const d0 = Math.hypot(p.x - hero(sim).x, p.y - hero(sim).y);
+  for (let i = 1; i <= 20 * 3; i++) { hero(sim).hp = hero(sim).maxHp; sim.setInput(1, 0, 0); sim.step(); }
+  const d1 = Math.hypot(p.x - hero(sim).x, p.y - hero(sim).y);
+  assert.ok(d1 < d0 - 60, `closes in: ${d0.toFixed(1)} -> ${d1.toFixed(1)}`);
+});
+
+function skratChecksum() {
+  let h = 0;
+  const sim = new Sim({ seed: 7, dungeonId: 's6', players: [scene()] });
+  sim.enemies = [];
+  const m = sim.spawn([hero(sim)], rosterIdx('s6', 'skrat'), false);
+  m.x = hero(sim).x + 40; m.y = hero(sim).y;
+  for (let i = 1; i <= 20 * 8; i++) { hero(sim).hp = hero(sim).maxHp; sim.setInput(1, 0, 0); sim.step(); if (i % 20 === 0) h = fold(h, sim.snapshot(1)); }
+  return h;
+}
+const SKRAT_CHECKSUM = 16723816;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_skrat_checksum_as_the_js_sim
+
+test('wave E7 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(skratChecksum(), SKRAT_CHECKSUM);
 });

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-31 (a monster: Škrat)
+- Škrat, a small mischievous goblin in a red cap: on the Rye Fields (s6) it takes the wolf's slot from the start (weight 5 kept). It runs fast and bites lightly, and in a crowd it holds you up. hp 4, damage 3, speed 40, radius 4, plain chase; those numbers are a [guess].
+- Replay files are version 18 (the s6 spawns changed; older runs no longer replay).
+
 ## 2026-12-31 (a monster: Plivník)
 - Plivník, an imp hatched from a black hen's egg: from 60 s on Split Crag (s28) he takes the bat's place and spits fire at the hero's spot (an aoe after 0.9 s, like the salamander). hp 8, damage 5, speed 24, weight 2 are a [guess].
 

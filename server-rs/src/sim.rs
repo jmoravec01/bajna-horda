@@ -4783,7 +4783,7 @@ mod tests {
         }
         assert_eq!(h, ELITE_VARIANTS_CHECKSUM);   // the same number as ELITE_CHECKSUM in test/elite-variants.test.js
     }
-    const ELITE_VARIANTS_CHECKSUM: i64 = 333_576_039;   // s1..s29 (s1..s28 gave 885_538_776, s1..s26 gave 935_099_405 before s27-s28)
+    const ELITE_VARIANTS_CHECKSUM: i64 = 468_466_854;   // s1..s29 (re-pinned for E7: the škrat takes the wolf slot on s6; was 333_576_039; s1..s28 gave 885_538_776, s1..s26 gave 935_099_405 before s27-s28)
     /// The scripted mini-boss scene of test/mini-bosses.test.js (`miniChecksum`): s1 for 110 s, the hero standing still,
     /// the mini-boss (1:30) hit for 30 at 92.5 s. Pinned by the same number as MINI_CHECKSUM there.
     #[test]
@@ -5459,7 +5459,7 @@ mod tests {
         wave_a_run(&mut h, "s4", "werewolf", 8, 10, &[]);
         wave_a_run(&mut h, "s5", "knight", 10, 20, &[]);
         wave_a_run(&mut h, "s6", "frostwolf", 10, 20, &[]);
-        assert_eq!(h, 273_705_704);   // the same number as WAVE_A_CHECKSUM in test/monsters-per-map.test.js
+        assert_eq!(h, 560_669_847);   // the same number as WAVE_A_CHECKSUM in test/monsters-per-map.test.js
     }
 
     #[test]
@@ -5761,6 +5761,21 @@ mod tests {
         assert_eq!(h, 450_734_842);   // the same number as PLIVNIK_CHECKSUM in test/monsters-per-map.test.js
     }
 
+    // the wave-E7 scene (as skratChecksum in test/monsters-per-map.test.js): a škrat in s6 (40 px, chases); seed 7
+    #[test]
+    fn the_same_skrat_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        let mut sim = Sim::new(7, "s6", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let id = sim.spawn(&[0], roster_idx("s6", "skrat"));
+        if let Some(ei) = sim.enemies.iter().position(|e| e.id == id) { sim.enemies[ei].x = sim.players[0].x + 40.0; sim.enemies[ei].y = sim.players[0].y; }
+        for i in 1..=(20 * 8) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            if i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
+        }
+        assert_eq!(h, 16_723_816);   // the same number as SKRAT_CHECKSUM in test/monsters-per-map.test.js
+    }
+
     // the wave-F1 scene (as waveF1Run in test/monsters-per-map.test.js): a mage in s15 (60 px, the orbs circle), a čert in s13 (150 px, drags), a firefly in s6 (100 px, lights and bursts); seed 7
     fn wave_f1_run(h: &mut i64, dun: &str, arch: &str, secs: i64, every: i64, near: f64) {
         let mut sim = Sim::new(7, dun, vec![input("bohatyr", 1)], Mods::default());
@@ -5779,7 +5794,7 @@ mod tests {
         wave_f1_run(&mut h, "s15", "cernoknaznik", 12, 20, 60.0);
         wave_f1_run(&mut h, "s13", "cert_pekelnik", 12, 20, 150.0);
         wave_f1_run(&mut h, "s6", "svatojansky_brouk", 12, 20, 100.0);
-        assert_eq!(h, 142_617_746);   // the same number as WAVE_F1_CHECKSUM in test/monsters-per-map.test.js
+        assert_eq!(h, 304_317_851);   // the same number as WAVE_F1_CHECKSUM (re-pinned for E7; was 142_617_746) in test/monsters-per-map.test.js
     }
 
     // the wave-G1 scene (as waveG1Run in test/monsters-per-map.test.js): a hut in s4 (150 px, stomps, imps), morena's stage boss in s12 (100 px, the cold, the sweep), zmej's stage boss in s7 (150 px, the heads); seed 7
