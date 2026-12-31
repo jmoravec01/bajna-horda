@@ -229,6 +229,9 @@ const ART = {
   // wave E8 (fext): an old soldier with a morion helmet, pale glassy eyes, the legs step on frame 2 (no outline)
   fext: [['....ccc....', '...bbbbb...', '.bbbbbbbbb.', '...akaka...', '...aaaaa...', '.bbbbcbbbb.', 'a.bbbcbbb.a', 'a.bbbcbbb.a', '...bb.bb...', '...bb.bb...', '..kk...kk..'],
          ['....ccc....', '...bbbbb...', '.bbbbbbbbb.', '...akaka...', '...aaaaa...', '.bbbbcbbbb.', 'a.bbbcbbb.a', 'a.bbbcbbb.a', '...bbbbb...', '..bb...bb..', '.kk.....kk.']],
+  // wave E9 (shubin): a mine spirit in a fur cap and a long sheepskin coat, a lamp in one hand; the lamp arm swings and the legs step on frame 2 (no outline)
+  shubin: [['...hhhhh...', '..hhhhhhh..', '...akaka...', '...wwwww...', '..bbwwwbb..', '.bbbbwbbbb.', '.abbbbbbbac', '..bbbbbbbcc', '..hhhhhhh..', '...bb.bb...', '..kk...kk..'],
+           ['...hhhhh...', '..hhhhhhh..', '...akaka...', '...wwwww...', '..bbwwwbbac', '.bbbbwbbbcc', '.abbbbbbb..', '..bbbbbbb..', '..hhhhhhh..', '..bb...bb..', '.kk.....kk.']],
   // wave E7 (skrat): a small goblin with a red cap, eyes open wide on frame 2 (no outline)
   skrat: [['...ccccc...', '..ccccccc..', '..bbbbbbb..', '.baaaaaaab.', '.baakaakab.', '.baaaaaaab.', '..baaaaab..', '..bb.bb....', '.bb...bb...', '.b.....b...'],
           ['...ccccc...', '..ccccccc..', '..bbbbbbb..', '.bawaaawab.', '.baaaaaaab.', '..baaaaab..', '.bb.....bb.', '.b.......b.', 'bb.......bb', '...........']],

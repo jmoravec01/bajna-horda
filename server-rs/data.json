@@ -1227,6 +1227,14 @@
    "xp": 2,
    "beh": "chase"
   },
+  "shubin": {
+   "hp": 16,
+   "dmg": 7,
+   "spd": 24,
+   "r": 5,
+   "xp": 2,
+   "beh": "chase"
+  },
   "hejkal": {
    "hp": 14,
    "dmg": 8,
@@ -4687,7 +4695,7 @@
      "weight": 4
     },
     {
-     "arch": "skel",
+     "arch": "shubin",
      "at": 70,
      "weight": 4
     },

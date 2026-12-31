@@ -206,6 +206,8 @@ export const ARCH = {
   skrat: { hp: 4, dmg: 3, spd: 40, r: 4, xp: 1, beh: 'chase' },
   // wave E8: the fext, a soldier no lead or iron could harm; a slow, tough walker (plain chase; the numbers are a [guess])
   fext: { hp: 14, dmg: 6, spd: 22, r: 5, xp: 2, beh: 'chase' },
+  // wave E9: Shubin, the old mine spirit in a sheepskin coat (plain chase; the numbers are a [guess])
+  shubin: { hp: 16, dmg: 7, spd: 24, r: 5, xp: 2, beh: 'chase' },
   // wave C, batch 2
   hejkal:      { hp: 14, dmg: 8, spd: 30, r: 7, xp: 3, beh: 'blink' },
   polednice_m: { hp: 12, dmg: 6, spd: 22, r: 6, xp: 3, beh: 'thorns' },
@@ -399,7 +401,7 @@ export const DUNGEONS = {
       elite: ['knight', ['#5a5a6a', '#1e1e2a', '#fff']], boss: { arch: 'ogre', pal: ['#9aa8e0', '#2a2e50', '#fff'], names: ['Ctibořek', 'Záviš', 'Hodan'], designs: ['lebka', 'kostrec', 'kostnik'], hp: 14000, scale: 3.6, moves: [[['mirror', { n: 4, cd: 6, col: 2 }], ['leap', { r: 22, cd: 10, col: 2 }]], [['spiral', { arms: 3, dur: 3, col: 2 }], ['blink', { dist: 70, cd: 7, col: 2 }]], [['gapring', { n: 26, gap: 0.5, speed: 44, cd: 6, col: 2 }], ['vortex', { pull: 30, col: 2 }], ['slam', { r: 44, fuse: 1.1, cd: 7, col: 2 }]]] } }),
     // s21 (Dec 2026 plan): every monster spawned echoes: a copy at half hp comes 3 s later on the same spot (mech 'echo')
     dun({ id: 's21', mode: 'single', cs: 'Ozvěnná sluj', en: 'Echo Cave', diff: 7.7, xp: 9.4, hit: 2.7, spawn: 1.25, mech: 'echo', bg: ['#1c1a34', '#16142a', '#262248', '#0c0a18'], deco: 'crystals',
-      roster: [['bat', ['#5a4a8a', '#1e1834', '#fff'], 0, 4], ['ghost', ['#b8b0e0', '#4a4680', '#fff'], 30, 4], ['skel', ['#9a94b8', '#2e2a48', '#f6f'], 70, 4], ['werewolf', ['#5a4a7a', '#201a34', '#c8f'], 140, 2.5], ['revenant', ['#6a5a8a', '#241e3a', '#c8f'], 240, 2]],
+      roster: [['bat', ['#5a4a8a', '#1e1834', '#fff'], 0, 4], ['ghost', ['#b8b0e0', '#4a4680', '#fff'], 30, 4], ['shubin', ['#c49a6c', '#5a3c28', '#ffd86a'], 70, 4], ['werewolf', ['#5a4a7a', '#201a34', '#c8f'], 140, 2.5], ['revenant', ['#6a5a8a', '#241e3a', '#c8f'], 240, 2]],
       elite: ['knight', ['#6a5a9a', '#24203a', '#fff']], boss: { arch: 'ogre', pal: ['#c8b0ff', '#3a2a6a', '#fff'], names: ['Ratibor', 'Slavomír', 'Vlastibor'], designs: ['netopyr', 'sova', 'krystal'], hp: 14500, scale: 3.6, moves: [[['mirror', { n: 4, cd: 4 }], ['blink', { dist: 80, cd: 8, col: 2 }]], [['spiral', { arms: 3, dur: 2.5, col: 2 }], ['fan', { n: 6, cd: 6, col: 2 }]], [['gapring', { n: 18, gap: 0.6, speed: 46, cd: 7, col: 2 }], ['vortex', { pull: 26, col: 2 }], ['mines', { n: 5, cd: 9, col: 2 }]]] } }),
     // s22 (Dec 2026 plan): the water rises from the shore (its line falls 2.5 px/s from 900 to 300 px); outside it a hero is slowed and pushed back (mech 'flood')
     dun({ id: 's22', mode: 'single', cs: 'Záplavy', en: 'Rising Flood', diff: 8.0, xp: 9.8, hit: 2.8, spawn: 1.25, mech: 'flood', bg: ['#1a2c3a', '#15252f', '#22394a', '#0e1a24'], deco: 'lake',
@@ -871,6 +873,7 @@ export const BESTIARY = {
   prelud: { cs: 'Přelud', en: 'Apparition', lore: { cs: 'Noční přízrak, který sedá na spící a tiskne jim dech. Žene se za tebou a nedá ti vydechnout.', en: 'A night apparition that sits on sleepers and presses the breath out of them. It rushes after you and gives you no time to breathe.' } },
   plivnik: { cs: 'Plivník', en: 'Plivnik', lore: { cs: 'Skřet z vejce černé slepice. Hospodáři nosí obilí, tobě jen plivne oheň pod nohy: uhni z kruhu dřív, než dopadne.', en: "An imp hatched from a black hen's egg. It carries grain to its master, but for you it only spits fire at your feet: step out of the circle before it lands." } },
   fext: { cs: 'Fext', en: 'Fext', lore: { cs: 'Voják, na kterého prý neplatí olovo ani železo, jen skleněná kulka. Jde pomalu, ale hodně vydrží.', en: 'A soldier said to shrug off lead and iron; only a glass bullet could stop him. He walks slowly but takes a lot of beating.' } },
+  shubin: { cs: 'Šubin', en: 'Shubin', lore: { cs: 'Starý důlní duch v ovčím kožichu a s kahanem. Bloudí slujemi, zaklepe na strop a jde neúnavně za tebou.', en: 'An old mine spirit in a sheepskin coat, carrying a lamp. He wanders the caverns, knocks on the roof and walks after you without tiring.' } },
   skrat: { cs: 'Škrat', en: 'Goblin', lore: { cs: 'Malý zlomyslný škrat s červenou čepičkou. Běhá po žitném poli rychle a kousne jen lehce, ale v houfu zdrží.', en: 'A small mischievous goblin in a red cap. It runs quickly through the rye and bites only lightly, but in a crowd it holds you up.' } },
   rakev: { cs: 'Rakev', en: 'Coffin', lore: { cs: 'Stojí zavřená a nehýbe se. Když se k ní přiblížíš, víko se otevře a z něj vylétnou kosti ve vějíři.', en: 'Stands shut and does not move. When you come near, the lid opens and bones fly out in a fan.' } },
   hrobnik: { cs: 'Hrobník', en: 'Gravedigger', lore: { cs: 'Jde za tebou s lopatou a lampou. Každé čtyři vteřiny pod sebou vykope hrob, ze kterého se za tři vteřiny zvedne kostlivec.', en: 'Follows you with a shovel and a lamp. Every four seconds he digs a grave under his feet, and a skeleton climbs out of it after three seconds.' } },

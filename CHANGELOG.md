@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-31 (a monster: Shubin)
+- Šubin (Shubin), an old mine spirit in a sheepskin coat: in the Echo Cave (s21) he takes the skeleton's slot from 70 s (weight 4 kept). hp 16, damage 7, speed 24, radius 5, plain chase, not undead (holy ground does not burn him); name and numbers are a [guess].
+- Replay files stay version 18 (not yet released).
+
 ## 2026-12-31 (a monster: Fext)
 - Fext, a soldier no lead or iron could harm: on the Kolovrat Track (s27) he takes the flying skull's slot from 30 s (weight 4 -> 3). He walks slowly and takes some beating. hp 14, damage 6, speed 22, radius 5, plain chase; those numbers are a [guess].
 - Replay files stay version 18 (not yet released).

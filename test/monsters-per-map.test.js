@@ -2311,3 +2311,28 @@ const FEXT_CHECKSUM = 231715241;   // the same number as the Rust test the_same_
 test('wave E8 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(fextChecksum(), FEXT_CHECKSUM);
 });
+
+// ---- wave E9: Shubin (a mine spirit, beh 'chase') takes the skeleton's slot in the s21 roster (70 s, weight 4) [guess numbers]
+test('wave E9: Shubin chases, has a bestiary entry and two sprite frames; s21 has him at 70 s, weight 4', () => {
+  assert.equal(ARCH.shubin.beh, 'chase');
+  assert.ok(BESTIARY.shubin.cs && BESTIARY.shubin.en && BESTIARY.shubin.lore.cs && BESTIARY.shubin.lore.en);
+  assert.equal(enemySprite('shubin', ['#888888', '#444444', '#ff3333']).length, 2, 'two frames');
+  const r = DUNGEONS.single.find((d) => d.id === 's21').roster;
+  assert.deepEqual(r.find((x) => x[0] === 'shubin').slice(2), [70, 4]);
+  assert.equal(r.length, 5, 'five slots');
+});
+
+function shubinChecksum() {
+  let h = 0;
+  const sim = new Sim({ seed: 7, dungeonId: 's21', players: [scene()] });
+  sim.enemies = [];
+  const m = sim.spawn([hero(sim)], rosterIdx('s21', 'shubin'), false);
+  m.x = hero(sim).x + 60; m.y = hero(sim).y;
+  for (let i = 1; i <= 20 * 8; i++) { hero(sim).hp = hero(sim).maxHp; sim.setInput(1, 0, 0); sim.step(); if (i % 20 === 0) h = fold(h, sim.snapshot(1)); }
+  return h;
+}
+const SHUBIN_CHECKSUM = 240131808;   // the same number as the Rust test the_same_shubin_checksum_as_the_js_sim
+
+test('wave E9 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(shubinChecksum(), SHUBIN_CHECKSUM);
+});
