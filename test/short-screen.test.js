@@ -68,6 +68,12 @@ test('co-op on small phones: portrait docks the offer to the top, short landscap
   assert.match(land, new RegExp(open + '\\.hint \\{ visibility: hidden; \\}'));
   // E222, measured at 667x375 (and 568x375, 736x414): the offer column lay over 1330-5460 px2 of the shrine hint, and the first offer often comes within its 10 s
   assert.match(land, new RegExp(open + '\\.hint \\{ position: fixed; left: 8px; right: calc\\(min\\(50vw - 32px, 300px\\)'));
+  // E223, measured with a real second player: the 360x640 dock hid the whole team list and his ping toast; the landscape column cut the toast
+  assert.match(portrait, new RegExp(open + '\\.team \\{ top: calc\\(288px'));
+  assert.match(portrait, new RegExp(open + '\\.toast \\{ top: calc\\(400px'));
+  assert.match(land, new RegExp(open + '\\.toast \\{ position: fixed; top: calc\\(86px[^}]*right: calc\\(min\\(50vw - 32px, 300px\\)'));
+  // E223, measured: under prefers-reduced-motion the .01ms rule left every in-run toast at opacity 0
+  assert.match(css, /prefers-reduced-motion: reduce\) \{ \.toast\.show \{[^}]*animation-duration: 2\.4s !important;/);
   // every rule in both blocks is scoped to co-op
   const rules = block.replace(/\/\*.*?\*\//g, '').replace(/^.*?\*\//, '').replace(/@media[^{]*\{/g, '').match(/[^{}]+(?=\{)/g);
   for (const sel of rules.flatMap((r) => r.split(/,(?![^(]*\))/))) assert.match(sel, /\.lvlup\.mp\b/, sel.trim());

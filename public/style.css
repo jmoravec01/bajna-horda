@@ -249,6 +249,9 @@ button.card .ct small { background: #0006; padding: 1px 7px; } button.card .ct s
 .bossbar { height: 20px; } .bossbar b { font-size: 14px; line-height: 20px; }
 @media (max-height: 520px) { .lvlup button.card { padding: 6px 10px; } button.card .ic canvas { width: 40px; height: 40px; } .lvlup button.card { grid-template-columns: 40px 1fr; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+/* the in-run toast is visible only while its animation runs, so the rule above hid every one (a teammate's ping too): same 2.4 s, no movement */
+@media (prefers-reduced-motion: reduce) { .toast.show { animation: toast-still 2.4s step-end !important; animation-duration: 2.4s !important; } }
+@keyframes toast-still { from { opacity: 1; } to { opacity: 0; } }
 
 /* evolution: tint overlay on evolved weapon cards and name suffix badge */
 button.card.evolved .ic canvas { filter: drop-shadow(0 0 4px var(--evo-tint)); }
@@ -780,6 +783,8 @@ img, canvas { -webkit-user-drag: none; }
   .hud:has(~ .lvlup.mp:not([hidden])) .pingbtn { top: calc(340px + env(safe-area-inset-top)); }
   .hud:has(~ .lvlup.mp:not([hidden])) .watchlink { top: calc(340px + env(safe-area-inset-top)); }
   .hud:has(~ .lvlup.mp:not([hidden])) .pingwheel { top: calc(374px + env(safe-area-inset-top)); z-index: 1; }   /* above the faded hint, which still takes taps (320x568: 4 buttons) */
+  .hud:has(~ .lvlup.mp:not([hidden])) .team { top: calc(288px + env(safe-area-inset-top)); }   /* the dock hid the teammates' HP; the run goes on while I choose */
+  .hud:has(~ .lvlup.mp:not([hidden])) .toast { top: calc(400px + env(safe-area-inset-top)); }   /* and a teammate's call for help: below the dock, the hero and the team rows */
 }
 /* co-op on short landscape phones (up to 440 px tall): a top or centred panel hid the hero, so the three cards stack in a column right of him; the left thumb stays free */
 @media (max-height: 440px) and (orientation: landscape) {
@@ -795,6 +800,7 @@ img, canvas { -webkit-user-drag: none; }
   .lvlup.mp .lvrr { padding: 3px 10px; font-size: 13px; } .lvlup.mp .lvbn { font-size: 11px; line-height: 1.1; }
   /* the column covers the ping button: it waits at the bottom, just left of the column, while the offer is open */
   .hud:has(~ .lvlup.mp:not([hidden])) .hint { position: fixed; left: 8px; right: calc(min(50vw - 32px, 300px) + 12px + env(safe-area-inset-right)); }   /* beside the offer column, which cut the shrine hint in half; the first offer often comes while it shows */
+  .hud:has(~ .lvlup.mp:not([hidden])) .toast { position: fixed; top: calc(86px + env(safe-area-inset-top)); left: 16px; font-size: 18px; right: calc(min(50vw - 32px, 300px) + 12px + env(safe-area-inset-right)); }   /* beside the column, which cut a teammate's call for help; above the team rows even on two lines */
   .hud:has(~ .lvlup.mp:not([hidden])) .pingbtn { position: fixed; right: calc(min(50vw - 32px, 300px) + 12px + env(safe-area-inset-right)); top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); }
   .hud:has(~ .lvlup.mp:not([hidden])) .watchlink { position: fixed; right: calc(min(50vw - 32px, 300px) + 46px + env(safe-area-inset-right)); top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); }
   .hud:has(~ .lvlup.mp:not([hidden])) .pingwheel { position: fixed; right: calc(50vw + 28px); top: auto; bottom: calc(48px + env(safe-area-inset-bottom)); z-index: 1; }   /* left of the hero: beside the column it lay over his HP bar; above the faded hint, which still takes taps */
