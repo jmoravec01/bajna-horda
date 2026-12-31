@@ -794,6 +794,7 @@ img, canvas { -webkit-user-drag: none; }
   .lvlup.mp button.card .cd { font-size: 11px; line-height: 1.1; }
   .lvlup.mp .lvrr { padding: 3px 10px; font-size: 13px; } .lvlup.mp .lvbn { font-size: 11px; line-height: 1.1; }
   /* the column covers the ping button: it waits at the bottom, just left of the column, while the offer is open */
+  .hud:has(~ .lvlup.mp:not([hidden])) .hint { position: fixed; left: 8px; right: calc(min(50vw - 32px, 300px) + 12px + env(safe-area-inset-right)); }   /* beside the offer column, which cut the shrine hint in half; the first offer often comes while it shows */
   .hud:has(~ .lvlup.mp:not([hidden])) .pingbtn { position: fixed; right: calc(min(50vw - 32px, 300px) + 12px + env(safe-area-inset-right)); top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); }
   .hud:has(~ .lvlup.mp:not([hidden])) .watchlink { position: fixed; right: calc(min(50vw - 32px, 300px) + 46px + env(safe-area-inset-right)); top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); }
   .hud:has(~ .lvlup.mp:not([hidden])) .pingwheel { position: fixed; right: calc(50vw + 28px); top: auto; bottom: calc(48px + env(safe-area-inset-bottom)); z-index: 1; }   /* left of the hero: beside the column it lay over his HP bar; above the faded hint, which still takes taps */

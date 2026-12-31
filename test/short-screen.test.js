@@ -66,6 +66,8 @@ test('co-op on small phones: portrait docks the offer to the top, short landscap
   assert.match(land, new RegExp('@media \\(max-height: 360px\\) and \\(orientation: landscape\\) \\{\\s*' + open + '\\.pbtn \\{ position: fixed;'));
   // E219, measured at 568x320: the hint (y 212-250, also when faded) took the taps of the top half of the moved pause button (228-272)
   assert.match(land, new RegExp(open + '\\.hint \\{ visibility: hidden; \\}'));
+  // E222, measured at 667x375 (and 568x375, 736x414): the offer column lay over 1330-5460 px2 of the shrine hint, and the first offer often comes within its 10 s
+  assert.match(land, new RegExp(open + '\\.hint \\{ position: fixed; left: 8px; right: calc\\(min\\(50vw - 32px, 300px\\)'));
   // every rule in both blocks is scoped to co-op
   const rules = block.replace(/\/\*.*?\*\//g, '').replace(/^.*?\*\//, '').replace(/@media[^{]*\{/g, '').match(/[^{}]+(?=\{)/g);
   for (const sel of rules.flatMap((r) => r.split(/,(?![^(]*\))/))) assert.match(sel, /\.lvlup\.mp\b/, sel.trim());
