@@ -81,6 +81,8 @@ test('co-op on small phones: portrait docks the offer to the top, short landscap
   assert.match(land, new RegExp('@media \\(max-height: 360px\\)[^@]*' + open + '\\.pingwheel \\{ grid-template-columns: repeat\\(5, auto\\); \\}'));
   // E225, measured with six players: five team rows end at y 380 (offer open) and 230 (closed); the move text started at 374 and 152 across them
   assert.match(css, /@media \(max-width: 500px\) and \(orientation: portrait\) \{ \.hud:has\(\.team \.tm\):not\(:has\(~ \.lvlup:not\(\[hidden\]\)\)\) \.bsub \{ left: 150px; right: 8px; \} \}/);
+  // E226, measured at 360x640, 320x568, 390x844, 412x915: the dock hid 100 % of the boss bar (y 82-102); below it the ping toast ends at y 437 on one line and the hero stands at 50 %
+  assert.match(portrait, new RegExp(open + '\\.bossbar \\{ top: max\\(calc\\(462px[^}]*calc\\(50% \\+ 40px\\)\\); right: 24px;'));
   // every rule in both blocks is scoped to co-op
   const rules = block.replace(/\/\*.*?\*\//g, '').replace(/^.*?\*\//, '').replace(/@media[^{]*\{/g, '').match(/[^{}]+(?=\{)/g);
   for (const sel of rules.flatMap((r) => r.split(/,(?![^(]*\))/))) assert.match(sel, /\.lvlup\.mp\b/, sel.trim());

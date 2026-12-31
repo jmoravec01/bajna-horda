@@ -788,6 +788,7 @@ img, canvas { -webkit-user-drag: none; }
   .hud:has(~ .lvlup.mp:not([hidden])) .team { top: calc(288px + env(safe-area-inset-top)); }   /* the dock hid the teammates' HP; the run goes on while I choose */
   .hud:has(~ .lvlup.mp:not([hidden])) .toast { top: calc(414px + env(safe-area-inset-top)); }   /* and a teammate's call for help: below the dock, the hero and the team rows */
   .hud:has(~ .lvlup.mp:not([hidden])) .bsub { top: calc(388px + env(safe-area-inset-top)); }   /* the boss move text lay wholly under the dock: below the hero and five team rows (end y 380), above the ping toast */
+  .hud:has(~ .lvlup.mp:not([hidden])) .bossbar { top: max(calc(462px + env(safe-area-inset-top)), calc(50% + 40px)); right: 24px; }   /* the boss HP lay wholly under the dock while the fight goes on: below a two-line toast, on tall phones below the hero */
 }
 /* co-op on short landscape phones (up to 440 px tall): a top or centred panel hid the hero, so the three cards stack in a column right of him; the left thumb stays free */
 @media (max-height: 440px) and (orientation: landscape) {
