@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-31 (a monster: Plivník)
+- Plivník, an imp hatched from a black hen's egg: from 30 s on Split Crag (s28) he takes the bat's place and spits fire at the hero's spot (an aoe after 0.9 s, like the salamander). hp 9, damage 7, speed 24, weight 3 are a [guess].
+
 ## 2026-12-31 (a 31st relic: Vesna)
 - Vesna, the spring: every tenth hit the hero lands deals triple damage; quiet hits (a team mate, a passing effect) do not count. A counter, no roll. [guess] the rule is a sibling of Rarášek's fifth hit.
 - The relic pool is 31, so a run may draw another relic than before from the same seed; the achievement Museum of lore asks for all 31 (who has it keeps it).

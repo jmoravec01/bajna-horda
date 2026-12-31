@@ -226,6 +226,9 @@ const ART = {
   // wave E5 (prelud): a night apparition that sits on sleepers; a dark hood, pale glowing eyes, long arms out (frame 1) then down (frame 2)
   prelud: [['...bbbbb...', '..baaaaab..', '..bcaaacb..', '..baaaaab..', '.bbaaaaabb.', 'bbbaaaabbb.', '...baaab...', '..bb.bb....', '.bb...bb...', '.b.....b...'],
          ['...bbbbb...', '..baaaaab..', '..bcaaacb..', '..baaaaab..', '...baaab...', '..baaaaab..', '...baaab...', '..bb.bb....', '..bb.bb....', '.bb...bb...']],
+  // wave E6 (plivnik): a squat imp with a hen's comb and a yellow beak; the beak opens on frame 2
+  plivnik: [['....cc.....', '...hhhh....', '..haaaaa...', '..akaaka...', '..aaccaa...', '.baaaaaab..', 'bbaaaaaabb.', '.baaaaaab..', '..aaaaaa...', '...b..b....', '..bb..bb...'],
+            ['....cc.....', '...hhhh....', '..haaaaa...', '..akaaka...', '..acccca...', '.baakkaab..', '.baaccaab..', 'bbaaaaaabb.', '..aaaaaa...', '...b..b....', '.bb....bb..']],
 };
 const enemyCache = new Map();
 export function enemySprite(arch, pal) {

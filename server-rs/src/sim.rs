@@ -5746,6 +5746,21 @@ mod tests {
         assert_eq!(h, 619_473_192);   // the same number as PRELUD_CHECKSUM in test/monsters-per-map.test.js
     }
 
+    // the wave-E6 scene (as plivnikRun in test/monsters-per-map.test.js): a plivnik in s28 (150 px, spits); seed 7
+    #[test]
+    fn the_same_plivnik_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        let mut sim = Sim::new(7, "s28", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let id = sim.spawn(&[0], roster_idx("s28", "plivnik"));
+        if let Some(ei) = sim.enemies.iter().position(|e| e.id == id) { sim.enemies[ei].x = sim.players[0].x + 150.0; sim.enemies[ei].y = sim.players[0].y; }
+        for i in 1..=(20 * 8) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            if i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
+        }
+        assert_eq!(h, 440_066_099);   // the same number as PLIVNIK_CHECKSUM in test/monsters-per-map.test.js
+    }
+
     // the wave-F1 scene (as waveF1Run in test/monsters-per-map.test.js): a mage in s15 (60 px, the orbs circle), a čert in s13 (150 px, drags), a firefly in s6 (100 px, lights and bursts); seed 7
     fn wave_f1_run(h: &mut i64, dun: &str, arch: &str, secs: i64, every: i64, near: f64) {
         let mut sim = Sim::new(7, dun, vec![input("bohatyr", 1)], Mods::default());

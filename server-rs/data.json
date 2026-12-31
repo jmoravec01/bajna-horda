@@ -1203,6 +1203,14 @@
    "xp": 2,
    "beh": "chase"
   },
+  "plivnik": {
+   "hp": 9,
+   "dmg": 7,
+   "spd": 24,
+   "r": 5,
+   "xp": 2,
+   "beh": "spit"
+  },
   "hejkal": {
    "hp": 14,
    "dmg": 8,
@@ -5748,9 +5756,9 @@
      "weight": 5
     },
     {
-     "arch": "bat",
+     "arch": "plivnik",
      "at": 30,
-     "weight": 4
+     "weight": 3
     },
     {
      "arch": "strasidlo_helma",

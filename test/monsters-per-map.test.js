@@ -2216,3 +2216,36 @@ const PRELUD_CHECKSUM = 619473192;   // measured on the JS sim (was 0 before the
 test('the wave-E5 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(preludChecksum(), PRELUD_CHECKSUM);
 });
+
+// ---- wave E6: a plivník (a spitting imp, beh 'spit' like the salamander) in the s28 roster, in the slot of the bat (s28 had the same roster as s15) [guess numbers]
+test('wave E6: the plivník is a spitter with a bestiary entry and two sprite frames; s28 has it at 30 s, weight 3', () => {
+  assert.equal(ARCH.plivnik.beh, 'spit');
+  assert.ok(BESTIARY.plivnik.cs && BESTIARY.plivnik.en && BESTIARY.plivnik.lore.cs && BESTIARY.plivnik.lore.en);
+  const frames = enemySprite('plivnik', ['#888888', '#444444', '#ff3333']);
+  assert.equal(frames.length, 2, 'two frames');
+  const r = DUNGEONS.single.find((d) => d.id === 's28').roster;
+  assert.deepEqual(r.find((x) => x[0] === 'plivnik').slice(2), [30, 3]);
+  assert.equal(r.filter((x) => x[0] === 'bat').length, 0);
+  assert.equal(r.length, 5, 'five slots');
+});
+
+function plivnikRun() {
+  let h = 0, spits = 0;
+  const sim = new Sim({ seed: 7, dungeonId: 's28', players: [scene()] });
+  sim.enemies = [];
+  const m = sim.spawn([hero(sim)], rosterIdx('s28', 'plivnik'), false);
+  m.x = hero(sim).x + 150; m.y = hero(sim).y;
+  for (let i = 1; i <= 20 * 8; i++) {
+    hero(sim).hp = hero(sim).maxHp; sim.setInput(1, 0, 0); sim.step();
+    spits += sim.hazards.filter((z) => z.r === 20).length;
+    if (i % 20 === 0) h = fold(h, sim.snapshot(1));
+  }
+  return { h, spits };
+}
+const PLIVNIK_CHECKSUM = 440066099;   // the same number as the Rust test the_same_plivnik_checksum_as_the_js_sim
+
+test('wave E6 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  const run = plivnikRun();
+  assert.ok(run.spits > 0, "it spat at least once");
+  assert.equal(run.h, PLIVNIK_CHECKSUM);
+});
