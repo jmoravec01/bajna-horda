@@ -7938,6 +7938,9 @@
   },
   {
    "id": "jezinka"
+  },
+  {
+   "id": "permonik"
   }
  ],
  "max_relics": 3,
@@ -8536,7 +8539,7 @@
    "id": "relic_all",
    "coins": 400,
    "need": {
-    "relics": 29
+    "relics": 30
    }
   },
   {

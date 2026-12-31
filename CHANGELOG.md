@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-31 (a 30th relic: Permoník)
+- Permoník, the little miner: every 20 s the XP gems and coins within 160 px fly to the hero; hearts, magnets and chests stay. With nothing there he waits and knocks as soon as something is. A pale ring shows it. 20 s and 160 px are a [guess].
+- The relic pool is 30, so a run may draw another relic than before from the same seed; the achievement Museum of lore asks for all 30 (who has it keeps it).
+- Replay files are version 16.
+
 ## 2026-12-30 (co-op level-up leaves room for the thumb)
 - Co-op on landscape screens up to 520 px tall: the level-up panel is narrower (540 to 640 px, was always up to 640), so a thumb beside it can still steer while the game runs on. Single player is unchanged. The side gap (120 px at 780 wide) is a [guess].
 
