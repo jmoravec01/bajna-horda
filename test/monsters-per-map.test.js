@@ -2286,3 +2286,28 @@ const SKRAT_CHECKSUM = 16723816;   // measured on the JS sim, then matched by th
 test('wave E7 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(skratChecksum(), SKRAT_CHECKSUM);
 });
+
+// ---- wave E8: a fext (a slow tough soldier, beh 'chase') takes the flying skull's slot in the s27 roster (30 s, weight 3) [guess numbers]
+test('wave E8: the fext chases, has a bestiary entry and two sprite frames; s27 has it at 30 s, weight 3', () => {
+  assert.equal(ARCH.fext.beh, 'chase');
+  assert.ok(BESTIARY.fext.cs && BESTIARY.fext.en && BESTIARY.fext.lore.cs && BESTIARY.fext.lore.en);
+  assert.equal(enemySprite('fext', ['#888888', '#444444', '#ff3333']).length, 2, 'two frames');
+  const r = DUNGEONS.single.find((d) => d.id === 's27').roster;
+  assert.deepEqual(r.find((x) => x[0] === 'fext').slice(2), [30, 3]);
+  assert.equal(r.length, 5, 'five slots');
+});
+
+function fextChecksum() {
+  let h = 0;
+  const sim = new Sim({ seed: 7, dungeonId: 's27', players: [scene()] });
+  sim.enemies = [];
+  const m = sim.spawn([hero(sim)], rosterIdx('s27', 'fext'), false);
+  m.x = hero(sim).x + 60; m.y = hero(sim).y;
+  for (let i = 1; i <= 20 * 8; i++) { hero(sim).hp = hero(sim).maxHp; sim.setInput(1, 0, 0); sim.step(); if (i % 20 === 0) h = fold(h, sim.snapshot(1)); }
+  return h;
+}
+const FEXT_CHECKSUM = 231715241;   // the same number as the Rust test the_same_fext_checksum_as_the_js_sim
+
+test('wave E8 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(fextChecksum(), FEXT_CHECKSUM);
+});

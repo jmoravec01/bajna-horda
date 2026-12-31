@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-31 (a monster: Fext)
+- Fext, a soldier no lead or iron could harm: on the Kolovrat Track (s27) he takes the flying skull's slot from 30 s (weight 4 -> 3). He walks slowly and takes some beating. hp 14, damage 6, speed 22, radius 5, plain chase; those numbers are a [guess].
+- Replay files stay version 18 (not yet released).
+
 ## 2026-12-31 (a monster: Škrat)
 - Škrat, a small mischievous goblin in a red cap: on the Rye Fields (s6) it takes the wolf's slot from the start (weight 5 kept). It runs fast and bites lightly, and in a crowd it holds you up. hp 4, damage 3, speed 40, radius 4, plain chase; those numbers are a [guess].
 - Replay files are version 18 (the s6 spawns changed; older runs no longer replay).

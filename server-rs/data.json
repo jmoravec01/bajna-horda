@@ -1219,6 +1219,14 @@
    "xp": 1,
    "beh": "chase"
   },
+  "fext": {
+   "hp": 14,
+   "dmg": 6,
+   "spd": 22,
+   "r": 5,
+   "xp": 2,
+   "beh": "chase"
+  },
   "hejkal": {
    "hp": 14,
    "dmg": 8,
@@ -5610,9 +5618,9 @@
      "weight": 5
     },
     {
-     "arch": "lebka_leta",
+     "arch": "fext",
      "at": 30,
-     "weight": 4
+     "weight": 3
     },
     {
      "arch": "mrazik",

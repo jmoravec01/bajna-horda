@@ -226,6 +226,9 @@ const ART = {
   // wave E5 (prelud): a night apparition that sits on sleepers; a dark hood, pale glowing eyes, long arms out (frame 1) then down (frame 2)
   prelud: [['...bbbbb...', '..baaaaab..', '..bcaaacb..', '..baaaaab..', '.bbaaaaabb.', 'bbbaaaabbb.', '...baaab...', '..bb.bb....', '.bb...bb...', '.b.....b...'],
          ['...bbbbb...', '..baaaaab..', '..bcaaacb..', '..baaaaab..', '...baaab...', '..baaaaab..', '...baaab...', '..bb.bb....', '..bb.bb....', '.bb...bb...']],
+  // wave E8 (fext): an old soldier with a morion helmet, pale glassy eyes, the legs step on frame 2 (no outline)
+  fext: [['....ccc....', '...bbbbb...', '.bbbbbbbbb.', '...akaka...', '...aaaaa...', '.bbbbcbbbb.', 'a.bbbcbbb.a', 'a.bbbcbbb.a', '...bb.bb...', '...bb.bb...', '..kk...kk..'],
+         ['....ccc....', '...bbbbb...', '.bbbbbbbbb.', '...akaka...', '...aaaaa...', '.bbbbcbbbb.', 'a.bbbcbbb.a', 'a.bbbcbbb.a', '...bbbbb...', '..bb...bb..', '.kk.....kk.']],
   // wave E7 (skrat): a small goblin with a red cap, eyes open wide on frame 2 (no outline)
   skrat: [['...ccccc...', '..ccccccc..', '..bbbbbbb..', '.baaaaaaab.', '.baakaakab.', '.baaaaaaab.', '..baaaaab..', '..bb.bb....', '.bb...bb...', '.b.....b...'],
           ['...ccccc...', '..ccccccc..', '..bbbbbbb..', '.bawaaawab.', '.baaaaaaab.', '..baaaaab..', '.bb.....bb.', '.b.......b.', 'bb.......bb', '...........']],

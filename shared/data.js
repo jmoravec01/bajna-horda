@@ -204,6 +204,8 @@ export const ARCH = {
   plivnik: { hp: 8, dmg: 5, spd: 24, r: 5, xp: 2, beh: 'spit' },
   // wave E7: a weak, quick goblin that nips at the hero (plain chase; the numbers are a [guess])
   skrat: { hp: 4, dmg: 3, spd: 40, r: 4, xp: 1, beh: 'chase' },
+  // wave E8: the fext, a soldier no lead or iron could harm; a slow, tough walker (plain chase; the numbers are a [guess])
+  fext: { hp: 14, dmg: 6, spd: 22, r: 5, xp: 2, beh: 'chase' },
   // wave C, batch 2
   hejkal:      { hp: 14, dmg: 8, spd: 30, r: 7, xp: 3, beh: 'blink' },
   polednice_m: { hp: 12, dmg: 6, spd: 22, r: 6, xp: 3, beh: 'thorns' },
@@ -421,7 +423,7 @@ export const DUNGEONS = {
       elite: ['ogre', ['#3a7a3a', '#10301a', '#dfffd0']], boss: { arch: 'ogre', pal: ['#9ad08a', '#1e4a24', '#fff'], names: ['Hustomil', 'Zarostlík', 'Trnoslav'], designs: ['orlice', 'kozorozec', 'liska'], hp: 17000, scale: 3.9, moves: [[['trail', { dur: 4, r: 10, cd: 9, col: 3 }], ['fan', { n: 7, cd: 5, col: 3 }]], [['blink', { dist: 70, cd: 8, col: 3 }], ['spiral', { arms: 3, dur: 2.5, col: 3 }]], [['vortex', { pull: 30, col: 3 }], ['gapring', { n: 18, gap: 0.6, speed: 40, cd: 6, col: 3 }]]] } }),
     // s27 (Dec 2026 plan): a sun-wheel with four arms turns round the centre at 0.4 rad/s; a hero an arm touches takes 4 (mech 'spoke')
     dun({ id: 's27', mode: 'single', cs: 'Kolovratova dráha', en: 'Kolovrat Track', diff: 9.5, xp: 11.6, hit: 3.3, spawn: 1.25, mech: 'spoke', bg: ['#1a2a36', '#142230', '#22384a', '#0a1218'], deco: 'ruins',
-      roster: [['wolf', ['#dce8f4', '#7a8a9a', '#8ef'], 0, 5], ['lebka_leta', ['#e8e4d0', '#5a5640', '#fff'], 30, 4], ['mrazik', ['#9ee0ff', '#2a6a9a', '#fff'], 70, 3], ['rusalka', ['#7a7a8a', '#2a2a3a', '#fff'], 140, 2.5], ['ogre', ['#aab8c8', '#4a5a6a', '#8ef'], 230, 2]],
+      roster: [['wolf', ['#dce8f4', '#7a8a9a', '#8ef'], 0, 5], ['fext', ['#c9c2b0', '#4a5260', '#bfefff'], 30, 3], ['mrazik', ['#9ee0ff', '#2a6a9a', '#fff'], 70, 3], ['rusalka', ['#7a7a8a', '#2a2a3a', '#fff'], 140, 2.5], ['ogre', ['#aab8c8', '#4a5a6a', '#8ef'], 230, 2]],
       elite: ['ogre', ['#7ab0e0', '#1a3a6a', '#fff']], boss: { arch: 'ogre', pal: ['#f0d080', '#5a4a1a', '#fff'], names: ['Svantovít', 'Rujevít', 'Čtyřhlav'], designs: ['jelen', 'orel', 'rosomak'], hp: 17500, scale: 3.9, moves: [[['fan', { n: 8, cd: 4, col: 2 }], ['spiral', { arms: 3, dur: 2.5, col: 2 }]], [['charge', { dist: 140, cd: 6, col: 4 }], ['gapring', { n: 20, gap: 0.5, speed: 44, cd: 6, col: 2 }]], [['vortex', { pull: 34, col: 4 }], ['mines', { n: 7, cd: 8, col: 2 }], ['rain', { n: 8, cd: 6, col: 2 }]]] } }),
     // s28 (Dec 2026 plan): every 5 s a fissure opens near a hero: five telegraph circles in a line, 6 damage and a short stun (mech 'quake')
     dun({ id: 's28', mode: 'single', cs: 'Rozštěpená skála', en: 'Split Crag', diff: 9.8, xp: 12.0, hit: 3.4, spawn: 1.25, mech: 'quake', bg: ['#3a3a40', '#303036', '#46464e', '#1c1c22'], deco: 'rocks',
@@ -868,6 +870,7 @@ export const BESTIARY = {
   kikimora: { cs: 'Kikimora', en: 'Kikimora', lore: { cs: 'Shrbená bažinná bába se sítí. Každých šest vteřin po tobě hodí háček a přitáhne tě o kousek blíž.', en: 'A hunched bog hag with a net. Every six seconds she casts a hook and drags you a little closer.' } },
   prelud: { cs: 'Přelud', en: 'Apparition', lore: { cs: 'Noční přízrak, který sedá na spící a tiskne jim dech. Žene se za tebou a nedá ti vydechnout.', en: 'A night apparition that sits on sleepers and presses the breath out of them. It rushes after you and gives you no time to breathe.' } },
   plivnik: { cs: 'Plivník', en: 'Plivnik', lore: { cs: 'Skřet z vejce černé slepice. Hospodáři nosí obilí, tobě jen plivne oheň pod nohy: uhni z kruhu dřív, než dopadne.', en: "An imp hatched from a black hen's egg. It carries grain to its master, but for you it only spits fire at your feet: step out of the circle before it lands." } },
+  fext: { cs: 'Fext', en: 'Fext', lore: { cs: 'Voják, na kterého prý neplatí olovo ani železo, jen skleněná kulka. Jde pomalu, ale hodně vydrží.', en: 'A soldier said to shrug off lead and iron; only a glass bullet could stop him. He walks slowly but takes a lot of beating.' } },
   skrat: { cs: 'Škrat', en: 'Goblin', lore: { cs: 'Malý zlomyslný škrat s červenou čepičkou. Běhá po žitném poli rychle a kousne jen lehce, ale v houfu zdrží.', en: 'A small mischievous goblin in a red cap. It runs quickly through the rye and bites only lightly, but in a crowd it holds you up.' } },
   rakev: { cs: 'Rakev', en: 'Coffin', lore: { cs: 'Stojí zavřená a nehýbe se. Když se k ní přiblížíš, víko se otevře a z něj vylétnou kosti ve vějíři.', en: 'Stands shut and does not move. When you come near, the lid opens and bones fly out in a fan.' } },
   hrobnik: { cs: 'Hrobník', en: 'Gravedigger', lore: { cs: 'Jde za tebou s lopatou a lampou. Každé čtyři vteřiny pod sebou vykope hrob, ze kterého se za tři vteřiny zvedne kostlivec.', en: 'Follows you with a shovel and a lamp. Every four seconds he digs a grave under his feet, and a skeleton climbs out of it after three seconds.' } },
