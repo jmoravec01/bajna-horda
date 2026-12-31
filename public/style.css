@@ -790,6 +790,11 @@ img, canvas { -webkit-user-drag: none; }
   .hud:has(~ .lvlup.mp:not([hidden])) .bsub { top: calc(388px + env(safe-area-inset-top)); }   /* the boss move text lay wholly under the dock: below the hero and five team rows (end y 380), above the ping toast */
   .hud:has(~ .lvlup.mp:not([hidden])) .bossbar { top: max(calc(462px + env(safe-area-inset-top)), calc(50% + 40px)); right: 24px; }   /* the boss HP lay wholly under the dock while the fight goes on: below a two-line toast, on tall phones below the hero */
 }
+/* tall portrait phones: the hero and the in-world names stand mid-screen, where the move text and the ping toast were; both go below the boss bar and its status line */
+@media (max-width: 500px) and (orientation: portrait) and (min-height: 700px) {
+  .hud:has(~ .lvlup.mp:not([hidden])) .bsub { top: max(calc(506px + env(safe-area-inset-top)), calc(50% + 84px)); }
+  .hud:has(~ .lvlup.mp:not([hidden])) .toast { top: max(calc(530px + env(safe-area-inset-top)), calc(50% + 108px)); }
+}
 /* co-op on short landscape phones (up to 440 px tall): a top or centred panel hid the hero, so the three cards stack in a column right of him; the left thumb stays free */
 @media (max-height: 440px) and (orientation: landscape) {
   .sheet.lvlup.mp { align-items: flex-end; padding: 4px max(4px, env(safe-area-inset-right)) 4px 4px; }
