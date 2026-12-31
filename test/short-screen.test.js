@@ -70,15 +70,17 @@ test('co-op on small phones: portrait docks the offer to the top, short landscap
   assert.match(land, new RegExp(open + '\\.hint \\{ position: fixed; left: 8px; right: calc\\(min\\(50vw - 32px, 300px\\)'));
   // E223, measured with a real second player: the 360x640 dock hid the whole team list and his ping toast; the landscape column cut the toast
   assert.match(portrait, new RegExp(open + '\\.team \\{ top: calc\\(288px'));
-  assert.match(portrait, new RegExp(open + '\\.toast \\{ top: calc\\(400px'));
+  assert.match(portrait, new RegExp(open + '\\.toast \\{ top: calc\\(414px'));
   assert.match(land, new RegExp(open + '\\.toast \\{ position: fixed; top: calc\\(86px[^}]*right: calc\\(min\\(50vw - 32px, 300px\\)'));
   // E223, measured: under prefers-reduced-motion the .01ms rule left every in-run toast at opacity 0
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \.toast\.show \{[^}]*animation-duration: 2\.4s !important;/);
   // E224, measured: the 360x640 and 320x568 dock (ends at y 272-284) hid the boss move text (y 152-168) whole; the landscape column cut it by 64-502 px2
-  assert.match(portrait, new RegExp(open + '\\.bsub \\{ top: calc\\(372px'));
+  assert.match(portrait, new RegExp(open + '\\.bsub \\{ top: calc\\(388px'));
   assert.match(land, new RegExp(open + '\\.bsub \\{ position: fixed; left: [^}]*right: calc\\(min\\(50vw - 32px, 300px\\)'));
   // E224, measured at 568x320: four wheel rows (y 116-272) lay 329 px2 over a teammate's name (y 138-148); three rows start at 156
   assert.match(land, new RegExp('@media \\(max-height: 360px\\)[^@]*' + open + '\\.pingwheel \\{ grid-template-columns: repeat\\(5, auto\\); \\}'));
+  // E225, measured with six players: five team rows end at y 380 (offer open) and 230 (closed); the move text started at 374 and 152 across them
+  assert.match(css, /@media \(max-width: 500px\) and \(orientation: portrait\) \{ \.hud:has\(\.team \.tm\):not\(:has\(~ \.lvlup:not\(\[hidden\]\)\)\) \.bsub \{ left: 150px; right: 8px; \} \}/);
   // every rule in both blocks is scoped to co-op
   const rules = block.replace(/\/\*.*?\*\//g, '').replace(/^.*?\*\//, '').replace(/@media[^{]*\{/g, '').match(/[^{}]+(?=\{)/g);
   for (const sel of rules.flatMap((r) => r.split(/,(?![^(]*\))/))) assert.match(sel, /\.lvlup\.mp\b/, sel.trim());
