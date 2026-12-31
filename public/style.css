@@ -795,6 +795,15 @@ img, canvas { -webkit-user-drag: none; }
   .hud:has(~ .lvlup.mp:not([hidden])) .bsub { top: max(calc(506px + env(safe-area-inset-top)), calc(50% + 84px)); }
   .hud:has(~ .lvlup.mp:not([hidden])) .toast { top: max(calc(530px + env(safe-area-inset-top)), calc(50% + 108px)); }
 }
+/* portrait tablets: the sheet grows 2x with the HUD there, so the centred offer hid the boss bar, the ping toast and the hero while the run went on; unzoomed, three narrow cards dock to the bottom */
+@media (min-width: 701px) and (orientation: portrait) and (pointer: coarse) {
+  .sheet.lvlup.mp { zoom: 1 !important; justify-content: flex-end; }   /* !important beats the inline zoom from game.js */
+  .lvlup.mp .lvpanel { flex-direction: row; flex-wrap: wrap; align-self: center; max-width: 640px; }
+  .lvlup.mp .lvpanel > h2, .lvlup.mp .lvpanel > p { display: none; }
+  .lvlup.mp .lvpanel > .lvtools { flex: 1 0 100%; }
+  .lvlup.mp button.card { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; }
+  .lvlup.mp button.card .ct, .lvlup.mp button.card .tags { justify-content: center; flex-wrap: wrap; }
+}
 /* co-op on short landscape phones (up to 440 px tall): a top or centred panel hid the hero, so the three cards stack in a column right of him; the left thumb stays free */
 @media (max-height: 440px) and (orientation: landscape) {
   .sheet.lvlup.mp { align-items: flex-end; padding: 4px max(4px, env(safe-area-inset-right)) 4px 4px; }

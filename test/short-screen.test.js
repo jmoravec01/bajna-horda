@@ -85,6 +85,8 @@ test('co-op on small phones: portrait docks the offer to the top, short landscap
   assert.match(portrait, new RegExp(open + '\\.bossbar \\{ top: max\\(calc\\(462px[^}]*calc\\(50% \\+ 40px\\)\\); right: 24px;'));
   // E227, measured at 412x915: the ping toast (y 414-436) lay 1424 px2 and the move text (y 390-406) 347-945 px2 over the in-world names (y 386-440); 390x844: over the hero
   assert.match(portrait, new RegExp('and \\(min-height: 700px\\) \\{\\s*' + open + '\\.bsub \\{ top: max\\(calc\\(506px[^}]*calc\\(50% \\+ 84px\\)\\); \\}\\s*' + open + '\\.toast \\{ top: max\\(calc\\(530px[^}]*calc\\(50% \\+ 108px\\)\\); \\}'));
+  // E228, measured at 768x1024: the 2x zoomed offer (y 45-975) hid the boss bar (22400 px2) and the ping toast (15488-21843 px2)
+  assert.match(portrait, /\(min-width: 701px\) and \(orientation: portrait\) and \(pointer: coarse\) \{\s*\.sheet\.lvlup\.mp \{ zoom: 1 !important; justify-content: flex-end; \}/);
   // every rule in both blocks is scoped to co-op
   const rules = block.replace(/\/\*.*?\*\//g, '').replace(/^.*?\*\//, '').replace(/@media[^{]*\{/g, '').match(/[^{}]+(?=\{)/g);
   for (const sel of rules.flatMap((r) => r.split(/,(?![^(]*\))/))) assert.match(sel, /\.lvlup\.mp\b/, sel.trim());
