@@ -54,7 +54,7 @@ achd.relic_1|Nájdi prvú relikviu.|Finde deine erste Reliquie.|Znajdź pierwsz�
 ach.relic_5|Zberateľ relikvií|Reliquien­sammler|Kolekcjoner relikwii|Собира­тель реликвий
 achd.relic_5|Nájdi päť rôznych relikvií.|Finde fünf verschiedene Reliquien.|Znajdź pięć różnych relikwii.|Найди пять разных реликвий.
 ach.relic_all|Múzeum povier|Museum der Sagen|Muzeum wierzeń|Музей поверий
-achd.relic_all|Nájdi všetkých 30 relikvií.|Finde alle 30 Reliquien.|Znajdź wszystkie 30 relikwii.|Найди все 30 реликвий.
+achd.relic_all|Nájdi všetkých 31 relikvií.|Finde alle 31 Reliquien.|Znajdź wszystkie 31 relikwii.|Найди все 31 реликвий.
 ach.relic_wear3|Plná výbava|Volle Ausrüstung|Pełny ekwipunek|Полный набор
 achd.relic_wear3|Dokonči beh s tromi relikviami nasadenými naraz.|Beende einen Lauf mit drei Reliquien zugleich.|Ukończ bieg z trzema relikwiami naraz.|Заверши забег с тремя реликвиями сразу.
 ach.relic_clear3|Tri amulety|Drei Amulette|Trzy amulety|Три амулета

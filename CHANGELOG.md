@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-31 (a 31st relic: Vesna)
+- Vesna, the spring: every tenth hit the hero lands deals triple damage; quiet hits (a team mate, a passing effect) do not count. A counter, no roll. [guess] the rule is a sibling of Rarášek's fifth hit.
+- The relic pool is 31, so a run may draw another relic than before from the same seed; the achievement Museum of lore asks for all 31 (who has it keeps it).
+- Replay files are version 17.
+
 ## 2026-12-31 (a 30th relic: Permoník)
 - Permoník, the little miner: every 20 s the XP gems and coins within 160 px fly to the hero; hearts, magnets and chests stay. With nothing there he waits and knocks as soon as something is. A pale ring shows it. 20 s and 160 px are a [guess].
 - The relic pool is 30, so a run may draw another relic than before from the same seed; the achievement Museum of lore asks for all 30 (who has it keeps it).

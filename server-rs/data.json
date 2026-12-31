@@ -7941,6 +7941,9 @@
   },
   {
    "id": "permonik"
+  },
+  {
+   "id": "vesna"
   }
  ],
  "max_relics": 3,
@@ -8539,7 +8542,7 @@
    "id": "relic_all",
    "coins": 400,
    "need": {
-    "relics": 30
+    "relics": 31
    }
   },
   {
