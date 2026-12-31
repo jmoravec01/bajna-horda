@@ -833,6 +833,7 @@ img, canvas { -webkit-user-drag: none; }
 }
 /* below 420 px there is no free strip over the names: the ping toast goes under the hero and the team rows, the subtitle to the bottom edge; at 360 and less the toast also ends before the moved pause button; the shrine hint goes down, out of the two-line toast */
 @media (max-height: 419px) and (orientation: landscape) {
+  .lvlup.mp .lvpanel { width: calc(50vw - 48px); }   /* 16 px narrower below 700 px wide: the column lay over the end of a teammate's name */
   .hud:has(~ .lvlup.mp:not([hidden])) .hint { bottom: calc(48px + env(safe-area-inset-bottom)); font-size: 13px; }
   .hud:has(~ .lvlup.mp:not([hidden])) .toast { top: calc(234px + env(safe-area-inset-top)); font-size: 16px; right: calc(min(50vw - 32px, 300px) + 60px + env(safe-area-inset-right)); }
   .hud:has(~ .lvlup.mp:not([hidden])) .bsub { top: auto; bottom: calc(6px + env(safe-area-inset-bottom)); left: 16px; right: calc(min(50vw - 32px, 300px) + 84px + env(safe-area-inset-right)); }

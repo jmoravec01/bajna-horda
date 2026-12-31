@@ -90,7 +90,9 @@ test('co-op on small phones: portrait docks the offer to the top, short landscap
   // E229, measured at 780x437: the ping toast (y 86-104) lay 2304-4232 px2 over the boss bar and the move text (y 152-168) 435-1024 px2 over the in-world names
   assert.match(land, new RegExp('@media \\(min-height: 420px\\) and \\(max-height: 520px\\) and \\(orientation: landscape\\) \\{\\s*' + open + '\\.team \\{ top: calc\\(156px[^}]*\\}\\s*' + open + '\\.toast \\{ top: calc\\(117px[^}]*\\}\\s*' + open + '\\.bsub \\{ top: auto; bottom: calc\\(8px'));
   // E230, measured at 568x320, 640x360, 667x375: the toast (y 86-104) lay 2304-3936 px2 over the boss bar and, with the move text (y 152-168), over the in-world names
-  assert.match(land, new RegExp('@media \\(max-height: 419px\\) and \\(orientation: landscape\\) \\{\\s*' + open + '\\.hint \\{ bottom: calc\\(48px[^}]*\\}\\s*' + open + '\\.toast \\{ top: calc\\(234px[^}]*\\}\\s*' + open + '\\.bsub \\{ top: auto; bottom: calc\\(6px'));
+  assert.match(land, new RegExp('@media \\(max-height: 419px\\) and \\(orientation: landscape\\) \\{\\s*\\.lvlup\\.mp \\.lvpanel[^}]*\\}[^@{]*?' + open + '\\.hint \\{ bottom: calc\\(48px[^}]*\\}\\s*' + open + '\\.toast \\{ top: calc\\(234px[^}]*\\}\\s*' + open + '\\.bsub \\{ top: auto; bottom: calc\\(6px'));
+  // E232, measured at 568x320, 640x360, 667x375: the column lay 126-180 px2 over a teammate's name
+  assert.match(land, /@media \(max-height: 419px\) and \(orientation: landscape\) \{\s*\.lvlup\.mp \.lvpanel \{ width: calc\(50vw - 48px\); \}/);
   // E231, measured at 800x450-932x520: the centred offer hid the hero (2000 px2), names (3936) and team list; the column goes up to 520, the boss bar ends before it
   assert.match(land, new RegExp(open + '\\.bossbar \\{ right: calc\\(min\\(50vw - 32px, 300px\\)'));
   // every rule in both blocks is scoped to co-op
