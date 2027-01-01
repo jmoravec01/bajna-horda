@@ -1235,6 +1235,14 @@
    "xp": 2,
    "beh": "chase"
   },
+  "lesovik": {
+   "hp": 10,
+   "dmg": 6,
+   "spd": 25,
+   "r": 5,
+   "xp": 2,
+   "beh": "chase"
+  },
   "hejkal": {
    "hp": 14,
    "dmg": 8,
@@ -5475,7 +5483,7 @@
      "weight": 5
     },
     {
-     "arch": "spider",
+     "arch": "lesovik",
      "at": 30,
      "weight": 4
     },

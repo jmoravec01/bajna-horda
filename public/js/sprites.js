@@ -232,6 +232,9 @@ const ART = {
   // wave E9 (shubin): a mine spirit in a fur cap and a long sheepskin coat, a lamp in one hand; the lamp arm swings and the legs step on frame 2 (no outline)
   shubin: [['...hhhhh...', '..hhhhhhh..', '...akaka...', '...wwwww...', '..bbwwwbb..', '.bbbbwbbbb.', '.abbbbbbbac', '..bbbbbbbcc', '..hhhhhhh..', '...bb.bb...', '..kk...kk..'],
            ['...hhhhh...', '..hhhhhhh..', '...akaka...', '...wwwww...', '..bbwwwbbac', '.bbbbwbbbcc', '.abbbbbbb..', '..bbbbbbb..', '..hhhhhhh..', '..bb...bb..', '.kk.....kk.']],
+  // wave E10 (lesovik): a short old man of the woods: twigs on his head, a long mossy beard, arms like branches; the arms and legs move on frame 2 (no outline)
+  lesovik: [['.c.....c.', '..cbbbc..', '..bbbbb..', '..akaka..', '..bbbbb..', 'c.bbbbb.c', 'ccbbbbbcc', '...bbb...', '...c.c...', '..cc.cc..'],
+            ['c.......c', '.ccbbbcc.', '..bbbbb..', '..akaka..', 'c.bbbbb.c', 'ccbbbbbcc', '..bbbbb..', '...bbb...', '..c...c..', '.cc...cc.']],
   // wave E7 (skrat): a small goblin with a red cap, eyes open wide on frame 2 (no outline)
   skrat: [['...ccccc...', '..ccccccc..', '..bbbbbbb..', '.baaaaaaab.', '.baakaakab.', '.baaaaaaab.', '..baaaaab..', '..bb.bb....', '.bb...bb...', '.b.....b...'],
           ['...ccccc...', '..ccccccc..', '..bbbbbbb..', '.bawaaawab.', '.baaaaaaab.', '..baaaaab..', '.bb.....bb.', '.b.......b.', 'bb.......bb', '...........']],

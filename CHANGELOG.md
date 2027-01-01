@@ -1,5 +1,9 @@
 # Changelog
 
+## 2027-01-01 (a monster: Lesovík)
+- Lesovík (Lesovik), an old man of the woods grown over with moss: in the Thick Grove (s26) he takes the spider's slot from 30 s (weight 4 kept), so that slot no longer shoots. hp 10, damage 6, speed 25, radius 5, xp 2, plain chase; name and numbers are a [guess].
+- Replay files stay version 18 (not yet released).
+
 ## 2026-12-31 (a monster: Shubin)
 - Šubin (Shubin), an old mine spirit in a sheepskin coat: in the Echo Cave (s21) he takes the skeleton's slot from 70 s (weight 4 kept). hp 16, damage 7, speed 24, radius 5, plain chase, not undead (holy ground does not burn him); name and numbers are a [guess].
 - Replay files stay version 18 (not yet released).

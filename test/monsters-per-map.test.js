@@ -2336,3 +2336,28 @@ const SHUBIN_CHECKSUM = 240131808;   // the same number as the Rust test the_sam
 test('wave E9 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(shubinChecksum(), SHUBIN_CHECKSUM);
 });
+
+// ---- wave E10: the lesovik (an old man of the woods, beh 'chase') takes the spider's slot in the s26 roster (30 s, weight 4) [guess numbers]
+test('wave E10: the lesovik chases, has a bestiary entry and two sprite frames; s26 has him at 30 s, weight 4', () => {
+  assert.equal(ARCH.lesovik.beh, 'chase');
+  assert.ok(BESTIARY.lesovik.cs && BESTIARY.lesovik.en && BESTIARY.lesovik.lore.cs && BESTIARY.lesovik.lore.en);
+  assert.equal(enemySprite('lesovik', ['#888888', '#444444', '#ff3333']).length, 2, 'two frames');
+  const r = DUNGEONS.single.find((d) => d.id === 's26').roster;
+  assert.deepEqual(r.find((x) => x[0] === 'lesovik').slice(2), [30, 4]);
+  assert.equal(r.length, 5, 'five slots');
+});
+
+function lesovikChecksum() {
+  let h = 0;
+  const sim = new Sim({ seed: 7, dungeonId: 's26', players: [scene()] });
+  sim.enemies = [];
+  const m = sim.spawn([hero(sim)], rosterIdx('s26', 'lesovik'), false);
+  m.x = hero(sim).x + 60; m.y = hero(sim).y;
+  for (let i = 1; i <= 20 * 8; i++) { hero(sim).hp = hero(sim).maxHp; sim.setInput(1, 0, 0); sim.step(); if (i % 20 === 0) h = fold(h, sim.snapshot(1)); }
+  return h;
+}
+const LESOVIK_CHECKSUM = 206056194;   // the same number as the Rust test the_same_lesovik_checksum_as_the_js_sim
+
+test('wave E10 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(lesovikChecksum(), LESOVIK_CHECKSUM);
+});

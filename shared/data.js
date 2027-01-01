@@ -208,6 +208,8 @@ export const ARCH = {
   fext: { hp: 14, dmg: 6, spd: 22, r: 5, xp: 2, beh: 'chase' },
   // wave E9: Shubin, the old mine spirit in a sheepskin coat (plain chase; the numbers are a [guess])
   shubin: { hp: 16, dmg: 7, spd: 24, r: 5, xp: 2, beh: 'chase' },
+  // wave E10: the lesovik, a little old man of the woods grown over with moss (plain chase; the numbers are a [guess])
+  lesovik: { hp: 10, dmg: 6, spd: 25, r: 5, xp: 2, beh: 'chase' },
   // wave C, batch 2
   hejkal:      { hp: 14, dmg: 8, spd: 30, r: 7, xp: 3, beh: 'blink' },
   polednice_m: { hp: 12, dmg: 6, spd: 22, r: 6, xp: 3, beh: 'thorns' },
@@ -421,7 +423,7 @@ export const DUNGEONS = {
       elite: ['ogre', ['#c0643a', '#4a2010', '#ffd0a0']], boss: { arch: 'ogre', pal: ['#ffb070', '#6a2a10', '#fff'], names: ['Vřídomil', 'Kypřen', 'Parovit'], designs: ['zubr', 'medved', 'bazilisek'], hp: 16500, scale: 3.8, moves: [[['slam', { r: 44, cd: 7, col: 1 }], ['fan', { n: 6, cd: 5, col: 1 }]], [['mines', { n: 6, cd: 9, col: 1 }], ['charge', { dist: 120, cd: 8, col: 1 }]], [['rain', { n: 9, cd: 6, col: 1 }], ['gapring', { n: 20, gap: 0.55, speed: 44, cd: 6, col: 1 }]]] } }),
     // s26 (Dec 2026 plan): thicket zones grow near the heroes every 4 s: slow, and they prick (at most three alive) (mech 'thicket')
     dun({ id: 's26', mode: 'single', cs: 'Hustý háj', en: 'Thicket Grove', diff: 9.2, xp: 11.2, hit: 3.2, spawn: 1.25, mech: 'thicket', bg: ['#1e2e1a', '#17240f', '#2a3c22', '#0c140a'], deco: 'forest',
-      roster: [['wolf', ['#4a5a3a', '#1e2a14', '#ee5'], 0, 5], ['spider', ['#3a4a2a', '#141e0e', '#ef8'], 30, 4], ['kikimora', ['#4a6a4a', '#1a2a1a', '#8ef'], 70, 4], ['ghost', ['#c8f0d0', '#4a7a5a', '#fff'], 140, 2.5], ['ogre', ['#4a6a3a', '#1a2a14', '#cf8'], 240, 2]],
+      roster: [['wolf', ['#4a5a3a', '#1e2a14', '#ee5'], 0, 5], ['lesovik', ['#6a8a3a', '#4a3420', '#b4cc70'], 30, 4], ['kikimora', ['#4a6a4a', '#1a2a1a', '#8ef'], 70, 4], ['ghost', ['#c8f0d0', '#4a7a5a', '#fff'], 140, 2.5], ['ogre', ['#4a6a3a', '#1a2a14', '#cf8'], 240, 2]],
       elite: ['ogre', ['#3a7a3a', '#10301a', '#dfffd0']], boss: { arch: 'ogre', pal: ['#9ad08a', '#1e4a24', '#fff'], names: ['Hustomil', 'Zarostlík', 'Trnoslav'], designs: ['orlice', 'kozorozec', 'liska'], hp: 17000, scale: 3.9, moves: [[['trail', { dur: 4, r: 10, cd: 9, col: 3 }], ['fan', { n: 7, cd: 5, col: 3 }]], [['blink', { dist: 70, cd: 8, col: 3 }], ['spiral', { arms: 3, dur: 2.5, col: 3 }]], [['vortex', { pull: 30, col: 3 }], ['gapring', { n: 18, gap: 0.6, speed: 40, cd: 6, col: 3 }]]] } }),
     // s27 (Dec 2026 plan): a sun-wheel with four arms turns round the centre at 0.4 rad/s; a hero an arm touches takes 4 (mech 'spoke')
     dun({ id: 's27', mode: 'single', cs: 'Kolovratova dráha', en: 'Kolovrat Track', diff: 9.5, xp: 11.6, hit: 3.3, spawn: 1.25, mech: 'spoke', bg: ['#1a2a36', '#142230', '#22384a', '#0a1218'], deco: 'ruins',
@@ -874,6 +876,7 @@ export const BESTIARY = {
   plivnik: { cs: 'Plivník', en: 'Plivnik', lore: { cs: 'Skřet z vejce černé slepice. Hospodáři nosí obilí, tobě jen plivne oheň pod nohy: uhni z kruhu dřív, než dopadne.', en: "An imp hatched from a black hen's egg. It carries grain to its master, but for you it only spits fire at your feet: step out of the circle before it lands." } },
   fext: { cs: 'Fext', en: 'Fext', lore: { cs: 'Voják, na kterého prý neplatí olovo ani železo, jen skleněná kulka. Jde pomalu, ale hodně vydrží.', en: 'A soldier said to shrug off lead and iron; only a glass bullet could stop him. He walks slowly but takes a lot of beating.' } },
   shubin: { cs: 'Šubin', en: 'Shubin', lore: { cs: 'Starý důlní duch v ovčím kožichu a s kahanem. Bloudí slujemi, zaklepe na strop a jde neúnavně za tebou.', en: 'An old mine spirit in a sheepskin coat, carrying a lamp. He wanders the caverns, knocks on the roof and walks after you without tiring.' } },
+  lesovik: { cs: 'Lesovík', en: 'Lesovik', lore: { cs: 'Stařík z hustého háje, zarostlý mechem a s větvičkami ve vlasech. Kdo mu vleze do lesa, toho vytrvale pronásleduje.', en: 'A little old man of the thick grove, grown over with moss, with twigs in his hair. Whoever walks into his wood, he follows and does not give up.' } },
   skrat: { cs: 'Škrat', en: 'Goblin', lore: { cs: 'Malý zlomyslný škrat s červenou čepičkou. Běhá po žitném poli rychle a kousne jen lehce, ale v houfu zdrží.', en: 'A small mischievous goblin in a red cap. It runs quickly through the rye and bites only lightly, but in a crowd it holds you up.' } },
   rakev: { cs: 'Rakev', en: 'Coffin', lore: { cs: 'Stojí zavřená a nehýbe se. Když se k ní přiblížíš, víko se otevře a z něj vylétnou kosti ve vějíři.', en: 'Stands shut and does not move. When you come near, the lid opens and bones fly out in a fan.' } },
   hrobnik: { cs: 'Hrobník', en: 'Gravedigger', lore: { cs: 'Jde za tebou s lopatou a lampou. Každé čtyři vteřiny pod sebou vykope hrob, ze kterého se za tři vteřiny zvedne kostlivec.', en: 'Follows you with a shovel and a lamp. Every four seconds he digs a grave under his feet, and a skeleton climbs out of it after three seconds.' } },
