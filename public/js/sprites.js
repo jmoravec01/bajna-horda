@@ -244,6 +244,9 @@ const ART = {
   // wave E14 (bazilisek): a low lizard with a red cockscomb and a curled tail; the legs shift on frame 2 (no outline)
   bazilisek: [['.........c.c..', '.........cccc.', '........aaaaa.', '........aakaaa', 'b.......aaabcc', 'bb.....aaab...', '.bb..aaaaab...', '..bbaaaaaaa...', '...aabbbbaa...', '...b.b...b.b..'],
               ['..........c.c.', '.........cccc.', '........aaaaa.', '........aakaaa', '........aaabcc', 'b......aaab...', 'bb...aaaaab...', '.bbbaaaaaaa...', '...aabbbbaa...', '....bb...bb...']],
+  // wave E15 (cerveny_kohout): a rooster with a yellow comb and a flame tail; he struts on frame 2 (no outline)
+  cerveny_kohout: [['.........c.c..', 'c........ccc..', 'cc.......aaaa.', '.cc......aakac', 'ccaa.....aaab.', '.aaaaaaaaaab..', '..aaabbbaaa...', '...aabbbaa....', '....c...c.....', '...cc..cc.....'],
+                   ['..........c.c.', '.........ccc..', 'c........aaaa.', 'cc.......aakac', '.ccaa....aaab.', 'ccaaaaaaaaab..', '..aaabbbaaa...', '...aabbbaa....', '.....c.c......', '....cc.cc.....']],
   // wave E11 (sotek): a tiny sprite with a floppy pointed cap and big ears, grinning; he hops with the legs tucked on frame 2 (no outline)
   sotek: [['.......cc', '.....ccc.', '..cccccc.', 'b.bbbbb.b', 'bbakbkabb', '..bbbbb..', '..bwwwb..', '...ccc...', '..ccccc..', '..b...b..', '.bb...bb.'],
           ['......cc.', '.....ccc.', '..cccccc.', '..bbbbb..', 'bbakbkabb', 'b.bbbbb.b', '..bwwwb..', '.b.ccc.b.', '..ccccc..', '.bb...bb.', '.........']],

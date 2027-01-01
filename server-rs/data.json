@@ -1275,6 +1275,14 @@
    "xp": 2,
    "beh": "chase"
   },
+  "cerveny_kohout": {
+   "hp": 12,
+   "dmg": 7,
+   "spd": 30,
+   "r": 5,
+   "xp": 2,
+   "beh": "chase"
+  },
   "hejkal": {
    "hp": 14,
    "dmg": 8,
@@ -4252,7 +4260,7 @@
      "weight": 3
     },
     {
-     "arch": "skel",
+     "arch": "cerveny_kohout",
      "at": 70,
      "weight": 4
     },

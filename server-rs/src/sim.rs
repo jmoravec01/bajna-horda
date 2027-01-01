@@ -5793,6 +5793,21 @@ mod tests {
         assert_eq!(h, 279221089);   // the same number as SOTEK_CHECKSUM in test/monsters-per-map.test.js
     }
 
+    // the wave-E15 scene (as roosterChecksum in test/monsters-per-map.test.js): a red rooster in s18 (60 px, runs in); seed 7
+    #[test]
+    fn the_same_rooster_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        let mut sim = Sim::new(7, "s18", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let id = sim.spawn(&[0], roster_idx("s18", "cerveny_kohout"));
+        if let Some(ei) = sim.enemies.iter().position(|e| e.id == id) { sim.enemies[ei].x = sim.players[0].x + 60.0; sim.enemies[ei].y = sim.players[0].y; }
+        for i in 1..=(20 * 8) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            if i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
+        }
+        assert_eq!(h, 383958628);   // the same number as ROOSTER_CHECKSUM in test/monsters-per-map.test.js
+    }
+
     // the wave-E14 scene (as basiliskChecksum in test/monsters-per-map.test.js): a basilisk in s13 (60 px, walks in); seed 7
     #[test]
     fn the_same_basilisk_checksum_as_the_js_sim() {

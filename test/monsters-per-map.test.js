@@ -2463,3 +2463,31 @@ const BASILISK_CHECKSUM = 232962323;   // the same number as the Rust test the_s
 test('wave E14 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(basiliskChecksum(), BASILISK_CHECKSUM);
 });
+
+// ---- wave E15: the red rooster (beh 'chase') takes the skeleton's slot in the s18 roster (70 s, weight 4) [guess numbers]
+test('wave E15: the red rooster chases, has a bestiary entry and two sprite frames; s18 has it at 70 s, weight 4', () => {
+  assert.equal(ARCH.cerveny_kohout.beh, 'chase');
+  const b = BESTIARY.cerveny_kohout;
+  assert.ok(b.cs && b.en && b.lore.cs && b.lore.en);
+  const fr = enemySprite('cerveny_kohout', ['#888888', '#444444', '#ff3333']);
+  assert.equal(fr.length, 2, 'two frames');
+  assert.equal(fr[0].width, fr[1].width);
+  const r = DUNGEONS.single.find((d) => d.id === 's18').roster;
+  assert.deepEqual(r.find((x) => x[0] === 'cerveny_kohout').slice(2), [70, 4]);
+  assert.equal(r.length, 5, 'five slots');
+});
+
+function roosterChecksum() {
+  let h = 0;
+  const sim = new Sim({ seed: 7, dungeonId: 's18', players: [scene()] });
+  sim.enemies = [];
+  const m = sim.spawn([hero(sim)], rosterIdx('s18', 'cerveny_kohout'), false);
+  m.x = hero(sim).x + 60; m.y = hero(sim).y;
+  for (let i = 1; i <= 20 * 8; i++) { hero(sim).hp = hero(sim).maxHp; sim.setInput(1, 0, 0); sim.step(); if (i % 20 === 0) h = fold(h, sim.snapshot(1)); }
+  return h;
+}
+const ROOSTER_CHECKSUM = 383958628;   // the same number as the Rust test the_same_rooster_checksum_as_the_js_sim
+
+test('wave E15 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(roosterChecksum(), ROOSTER_CHECKSUM);
+});
