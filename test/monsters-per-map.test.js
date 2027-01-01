@@ -2361,3 +2361,28 @@ const LESOVIK_CHECKSUM = 206056194;   // the same number as the Rust test the_sa
 test('wave E10 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(lesovikChecksum(), LESOVIK_CHECKSUM);
 });
+
+// ---- wave E11: the šotek (a small quick sprite, beh 'chase') takes the wolf's slot in the s29 roster (70 s, weight 4) [guess numbers]
+test('wave E11: the sotek chases, has a bestiary entry and two sprite frames; s29 has him at 70 s, weight 4', () => {
+  assert.equal(ARCH.sotek.beh, 'chase');
+  assert.ok(BESTIARY.sotek.cs && BESTIARY.sotek.en && BESTIARY.sotek.lore.cs && BESTIARY.sotek.lore.en);
+  assert.equal(enemySprite('sotek', ['#888888', '#444444', '#ff3333']).length, 2, 'two frames');
+  const r = DUNGEONS.single.find((d) => d.id === 's29').roster;
+  assert.deepEqual(r.find((x) => x[0] === 'sotek').slice(2), [70, 4]);
+  assert.equal(r.length, 5, 'five slots');
+});
+
+function sotekChecksum() {
+  let h = 0;
+  const sim = new Sim({ seed: 7, dungeonId: 's29', players: [scene()] });
+  sim.enemies = [];
+  const m = sim.spawn([hero(sim)], rosterIdx('s29', 'sotek'), false);
+  m.x = hero(sim).x + 60; m.y = hero(sim).y;
+  for (let i = 1; i <= 20 * 8; i++) { hero(sim).hp = hero(sim).maxHp; sim.setInput(1, 0, 0); sim.step(); if (i % 20 === 0) h = fold(h, sim.snapshot(1)); }
+  return h;
+}
+const SOTEK_CHECKSUM = 279221089;   // the same number as the Rust test the_same_sotek_checksum_as_the_js_sim
+
+test('wave E11 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(sotekChecksum(), SOTEK_CHECKSUM);
+});

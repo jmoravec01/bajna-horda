@@ -235,6 +235,9 @@ const ART = {
   // wave E10 (lesovik): a short old man of the woods: twigs on his head, a long mossy beard, arms like branches; the arms and legs move on frame 2 (no outline)
   lesovik: [['.c.....c.', '..cbbbc..', '..bbbbb..', '..akaka..', '..bbbbb..', 'c.bbbbb.c', 'ccbbbbbcc', '...bbb...', '...c.c...', '..cc.cc..'],
             ['c.......c', '.ccbbbcc.', '..bbbbb..', '..akaka..', 'c.bbbbb.c', 'ccbbbbbcc', '..bbbbb..', '...bbb...', '..c...c..', '.cc...cc.']],
+  // wave E11 (sotek): a tiny sprite with a floppy pointed cap and big ears, grinning; he hops with the legs tucked on frame 2 (no outline)
+  sotek: [['.......cc', '.....ccc.', '..cccccc.', 'b.bbbbb.b', 'bbakbkabb', '..bbbbb..', '..bwwwb..', '...ccc...', '..ccccc..', '..b...b..', '.bb...bb.'],
+          ['......cc.', '.....ccc.', '..cccccc.', '..bbbbb..', 'bbakbkabb', 'b.bbbbb.b', '..bwwwb..', '.b.ccc.b.', '..ccccc..', '.bb...bb.', '.........']],
   // wave E7 (skrat): a small goblin with a red cap, eyes open wide on frame 2 (no outline)
   skrat: [['...ccccc...', '..ccccccc..', '..bbbbbbb..', '.baaaaaaab.', '.baakaakab.', '.baaaaaaab.', '..baaaaab..', '..bb.bb....', '.bb...bb...', '.b.....b...'],
           ['...ccccc...', '..ccccccc..', '..bbbbbbb..', '.bawaaawab.', '.baaaaaaab.', '..baaaaab..', '.bb.....bb.', '.b.......b.', 'bb.......bb', '...........']],

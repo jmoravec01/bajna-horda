@@ -5761,6 +5761,21 @@ mod tests {
         assert_eq!(h, 450_734_842);   // the same number as PLIVNIK_CHECKSUM in test/monsters-per-map.test.js
     }
 
+    // the wave-E11 scene (as sotekChecksum in test/monsters-per-map.test.js): a sotek in s29 (60 px, walks in); seed 7
+    #[test]
+    fn the_same_sotek_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        let mut sim = Sim::new(7, "s29", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let id = sim.spawn(&[0], roster_idx("s29", "sotek"));
+        if let Some(ei) = sim.enemies.iter().position(|e| e.id == id) { sim.enemies[ei].x = sim.players[0].x + 60.0; sim.enemies[ei].y = sim.players[0].y; }
+        for i in 1..=(20 * 8) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            if i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
+        }
+        assert_eq!(h, 279221089);   // the same number as SOTEK_CHECKSUM in test/monsters-per-map.test.js
+    }
+
     // the wave-E10 scene (as lesovikChecksum in test/monsters-per-map.test.js): a lesovik in s26 (60 px, walks in); seed 7
     #[test]
     fn the_same_lesovik_checksum_as_the_js_sim() {
@@ -6583,7 +6598,7 @@ mod s29 {
             if sim.boss_n == 3 && end < 0 { end = i + 100; }
         }
         assert_eq!(sim.boss_n, 3);
-        assert_eq!(sim.state_hash(), "4c9c6e6f");   // PIN_CLIMB
+        assert_eq!(sim.state_hash(), "6a50eeb9");   // PIN_CLIMB
     }
 }
 

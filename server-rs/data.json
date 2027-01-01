@@ -1243,6 +1243,14 @@
    "xp": 2,
    "beh": "chase"
   },
+  "sotek": {
+   "hp": 9,
+   "dmg": 7,
+   "spd": 38,
+   "r": 4,
+   "xp": 2,
+   "beh": "chase"
+  },
   "hejkal": {
    "hp": 14,
    "dmg": 8,
@@ -5959,7 +5967,7 @@
      "weight": 4
     },
     {
-     "arch": "wolf",
+     "arch": "sotek",
      "at": 70,
      "weight": 4
     },

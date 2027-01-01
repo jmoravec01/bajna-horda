@@ -57,7 +57,7 @@ test('the bot goes up on its own', () => {
 });
 
 // PIN_CLIMB: a hero walks from the start to the top and fights there for 5 s; the Rust test s29_the_same_climb_as_js must end in the same state
-const PIN_CLIMB = '4c9c6e6f';
+const PIN_CLIMB = '6a50eeb9';   // re-pinned for E11 (s29 roster: the šotek takes the wolf's slot; was 4c9c6e6f)
 test('the climb: the same state in both sims', () => {
   const sim = run(7), p = sim.players[0]; sim.tick = 280 / DT; sim.bossN = 2; sim.miniDone = sim.eliteDone = 2;
   let end = -1;
