@@ -5793,6 +5793,21 @@ mod tests {
         assert_eq!(h, 279221089);   // the same number as SOTEK_CHECKSUM in test/monsters-per-map.test.js
     }
 
+    // the wave-E14 scene (as basiliskChecksum in test/monsters-per-map.test.js): a basilisk in s13 (60 px, walks in); seed 7
+    #[test]
+    fn the_same_basilisk_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        let mut sim = Sim::new(7, "s13", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let id = sim.spawn(&[0], roster_idx("s13", "bazilisek"));
+        if let Some(ei) = sim.enemies.iter().position(|e| e.id == id) { sim.enemies[ei].x = sim.players[0].x + 60.0; sim.enemies[ei].y = sim.players[0].y; }
+        for i in 1..=(20 * 8) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            if i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
+        }
+        assert_eq!(h, 232962323);   // the same number as BASILISK_CHECKSUM in test/monsters-per-map.test.js
+    }
+
     // the wave-E13 scene (as houndChecksum in test/monsters-per-map.test.js): a fire hound in s19 (60 px, runs in); seed 7
     #[test]
     fn the_same_hound_checksum_as_the_js_sim() {
@@ -5966,7 +5981,7 @@ mod tests {
         wave_g3_run(&mut h, "s13", 6, 12, 20, 100.0, 0.0);
         wave_g3_run(&mut h, "s2", 6, 12, 20, 120.0, 0.69);
         wave_g3_run(&mut h, "s17", roster_idx("s17", "bubak"), 12, 20, 120.0, 0.0);
-        assert_eq!(h, 974_054_820);   // the same number as WAVE_G3_CHECKSUM in test/monsters-per-map.test.js
+        assert_eq!(h, 360_642_531);   // the same number as WAVE_G3_CHECKSUM in test/monsters-per-map.test.js
     }
 
     // the wave-G4 scene (as waveG4Checksum in test/monsters-per-map.test.js): the golem as s13's elite (40 px: the walk, the turn), doktor faust in s15's miniboss slot (120 px: the contract), the strasak in s19's slime slot (150 px: it wakes, the crows home), the medved in s17's spider slot (200 px: the wind-up, the charge); seed 7

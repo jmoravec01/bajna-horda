@@ -1267,6 +1267,14 @@
    "xp": 2,
    "beh": "chase"
   },
+  "bazilisek": {
+   "hp": 14,
+   "dmg": 8,
+   "spd": 30,
+   "r": 5,
+   "xp": 2,
+   "beh": "chase"
+  },
   "hejkal": {
    "hp": 14,
    "dmg": 8,
@@ -3488,7 +3496,7 @@
      "weight": 4
     },
     {
-     "arch": "wolf",
+     "arch": "bazilisek",
      "at": 80,
      "weight": 3
     },

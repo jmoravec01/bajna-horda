@@ -1,5 +1,9 @@
 # Changelog
 
+## 2027-01-01 (a monster: the Basilisk)
+- Bazilišek (Basilisk): on Houska (s13) it takes the wolf's slot from 80 s (weight 3 kept). hp 14, damage 8, speed 30, radius 5, xp 2, plain chase; name and numbers are a [guess].
+- Replay files stay at version 20 (not yet released).
+
 ## 2027-01-01 (a monster: the Fire Hound)
 - Ohnivý pes (Fire Hound): on Thorn Path (s19) it takes the wolf's slot from 70 s (weight 4 kept). hp 12, damage 8, speed 38, radius 5, xp 2, plain chase; name and numbers are a [guess].
 - Replay files stay at version 20 (not yet released).

@@ -1975,7 +1975,7 @@ function waveG3Checksum() {
   h = waveG3Run(h, 's17', (s) => s.spawn([hero(s)], rosterIdx('s17', 'bubak'), false), 12, 20, 120);             // bubak: the fades, the bites
   return h;
 }
-const WAVE_G3_CHECKSUM = 974054820;   // measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_g3_checksum_as_the_js_sim
+const WAVE_G3_CHECKSUM = 360642531;   // was 974054820 before the basilisk (the boss helper of s13 takes the third roster kind); measured on the JS sim, then matched by the Rust sim: the same number as the Rust test the_same_wave_g3_checksum_as_the_js_sim
 
 test('the wave-G3 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(waveG3Checksum(), WAVE_G3_CHECKSUM);
@@ -2436,4 +2436,30 @@ const HOUND_CHECKSUM = 970066840;   // the same number as the Rust test the_same
 
 test('wave E13 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(houndChecksum(), HOUND_CHECKSUM);
+});
+
+// ---- wave E14: the basilisk (beh 'chase') takes the wolf's slot in the s13 roster (80 s, weight 3) [guess numbers]
+test('wave E14: the basilisk chases, has a bestiary entry and two sprite frames; s13 has it at 80 s, weight 3', () => {
+  assert.equal(ARCH.bazilisek.beh, 'chase');
+  const b = BESTIARY.bazilisek;
+  assert.ok(b.cs && b.en && b.lore.cs && b.lore.en);
+  assert.equal(enemySprite('bazilisek', ['#888888', '#444444', '#ff3333']).length, 2, 'two frames');
+  const r = DUNGEONS.single.find((d) => d.id === 's13').roster;
+  assert.deepEqual(r.find((x) => x[0] === 'bazilisek').slice(2), [80, 3]);
+  assert.equal(r.length, 5, 'five slots');
+});
+
+function basiliskChecksum() {
+  let h = 0;
+  const sim = new Sim({ seed: 7, dungeonId: 's13', players: [scene()] });
+  sim.enemies = [];
+  const m = sim.spawn([hero(sim)], rosterIdx('s13', 'bazilisek'), false);
+  m.x = hero(sim).x + 60; m.y = hero(sim).y;
+  for (let i = 1; i <= 20 * 8; i++) { hero(sim).hp = hero(sim).maxHp; sim.setInput(1, 0, 0); sim.step(); if (i % 20 === 0) h = fold(h, sim.snapshot(1)); }
+  return h;
+}
+const BASILISK_CHECKSUM = 232962323;   // the same number as the Rust test the_same_basilisk_checksum_as_the_js_sim
+
+test('wave E14 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(basiliskChecksum(), BASILISK_CHECKSUM);
 });

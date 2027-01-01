@@ -216,6 +216,8 @@ export const ARCH = {
   navka: { hp: 8, dmg: 5, spd: 27, r: 5, xp: 1, beh: 'chase' },
   // wave E13: the fire hound, a treasure-guarding dog of legend (plain chase, a little weaker than the wolf; the numbers are a [guess])
   ohnivy_pes: { hp: 12, dmg: 8, spd: 38, r: 5, xp: 2, beh: 'chase' },
+  // wave E14: the basilisk of the Houska underground (plain chase, slower and a little tougher than the wolf; the numbers are a [guess])
+  bazilisek: { hp: 14, dmg: 8, spd: 30, r: 5, xp: 2, beh: 'chase' },
   // wave C, batch 2
   hejkal:      { hp: 14, dmg: 8, spd: 30, r: 7, xp: 3, beh: 'blink' },
   polednice_m: { hp: 12, dmg: 6, spd: 22, r: 6, xp: 3, beh: 'thorns' },
@@ -377,7 +379,7 @@ export const DUNGEONS = {
       elite: ['ogre', ['#4a7ab0', '#1a3a6a', '#fff']], boss: { arch: 'morena', pal: ['#f4fbff', '#5a7a9a', '#8ef'], names: ['Morana', 'Marzana', 'Zimana'], designs: ['morena', 'morena', 'morena'], hp: 9800, scale: 3.2, moves: [[['sweep', { cd: 5 }], ['fan', { n: 9, arc: 1.0, cd: 5, col: 2 }]], [['sweep', { cd: 5 }], ['slam', { r: 40, ring: 12, cd: 6, col: 2 }], ['rain', { n: 7, cd: 7, col: 2 }]], [['sweep', { cd: 4 }], ['gapring', { n: 26, gap: 0.5, speed: 45, cd: 5, col: 2 }], ['vortex', { pull: 34, col: 2 }]]] } }),
     // s13 (Nov 2026 plan): two hell gates; a player through one comes out of the other, and half the spawns come out of a gate (mech 'gates')
     dun({ id: 's13', mode: 'single', cs: 'Houska', en: 'Houska Hell Gate', diff: 5.5, xp: 6.2, hit: 2.2, spawn: 1.25, mech: 'gates', bg: ['#3a1a1a', '#2e1414', '#4a2222', '#1e0c0c'], deco: 'castle',
-      roster: [['imp', ['#e8502a', '#7a1a0a', '#ff0'], 0, 6], ['kostej_pul', ['#d8c8a0', '#4a3a1a', '#ffcc33'], 30, 4], ['wolf', ['#4a2a2a', '#1a0808', '#f80'], 80, 3], ['cert_pekelnik', ['#c83a2a', '#5a1208', '#ffd34a'], 160, 2.5], ['ogre', ['#6a3a2a', '#24120a', '#f80'], 240, 2]],
+      roster: [['imp', ['#e8502a', '#7a1a0a', '#ff0'], 0, 6], ['kostej_pul', ['#d8c8a0', '#4a3a1a', '#ffcc33'], 30, 4], ['bazilisek', ['#5a9a4a', '#22401c', '#e8402a'], 80, 3], ['cert_pekelnik', ['#c83a2a', '#5a1208', '#ffd34a'], 160, 2.5], ['ogre', ['#6a3a2a', '#24120a', '#f80'], 240, 2]],
       elite: ['golem', ['#b8a078', '#4a3a24', '#ffe27a']], boss: { arch: 'dracula', pal: ['#8a1a2a', '#2a0508', '#ff3030'], names: ['Drákula', 'Nosferatu', 'Čert'], designs: ['dracula', 'dracula', 'certoun'], hp: 10500, scale: 3.4, moves: [[['bats', {}], ['flame', {}]], [['bats', { n: 7, cd: 4 }], ['flame', { cd: 7 }]], [['pour', {}], ['fan', { n: 5, arc: 1.1, cd: 5, col: 1 }], ['gapring', { n: 16, gap: 0.6, speed: 44, cd: 9, col: 1 }]]] } }),
     // s14 (Dec 2026 plan): mud patches slow the players and the monsters inside them, never hurt (mech 'mud')
     dun({ id: 's14', mode: 'single', cs: 'Lysá bažina', en: 'Lysa Mire', diff: 5.8, xp: 6.6, hit: 2.25, spawn: 1.25, mech: 'mud', bg: ['#2e3a22', '#263119', '#3a4a2a', '#1a2214'], deco: 'peat',
@@ -886,6 +888,7 @@ export const BESTIARY = {
   lesovik: { cs: 'Lesovík', en: 'Lesovik', lore: { cs: 'Stařík z hustého háje, zarostlý mechem a s větvičkami ve vlasech. Kdo mu vleze do lesa, toho vytrvale pronásleduje.', en: 'A little old man of the thick grove, grown over with moss, with twigs in his hair. Whoever walks into his wood, he follows and does not give up.' } },
   navka: { cs: 'Navka', en: 'Navka', lore: { cs: 'Duše utopené dívky s dlouhými zelenými vlasy. Vyplouvá se záplavou a táhne se za živými, aby nebyla ve vodě sama.', en: 'The soul of a drowned girl with long green hair. She rises with the flood and trails after the living so as not to be alone in the water.' } },
   ohnivy_pes: { cs: 'Ohnivý pes', en: 'Fire Hound', lore: { cs: 'Pes se srstí jako řeřavé uhlí, který prý hlídá zakopané poklady. V noci vybíhá z trní a žene pocestné pryč.', en: 'A dog with a coat like glowing embers, said to guard buried treasure. At night it bursts out of the thorns and chases travellers away.' } },
+  bazilisek: { cs: 'Bazilišek', en: 'Basilisk', lore: { cs: 'Ještěr s kohoutím hřebínkem, vylíhlý prý z vejce, které snesl starý kohout. Vylézá z děr pod Houskou a jde pomalu, ale neuhne.', en: 'A lizard with a cockscomb, said to hatch from an egg laid by an old rooster. It crawls out of the holes under Houska, slow, and never turns aside.' } },
   sotek: { cs: 'Šotek', en: 'Shotek', lore: { cs: 'Drobný rozpustilý šotek v placaté čepici. Doma přehazuje věci, na Řípu ti skáče pod nohy: je rychlý, ale moc nevydrží.', en: 'A tiny mischievous sprite in a flat cap. At home he muddles your things, on Mount Říp he darts under your feet: quick, but he cannot take much.' } },
   skrat: { cs: 'Škrat', en: 'Goblin', lore: { cs: 'Malý zlomyslný škrat s červenou čepičkou. Běhá po žitném poli rychle a kousne jen lehce, ale v houfu zdrží.', en: 'A small mischievous goblin in a red cap. It runs quickly through the rye and bites only lightly, but in a crowd it holds you up.' } },
   rakev: { cs: 'Rakev', en: 'Coffin', lore: { cs: 'Stojí zavřená a nehýbe se. Když se k ní přiblížíš, víko se otevře a z něj vylétnou kosti ve vějíři.', en: 'Stands shut and does not move. When you come near, the lid opens and bones fly out in a fan.' } },
