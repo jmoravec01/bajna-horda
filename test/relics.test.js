@@ -96,12 +96,12 @@ test('keen: +8 % critical chance', () => {
   assert.ok(close(r.critChance(hero(r)) - base.critChance(hero(base)), 0.08));
 });
 
-test('leech: 2 % of the damage dealt comes back as hp', () => {
+test('leech: 0.05 % of the damage dealt comes back as hp', () => {
   const sim = withRelic('leech'), h = hero(sim);
   h.hp = 50;
-  const e = plain(sim); e.hp = 1000; e.maxHp = 1000;
-  sim.hurtEnemy(e, 100, h, true);
-  assert.ok(close(h.hp, 52), `hp ${h.hp}`);
+  const e = plain(sim); e.hp = 20000; e.maxHp = 20000;
+  sim.hurtEnemy(e, 10000, h, true);
+  assert.ok(close(h.hp, 55), `hp ${h.hp}`);
 });
 
 test('quick: −8 % weapon cooldown', () => {

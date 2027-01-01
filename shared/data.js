@@ -669,7 +669,7 @@ export const RELICS = [
   { id: 'lodestone', col: '#c9a227', g: '◎' },    // +30 % pickup radius
   { id: 'bulwark', col: '#8e9aaf', g: '⛨' },      // one hit absorbed; a new charge each minute while none is up
   { id: 'keen', col: '#e8e8e8', g: '✧' },         // +8 % critical chance
-  { id: 'leech', col: '#b5294e', g: '♥' },        // 2 % of the damage dealt comes back as hp
+  { id: 'leech', col: '#b5294e', g: '♥' },        // 0.05 % of the damage dealt comes back as hp [guess]
   { id: 'quick', col: '#7bc96f', g: '⌛' },        // −8 % weapon cooldown
   { id: 'scholar', col: '#9b6dd6', g: '✎' },      // +10 % xp
   { id: 'domovoj', col: '#a0724a', g: '⌂' },      // +10 % max hp

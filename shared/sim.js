@@ -439,7 +439,7 @@ export class Sim {
     if (e.beh === 'frost' && dmg > 0) this.frost(e);   // a mrazík chills the ground round him on every hit
     if (p && !quiet && e.em === 'reflect') this.hurtPlayer(p, dmg * 0.3, e.x, e.y);   // Zrcadlová: 30 % of the hit goes back to the hero
     if (p) p.dmgDone += dmg;
-    if (p && this.rel(p, 'leech')) p.hp = Math.min(p.maxHp, p.hp + dmg * 0.02);   // leech: 2 % of the damage dealt comes back as hp
+    if (p && this.rel(p, 'leech')) p.hp = Math.min(p.maxHp, p.hp + dmg * 0.0005);   // leech: 0.05 % of the damage dealt comes back as hp [guess]
     if (p && !quiet && this.rel(p, 'bludicka')) this.slow(e, 0.15, 1);   // bludicka: a hit of the hero slows the monster 15 % for 1 s
     if (!quiet) this.emit('h', r1(e.x), r1(e.y), Math.ceil(dmg), this.bf);
     if (e.hp <= 0) this.kill(e, p);

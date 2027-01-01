@@ -808,7 +808,7 @@ impl Sim {
         if let (Some(pi), false) = (owner, quiet) { if self.enemies[ei].em == "reflect" { let (ex, ey) = (self.enemies[ei].x, self.enemies[ei].y); self.hurt_player(pi, dmg * 0.3, ex, ey); } }   // Zrcadlová: 30 % of the hit goes back to the hero
         if let Some(pi) = owner {
             self.players[pi].dmg_done += dmg;
-            if Self::rel(&self.players[pi], "leech") { let p = &mut self.players[pi]; p.hp = (p.hp + dmg * 0.02).min(p.max_hp); }   // leech: 2 % of the damage dealt comes back as hp
+            if Self::rel(&self.players[pi], "leech") { let p = &mut self.players[pi]; p.hp = (p.hp + dmg * 0.0005).min(p.max_hp); }   // leech: 0.05 % of the damage dealt comes back as hp [guess]
             if !quiet && Self::rel(&self.players[pi], "bludicka") { self.slow(ei, 0.15, 1.0); }   // bludicka: a hit of the hero slows the monster 15 % for 1 s
         }
         if !quiet { self.emit(Ev::Hit(x, y, dmg.ceil() as u32, bf)); }
@@ -5066,12 +5066,12 @@ mod tests {
         let mut r = relic_sim(7); r.gain_relic(0, "scholar");
         r.add_xp(0, 1.0); let mut b = relic_sim(7); b.add_xp(0, 1.0);
         assert!(close(r.players[0].xp / b.players[0].xp, 1.1), "scholar");
-        // leech: 2 % of 100 dealt comes back
+        // leech: 0.05 % of 10000 dealt comes back
         let mut r = relic_sim(7); r.gain_relic(0, "leech");
         r.players[0].hp = 50.0;
-        r.enemies.clear(); r.spawn(&[0], 0); let ei = r.enemies.len() - 1; r.enemies[ei].hp = 1000.0; r.enemies[ei].max_hp = 1000.0;
-        r.hurt_enemy(ei, 100.0, Some(0), true);
-        assert!(close(r.players[0].hp, 52.0), "leech hp {}", r.players[0].hp);
+        r.enemies.clear(); r.spawn(&[0], 0); let ei = r.enemies.len() - 1; r.enemies[ei].hp = 20000.0; r.enemies[ei].max_hp = 20000.0;
+        r.hurt_enemy(ei, 10000.0, Some(0), true);
+        assert!(close(r.players[0].hp, 55.0), "leech hp {}", r.players[0].hp);
         // lodestone: a gem 30 units off is pulled in only with the relic
         let pull = |sim: &mut Sim| { let (x, y) = (sim.players[0].x + 30.0, sim.players[0].y); sim.picks = vec![Pick { id: 99999, tier: 0, x, y, v: 1.0, mag: false }]; sim.update_picks(&[0]); sim.picks[0].mag };
         assert!(!pull(&mut relic_sim(7)), "not without the relic");
