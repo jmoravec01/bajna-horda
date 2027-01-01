@@ -214,6 +214,8 @@ export const ARCH = {
   sotek: { hp: 9, dmg: 7, spd: 38, r: 4, xp: 2, beh: 'chase' },
   // wave E12: the navka, the soul of a drowned girl come up with the flood (plain chase; the numbers are a [guess])
   navka: { hp: 8, dmg: 5, spd: 27, r: 5, xp: 1, beh: 'chase' },
+  // wave E13: the fire hound, a treasure-guarding dog of legend (plain chase, a little weaker than the wolf; the numbers are a [guess])
+  ohnivy_pes: { hp: 12, dmg: 8, spd: 38, r: 5, xp: 2, beh: 'chase' },
   // wave C, batch 2
   hejkal:      { hp: 14, dmg: 8, spd: 30, r: 7, xp: 3, beh: 'blink' },
   polednice_m: { hp: 12, dmg: 6, spd: 22, r: 6, xp: 3, beh: 'thorns' },
@@ -399,7 +401,7 @@ export const DUNGEONS = {
       elite: ['ogre', ['#a03a1a', '#4a1408', '#ff0']], boss: { arch: 'ogre', pal: ['#ff7a20', '#5a1a05', '#fff'], names: ['Pálivec', 'Žhavka', 'Hořan'], designs: ['kocour', 'sova', 'drak'], hp: 13000, scale: 3.5, moves: [[['slam', { r: 44, fuse: 1.2, cd: 6, col: 1 }], ['leap', { r: 22, cd: 10, col: 1 }]], [['trail', { dur: 6, r: 10, cd: 9, col: 1 }], ['fan', { n: 8, cd: 5, col: 1 }]], [['rain', { n: 7, cd: 7, col: 1 }], ['mines', { n: 6, cd: 9, col: 1 }], ['slam', { r: 40, fuse: 1.1, cd: 7, col: 1 }]]] } }),
     // s19 (Dec 2026 plan): thorn bushes block the way; within 40 px of one a hero is slowed 40 % and hurt (mech 'thorns')
     dun({ id: 's19', mode: 'single', cs: 'Trnová stezka', en: 'Thorn Path', diff: 7.1, xp: 8.6, hit: 2.5, spawn: 1.25, mech: 'thorns', bg: ['#2a3a1e', '#22301a', '#34462a', '#16200e'], deco: 'grass',
-      roster: [['spider', ['#3a5a2a', '#14200a', '#ee3'], 0, 5], ['duch_dama', ['#e8ecf4', '#7a86a0', '#8ef'], 30, 3], ['wolf', ['#5a4a3a', '#2a1e10', '#f80'], 70, 4], ['strasak', ['#e0c060', '#6a4a18', '#222'], 140, 2.5], ['ogre', ['#4a6a2a', '#1a2a10', '#ee5'], 240, 2]],
+      roster: [['spider', ['#3a5a2a', '#14200a', '#ee3'], 0, 5], ['duch_dama', ['#e8ecf4', '#7a86a0', '#8ef'], 30, 3], ['ohnivy_pes', ['#ff9a30', '#8a2a10', '#ffe84a'], 70, 4], ['strasak', ['#e0c060', '#6a4a18', '#222'], 140, 2.5], ['ogre', ['#4a6a2a', '#1a2a10', '#ee5'], 240, 2]],
       elite: ['ogre', ['#5a7a3a', '#1e2a10', '#ff0']], boss: { arch: 'ogre', pal: ['#7a9a4a', '#2a3a14', '#f33'], names: ['Trnka', 'Ostropich', 'Bodlák'], designs: ['jezevec', 'krysa', 'krtek'], hp: 13500, scale: 3.5, moves: [[['sink', {}], ['charge', { dist: 120, cd: 8, col: 1 }]], [['gapring', { n: 24, gap: 0.55, speed: 42, cd: 6, col: 3 }], ['fan', { n: 7, cd: 5, col: 3 }]], [['trail', { dur: 6, r: 10, cd: 9, col: 3 }], ['mines', { n: 6, col: 3 }], ['slam', { r: 44, fuse: 1.1, cd: 7, col: 3 }]]] } }),
     // s20 (Dec 2026 plan): night; only the lantern circle is lit (client), and every monster spawned is tougher (mech 'night')
     dun({ id: 's20', mode: 'single', cs: 'Noční Blaník', en: 'Blaník at Night', diff: 7.4, xp: 9.0, hit: 2.6, spawn: 1.25, mech: 'night', bg: ['#141828', '#0e1220', '#1c2236', '#080a12'], deco: 'graves',
@@ -883,6 +885,7 @@ export const BESTIARY = {
   shubin: { cs: 'Šubin', en: 'Shubin', lore: { cs: 'Starý důlní duch v ovčím kožichu a s kahanem. Bloudí slujemi, zaklepe na strop a jde neúnavně za tebou.', en: 'An old mine spirit in a sheepskin coat, carrying a lamp. He wanders the caverns, knocks on the roof and walks after you without tiring.' } },
   lesovik: { cs: 'Lesovík', en: 'Lesovik', lore: { cs: 'Stařík z hustého háje, zarostlý mechem a s větvičkami ve vlasech. Kdo mu vleze do lesa, toho vytrvale pronásleduje.', en: 'A little old man of the thick grove, grown over with moss, with twigs in his hair. Whoever walks into his wood, he follows and does not give up.' } },
   navka: { cs: 'Navka', en: 'Navka', lore: { cs: 'Duše utopené dívky s dlouhými zelenými vlasy. Vyplouvá se záplavou a táhne se za živými, aby nebyla ve vodě sama.', en: 'The soul of a drowned girl with long green hair. She rises with the flood and trails after the living so as not to be alone in the water.' } },
+  ohnivy_pes: { cs: 'Ohnivý pes', en: 'Fire Hound', lore: { cs: 'Pes se srstí jako řeřavé uhlí, který prý hlídá zakopané poklady. V noci vybíhá z trní a žene pocestné pryč.', en: 'A dog with a coat like glowing embers, said to guard buried treasure. At night it bursts out of the thorns and chases travellers away.' } },
   sotek: { cs: 'Šotek', en: 'Shotek', lore: { cs: 'Drobný rozpustilý šotek v placaté čepici. Doma přehazuje věci, na Řípu ti skáče pod nohy: je rychlý, ale moc nevydrží.', en: 'A tiny mischievous sprite in a flat cap. At home he muddles your things, on Mount Říp he darts under your feet: quick, but he cannot take much.' } },
   skrat: { cs: 'Škrat', en: 'Goblin', lore: { cs: 'Malý zlomyslný škrat s červenou čepičkou. Běhá po žitném poli rychle a kousne jen lehce, ale v houfu zdrží.', en: 'A small mischievous goblin in a red cap. It runs quickly through the rye and bites only lightly, but in a crowd it holds you up.' } },
   rakev: { cs: 'Rakev', en: 'Coffin', lore: { cs: 'Stojí zavřená a nehýbe se. Když se k ní přiblížíš, víko se otevře a z něj vylétnou kosti ve vějíři.', en: 'Stands shut and does not move. When you come near, the lid opens and bones fly out in a fan.' } },

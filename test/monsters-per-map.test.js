@@ -1148,7 +1148,7 @@ test('a white lady passes the thorn bushes: a bush does not push her out, it pus
   const p = hero(sim);
   p.x = bx; p.y = by + 300;                                  // the hero stands far below the bush row
   const w = sim.spawn([p], rosterIdx('s19', 'duch_dama'), false);
-  const s = sim.spawn([p], rosterIdx('s19', 'wolf'), false);   // a chasing monster, the same as any other
+  const s = sim.spawn([p], rosterIdx('s19', 'ohnivy_pes'), false);   // a chasing monster, the same as any other
   w.x = bx; w.y = by; s.x = bx; s.y = by;
   sim.step();
   assert.ok(Math.hypot(w.x - bx, w.y - by) < THORN_R, 'the lady stays inside the bush');
@@ -2410,4 +2410,30 @@ const NAVKA_CHECKSUM = 30391415;   // the same number as the Rust test the_same_
 
 test('wave E12 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(navkaChecksum(), NAVKA_CHECKSUM);
+});
+
+// ---- wave E13: the fire hound (ohnivy_pes, beh 'chase') takes the wolf's slot in the s19 roster (70 s, weight 4) [guess numbers]
+test('wave E13: the fire hound chases, has a bestiary entry and two sprite frames; s19 has it at 70 s, weight 4', () => {
+  assert.equal(ARCH.ohnivy_pes.beh, 'chase');
+  const b = BESTIARY.ohnivy_pes;
+  assert.ok(b.cs && b.en && b.lore.cs && b.lore.en);
+  assert.equal(enemySprite('ohnivy_pes', ['#888888', '#444444', '#ff3333']).length, 2, 'two frames');
+  const r = DUNGEONS.single.find((d) => d.id === 's19').roster;
+  assert.deepEqual(r.find((x) => x[0] === 'ohnivy_pes').slice(2), [70, 4]);
+  assert.equal(r.length, 5, 'five slots');
+});
+
+function houndChecksum() {
+  let h = 0;
+  const sim = new Sim({ seed: 7, dungeonId: 's19', players: [scene()] });
+  sim.enemies = [];
+  const m = sim.spawn([hero(sim)], rosterIdx('s19', 'ohnivy_pes'), false);
+  m.x = hero(sim).x + 60; m.y = hero(sim).y;
+  for (let i = 1; i <= 20 * 8; i++) { hero(sim).hp = hero(sim).maxHp; sim.setInput(1, 0, 0); sim.step(); if (i % 20 === 0) h = fold(h, sim.snapshot(1)); }
+  return h;
+}
+const HOUND_CHECKSUM = 970066840;   // the same number as the Rust test the_same_hound_checksum_as_the_js_sim
+
+test('wave E13 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(houndChecksum(), HOUND_CHECKSUM);
 });

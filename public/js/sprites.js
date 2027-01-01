@@ -238,6 +238,9 @@ const ART = {
   // wave E12 (navka): a drowned girl: long green hair, a pale face and gown that ends in drips; the hair and hem sway on frame 2 (no outline)
   navka: [['...bbbbb...', '..bbbbbbb..', '..bakakab..', '..baaaaab..', '.bbaaaaabb.', '.ba.aaa.ab.', '.b.aaaaa.b.', '...aaaaa...', '..aaaaaaa..', '..a.a.a.a..'],
           ['...bbbbb...', '..bbbbbbb..', '..bakakab..', '..baaaaab..', '..baaaaab..', 'bba.aaa.abb', '...aaaaa...', '...aaaaa...', '..aaaaaaa..', '...a.a.a...']],
+  // wave E13 (ohnivy_pes): a lean hound with pointed ears, a flame mane and a flame tail; the legs stride on frame 2 (no outline)
+  ohnivy_pes: [['c........b.b..', 'cc......cbbb..', '.cc..c.caacaa.', '..ahhchcaaaakk', '..aaaaaaaaabb.', '..aaaaaaaaa...', '..aa.....aa...', '.bb.......bb..', '.b.........b..'],
+               ['.c.......b.b..', 'cc.....c.bbb..', 'cc..c.ccaacaa.', '..ahchhcaaaakk', '..aaaaaaaaabb.', '..aaaaaaaaa...', '...aa...aa....', '...bb...bb....', '...b....b.....']],
   // wave E11 (sotek): a tiny sprite with a floppy pointed cap and big ears, grinning; he hops with the legs tucked on frame 2 (no outline)
   sotek: [['.......cc', '.....ccc.', '..cccccc.', 'b.bbbbb.b', 'bbakbkabb', '..bbbbb..', '..bwwwb..', '...ccc...', '..ccccc..', '..b...b..', '.bb...bb.'],
           ['......cc.', '.....ccc.', '..cccccc.', '..bbbbb..', 'bbakbkabb', 'b.bbbbb.b', '..bwwwb..', '.b.ccc.b.', '..ccccc..', '.bb...bb.', '.........']],

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2027-01-01 (a monster: the Fire Hound)
+- Ohnivý pes (Fire Hound): on Thorn Path (s19) it takes the wolf's slot from 70 s (weight 4 kept). hp 12, damage 8, speed 38, radius 5, xp 2, plain chase; name and numbers are a [guess].
+- Replay files stay at version 20 (not yet released).
+
 ## 2027-01-01 (the Bloodstone relic toned down)
 - leech gives back 0.05 % of the damage dealt as hp, was 2 % [guess]. It was far stronger than any other relic (bot clear at level 100, Graveyard s8: 70.5 % against 45.5 % for the average relic).
 - Replay files stay at version 20 (not yet released).

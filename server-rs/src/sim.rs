@@ -5793,6 +5793,21 @@ mod tests {
         assert_eq!(h, 279221089);   // the same number as SOTEK_CHECKSUM in test/monsters-per-map.test.js
     }
 
+    // the wave-E13 scene (as houndChecksum in test/monsters-per-map.test.js): a fire hound in s19 (60 px, runs in); seed 7
+    #[test]
+    fn the_same_hound_checksum_as_the_js_sim() {
+        let mut h = 0i64;
+        let mut sim = Sim::new(7, "s19", vec![input("bohatyr", 1)], Mods::default());
+        sim.enemies.clear();
+        let id = sim.spawn(&[0], roster_idx("s19", "ohnivy_pes"));
+        if let Some(ei) = sim.enemies.iter().position(|e| e.id == id) { sim.enemies[ei].x = sim.players[0].x + 60.0; sim.enemies[ei].y = sim.players[0].y; }
+        for i in 1..=(20 * 8) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            if i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
+        }
+        assert_eq!(h, 970066840);   // the same number as HOUND_CHECKSUM in test/monsters-per-map.test.js
+    }
+
     // the wave-E12 scene (as navkaChecksum in test/monsters-per-map.test.js): a navka in s22 (60 px, walks in); seed 7
     #[test]
     fn the_same_navka_checksum_as_the_js_sim() {
@@ -6024,7 +6039,7 @@ mod tests {
         let (bx, by) = (-300.0f64, -200.0f64);   // the first bush of the row (THORNS in shared/sim.js)
         sim.players[0].x = bx; sim.players[0].y = by + 300.0;
         let w = sim.spawn(&[0], roster_idx("s19", "duch_dama"));
-        let v = sim.spawn(&[0], roster_idx("s19", "wolf"));
+        let v = sim.spawn(&[0], roster_idx("s19", "ohnivy_pes"));
         for id in [w, v] { let ei = sim.enemies.iter().position(|e| e.id == id).unwrap(); sim.enemies[ei].x = bx; sim.enemies[ei].y = by; }
         sim.step();
         let wi = sim.enemies.iter().position(|e| e.id == w).unwrap();

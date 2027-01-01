@@ -1259,6 +1259,14 @@
    "xp": 1,
    "beh": "chase"
   },
+  "ohnivy_pes": {
+   "hp": 12,
+   "dmg": 8,
+   "spd": 38,
+   "r": 5,
+   "xp": 2,
+   "beh": "chase"
+  },
   "hejkal": {
    "hp": 14,
    "dmg": 8,
@@ -4400,7 +4408,7 @@
      "weight": 3
     },
     {
-     "arch": "wolf",
+     "arch": "ohnivy_pes",
      "at": 70,
      "weight": 4
     },
