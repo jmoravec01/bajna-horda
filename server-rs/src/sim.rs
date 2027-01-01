@@ -771,6 +771,7 @@ impl Sim {
             if Self::rel(&self.players[pi], "jezinka") && e.hp >= e.max_hp { dmg *= 1.25; }   // jezinka: +25 % against a monster nobody has hurt yet (no rnd; as in shared/sim.js)
             if Self::rel(&self.players[pi], "zora") { let (dx, dy) = (e.x - self.players[pi].x, e.y - self.players[pi].y); if dx * dx + dy * dy > 6400.0 { dmg *= 1.2; } }   // zora: +20 % against a monster farther than 80 px (no rnd; as in shared/sim.js)
             if Self::rel(&self.players[pi], "smrtka") && e.hp < e.max_hp * 0.25 { dmg *= 1.3; }   // smrtka: +30 % against a monster below a quarter of its hp (no rnd; as in shared/sim.js)
+            if Self::rel(&self.players[pi], "radegast") { let (dx, dy) = (e.x - self.players[pi].x, e.y - self.players[pi].y); if dx * dx + dy * dy < 1600.0 { dmg *= 1.2; } }   // radegast: +20 % against a monster closer than 40 px (no rnd; as in shared/sim.js)
         }
         if let Some(pi) = owner {
             if !quiet {
@@ -4946,12 +4947,12 @@ mod tests {
     fn close(a: f64, b: f64) -> bool { (a - b).abs() < 1e-9 }
 
     #[test]
-    fn relic_pool_is_thirty_three_with_a_cap_of_three() {
-        assert_eq!(data().relics.len(), 33);
+    fn relic_pool_is_thirty_four_with_a_cap_of_three() {
+        assert_eq!(data().relics.len(), 34);
         assert_eq!(data().max_relics, 3);
         let mut ids: Vec<&str> = data().relics.iter().map(|r| r.id.as_str()).collect();
         ids.sort(); ids.dedup();
-        assert_eq!(ids.len(), 33);
+        assert_eq!(ids.len(), 34);
         assert!(relic_sim(7).players[0].relics.is_empty());
     }
 
@@ -5114,16 +5115,16 @@ mod tests {
             if i >= 1700 && i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
         let relics = sim.players[0].relics.join(",");
-        assert_eq!(relics, "zora", "the mini-boss at 1:30 is sure to drop one (the pool is 33 now)");
+        assert_eq!(relics, "smrtka", "the mini-boss at 1:30 is sure to drop one (the pool is 34 now)");
         for c in relics.chars() { h = (h * 31 + c as i64) % MOD; }
         assert_eq!(h, RELIC_CHECKSUM);
     }
-    const RELIC_CHECKSUM: i64 = 335_808_624;   // the same number as RELIC_CHECKSUM in test/relics.test.js (the 33rd relic; it was 406_076_741)
+    const RELIC_CHECKSUM: i64 = 509_855_984;   // the same number as RELIC_CHECKSUM in test/relics.test.js (the 34th relic; it was 335_808_624)
 
-    /// As test/relic-zora.test.js `seed 7`: no gain_relic, the first mini-boss's sure roll draws Zora from the pool by itself.
+    /// As test/relic-zora.test.js `seed 8`: no gain_relic, the first mini-boss's sure roll draws Zora from the pool by itself.
     #[test]
-    fn zora_drops_from_the_pool_on_seed_7() {
-        let mut sim = relic_sim(7);
+    fn zora_drops_from_the_pool_on_seed_8() {
+        let mut sim = relic_sim(8);
         for i in 1..=(20 * 90) {
             sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
             let mut ei = 0;
@@ -5136,10 +5137,10 @@ mod tests {
         assert_eq!(sim.players[0].relics, vec!["zora".to_string()]);
     }
 
-    /// As test/relic-smrtka.test.js `seed 25`: no gain_relic, the first mini-boss's sure roll draws Smrtka from the pool by itself.
+    /// As test/relic-smrtka.test.js `seed 7`: no gain_relic, the first mini-boss's sure roll draws Smrtka from the pool by itself.
     #[test]
-    fn smrtka_drops_from_the_pool_on_seed_25() {
-        let mut sim = relic_sim(25);
+    fn smrtka_drops_from_the_pool_on_seed_7() {
+        let mut sim = relic_sim(7);
         for i in 1..=(20 * 90) {
             sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
             let mut ei = 0;
@@ -5150,6 +5151,22 @@ mod tests {
             }
         }
         assert_eq!(sim.players[0].relics, vec!["smrtka".to_string()]);
+    }
+
+    /// As test/relic-radegast.test.js `seed 25`: no gain_relic, the first mini-boss's sure roll draws Radegast from the pool by itself.
+    #[test]
+    fn radegast_drops_from_the_pool_on_seed_25() {
+        let mut sim = relic_sim(25);
+        for i in 1..=(20 * 90) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            let mut ei = 0;
+            while ei < sim.enemies.len() {
+                let e = &sim.enemies[ei];
+                if !e.dead && (e.boss || (e.mini && i == 20 * 90)) { sim.kill(ei, Some(0)); }
+                ei += 1;
+            }
+        }
+        assert_eq!(sim.players[0].relics, vec!["radegast".to_string()]);
     }
 
     /// The long relic scene of test/det-drift.test.js: the relic scene run to 130 s (2600 ticks), past the point where the sims used to
@@ -5170,9 +5187,9 @@ mod tests {
             if i >= 1700 && i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
         let relics = sim.players[0].relics.join(",");
-        assert_eq!(relics, "zora");
+        assert_eq!(relics, "smrtka");
         for c in relics.chars() { h = (h * 31 + c as i64) % MOD; }
-        assert_eq!(h, 154_569_626);   // the same number as LONG_SCENE_CHECKSUM in test/det-drift.test.js (the 33rd relic; it was 613_889_327)
+        assert_eq!(h, 629_828_603);   // the same number as LONG_SCENE_CHECKSUM in test/det-drift.test.js (the 34th relic; it was 154_569_626)
     }
 
     /// The boss phase scene of test/boss-phases.test.js (`phaseChecksum`): s1, the hero standing still; the first boss is set to
@@ -7196,6 +7213,21 @@ mod r5_parity {
         for i in 0..hits { let was = s.enemies[ei].hp; s.hurt_enemy(ei, 10.0, Some(0), i < quiet_first); out.push(was - s.enemies[ei].hp); }
         (out, s.players[0].ves_hits)
     }
+    // radegast, the 34th relic: test/relic-radegast.test.js
+    #[test]
+    fn radegast_adds_a_fifth_only_to_a_near_monster() {
+        let hit = |relic: &str, d: f64| {
+            let mut s = gust_sim(relic); s.enemies.clear(); s.spawn(&[0], 0);
+            let ei = s.enemies.len() - 1;
+            let (x, y) = (s.players[0].x, s.players[0].y);
+            { let e = &mut s.enemies[ei]; e.x = x + d; e.y = y; e.max_hp = 1000.0; e.hp = 500.0; }
+            s.hurt_enemy(ei, 10.0, Some(0), true);
+            500.0 - s.enemies[ei].hp
+        };
+        assert!((hit("radegast", 39.0) - hit("", 39.0) * 1.2).abs() < 1e-6);
+        assert!((hit("radegast", 40.0) - hit("", 40.0)).abs() < 1e-6);
+    }
+
     // smrtka, the 33rd relic: test/relic-smrtka.test.js
     #[test]
     fn smrtka_adds_to_a_weak_monster_only() {

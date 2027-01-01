@@ -1,5 +1,10 @@
 # Changelog
 
+## 2027-01-01 (a 34th relic: Radegast)
+- Radegast: +20 % damage to monsters closer than 40 px (the counterpart of Zora). No roll. [guess] name and numbers.
+- The relic pool is 34, so a run may draw another relic than before from the same seed; Museum of lore asks for all 34 (who has it keeps it).
+- Replay files are version 22.
+
 ## 2027-01-01 (a 33rd relic: Smrtka)
 - Smrtka (Lady Death): +30 % damage to monsters below a quarter of their hp. No roll. [guess] name and numbers.
 - The relic pool is 33, so a run may draw another relic than before from the same seed; Museum of lore asks for all 33 (who has it keeps it).

@@ -8030,6 +8030,9 @@
   },
   {
    "id": "smrtka"
+  },
+  {
+   "id": "radegast"
   }
  ],
  "max_relics": 3,
@@ -8628,7 +8631,7 @@
    "id": "relic_all",
    "coins": 400,
    "need": {
-    "relics": 33
+    "relics": 34
    }
   },
   {

@@ -423,6 +423,7 @@ export class Sim {
     if (p && this.rel(p, 'jezinka') && e.hp >= e.maxHp) dmg *= 1.25;   // jezinka: +25 % against a monster nobody has hurt yet (no rnd)
     if (p && this.rel(p, 'zora') && (e.x - p.x) * (e.x - p.x) + (e.y - p.y) * (e.y - p.y) > 6400) dmg *= 1.2;   // zora: +20 % against a monster farther than 80 px (no rnd)
     if (p && this.rel(p, 'smrtka') && e.hp < e.maxHp * 0.25) dmg *= 1.3;   // smrtka: +30 % against a monster below a quarter of its hp (no rnd)
+    if (p && this.rel(p, 'radegast') && (e.x - p.x) * (e.x - p.x) + (e.y - p.y) * (e.y - p.y) < 1600) dmg *= 1.2;   // radegast: +20 % against a monster closer than 40 px (no rnd)
     if (p && !quiet) {
       if (this.rel(p, 'rarasek') && ++p.relHits % 5 === 0) dmg *= 2;   // rarasek: every fifth hit the hero lands deals double (a counter, no rnd)
       if (this.rel(p, 'vesna') && ++p.vesHits % 10 === 0) dmg *= 3;   // vesna: every tenth hit the hero lands deals triple (a counter, no rnd)
