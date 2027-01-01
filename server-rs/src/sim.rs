@@ -5119,6 +5119,22 @@ mod tests {
     }
     const RELIC_CHECKSUM: i64 = 406_076_741;   // the same number as RELIC_CHECKSUM in test/relics.test.js (the 31st relic; it was 327_396_415)
 
+    /// As test/relic-zora.test.js `seed 25`: no gain_relic, the first mini-boss's sure roll draws Zora from the pool by itself.
+    #[test]
+    fn zora_drops_from_the_pool_on_seed_25() {
+        let mut sim = relic_sim(25);
+        for i in 1..=(20 * 90) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            let mut ei = 0;
+            while ei < sim.enemies.len() {
+                let e = &sim.enemies[ei];
+                if !e.dead && (e.boss || (e.mini && i == 20 * 90)) { sim.kill(ei, Some(0)); }
+                ei += 1;
+            }
+        }
+        assert_eq!(sim.players[0].relics, vec!["zora".to_string()]);
+    }
+
     /// The long relic scene of test/det-drift.test.js: the relic scene run to 130 s (2600 ticks), past the point where the sims used to
     /// drift apart a few seconds after the mini-boss death (the cause was the one-ulp gap of Math.sin/cos, see det.rs). Pinned by the same number.
     #[test]

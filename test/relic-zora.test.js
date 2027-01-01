@@ -22,3 +22,14 @@ test('a far monster takes a fifth more, a near one the same', () => {
   assert.ok(Math.abs(hit('zora', 100) - hit(null, 100) * 1.2) < 1e-6);
   assert.ok(Math.abs(hit('zora', 60) - hit(null, 60)) < 1e-6);
 });
+
+// no gainRelic: the sure relic of the first mini-boss (1:30) comes out of the pool by itself
+test('seed 25: a run draws Zora from the pool on its own', () => {
+  const sim = new Sim({ seed: 25, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
+  const h = sim.players[0];
+  for (let i = 1; i <= 20 * 90; i++) {
+    h.hp = h.maxHp; sim.setInput(1, 0, 0); sim.step();
+    for (const e of sim.enemies) if (!e.dead && (e.boss || (e.mini && i === 20 * 90))) sim.kill(e, h);
+  }
+  assert.deepEqual(h.relics, ['zora']);
+});
