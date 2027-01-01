@@ -39,8 +39,8 @@ test('a living monster within 120 px stops it, one at 120 px or dead does not', 
 });
 
 // no gainRelic: the sure relic of the first mini-boss (1:30) comes out of the pool by itself
-test('seed 25: a run draws Kupala from the pool on its own', () => {
-  const sim = fresh(25);
+test('seed 7: a run draws Kupala from the pool on its own', () => {
+  const sim = fresh(7);
   const h = sim.players[0];
   for (let i = 1; i <= 20 * 90; i++) {
     h.hp = h.maxHp; sim.setInput(1, 0, 0); sim.step();
