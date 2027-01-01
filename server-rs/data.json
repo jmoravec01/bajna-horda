@@ -8033,6 +8033,9 @@
   },
   {
    "id": "radegast"
+  },
+  {
+   "id": "jarovit"
   }
  ],
  "max_relics": 3,
@@ -8631,7 +8634,7 @@
    "id": "relic_all",
    "coins": 400,
    "need": {
-    "relics": 34
+    "relics": 35
    }
   },
   {

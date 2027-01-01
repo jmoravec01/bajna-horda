@@ -16,9 +16,9 @@ const mini = (sim) => { sim.enemies = []; return sim.spawn([hero(sim)], 4, false
 const plain = (sim) => { sim.enemies = []; return sim.spawn([hero(sim)], 0, false); };
 
 test('the pool: twenty-eight relics, at most three held, none held at the start of a run', () => {
-  assert.equal(RELICS.length, 34);
+  assert.equal(RELICS.length, 35);
   assert.equal(MAX_RELICS, 3);
-  assert.equal(new Set(RELICS.map((r) => r.id)).size, 34);
+  assert.equal(new Set(RELICS.map((r) => r.id)).size, 35);
   assert.deepEqual(hero(fresh(7)).relics, []);
 });
 
@@ -211,8 +211,8 @@ function relicScene() {
   for (const c of relics) h = (h * 31 + c.codePointAt(0)) % MOD;
   return { h, relics };
 }
-const RELIC_CHECKSUM = 509855984;   // re-pinned with the 34th relic (it was 335808624); the same number as the Rust test the_same_relic_checksum_as_the_js_sim
-const RELIC_HELD = 'smrtka';   // the mini-boss at 1:30 is sure to drop one (the pool is 34 now; it was 'zora' before)
+const RELIC_CHECKSUM = 394162772;   // re-pinned with the 35th relic (it was 509855984); the same number as the Rust test the_same_relic_checksum_as_the_js_sim
+const RELIC_HELD = 'radegast';   // the mini-boss at 1:30 is sure to drop one (the pool is 35 now; it was 'smrtka' before)
 
 test('the scripted relic scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   const { h, relics } = relicScene();
