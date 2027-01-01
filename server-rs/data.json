@@ -8036,6 +8036,9 @@
   },
   {
    "id": "jarovit"
+  },
+  {
+   "id": "kupala"
   }
  ],
  "max_relics": 3,
@@ -8634,7 +8637,7 @@
    "id": "relic_all",
    "coins": 400,
    "need": {
-    "relics": 35
+    "relics": 36
    }
   },
   {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2027-01-01 (a 36th relic: Kupala)
+- Kupala: +0.4 hp per second while no living monster is within 120 px of the hero. No roll, no damage change. [guess] name and numbers.
+- The relic pool is 36, so a run may draw another relic than before from the same seed; Museum of lore asks for all 36 (who has it keeps it).
+- Replay files are version 24.
+
 ## 2027-01-01 (a 35th relic: Jarovít)
 - Jarovít: +2 % damage for each monster within 80 px, up to +20 %. No roll. [guess] name and numbers.
 - The relic pool is 35, so a run may draw another relic than before from the same seed; Museum of lore asks for all 35 (who has it keeps it).

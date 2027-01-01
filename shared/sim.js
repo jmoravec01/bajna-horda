@@ -752,6 +752,7 @@ export class Sim {
       if (p.dx) p.face = p.dx > 0 ? 1 : -1;
       if (p.cl.regen) p.hp = Math.min(p.maxHp, p.hp + p.cl.regen * DT);
       if (this.rel(p, 'rusalka')) p.hp = Math.min(p.maxHp, p.hp + 0.5 * DT);   // rusalka: +0.5 hp per second
+      if (this.rel(p, 'kupala') && !this.enemies.some((o) => !o.dead && (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < 120 * 120)) p.hp = Math.min(p.maxHp, p.hp + 0.4 * DT);   // kupala: +0.4 hp per second while no living monster is within 120 px (no rnd)
       if (p.amulet === 'zivena') p.hp = Math.min(p.maxHp, p.hp + 0.4 * DT);   // zivena (amulet): +0.4 hp per second
       if (wet && p.cl.bless) p.hp = Math.min(p.maxHp, p.hp + p.cl.bless * DT);   // River Blessing
       if (p.cl.healAura) for (const q of alive) if ((q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 70 * 70) q.hp = Math.min(q.maxHp, q.hp + p.cl.healAura * DT * (q === p ? 0.4 : 1));
