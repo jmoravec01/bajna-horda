@@ -3,6 +3,7 @@
 ## 2027-01-01 (a monster: Šotek)
 - Šotek (Shotek), a tiny quick household sprite: on Mount Říp (s29) he takes the wolf's slot from 70 s (weight 4 kept). hp 9, damage 7, speed 38, radius 4, xp 2, plain chase; name and numbers are a [guess].
 - Replay files are now version 19: older ones no longer replay.
+- Fixed: on Mount Říp the game picture stopped updating as soon as the arrow to the summit was to be drawn (a colour left over from the removed minimap).
 
 ## 2027-01-01 (a monster: Lesovík)
 - Lesovík (Lesovik), an old man of the woods grown over with moss: in the Thick Grove (s26) he takes the spider's slot from 30 s (weight 4 kept), so that slot no longer shoots. hp 10, damage 6, speed 25, radius 5, xp 2, plain chase; name and numbers are a [guess].

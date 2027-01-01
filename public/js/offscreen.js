@@ -4,7 +4,7 @@
 export const OFF_PAD = 24;         // CSS px kept clear between a chip and the screen edge
 export const OFF_FADE_FROM = 900;  // world px: full strength up to here
 export const OFF_FADE_TO = 1200;   // world px: gone from here on (linear in between)
-export const OFF_COL = Object.freeze({ chest: '#ffd23f', shrine: '#9fd8ff' });   // chest gold, shrine blue; a partner takes its own colour
+export const OFF_COL = Object.freeze({ chest: '#ffd23f', shrine: '#9fd8ff', boss: '#ff2e63' });   // chest gold, shrine blue, the s29 summit red; a partner takes its own colour
 
 // the screen rectangle a chip may sit in: ins = { l, t, r, b } insets from the edges, in the same units as W and H
 const box = (W, H, ins) => {
