@@ -769,6 +769,7 @@ impl Sim {
             let e = &self.enemies[ei];
             if Self::rel(&self.players[pi], "mora") && (e.elite || e.mini || e.boss) { dmg *= 1.12; }
             if Self::rel(&self.players[pi], "jezinka") && e.hp >= e.max_hp { dmg *= 1.25; }   // jezinka: +25 % against a monster nobody has hurt yet (no rnd; as in shared/sim.js)
+            if Self::rel(&self.players[pi], "zora") { let (dx, dy) = (e.x - self.players[pi].x, e.y - self.players[pi].y); if dx * dx + dy * dy > 6400.0 { dmg *= 1.2; } }   // zora: +20 % against a monster farther than 80 px (no rnd; as in shared/sim.js)
         }
         if let Some(pi) = owner {
             if !quiet {
@@ -4944,12 +4945,12 @@ mod tests {
     fn close(a: f64, b: f64) -> bool { (a - b).abs() < 1e-9 }
 
     #[test]
-    fn relic_pool_is_thirty_one_with_a_cap_of_three() {
-        assert_eq!(data().relics.len(), 31);
+    fn relic_pool_is_thirty_two_with_a_cap_of_three() {
+        assert_eq!(data().relics.len(), 32);
         assert_eq!(data().max_relics, 3);
         let mut ids: Vec<&str> = data().relics.iter().map(|r| r.id.as_str()).collect();
         ids.sort(); ids.dedup();
-        assert_eq!(ids.len(), 31);
+        assert_eq!(ids.len(), 32);
         assert!(relic_sim(7).players[0].relics.is_empty());
     }
 
@@ -6156,7 +6157,7 @@ mod curse_parity_tests {
         }
         assert!(sim.enemies.iter().all(|e| e.elite || e.boss || e.mini || e.child), "no ordinary monsters");
         assert!(sim.enemies.iter().any(|e| e.elite), "elites come");
-        assert_eq!(h, 823_985_975);   // the same number as ELITE_CHECKSUM in test/mutator.test.js (the 31st relic; it was 823_988_075)
+        assert_eq!(h, 823_988_075);   // the same number as ELITE_CHECKSUM in test/mutator.test.js (the 32nd relic; it was 823_985_975)
     }
 
     #[test]
@@ -7101,6 +7102,20 @@ mod r5_parity {
         let mut out = vec![];
         for i in 0..hits { let was = s.enemies[ei].hp; s.hurt_enemy(ei, 10.0, Some(0), i < quiet_first); out.push(was - s.enemies[ei].hp); }
         (out, s.players[0].ves_hits)
+    }
+    // zora, the 32nd relic: test/relic-zora.test.js
+    #[test]
+    fn zora_adds_a_fifth_only_to_a_far_monster() {
+        let hit = |relic: &str, d: f64| {
+            let mut s = gust_sim(relic); s.enemies.clear(); s.spawn(&[0], 0);
+            let ei = s.enemies.len() - 1;
+            let (x, y) = (s.players[0].x + d, s.players[0].y);
+            { let e = &mut s.enemies[ei]; e.x = x; e.y = y; e.hp = 1e6; e.max_hp = 1e6; }
+            s.hurt_enemy(ei, 10.0, Some(0), true);
+            1e6 - s.enemies[ei].hp
+        };
+        assert!((hit("zora", 100.0) - hit("", 100.0) * 1.2).abs() < 1e-6);
+        assert!((hit("zora", 60.0) - hit("", 60.0)).abs() < 1e-6);
     }
     #[test]
     fn vesna_triples_every_tenth_loud_hit() {

@@ -16,9 +16,9 @@ const mini = (sim) => { sim.enemies = []; return sim.spawn([hero(sim)], 4, false
 const plain = (sim) => { sim.enemies = []; return sim.spawn([hero(sim)], 0, false); };
 
 test('the pool: twenty-eight relics, at most three held, none held at the start of a run', () => {
-  assert.equal(RELICS.length, 31);
+  assert.equal(RELICS.length, 32);
   assert.equal(MAX_RELICS, 3);
-  assert.equal(new Set(RELICS.map((r) => r.id)).size, 31);
+  assert.equal(new Set(RELICS.map((r) => r.id)).size, 32);
   assert.deepEqual(hero(fresh(7)).relics, []);
 });
 

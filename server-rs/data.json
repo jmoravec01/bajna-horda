@@ -7992,6 +7992,9 @@
   },
   {
    "id": "vesna"
+  },
+  {
+   "id": "zora"
   }
  ],
  "max_relics": 3,
@@ -8590,7 +8593,7 @@
    "id": "relic_all",
    "coins": 400,
    "need": {
-    "relics": 31
+    "relics": 32
    }
   },
   {

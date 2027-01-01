@@ -1,5 +1,10 @@
 # Changelog
 
+## 2027-01-01 (a 32nd relic: Zora)
+- Zora, the dawn: +20 % damage to monsters farther than 80 px from the hero. No roll. [guess] name and numbers.
+- The relic pool is 32, so a run may draw another relic than before from the same seed; Museum of lore asks for all 32 (who has it keeps it).
+- Replay files are version 20.
+
 ## 2027-01-01 (a monster: Šotek)
 - Šotek (Shotek), a tiny quick household sprite: on Mount Říp (s29) he takes the wolf's slot from 70 s (weight 4 kept). hp 9, damage 7, speed 38, radius 4, xp 2, plain chase; name and numbers are a [guess].
 - Replay files are now version 19: older ones no longer replay.

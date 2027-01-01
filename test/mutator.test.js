@@ -134,7 +134,7 @@ test('lehke strely: the hero shots fly 1.6x faster', () => {
 });
 
 // the elite rush run: the same fold as the glass test, with the elitni mutator
-const ELITE_CHECKSUM = 823985975;   // re-pinned with the 31st relic (was 823988075 with a pool of 30; 823986675 with 28); the elite-rush stream at 0.14 (was 885810080 at 0.08)
+const ELITE_CHECKSUM = 823988075;   // re-pinned with the 32nd relic (was 823985975 with a pool of 31)
 test('the elite rush run gives the pinned snapshot fold and spawns no ordinary monsters', () => {
   const R = (v) => Math.floor(v * 100 + 0.5);
   const sim = new Sim({ seed: 11, dungeonId: 's1', mods: runMods([], 'elitni'), players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
