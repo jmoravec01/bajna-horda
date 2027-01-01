@@ -212,6 +212,8 @@ export const ARCH = {
   lesovik: { hp: 10, dmg: 6, spd: 25, r: 5, xp: 2, beh: 'chase' },
   // wave E11: the šotek, a small quick household sprite gone wild (plain chase; the numbers are a [guess])
   sotek: { hp: 9, dmg: 7, spd: 38, r: 4, xp: 2, beh: 'chase' },
+  // wave E12: the navka, the soul of a drowned girl come up with the flood (plain chase; the numbers are a [guess])
+  navka: { hp: 8, dmg: 5, spd: 27, r: 5, xp: 1, beh: 'chase' },
   // wave C, batch 2
   hejkal:      { hp: 14, dmg: 8, spd: 30, r: 7, xp: 3, beh: 'blink' },
   polednice_m: { hp: 12, dmg: 6, spd: 22, r: 6, xp: 3, beh: 'thorns' },
@@ -409,7 +411,7 @@ export const DUNGEONS = {
       elite: ['knight', ['#6a5a9a', '#24203a', '#fff']], boss: { arch: 'ogre', pal: ['#c8b0ff', '#3a2a6a', '#fff'], names: ['Ratibor', 'Slavomír', 'Vlastibor'], designs: ['netopyr', 'sova', 'krystal'], hp: 14500, scale: 3.6, moves: [[['mirror', { n: 4, cd: 4 }], ['blink', { dist: 80, cd: 8, col: 2 }]], [['spiral', { arms: 3, dur: 2.5, col: 2 }], ['fan', { n: 6, cd: 6, col: 2 }]], [['gapring', { n: 18, gap: 0.6, speed: 46, cd: 7, col: 2 }], ['vortex', { pull: 26, col: 2 }], ['mines', { n: 5, cd: 9, col: 2 }]]] } }),
     // s22 (Dec 2026 plan): the water rises from the shore (its line falls 2.5 px/s from 900 to 300 px); outside it a hero is slowed and pushed back (mech 'flood')
     dun({ id: 's22', mode: 'single', cs: 'Záplavy', en: 'Rising Flood', diff: 8.0, xp: 9.8, hit: 2.8, spawn: 1.25, mech: 'flood', bg: ['#1a2c3a', '#15252f', '#22394a', '#0e1a24'], deco: 'lake',
-      roster: [['rusalka', ['#5ad0c0', '#1a4a4a', '#fff'], 0, 5], ['slime', ['#5ad0c0', '#1a5050', '#fff'], 30, 4], ['kikimora', ['#4a6a5a', '#1a2a20', '#8ef'], 70, 4], ['ghost', ['#c8f0ff', '#4a7a8a', '#fff'], 140, 2.5], ['ogre', ['#3a6a7a', '#1a3040', '#8ef'], 240, 2]],
+      roster: [['rusalka', ['#5ad0c0', '#1a4a4a', '#fff'], 0, 5], ['navka', ['#cfeee4', '#1f6a54', '#ffe27a'], 30, 4], ['kikimora', ['#4a6a5a', '#1a2a20', '#8ef'], 70, 4], ['ghost', ['#c8f0ff', '#4a7a8a', '#fff'], 140, 2.5], ['ogre', ['#3a6a7a', '#1a3040', '#8ef'], 240, 2]],
       elite: ['ogre', ['#2a8aa0', '#0e3040', '#fff']], boss: { arch: 'ogre', pal: ['#8ad0e8', '#1e4a60', '#fff'], names: ['Ladislav', 'Gorazd', 'Vojslav'], designs: ['vydra', 'stika', 'zaba'], hp: 15000, scale: 3.7, moves: [[['charge', { dist: 130, cd: 7, col: 3 }], ['leap', { r: 24, cd: 9, col: 3 }]], [['rain', { n: 8, cd: 6, col: 3 }], ['trail', { dur: 5, r: 11, cd: 8, col: 3 }]], [['gapring', { n: 22, gap: 0.5, speed: 40, cd: 6, col: 3 }], ['slam', { r: 46, fuse: 1.1, cd: 7, col: 3 }], ['vortex', { pull: 32, col: 3 }]]] } }),
     // s23 (Dec 2026 plan): telegraphed lightning: every 2.5 s a bolt marks a spot near a random hero and strikes 1 s later; a hero hit is stunned 0.5 s (mech 'storm')
     dun({ id: 's23', mode: 'single', cs: 'Blesková step', en: 'Lightning Steppe', diff: 8.3, xp: 10.2, hit: 2.9, spawn: 1.25, mech: 'storm', bg: ['#2a2e48', '#22263c', '#343a58', '#161a2a'], deco: 'storm',
@@ -880,6 +882,7 @@ export const BESTIARY = {
   fext: { cs: 'Fext', en: 'Fext', lore: { cs: 'Voják, na kterého prý neplatí olovo ani železo, jen skleněná kulka. Jde pomalu, ale hodně vydrží.', en: 'A soldier said to shrug off lead and iron; only a glass bullet could stop him. He walks slowly but takes a lot of beating.' } },
   shubin: { cs: 'Šubin', en: 'Shubin', lore: { cs: 'Starý důlní duch v ovčím kožichu a s kahanem. Bloudí slujemi, zaklepe na strop a jde neúnavně za tebou.', en: 'An old mine spirit in a sheepskin coat, carrying a lamp. He wanders the caverns, knocks on the roof and walks after you without tiring.' } },
   lesovik: { cs: 'Lesovík', en: 'Lesovik', lore: { cs: 'Stařík z hustého háje, zarostlý mechem a s větvičkami ve vlasech. Kdo mu vleze do lesa, toho vytrvale pronásleduje.', en: 'A little old man of the thick grove, grown over with moss, with twigs in his hair. Whoever walks into his wood, he follows and does not give up.' } },
+  navka: { cs: 'Navka', en: 'Navka', lore: { cs: 'Duše utopené dívky s dlouhými zelenými vlasy. Vyplouvá se záplavou a táhne se za živými, aby nebyla ve vodě sama.', en: 'The soul of a drowned girl with long green hair. She rises with the flood and trails after the living so as not to be alone in the water.' } },
   sotek: { cs: 'Šotek', en: 'Shotek', lore: { cs: 'Drobný rozpustilý šotek v placaté čepici. Doma přehazuje věci, na Řípu ti skáče pod nohy: je rychlý, ale moc nevydrží.', en: 'A tiny mischievous sprite in a flat cap. At home he muddles your things, on Mount Říp he darts under your feet: quick, but he cannot take much.' } },
   skrat: { cs: 'Škrat', en: 'Goblin', lore: { cs: 'Malý zlomyslný škrat s červenou čepičkou. Běhá po žitném poli rychle a kousne jen lehce, ale v houfu zdrží.', en: 'A small mischievous goblin in a red cap. It runs quickly through the rye and bites only lightly, but in a crowd it holds you up.' } },
   rakev: { cs: 'Rakev', en: 'Coffin', lore: { cs: 'Stojí zavřená a nehýbe se. Když se k ní přiblížíš, víko se otevře a z něj vylétnou kosti ve vějíři.', en: 'Stands shut and does not move. When you come near, the lid opens and bones fly out in a fan.' } },

@@ -2386,3 +2386,28 @@ const SOTEK_CHECKSUM = 279221089;   // the same number as the Rust test the_same
 test('wave E11 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
   assert.equal(sotekChecksum(), SOTEK_CHECKSUM);
 });
+
+// ---- wave E12: the navka (a drowned girl, beh 'chase') takes the slime's slot in the s22 roster (30 s, weight 4) [guess numbers]
+test('wave E12: the navka chases, has a bestiary entry and two sprite frames; s22 has her at 30 s, weight 4', () => {
+  assert.equal(ARCH.navka.beh, 'chase');
+  assert.ok(BESTIARY.navka.cs && BESTIARY.navka.en && BESTIARY.navka.lore.cs && BESTIARY.navka.lore.en);
+  assert.equal(enemySprite('navka', ['#888888', '#444444', '#ff3333']).length, 2, 'two frames');
+  const r = DUNGEONS.single.find((d) => d.id === 's22').roster;
+  assert.deepEqual(r.find((x) => x[0] === 'navka').slice(2), [30, 4]);
+  assert.equal(r.length, 5, 'five slots');
+});
+
+function navkaChecksum() {
+  let h = 0;
+  const sim = new Sim({ seed: 7, dungeonId: 's22', players: [scene()] });
+  sim.enemies = [];
+  const m = sim.spawn([hero(sim)], rosterIdx('s22', 'navka'), false);
+  m.x = hero(sim).x + 60; m.y = hero(sim).y;
+  for (let i = 1; i <= 20 * 8; i++) { hero(sim).hp = hero(sim).maxHp; sim.setInput(1, 0, 0); sim.step(); if (i % 20 === 0) h = fold(h, sim.snapshot(1)); }
+  return h;
+}
+const NAVKA_CHECKSUM = 30391415;   // the same number as the Rust test the_same_navka_checksum_as_the_js_sim
+
+test('wave E12 scene: the same snapshots as the Rust sim (checksum pinned)', () => {
+  assert.equal(navkaChecksum(), NAVKA_CHECKSUM);
+});

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2027-01-01 (a monster: Navka)
+- Navka, the soul of a drowned girl: on Rising Flood (s22) she takes the slime's slot from 30 s (weight 4 kept). hp 8, damage 5, speed 27, radius 5, xp 1, plain chase; name and numbers are a [guess].
+- Replay files stay at version 20 (not yet released).
+
 ## 2027-01-01 (a 32nd relic: Zora)
 - Zora, the dawn: +20 % damage to monsters farther than 80 px from the hero. No roll. [guess] name and numbers.
 - The relic pool is 32, so a run may draw another relic than before from the same seed; Museum of lore asks for all 32 (who has it keeps it).

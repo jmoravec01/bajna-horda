@@ -1251,6 +1251,14 @@
    "xp": 2,
    "beh": "chase"
   },
+  "navka": {
+   "hp": 8,
+   "dmg": 5,
+   "spd": 27,
+   "r": 5,
+   "xp": 1,
+   "beh": "chase"
+  },
   "hejkal": {
    "hp": 14,
    "dmg": 8,
@@ -4867,7 +4875,7 @@
      "weight": 5
     },
     {
-     "arch": "slime",
+     "arch": "navka",
      "at": 30,
      "weight": 4
     },

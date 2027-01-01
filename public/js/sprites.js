@@ -235,6 +235,9 @@ const ART = {
   // wave E10 (lesovik): a short old man of the woods: twigs on his head, a long mossy beard, arms like branches; the arms and legs move on frame 2 (no outline)
   lesovik: [['.c.....c.', '..cbbbc..', '..bbbbb..', '..akaka..', '..bbbbb..', 'c.bbbbb.c', 'ccbbbbbcc', '...bbb...', '...c.c...', '..cc.cc..'],
             ['c.......c', '.ccbbbcc.', '..bbbbb..', '..akaka..', 'c.bbbbb.c', 'ccbbbbbcc', '..bbbbb..', '...bbb...', '..c...c..', '.cc...cc.']],
+  // wave E12 (navka): a drowned girl: long green hair, a pale face and gown that ends in drips; the hair and hem sway on frame 2 (no outline)
+  navka: [['...bbbbb...', '..bbbbbbb..', '..bakakab..', '..baaaaab..', '.bbaaaaabb.', '.ba.aaa.ab.', '.b.aaaaa.b.', '...aaaaa...', '..aaaaaaa..', '..a.a.a.a..'],
+          ['...bbbbb...', '..bbbbbbb..', '..bakakab..', '..baaaaab..', '..baaaaab..', 'bba.aaa.abb', '...aaaaa...', '...aaaaa...', '..aaaaaaa..', '...a.a.a...']],
   // wave E11 (sotek): a tiny sprite with a floppy pointed cap and big ears, grinning; he hops with the legs tucked on frame 2 (no outline)
   sotek: [['.......cc', '.....ccc.', '..cccccc.', 'b.bbbbb.b', 'bbakbkabb', '..bbbbb..', '..bwwwb..', '...ccc...', '..ccccc..', '..b...b..', '.bb...bb.'],
           ['......cc.', '.....ccc.', '..cccccc.', '..bbbbb..', 'bbakbkabb', 'b.bbbbb.b', '..bwwwb..', '.b.ccc.b.', '..ccccc..', '.bb...bb.', '.........']],
