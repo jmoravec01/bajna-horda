@@ -1,5 +1,10 @@
 # Changelog
 
+## 2027-01-01 (a 33rd relic: Smrtka)
+- Smrtka (Lady Death): +30 % damage to monsters below a quarter of their hp. No roll. [guess] name and numbers.
+- The relic pool is 33, so a run may draw another relic than before from the same seed; Museum of lore asks for all 33 (who has it keeps it).
+- Replay files are version 21.
+
 ## 2027-01-01 (a monster: the Red Rooster)
 - Červený kohout (Red Rooster): on Lava Cracks (s18) it takes the skeleton's slot from 70 s (weight 4 kept). hp 12, damage 7, speed 30, radius 5, xp 2, plain chase, not undead; name and numbers are a [guess].
 - Replay files stay at version 20 (not yet released).

@@ -8027,6 +8027,9 @@
   },
   {
    "id": "zora"
+  },
+  {
+   "id": "smrtka"
   }
  ],
  "max_relics": 3,
@@ -8625,7 +8628,7 @@
    "id": "relic_all",
    "coins": 400,
    "need": {
-    "relics": 32
+    "relics": 33
    }
   },
   {
