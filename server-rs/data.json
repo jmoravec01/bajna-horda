@@ -8051,6 +8051,9 @@
   },
   {
    "id": "jitrenka"
+  },
+  {
+   "id": "mokos"
   }
  ],
  "max_relics": 3,
@@ -8649,7 +8652,7 @@
    "id": "relic_all",
    "coins": 400,
    "need": {
-    "relics": 40
+    "relics": 41
    }
   },
   {

@@ -46,8 +46,8 @@ test('without the relic a level-up gives nothing', () => {
 });
 
 // no gainRelic: the sure relic of the first mini-boss (1:30) comes out of the pool by itself
-test('seed 72: a run draws Jitřenka from the pool on its own', () => {
-  const sim = fresh(72);
+test('seed 62: a run draws Jitřenka from the pool on its own', () => {
+  const sim = fresh(62);
   const h = sim.players[0];
   for (let i = 1; i <= 20 * 90; i++) {
     h.hp = h.maxHp; sim.setInput(1, 0, 0); sim.step();

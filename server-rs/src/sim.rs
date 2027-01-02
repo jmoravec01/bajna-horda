@@ -221,7 +221,7 @@ pub struct Player {
     lure_cd: f64, mn: Option<Minion>,   // Hejkal's call timer; Utopenec's minion (None until it is first summoned)
     anvil_cd: f64, mark_cd: f64,        // Svarožič's anvil timer; Leší's mark timer
     mend_cd: f64, brew_cd: f64,         // Mokoš's thread timer; Ježibaba's brew timer
-    pub relics: Vec<String>, relic_shield: u32, relic_cd: u32, jit_until: f64, gust_at: f64, still_t: u32, bell_at: i64, ward_until: f64, ward_at: f64, pub amulet: String, pub art: String, art_spent: bool, art_cd: u32, rar_hits: u32, per_t: u32, ves_hits: u32,   // amulet: the one amulet id of the run, "" = none;  // relics held (MAX_RELICS); bulwark: a charge (1 = up) and the ticks toward the next one; gust_at: when meluzina may blow again (s); klekanice: ticks without moving and the tick the bell may ring again; sudicka: the ward lasts until / may come again (s)
+    pub relics: Vec<String>, relic_shield: u32, relic_cd: u32, jit_until: f64, kill_t: Vec<u64>, gust_at: f64, still_t: u32, bell_at: i64, ward_until: f64, ward_at: f64, pub amulet: String, pub art: String, art_spent: bool, art_cd: u32, rar_hits: u32, per_t: u32, ves_hits: u32,   // amulet: the one amulet id of the run, "" = none;  // relics held (MAX_RELICS); bulwark: a charge (1 = up) and the ticks toward the next one; gust_at: when meluzina may blow again (s); klekanice: ticks without moving and the tick the bell may ring again; sudicka: the ward lasts until / may come again (s)
     pub gone: bool,
     pub reward: f64,
     pub dmg_done: f64,
@@ -387,7 +387,7 @@ impl Sim {
         let ch = Char { id: 0, name: c.name.clone(), cls: c.cls.clone(), level: c.level, xp: 0, equip: c.equip, arms: c.arms, held: c.held };
         let rerolls = 2 + talent_fx(&c.talents).reroll as u32;
         let mut p = Player { id, cl, st: char_stats(&ch, &c.talents, &c.companion), power: power(&ch), x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, face: 1, hp: 0.0, max_hp: 0.0, spd: 0.0,
-            root_at: -1e9, mk: false, stun_until: 0.0, inv: 0.0, th_acc: 0.0, lav_acc: 0.0, ground: 0, site: Kind::None, seen: Default::default(), plank: None, star: 0, star_n: -1, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, last_hurt: -9.0, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), anvil_cd: cl.anvil.map(|a| a.every).unwrap_or(0.0), mark_cd: cl.mark.map(|m| m.every).unwrap_or(0.0), mend_cd: cl.mend.map(|m| m.every).unwrap_or(0.0), brew_cd: cl.brew.map(|b| b.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0, jit_until: -1e9, gust_at: 0.0, still_t: 0, bell_at: 0, ward_until: 0.0, ward_at: 0.0, amulet: String::new(), art: String::new(), art_spent: false, art_cd: 0, rar_hits: 0, per_t: 0, ves_hits: 0 };
+            root_at: -1e9, mk: false, stun_until: 0.0, inv: 0.0, th_acc: 0.0, lav_acc: 0.0, ground: 0, site: Kind::None, seen: Default::default(), plank: None, star: 0, star_n: -1, dead: false, rev: 0.0, level: 1, xp: 0.0, kills: 0, kill_t: Vec::new(), kinds: BTreeMap::new(), coins: 0.0, weapons: vec![], passives: vec![], pending: vec![], rr: rerolls, last_hurt: -9.0, bn: 1, banned: vec![], blink_cd: 0.0, freeze_cd: 6.0, aura_acc: 0.0, gate_cd: 0.0, lure_cd: cl.lure.map(|l| l.every).unwrap_or(0.0), anvil_cd: cl.anvil.map(|a| a.every).unwrap_or(0.0), mark_cd: cl.mark.map(|m| m.every).unwrap_or(0.0), mend_cd: cl.mend.map(|m| m.every).unwrap_or(0.0), brew_cd: cl.brew.map(|b| b.every).unwrap_or(0.0), mn: None, gone: false, reward: 1.0, dmg_done: 0.0, hc: vec![0; data().weapons.len()], dmg_taken: 0.0, revs: 0, ar_out: 0.0, relics: vec![], relic_shield: 0, relic_cd: 0, jit_until: -1e9, gust_at: 0.0, still_t: 0, bell_at: 0, ward_until: 0.0, ward_at: 0.0, amulet: String::new(), art: String::new(), art_spent: false, art_cd: 0, rar_hits: 0, per_t: 0, ves_hits: 0 };
         p.weapons.push(PWeapon { wix: weapon_idx(&cl.weapon), lvl: 1, cd: 0.4, ang: 0.0 });
         let held_id = arm_of(&ch).0.id.trim_end_matches(|c: char| c.is_ascii_digit()).to_string();   // the main-hand attack of the weapon in the hero's hand
         p.weapons.push(PWeapon { wix: weapon_idx(&format!("h_{}", held_id)), lvl: 1, cd: 0.7, ang: 0.0 });
@@ -777,6 +777,7 @@ impl Sim {
             if Self::rel(&self.players[pi], "lada") { dmg *= 1.0 + (0.005 * self.players[pi].level as f64).min(0.15); }   // lada: +0.5 % per hero level, up to +15 % (no rnd; as in shared/sim.js)
             if Self::rel(&self.players[pi], "koren") && (self.players[pi].dx != 0.0 || self.players[pi].dy != 0.0) { dmg *= 1.1; }   // bludny koren: +10 % while the hero is walking (no rnd; as in shared/sim.js)
             if self.now() < self.players[pi].jit_until { dmg *= 1.15; }   // jitrenka: +15 % for 8 s after each level-up (no rnd; as in shared/sim.js)
+            if Self::rel(&self.players[pi], "mokos") { let p = &self.players[pi]; let n = p.kill_t.iter().filter(|&&t| self.tick - t < 200).count(); dmg *= 1.0 + 0.01 * (n.min(10) as f64); }   // mokos: +1 % per kill in the last 10 s, up to +10 % (no rnd; as in shared/sim.js)
         }
         if let Some(pi) = owner {
             if !quiet {
@@ -856,6 +857,7 @@ impl Sim {
         if self.enemies[ei].em == "plague" { self.hazard(x, y, 40.0, 0.0, 3.0, ZONE, HazardExtra { life: 4.0, every: 0.5, ..Default::default() }); }   // Morová: a plague pool for 4 s where it fell
         let kid = self.enemies[ei].kid.clone();
         if let Some(pi) = owner { self.players[pi].kills += 1; *self.players[pi].kinds.entry(kid).or_insert(0) += 1; }
+        if let Some(pi) = owner { if Self::rel(&self.players[pi], "mokos") { let t = self.tick; let p = &mut self.players[pi]; p.kill_t.retain(|&k| t - k < 200); p.kill_t.push(t); } }   // mokos: the kill ticks of the last 10 s (200 ticks)
         if let Some(pi) = owner { if self.players[pi].amulet == "svarog" { self.explode(ei, pi); } }   // svarog (amulet): the monster explodes
         if let Some(pi) = owner { if Self::rel(&self.players[pi], "zmok") && self.players[pi].kills % 10 == 0 && self.players[pi].hp > 0.0 { let p = &mut self.players[pi]; p.hp = (p.hp + 3.0).min(p.max_hp); } }   // zmok: every 10th kill heals 3 hp (no rnd)
         if let Some(pi) = owner { let p = &mut self.players[pi]; if self.mods.k_heal > 0.0 && p.hp > 0.0 { p.hp = (p.hp + p.max_hp * self.mods.k_heal).min(p.max_hp); } }   // Upír: a kill heals its hero (no rnd, as in shared/sim.js)
@@ -4953,10 +4955,10 @@ mod tests {
     fn relic_mini(sim: &mut Sim) { sim.enemies.clear(); sim.spawn_at(&[0], 4, true); relic_kill_last(sim); }
     fn close(a: f64, b: f64) -> bool { (a - b).abs() < 1e-9 }
 
-    /// As test/relic-jitrenka.test.js `seed 72`: no gain_relic, the first mini-boss's sure roll draws Jitrenka from the pool by itself.
+    /// As test/relic-jitrenka.test.js `seed 62`: no gain_relic, the first mini-boss's sure roll draws Jitrenka from the pool by itself.
     #[test]
-    fn jitrenka_drops_from_the_pool_on_seed_72() {
-        let mut sim = relic_sim(72);
+    fn jitrenka_drops_from_the_pool_on_seed_62() {
+        let mut sim = relic_sim(62);
         for i in 1..=(20 * 90) {
             sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
             let mut ei = 0;
@@ -4969,13 +4971,29 @@ mod tests {
         assert_eq!(sim.players[0].relics, vec!["jitrenka".to_string()]);
     }
 
+    /// As test/relic-mokos.test.js `seed 72`: no gain_relic, the first mini-boss's sure roll draws Mokos from the pool by itself.
+    #[test]
+    fn mokos_drops_from_the_pool_on_seed_72() {
+        let mut sim = relic_sim(72);
+        for i in 1..=(20 * 90) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            let mut ei = 0;
+            while ei < sim.enemies.len() {
+                let e = &sim.enemies[ei];
+                if !e.dead && (e.boss || (e.mini && i == 20 * 90)) { sim.kill(ei, Some(0)); }
+                ei += 1;
+            }
+        }
+        assert_eq!(sim.players[0].relics, vec!["mokos".to_string()]);
+    }
+
     #[test]
     fn relic_pool_is_forty_with_a_cap_of_three() {
-        assert_eq!(data().relics.len(), 40);
+        assert_eq!(data().relics.len(), 41);
         assert_eq!(data().max_relics, 3);
         let mut ids: Vec<&str> = data().relics.iter().map(|r| r.id.as_str()).collect();
         ids.sort(); ids.dedup();
-        assert_eq!(ids.len(), 40);
+        assert_eq!(ids.len(), 41);
         assert!(relic_sim(7).players[0].relics.is_empty());
     }
 
@@ -5149,11 +5167,11 @@ mod tests {
             if i >= 1700 && i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
         let relics = sim.players[0].relics.join(",");
-        assert_eq!(relics, "koren", "the mini-boss at 1:30 is sure to drop one (the pool is 40 now)");
+        assert_eq!(relics, "jitrenka", "the mini-boss at 1:30 is sure to drop one (the pool is 41 now)");
         for c in relics.chars() { h = (h * 31 + c as i64) % MOD; }
         assert_eq!(h, RELIC_CHECKSUM);
     }
-    const RELIC_CHECKSUM: i64 = 396_214_693;   // the same number as RELIC_CHECKSUM in test/relics.test.js (the 40th relic; it was 335_377_662)
+    const RELIC_CHECKSUM: i64 = 863_305_656;   // the same number as RELIC_CHECKSUM in test/relics.test.js (the 41st relic; it was 396_214_693)
 
     /// As test/relic-zora.test.js `seed 31`: no gain_relic, the first mini-boss's sure roll draws Zora from the pool by itself.
     #[test]
@@ -5173,8 +5191,8 @@ mod tests {
 
     /// As test/relic-smrtka.test.js `seed 79`: no gain_relic, the first mini-boss's sure roll draws Smrtka from the pool by itself.
     #[test]
-    fn smrtka_drops_from_the_pool_on_seed_79() {
-        let mut sim = relic_sim(79);
+    fn smrtka_drops_from_the_pool_on_seed_47() {
+        let mut sim = relic_sim(47);
         for i in 1..=(20 * 90) {
             sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
             let mut ei = 0;
@@ -5189,8 +5207,8 @@ mod tests {
 
     /// As test/relic-radegast.test.js `seed 87`: no gain_relic, the first mini-boss's sure roll draws Radegast from the pool by itself.
     #[test]
-    fn radegast_drops_from_the_pool_on_seed_87() {
-        let mut sim = relic_sim(87);
+    fn radegast_drops_from_the_pool_on_seed_79() {
+        let mut sim = relic_sim(79);
         for i in 1..=(20 * 90) {
             sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
             let mut ei = 0;
@@ -5205,8 +5223,8 @@ mod tests {
 
     /// As test/relic-jarovit.test.js `seed 38`: no gain_relic, the first mini-boss's sure roll draws Jarovit from the pool by itself.
     #[test]
-    fn jarovit_drops_from_the_pool_on_seed_38() {
-        let mut sim = relic_sim(38);
+    fn jarovit_drops_from_the_pool_on_seed_87() {
+        let mut sim = relic_sim(87);
         for i in 1..=(20 * 90) {
             sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
             let mut ei = 0;
@@ -5221,8 +5239,8 @@ mod tests {
 
     /// As test/relic-kupala.test.js `seed 30`: no gain_relic, the first mini-boss's sure roll draws Kupala from the pool by itself.
     #[test]
-    fn kupala_drops_from_the_pool_on_seed_30() {
-        let mut sim = relic_sim(30);
+    fn kupala_drops_from_the_pool_on_seed_38() {
+        let mut sim = relic_sim(38);
         for i in 1..=(20 * 90) {
             sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
             let mut ei = 0;
@@ -5251,10 +5269,10 @@ mod tests {
         assert_eq!(sim.players[0].relics, vec!["lada".to_string()]);
     }
 
-    /// As test/relic-koren.test.js `seed 25`: no gain_relic, the first mini-boss's sure roll draws Bludny koren from the pool by itself.
+    /// As test/relic-koren.test.js `seed 74`: no gain_relic, the first mini-boss's sure roll draws Bludny koren from the pool by itself.
     #[test]
-    fn koren_drops_from_the_pool_on_seed_25() {
-        let mut sim = relic_sim(25);
+    fn koren_drops_from_the_pool_on_seed_74() {
+        let mut sim = relic_sim(74);
         for i in 1..=(20 * 90) {
             sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
             let mut ei = 0;
@@ -5285,9 +5303,9 @@ mod tests {
             if i >= 1700 && i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
         let relics = sim.players[0].relics.join(",");
-        assert_eq!(relics, "koren");   // it was "lada" with a pool of 39
+        assert_eq!(relics, "jitrenka");   // it was "koren" with a pool of 40
         for c in relics.chars() { h = (h * 31 + c as i64) % MOD; }
-        assert_eq!(h, 777_805_797);   // the same number as LONG_SCENE_CHECKSUM in test/det-drift.test.js (the 40th relic; it was 671_961_909)
+        assert_eq!(h, 512_018_116);   // the same number as LONG_SCENE_CHECKSUM in test/det-drift.test.js (the 41st relic; it was 777_805_797)
     }
 
     /// The boss phase scene of test/boss-phases.test.js (`phaseChecksum`): s1, the hero standing still; the first boss is set to
@@ -7410,6 +7428,46 @@ mod r5_parity {
         assert!((hit(&mut s) - base * 1.15).abs() < 1e-6, "still on at 7.5 s");
         for _ in 0..20 { s.step(); }   // 8.5 s
         assert!((hit(&mut s) - base).abs() < 1e-6, "off after 8 s");
+    }
+
+    // mokos, the 41st relic: test/relic-mokos.test.js
+    #[test]
+    fn mokos_adds_one_percent_per_kill_in_the_last_ten_seconds() {
+        let hit = |s: &mut Sim| -> f64 {
+            s.enemies.clear(); s.spawn(&[0], 0);
+            { let e = &mut s.enemies[0]; e.max_hp = 1000.0; e.hp = 500.0; }
+            s.set_input(1, 0.0, 0.0);
+            s.hurt_enemy(0, 10.0, Some(0), true);
+            500.0 - s.enemies[0].hp
+        };
+        let kill = |s: &mut Sim, n: usize| { for _ in 0..n { s.enemies.clear(); s.spawn(&[0], 0); s.kill(0, Some(0)); } };
+        let base = hit(&mut gust_sim(""));
+        let mut s = gust_sim("mokos");
+        assert!((hit(&mut s) - base).abs() < 1e-6, "no bonus before a kill");
+        kill(&mut s, 3);
+        assert!((hit(&mut s) - base * 1.03).abs() < 1e-6, "three kills: +3 %");
+        kill(&mut s, 9);
+        assert!((hit(&mut s) - base * 1.10).abs() < 1e-6, "twelve kills: the cap, +10 %");
+        kill(&mut s, 5);
+        assert!((hit(&mut s) - base * 1.10).abs() < 1e-6, "seventeen kills: still +10 %");
+    }
+
+    #[test]
+    fn mokos_counts_a_kill_for_200_ticks_and_no_longer() {
+        let hit = |s: &mut Sim| -> f64 {
+            s.enemies.clear(); s.spawn(&[0], 0);
+            { let e = &mut s.enemies[0]; e.max_hp = 1000.0; e.hp = 500.0; }
+            s.set_input(1, 0.0, 0.0);
+            s.hurt_enemy(0, 10.0, Some(0), true);
+            500.0 - s.enemies[0].hp
+        };
+        let base = hit(&mut gust_sim(""));
+        let mut s = gust_sim("mokos");
+        s.enemies.clear(); s.spawn(&[0], 0); s.kill(0, Some(0));
+        for _ in 0..199 { s.enemies.clear(); s.step(); }
+        assert!((hit(&mut s) - base * 1.01).abs() < 1e-6, "still on at 9.95 s");
+        s.enemies.clear(); s.step();
+        assert!((hit(&mut s) - base).abs() < 1e-6, "off after 10 s");
     }
 
     // smrtka, the 33rd relic: test/relic-smrtka.test.js

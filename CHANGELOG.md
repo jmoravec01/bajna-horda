@@ -1,5 +1,10 @@
 # Changelog
 
+## 2027-01-02 (a 41st relic: Mokoš)
+- Mokoš (Mokosh): +1 % hero damage per kill in the last 10 s, up to +10 %. No roll. [guess] name and numbers.
+- The relic pool is 41, so a run may draw another relic than before from the same seed; Museum of lore asks for all 41 (who has it keeps it).
+- Replay files are version 29.
+
 ## 2027-01-02 (a 40th relic: Jitřenka)
 - Jitřenka (Morning star): +15 % hero damage for 8 s after each level-up. No roll. [guess] name and numbers.
 - The relic pool is 40, so a run may draw another relic than before from the same seed; Museum of lore asks for all 40 (who has it keeps it).
