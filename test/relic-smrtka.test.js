@@ -25,8 +25,8 @@ test('a monster under a quarter takes 30 % more, one at a quarter the same', () 
 });
 
 // no gainRelic: the sure relic of the first mini-boss (1:30) comes out of the pool by itself
-test('seed 47: a run draws Smrtka from the pool on its own', () => {
-  const sim = new Sim({ seed: 47, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
+test('seed 31: a run draws Smrtka from the pool on its own', () => {
+  const sim = new Sim({ seed: 31, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
   const h = sim.players[0];
   for (let i = 1; i <= 20 * 90; i++) {
     h.hp = h.maxHp; sim.setInput(1, 0, 0); sim.step();

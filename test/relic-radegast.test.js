@@ -25,8 +25,8 @@ test('a near monster takes a fifth more, one at 40 px the same', () => {
 });
 
 // no gainRelic: the sure relic of the first mini-boss (1:30) comes out of the pool by itself
-test('seed 79: a run draws Radegast from the pool on its own', () => {
-  const sim = fresh(79);
+test('seed 47: a run draws Radegast from the pool on its own', () => {
+  const sim = fresh(47);
   const h = sim.players[0];
   for (let i = 1; i <= 20 * 90; i++) {
     h.hp = h.maxHp; sim.setInput(1, 0, 0); sim.step();

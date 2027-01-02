@@ -778,6 +778,7 @@ impl Sim {
             if Self::rel(&self.players[pi], "koren") && (self.players[pi].dx != 0.0 || self.players[pi].dy != 0.0) { dmg *= 1.1; }   // bludny koren: +10 % while the hero is walking (no rnd; as in shared/sim.js)
             if self.now() < self.players[pi].jit_until { dmg *= 1.15; }   // jitrenka: +15 % for 8 s after each level-up (no rnd; as in shared/sim.js)
             if Self::rel(&self.players[pi], "mokos") { let p = &self.players[pi]; let n = p.kill_t.iter().filter(|&&t| self.tick - t < 200).count(); dmg *= 1.0 + 0.01 * (n.min(10) as f64); }   // mokos: +1 % per kill in the last 10 s, up to +10 % (no rnd; as in shared/sim.js)
+            if Self::rel(&self.players[pi], "triglav") { let n = self.players[pi].weapons.iter().filter(|w| !data().weapons[w.wix].held).count(); dmg *= 1.0 + 0.02 * n as f64; }   // triglav: +2 % per carried weapon, the main hand not counted (no rnd; as in shared/sim.js)
         }
         if let Some(pi) = owner {
             if !quiet {
@@ -4955,10 +4956,10 @@ mod tests {
     fn relic_mini(sim: &mut Sim) { sim.enemies.clear(); sim.spawn_at(&[0], 4, true); relic_kill_last(sim); }
     fn close(a: f64, b: f64) -> bool { (a - b).abs() < 1e-9 }
 
-    /// As test/relic-jitrenka.test.js `seed 62`: no gain_relic, the first mini-boss's sure roll draws Jitrenka from the pool by itself.
+    /// As test/relic-jitrenka.test.js `seed 74`: no gain_relic, the first mini-boss's sure roll draws Jitrenka from the pool by itself.
     #[test]
-    fn jitrenka_drops_from_the_pool_on_seed_62() {
-        let mut sim = relic_sim(62);
+    fn jitrenka_drops_from_the_pool_on_seed_74() {
+        let mut sim = relic_sim(74);
         for i in 1..=(20 * 90) {
             sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
             let mut ei = 0;
@@ -4971,10 +4972,10 @@ mod tests {
         assert_eq!(sim.players[0].relics, vec!["jitrenka".to_string()]);
     }
 
-    /// As test/relic-mokos.test.js `seed 72`: no gain_relic, the first mini-boss's sure roll draws Mokos from the pool by itself.
+    /// As test/relic-mokos.test.js `seed 7`: no gain_relic, the first mini-boss's sure roll draws Mokos from the pool by itself.
     #[test]
-    fn mokos_drops_from_the_pool_on_seed_72() {
-        let mut sim = relic_sim(72);
+    fn mokos_drops_from_the_pool_on_seed_7() {
+        let mut sim = relic_sim(7);
         for i in 1..=(20 * 90) {
             sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
             let mut ei = 0;
@@ -4987,13 +4988,29 @@ mod tests {
         assert_eq!(sim.players[0].relics, vec!["mokos".to_string()]);
     }
 
+    /// As test/relic-triglav.test.js `seed 72`: no gain_relic, the first mini-boss's sure roll draws Triglav from the pool by itself.
     #[test]
-    fn relic_pool_is_forty_with_a_cap_of_three() {
-        assert_eq!(data().relics.len(), 41);
+    fn triglav_drops_from_the_pool_on_seed_72() {
+        let mut sim = relic_sim(72);
+        for i in 1..=(20 * 90) {
+            sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
+            let mut ei = 0;
+            while ei < sim.enemies.len() {
+                let e = &sim.enemies[ei];
+                if !e.dead && (e.boss || (e.mini && i == 20 * 90)) { sim.kill(ei, Some(0)); }
+                ei += 1;
+            }
+        }
+        assert_eq!(sim.players[0].relics, vec!["triglav".to_string()]);
+    }
+
+    #[test]
+    fn relic_pool_is_forty_two_with_a_cap_of_three() {
+        assert_eq!(data().relics.len(), 42);
         assert_eq!(data().max_relics, 3);
         let mut ids: Vec<&str> = data().relics.iter().map(|r| r.id.as_str()).collect();
         ids.sort(); ids.dedup();
-        assert_eq!(ids.len(), 41);
+        assert_eq!(ids.len(), 42);
         assert!(relic_sim(7).players[0].relics.is_empty());
     }
 
@@ -5167,16 +5184,16 @@ mod tests {
             if i >= 1700 && i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
         let relics = sim.players[0].relics.join(",");
-        assert_eq!(relics, "jitrenka", "the mini-boss at 1:30 is sure to drop one (the pool is 41 now)");
+        assert_eq!(relics, "mokos", "the mini-boss at 1:30 is sure to drop one (the pool is 42 now)");
         for c in relics.chars() { h = (h * 31 + c as i64) % MOD; }
         assert_eq!(h, RELIC_CHECKSUM);
     }
-    const RELIC_CHECKSUM: i64 = 863_305_656;   // the same number as RELIC_CHECKSUM in test/relics.test.js (the 41st relic; it was 396_214_693)
+    const RELIC_CHECKSUM: i64 = 398_055_323;   // the same number as RELIC_CHECKSUM in test/relics.test.js (the 42nd relic; it was 863_305_656)
 
-    /// As test/relic-zora.test.js `seed 31`: no gain_relic, the first mini-boss's sure roll draws Zora from the pool by itself.
+    /// As test/relic-zora.test.js `seed 28`: no gain_relic, the first mini-boss's sure roll draws Zora from the pool by itself.
     #[test]
-    fn zora_drops_from_the_pool_on_seed_31() {
-        let mut sim = relic_sim(31);
+    fn zora_drops_from_the_pool_on_seed_28() {
+        let mut sim = relic_sim(28);
         for i in 1..=(20 * 90) {
             sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
             let mut ei = 0;
@@ -5191,8 +5208,8 @@ mod tests {
 
     /// As test/relic-smrtka.test.js `seed 79`: no gain_relic, the first mini-boss's sure roll draws Smrtka from the pool by itself.
     #[test]
-    fn smrtka_drops_from_the_pool_on_seed_47() {
-        let mut sim = relic_sim(47);
+    fn smrtka_drops_from_the_pool_on_seed_31() {
+        let mut sim = relic_sim(31);
         for i in 1..=(20 * 90) {
             sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
             let mut ei = 0;
@@ -5207,8 +5224,8 @@ mod tests {
 
     /// As test/relic-radegast.test.js `seed 87`: no gain_relic, the first mini-boss's sure roll draws Radegast from the pool by itself.
     #[test]
-    fn radegast_drops_from_the_pool_on_seed_79() {
-        let mut sim = relic_sim(79);
+    fn radegast_drops_from_the_pool_on_seed_47() {
+        let mut sim = relic_sim(47);
         for i in 1..=(20 * 90) {
             sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
             let mut ei = 0;
@@ -5223,8 +5240,8 @@ mod tests {
 
     /// As test/relic-jarovit.test.js `seed 38`: no gain_relic, the first mini-boss's sure roll draws Jarovit from the pool by itself.
     #[test]
-    fn jarovit_drops_from_the_pool_on_seed_87() {
-        let mut sim = relic_sim(87);
+    fn jarovit_drops_from_the_pool_on_seed_79() {
+        let mut sim = relic_sim(79);
         for i in 1..=(20 * 90) {
             sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
             let mut ei = 0;
@@ -5239,8 +5256,8 @@ mod tests {
 
     /// As test/relic-kupala.test.js `seed 30`: no gain_relic, the first mini-boss's sure roll draws Kupala from the pool by itself.
     #[test]
-    fn kupala_drops_from_the_pool_on_seed_38() {
-        let mut sim = relic_sim(38);
+    fn kupala_drops_from_the_pool_on_seed_50() {
+        let mut sim = relic_sim(50);
         for i in 1..=(20 * 90) {
             sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
             let mut ei = 0;
@@ -5253,10 +5270,10 @@ mod tests {
         assert_eq!(sim.players[0].relics, vec!["kupala".to_string()]);
     }
 
-    /// As test/relic-lada.test.js `seed 55`: no gain_relic, the first mini-boss's sure roll draws Lada from the pool by itself.
+    /// As test/relic-lada.test.js `seed 30`: no gain_relic, the first mini-boss's sure roll draws Lada from the pool by itself.
     #[test]
-    fn lada_drops_from_the_pool_on_seed_55() {
-        let mut sim = relic_sim(55);
+    fn lada_drops_from_the_pool_on_seed_30() {
+        let mut sim = relic_sim(30);
         for i in 1..=(20 * 90) {
             sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
             let mut ei = 0;
@@ -5269,10 +5286,10 @@ mod tests {
         assert_eq!(sim.players[0].relics, vec!["lada".to_string()]);
     }
 
-    /// As test/relic-koren.test.js `seed 74`: no gain_relic, the first mini-boss's sure roll draws Bludny koren from the pool by itself.
+    /// As test/relic-koren.test.js `seed 8`: no gain_relic, the first mini-boss's sure roll draws Bludny koren from the pool by itself.
     #[test]
-    fn koren_drops_from_the_pool_on_seed_74() {
-        let mut sim = relic_sim(74);
+    fn koren_drops_from_the_pool_on_seed_8() {
+        let mut sim = relic_sim(8);
         for i in 1..=(20 * 90) {
             sim.players[0].hp = sim.players[0].max_hp; sim.set_input(1, 0.0, 0.0); sim.step();
             let mut ei = 0;
@@ -5303,9 +5320,9 @@ mod tests {
             if i >= 1700 && i % 20 == 0 { fp_snapshot(&mut h, &sim.snapshot(1, None)); }
         }
         let relics = sim.players[0].relics.join(",");
-        assert_eq!(relics, "jitrenka");   // it was "koren" with a pool of 40
+        assert_eq!(relics, "mokos");   // it was "jitrenka" with a pool of 41
         for c in relics.chars() { h = (h * 31 + c as i64) % MOD; }
-        assert_eq!(h, 512_018_116);   // the same number as LONG_SCENE_CHECKSUM in test/det-drift.test.js (the 41st relic; it was 777_805_797)
+        assert_eq!(h, 620_524_759);   // the same number as LONG_SCENE_CHECKSUM in test/det-drift.test.js (the 42nd relic; it was 512_018_116)
     }
 
     /// The boss phase scene of test/boss-phases.test.js (`phaseChecksum`): s1, the hero standing still; the first boss is set to
@@ -6383,7 +6400,7 @@ mod curse_parity_tests {
         }
         assert!(sim.enemies.iter().all(|e| e.elite || e.boss || e.mini || e.child), "no ordinary monsters");
         assert!(sim.enemies.iter().any(|e| e.elite), "elites come");
-        assert_eq!(h, 823_988_075);   // the same number as ELITE_CHECKSUM in test/mutator.test.js (the 40th relic; it was 23_162_901)
+        assert_eq!(h, 448_214_477);   // the same number as ELITE_CHECKSUM in test/mutator.test.js (the 42nd relic; it was 823_988_075)
     }
 
     #[test]
@@ -7468,6 +7485,30 @@ mod r5_parity {
         assert!((hit(&mut s) - base * 1.01).abs() < 1e-6, "still on at 9.95 s");
         s.enemies.clear(); s.step();
         assert!((hit(&mut s) - base).abs() < 1e-6, "off after 10 s");
+    }
+
+    // triglav, the 42nd relic: test/relic-triglav.test.js
+    #[test]
+    fn triglav_adds_two_percent_per_carried_weapon() {
+        let hit = |s: &mut Sim| -> f64 {
+            s.enemies.clear(); s.spawn(&[0], 0);
+            { let e = &mut s.enemies[0]; e.max_hp = 1000.0; e.hp = 500.0; }
+            s.set_input(1, 0.0, 0.0);
+            s.hurt_enemy(0, 10.0, Some(0), true);
+            500.0 - s.enemies[0].hp
+        };
+        let carry = |s: &mut Sim, n: usize| {
+            let mut w: Vec<PWeapon> = data().weapons.iter().enumerate().filter(|(_, d)| !d.held).take(n).map(|(wix, _)| PWeapon { wix, lvl: 1, cd: 9.0, ang: 0.0 }).collect();
+            w.extend(s.players[0].weapons.iter().filter(|x| data().weapons[x.wix].held).map(|x| PWeapon { wix: x.wix, lvl: 1, cd: 9.0, ang: 0.0 }));
+            assert_eq!(w.len(), n + 1);
+            s.players[0].weapons = w;
+        };
+        for n in [0usize, 1, 3, 6] {
+            let (mut s, mut s0) = (gust_sim("triglav"), gust_sim(""));
+            carry(&mut s, n); carry(&mut s0, n);
+            let base = hit(&mut s0);
+            assert!((hit(&mut s) - base * (1.0 + 0.02 * n as f64)).abs() < 1e-6, "{n} weapons");
+        }
     }
 
     // smrtka, the 33rd relic: test/relic-smrtka.test.js

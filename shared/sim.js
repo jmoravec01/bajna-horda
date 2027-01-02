@@ -430,6 +430,7 @@ export class Sim {
     if (p && this.rel(p, 'koren') && (p.dx || p.dy)) dmg *= 1.1;   // bludný kořen: +10 % while the hero is walking (no rnd)
     if (p && this.tick * DT < p.jitUntil) dmg *= 1.15;   // jitřenka: +15 % for 8 s after each level-up (no rnd)
     if (p && this.rel(p, 'mokos')) { let n = 0; for (const t of p.killT) if (this.tick - t < 200) n++; dmg *= 1 + 0.01 * Math.min(10, n); }   // mokoš: +1 % per kill in the last 10 s, up to +10 % (no rnd)
+    if (p && this.rel(p, 'triglav')) dmg *= 1 + 0.02 * p.weapons.filter((w) => !WEAPON[w.id].held).length;   // triglav: +2 % per carried weapon, the main hand not counted (no rnd)
     if (p && !quiet) {
       if (this.rel(p, 'rarasek') && ++p.relHits % 5 === 0) dmg *= 2;   // rarasek: every fifth hit the hero lands deals double (a counter, no rnd)
       if (this.rel(p, 'vesna') && ++p.vesHits % 10 === 0) dmg *= 3;   // vesna: every tenth hit the hero lands deals triple (a counter, no rnd)
