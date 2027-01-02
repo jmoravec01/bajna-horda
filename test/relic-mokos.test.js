@@ -29,10 +29,10 @@ const kill = (sim, h, n) => {
 };
 
 test('+1 % per kill in the last 10 s, capped at +10 %, nothing without kills', () => {
-  const sim = fresh(7);
+  const sim = fresh(74);
   const h = sim.players[0];
   sim.gainRelic(h, 'mokos');
-  const s0 = fresh(7);
+  const s0 = fresh(74);
   const base = hit(s0, s0.players[0]);
   assert.ok(Math.abs(hit(sim, h) - base) < 1e-6, 'no bonus before a kill');
   kill(sim, h, 3);
@@ -44,10 +44,10 @@ test('+1 % per kill in the last 10 s, capped at +10 %, nothing without kills', (
 });
 
 test('a kill counts for 10 s (200 ticks) and no longer', () => {
-  const sim = fresh(7);
+  const sim = fresh(74);
   const h = sim.players[0];
   sim.gainRelic(h, 'mokos');
-  const s0 = fresh(7);
+  const s0 = fresh(74);
   const base = hit(s0, s0.players[0]);
   kill(sim, h, 1);
   for (let i = 0; i < 199; i++) { sim.enemies = []; sim.step(); }   // no monster in reach: the hero's own kills would count too
@@ -57,7 +57,7 @@ test('a kill counts for 10 s (200 ticks) and no longer', () => {
 });
 
 test('without the relic kills give nothing', () => {
-  const sim = fresh(7);
+  const sim = fresh(74);
   const h = sim.players[0];
   const base = hit(sim, h);
   kill(sim, h, 10);
@@ -65,8 +65,8 @@ test('without the relic kills give nothing', () => {
 });
 
 // no gainRelic: the sure relic of the first mini-boss (1:30) comes out of the pool by itself
-test('seed 7: a run draws Mokoš from the pool on its own', () => {
-  const sim = fresh(7);
+test('seed 74: a run draws Mokoš from the pool on its own', () => {
+  const sim = fresh(74);
   const h = sim.players[0];
   for (let i = 1; i <= 20 * 90; i++) {
     h.hp = h.maxHp; sim.setInput(1, 0, 0); sim.step();

@@ -668,6 +668,7 @@ export class Sim {
     dmg *= (p.cl.armor || 1);
     dmg *= (1 - 0.06 * this.pl(p, 'rytina'));   // rytina (passive): -6 % damage taken per level
     dmg *= this.rel(p, 'kikimora') ? 0.92 : 1;   // kikimora: -8 % damage taken
+    if (this.rel(p, 'berehyne') && p.hp < 0.35 * p.maxHp) dmg *= 0.8;   // berehyně: -20 % damage taken while under 35 % hp, judged before the hit (no rnd)
     dmg *= this.tankSynergy(p);
     p.dmgTaken += dmg; p.hp -= dmg; p.inv = 0.5; p.lastHurt = this.tick * DT;
     this.emit('u', p.id);

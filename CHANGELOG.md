@@ -1,5 +1,10 @@
 # Changelog
 
+## 2027-01-02 (a 43rd relic: Berehyně)
+- Berehyně (Berehynia): −20 % damage taken while hp is under 35 % (judged before the hit). No roll. [guess] name and numbers.
+- The relic pool is 43, so a run may draw another relic than before from the same seed; Museum of lore asks for all 43 (who has it keeps it).
+- Replay files are version 31.
+
 ## 2027-01-02 (a 42nd relic: Triglav)
 - Triglav: +2 % hero damage for each weapon carried (the main hand not counted; at most +12 % with six weapons). No roll. Tuned down from +3 %, which was 9.8 points above the other relics on s6 with the bot [guess]. [guess] name and numbers.
 - The relic pool is 42, so a run may draw another relic than before from the same seed; Museum of lore asks for all 42 (who has it keeps it).
