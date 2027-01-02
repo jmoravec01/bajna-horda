@@ -42,7 +42,7 @@ function fold(h, s) {
 
 // the relic scene run past the old drift point: s1 for 130 s with seed 7, the hero standing still, every boss cut down as it appears,
 // the mini-boss at 1:30 (its sure relic) and the snapshots from 85 s folded. The Rust twin is the_same_long_scene_checksum_as_the_js_sim.
-const LONG_SCENE_CHECKSUM = 111612375;   // re-pinned with the 43rd relic (it was 620524759)
+const LONG_SCENE_CHECKSUM = 123715259;   // re-pinned with the 44th relic (it was 111612375)
 test('the long scripted scene (past the old drift point, 2600 ticks): the pinned checksum', () => {
   const hero = (sim) => sim.players[0];
   const sim = new Sim({ seed: 7, dungeonId: 's1', players: [{ ...newChar(1, 't', 'bohatyr'), level: 1, held: 'staff1', arms: { staff1: 0 } }] });
@@ -53,7 +53,7 @@ test('the long scripted scene (past the old drift point, 2600 ticks): the pinned
     if (i >= 1700 && i % 20 === 0) h = fold(h, sim.snapshot(1));
   }
   const relics = hero(sim).relics.join(',');
-  assert.equal(relics, 'triglav');   // it was 'mokos' with a pool of 42 (the pool is 43 now)
+  assert.equal(relics, 'berehyne');   // it was 'triglav' with a pool of 43 (the pool is 44 now)
   for (const c of relics) h = (h * 31 + c.codePointAt(0)) % MOD;
   assert.equal(h, LONG_SCENE_CHECKSUM);
 });

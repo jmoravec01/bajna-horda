@@ -1,5 +1,10 @@
 # Changelog
 
+## 2027-01-02 (a 44th relic: Hospodáříček)
+- Hospodáříček (House snake): each coin pile picked up heals 1 hp. No roll. [guess] name, number and translations.
+- The relic pool is 44, so a run may draw another relic than before from the same seed; Museum of lore asks for all 44 (who has it keeps it).
+- Replay files are version 32.
+
 ## 2027-01-02 (a 43rd relic: Berehyně)
 - Berehyně (Berehynia): −20 % damage taken while hp is under 35 % (judged before the hit). No roll. [guess] name and numbers.
 - The relic pool is 43, so a run may draw another relic than before from the same seed; Museum of lore asks for all 43 (who has it keeps it).

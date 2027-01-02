@@ -1813,7 +1813,7 @@ export class Sim {
         for (const q of alive) if (q !== p && (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 150 * 150) this.addXp(q, v * 0.5);
         this.emit('g', p.id); break;
       }
-      case 3: p.coins += g.v * ((p.cl.coins || 1) * p.st.coin * (this.rel(p, 'zlatovlas') ? 1.2 : 1) * (p.amulet === 'veles' ? 1.15 : 1) * (1 + 0.08 * this.pl(p, 'klic'))); this.emit('$', p.id); break;   // veles (amulet): +15 % coins   // zlatovlas: +20 % coins
+      case 3: p.coins += g.v * ((p.cl.coins || 1) * p.st.coin * (this.rel(p, 'zlatovlas') ? 1.2 : 1) * (p.amulet === 'veles' ? 1.15 : 1) * (1 + 0.08 * this.pl(p, 'klic'))); if (this.rel(p, 'hospodaricek') && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + 1); this.emit('$', p.id); break;   // veles (amulet): +15 % coins   // zlatovlas: +20 % coins
       case 4: p.hp = Math.min(p.maxHp, p.hp + p.maxHp * (this.rel(p, 'vrana') ? 0.375 : 0.25)); this.emit('+', p.id); break;   // vrana: hearts heal 1.5x
       case 5: for (const o of this.picks) if (o.tier <= 3) o.mag = true; this.emit('M', p.id); break;
       case 7:

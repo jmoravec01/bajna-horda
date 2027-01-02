@@ -39,8 +39,8 @@ test('+2 % per carried weapon; the main hand does not count', () => {
 });
 
 // no gainRelic: the sure relic of the first mini-boss (1:30) comes out of the pool by itself
-test('seed 7: a run draws Triglav from the pool on its own', () => {
-  const sim = fresh(7);
+test('seed 74: a run draws Triglav from the pool on its own', () => {
+  const sim = fresh(74);
   const h = sim.players[0];
   for (let i = 1; i <= 20 * 90; i++) {
     h.hp = h.maxHp; sim.setInput(1, 0, 0); sim.step();
