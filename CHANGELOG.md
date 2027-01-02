@@ -1,5 +1,10 @@
 # Changelog
 
+## 2027-01-02 (a 39th relic: Bludný kořen)
+- Bludný kořen (Wandering root): +10 % hero damage while the hero is walking. No roll. [guess] name and numbers.
+- The relic pool is 39, so a run may draw another relic than before from the same seed; Museum of lore asks for all 39 (who has it keeps it).
+- Replay files are version 27.
+
 ## 2027-01-02 (a 38th relic: Lada)
 - Lada: +0.5 % hero damage per hero level, up to +15 % (from level 30). No roll. [guess] name and numbers.
 - The relic pool is 38, so a run may draw another relic than before from the same seed; Museum of lore asks for all 38 (who has it keeps it).
