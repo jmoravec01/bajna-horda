@@ -1,5 +1,10 @@
 # Changelog
 
+## 2027-01-02 (a 40th relic: Jitřenka)
+- Jitřenka (Morning star): +15 % hero damage for 8 s after each level-up. No roll. [guess] name and numbers.
+- The relic pool is 40, so a run may draw another relic than before from the same seed; Museum of lore asks for all 40 (who has it keeps it).
+- Replay files are version 28.
+
 ## 2027-01-02 (a 39th relic: Bludný kořen)
 - Bludný kořen (Wandering root): +10 % hero damage while the hero is walking. No roll. [guess] name and numbers.
 - The relic pool is 39, so a run may draw another relic than before from the same seed; Museum of lore asks for all 39 (who has it keeps it).

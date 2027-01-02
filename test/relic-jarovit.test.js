@@ -32,8 +32,8 @@ test('monsters at 80 px or dead do not count', () => {
 });
 
 // no gainRelic: the sure relic of the first mini-boss (1:30) comes out of the pool by itself
-test('seed 30: a run draws Jarovít from the pool on its own', () => {
-  const sim = fresh(30);
+test('seed 38: a run draws Jarovít from the pool on its own', () => {
+  const sim = fresh(38);
   const h = sim.players[0];
   for (let i = 1; i <= 20 * 90; i++) {
     h.hp = h.maxHp; sim.setInput(1, 0, 0); sim.step();

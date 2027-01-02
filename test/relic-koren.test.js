@@ -30,8 +30,8 @@ test('+10 % damage while a direction is held, nothing while standing', () => {
 });
 
 // no gainRelic: the sure relic of the first mini-boss (1:30) comes out of the pool by itself
-test('seed 72: a run draws Bludný kořen from the pool on its own', () => {
-  const sim = fresh(72);
+test('seed 25: a run draws Bludný kořen from the pool on its own', () => {
+  const sim = fresh(25);
   const h = sim.players[0];
   for (let i = 1; i <= 20 * 90; i++) {
     h.hp = h.maxHp; sim.setInput(1, 0, 0); sim.step();

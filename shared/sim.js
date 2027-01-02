@@ -152,7 +152,7 @@ export class Sim {
   makePlayer(id, c) {
     const cl = CLASS[c.cls], st = charStats(c, c.talents, c.companion);
     const p = { id, name: c.name, cls: c.cls, cl, st, power: power(c), x: 0, y: 0, dx: 0, dy: 0, face: 1, hp: 0, maxHp: 0, spd: 0, gateCd: 0,
-      rootAt: -1e9, inv: 0, thAcc: 0, lavAcc: 0, ground: 0, site: '', seen: new Set(), plank: null, star: 0, starN: -1, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, anvilCd: cl.anvil ? cl.anvil.every : 0, markCd: cl.mark ? cl.mark.every : 0, stillT: 0, bellAt: 0, wardUntil: 0, wardAt: 0, mendCd: cl.mend ? cl.mend.every : 0, brewCd: cl.brew ? cl.brew.every : 0, mn: null, relics: [], relShield: 0, relCd: 0, gustAt: 0, mk: false, amulet: null, art: null, artSpent: false, artCd: 0, relHits: 0, perT: 0, vesHits: 0 };   // art: the artifact id or null; artSpent: zivy_kmen already used; artCd: ticks toward the next perunuv_hrom bolt   // amulet: the one amulet id of the run (AMULETS) or null   // relics: the held ids (MAX_RELICS); relShield: a bulwark charge (1 = up), relCd: ticks toward the next one; gustAt: when meluzina may blow again (s); wardUntil, wardAt: sudicka's ward lasts until / may come again (s)   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
+      rootAt: -1e9, inv: 0, thAcc: 0, lavAcc: 0, ground: 0, site: '', seen: new Set(), plank: null, star: 0, starN: -1, dead: false, rev: 0, level: 1, xp: 0, kills: 0, kinds: {}, coins: 0, weapons: [], passives: {}, pending: [], rr: 2 + talentFx(c.talents).reroll, bn: 1, banned: [], blinkCd: 0, freezeCd: 6, regenAcc: 0, lastHurt: -9, hc: [], dmgDone: 0, dmgTaken: 0, revs: 0, auraAcc: 0, arOut: 0, lureCd: cl.lure ? cl.lure.every : 0, anvilCd: cl.anvil ? cl.anvil.every : 0, markCd: cl.mark ? cl.mark.every : 0, stillT: 0, bellAt: 0, wardUntil: 0, wardAt: 0, mendCd: cl.mend ? cl.mend.every : 0, brewCd: cl.brew ? cl.brew.every : 0, mn: null, relics: [], relShield: 0, relCd: 0, jitUntil: -1e9, gustAt: 0, mk: false, amulet: null, art: null, artSpent: false, artCd: 0, relHits: 0, perT: 0, vesHits: 0 };   // art: the artifact id or null; artSpent: zivy_kmen already used; artCd: ticks toward the next perunuv_hrom bolt   // amulet: the one amulet id of the run (AMULETS) or null   // relics: the held ids (MAX_RELICS); relShield: a bulwark charge (1 = up), relCd: ticks toward the next one; gustAt: when meluzina may blow again (s); wardUntil, wardAt: sudicka's ward lasts until / may come again (s)   // mn: the summoned minion { x, y, hp, cd, rt } (cl.minion only)
     p.weapons.push({ id: cl.weapon, lvl: 1, cd: 0.4, ang: 0 });
     p.weapons.push({ id: heldAttack(armOf(c)[0].id), lvl: 1, cd: 0.7, ang: 0 });   // the main-hand attack of the weapon in the hero's hand
     this.recalc(p); p.hp = p.maxHp;
@@ -428,6 +428,7 @@ export class Sim {
     if (p && this.rel(p, 'dola') && p.hp >= p.maxHp) dmg *= 1.15;   // dola: +15 % while the hero's hp is full (no rnd)
     if (p && this.rel(p, 'lada')) dmg *= 1 + Math.min(0.15, 0.005 * p.level);   // lada: +0.5 % per hero level, up to +15 % (no rnd)
     if (p && this.rel(p, 'koren') && (p.dx || p.dy)) dmg *= 1.1;   // bludný kořen: +10 % while the hero is walking (no rnd)
+    if (p && this.tick * DT < p.jitUntil) dmg *= 1.15;   // jitřenka: +15 % for 8 s after each level-up (no rnd)
     if (p && !quiet) {
       if (this.rel(p, 'rarasek') && ++p.relHits % 5 === 0) dmg *= 2;   // rarasek: every fifth hit the hero lands deals double (a counter, no rnd)
       if (this.rel(p, 'vesna') && ++p.vesHits % 10 === 0) dmg *= 3;   // vesna: every tenth hit the hero lands deals triple (a counter, no rnd)
@@ -1820,7 +1821,7 @@ export class Sim {
   }
   addXp(p, v) {
     p.xp += v * (p.cl.xp || 1) * (1 + 0.1 * this.pl(p, 'moudrost')) * (this.rel(p, 'scholar') ? 1.1 : 1) * (p.art === 'kohout' ? 1.25 : 1);   // kohout (artifact): +25 % xp
-    while (p.xp >= lvlNeed(p.level)) { p.xp -= lvlNeed(p.level); p.level++; if (!p.dead) p.hp = Math.min(p.maxHp, p.hp + 0.5 * p.maxHp); p.pending.push(this.choices(p)); this.emit('L', p.id); }
+    while (p.xp >= lvlNeed(p.level)) { p.xp -= lvlNeed(p.level); p.level++; if (!p.dead) p.hp = Math.min(p.maxHp, p.hp + 0.5 * p.maxHp); if (this.rel(p, 'jitrenka')) p.jitUntil = this.tick * DT + 8; p.pending.push(this.choices(p)); this.emit('L', p.id); }
   }
   // chest: the open draw may carry the evolution of a maxed weapon whose partner passive is owned (always first)
   choices(p, chest = false) {
