@@ -1,5 +1,10 @@
 # Changelog
 
+## 2027-01-02 (a 38th relic: Lada)
+- Lada: +0.5 % hero damage per hero level, up to +15 % (from level 30). No roll. [guess] name and numbers.
+- The relic pool is 38, so a run may draw another relic than before from the same seed; Museum of lore asks for all 38 (who has it keeps it).
+- Replay files are version 26.
+
 ## 2027-01-01 (a 37th relic: Dola)
 - Dola: +15 % damage while the hero's hp is full. No roll. [guess] name and numbers.
 - The relic pool is 37, so a run may draw another relic than before from the same seed; Museum of lore asks for all 37 (who has it keeps it).

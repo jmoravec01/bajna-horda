@@ -426,6 +426,7 @@ export class Sim {
     if (p && this.rel(p, 'radegast') && (e.x - p.x) * (e.x - p.x) + (e.y - p.y) * (e.y - p.y) < 1600) dmg *= 1.2;   // radegast: +20 % against a monster closer than 40 px (no rnd)
     if (p && this.rel(p, 'jarovit')) { let n = 0; for (const o of this.enemies) if (!o.dead && (o.x - p.x) * (o.x - p.x) + (o.y - p.y) * (o.y - p.y) < 6400 && ++n === 10) break; dmg *= 1 + 0.02 * n; }   // jarovit: +2 % per monster within 80 px, up to +20 % (no rnd)
     if (p && this.rel(p, 'dola') && p.hp >= p.maxHp) dmg *= 1.15;   // dola: +15 % while the hero's hp is full (no rnd)
+    if (p && this.rel(p, 'lada')) dmg *= 1 + Math.min(0.15, 0.005 * p.level);   // lada: +0.5 % per hero level, up to +15 % (no rnd)
     if (p && !quiet) {
       if (this.rel(p, 'rarasek') && ++p.relHits % 5 === 0) dmg *= 2;   // rarasek: every fifth hit the hero lands deals double (a counter, no rnd)
       if (this.rel(p, 'vesna') && ++p.vesHits % 10 === 0) dmg *= 3;   // vesna: every tenth hit the hero lands deals triple (a counter, no rnd)
